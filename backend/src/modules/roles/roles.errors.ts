@@ -15,7 +15,7 @@ export const ERRORES = {
     status: 409,
     code: 'ROL_ULTIMO_ADMINISTRADOR',
     mensaje:
-      'El rol es el último rol activo con permiso para administrar usuarios que tiene usuarios activos: no puede ' +
+      'El rol es el último rol activo con permiso para administrar usuarios que tiene usuarios activos y no puede ' +
       'perder ese permiso.',
   },
 } as const satisfies Record<string, DefinicionError>;
