@@ -561,6 +561,26 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 | `activo` | Boolean | sí |  |
 | `ultimo_acceso` | Timestamp | no | Nulo hasta el primer inicio de sesión |
 
+**Reglas**
+
+- `nombre_usuario` y `email` son únicos, sin distinguir mayúsculas ni tildes (RNS-USU-03). El email se guarda en
+  minúsculas.
+- Contraseña de los empleados (RNS-USU-03): el administrador la define al dar de alta al usuario (8 a 72 caracteres) y
+  puede restablecerla en cualquier momento. El cambio de la propia contraseña por parte de cada usuario queda para una
+  etapa posterior. Los usuarios cliente (RNS-USU-02) quedan fuera hasta definir la sesión de cliente.
+- Solo se asignan roles activos. Un usuario inactivo no inicia sesión.
+- Un usuario no puede eliminar ni desactivar su propia cuenta.
+- Ninguna operación sobre usuarios puede dejar al sistema sin al menos un usuario activo cuyo rol activo otorgue
+  `usuarios:administrar` (misma protección que la baja de `ROL`).
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
+
+**Baja**
+
+- Usuario utilizado: con al menos un inicio de sesión registrado (`ultimo_acceso` no nulo), porque desde ese momento
+  sus acciones pueden quedar referenciadas en otros registros. Baja lógica (`activo` en falso).
+- Usuario sin utilizar (nunca inició sesión): baja física.
+- Un usuario inactivo se reactiva solo si su rol está activo.
+
 **Relaciones**
 
 - `EVALUACION`: cada `USUARIO` se asocia con 0..N `EVALUACION`; cada `EVALUACION` se asocia con 1 `USUARIO`.
@@ -581,9 +601,9 @@ cada endpoint verifica si el usuario tiene el permiso que la ruta exige, nunca e
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `id_rol` | Integer | sí | [PK] |
-| `nombre` | String | sí | Definido por el administrador |
+| `nombre` | String | sí | Definido por el administrador. Único, sin distinguir mayúsculas ni tildes |
 | `descripcion` | String | sí |  |
-| `permisos` | JSON | sí | Array de códigos del catálogo de permisos del sistema (los que exigen los endpoints) |
+| `permisos` | JSON | sí | Array de códigos del catálogo de permisos del sistema (los que exigen los endpoints). Al menos uno |
 | `activo` | Boolean | sí | Baja lógica: falso cuando se elimina un rol cuyos usuarios están todos inactivos |
 
 **Relaciones**
@@ -597,7 +617,13 @@ cada endpoint verifica si el usuario tiene el permiso que la ruta exige, nunca e
 - Con al menos un usuario activo: la baja se rechaza; primero se reasignan esos usuarios a otro rol.
 - El último rol activo con el permiso `usuarios:administrar` que tenga usuarios activos no se da de baja ni pierde ese
   permiso, para que el sistema no quede sin administrador.
-- Un rol inactivo no se asigna a usuarios y no otorga permisos.
+- Un rol inactivo no se asigna a usuarios y no otorga permisos. Puede reactivarse.
+
+**Otras reglas**
+
+- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: son la configuración de referencia de
+  los roles iniciales y cada rol tiene los permisos que le asigna el administrador.
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 ### CLIENTE_MINORISTA
 
@@ -640,11 +666,22 @@ Cliente corporativo con datos fiscales, límite de crédito, precios diferenciad
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `fecha_hora` | Timestamp | sí |  |
-| `motivo_sistema` | String | sí |  |
+| `motivo_sistema` | String | sí | Generado por el sistema con el formato `ACCION_CAMPO_FROM_VALOR_ANTERIOR_TO_VALOR_NUEVO` (RNS-AUD-04) |
+| `entidad` | String | sí | Nombre de la entidad auditada: `CATEGORIA`, `ROL`, `USUARIO`… (RNS-AUD-01) |
+| `id_entidad` | Integer | sí | Identificador del registro auditado |
+| `accion` | Enum | sí | ALTA \| MODIFICACION \| BAJA_LOGICA \| BAJA_FISICA |
 
 **Relaciones**
 
 - `USUARIO`: cada `OBJETO_AUDITORIA` se asocia con 1 `USUARIO`; cada `USUARIO` se asocia con 0..N `OBJETO_AUDITORIA`.
+
+**Reglas**
+
+- Un registro por campo modificado (RNS-AUD-03 y RNS-AUD-04). El registro es inmutable: no se edita ni se elimina.
+- Entidades auditadas: las de RNS-AUD-02 (`CATEGORÍA`, `PRODUCTO`, `PRODUCTO_VARIANTE`, `DESCUENTO`, `PROVEEDOR`,
+  `CLIENTE_MAYORISTA`, `PEDIDO`, `ORDEN_COMPRA` y `COMPROMISO_PAGO`), más `ROL` y `USUARIO`, que registran quién otorga
+  qué permisos a quién. Los eventos de negocio no se auditan (RNS-AUD-05).
+- `id_entidad` no es una clave foránea: el registro se conserva aunque el auditado se elimine (baja física).
 
 ## Tipos de dato
 

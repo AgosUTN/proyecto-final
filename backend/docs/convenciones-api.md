@@ -455,8 +455,15 @@ Se auditan los maestros (RNS-AUD). Un subscriber de MikroORM registrará sus alt
 usuario de la sesión y los valores anteriores y nuevos. Las entidades auditadas se marcan en su definición; el
 servicio no escribe la auditoría a mano.
 
-**Pendiente:** el mecanismo se incorpora después del primer maestro, una vez definidos en el modelo de dominio los
-atributos de `OBJETO_AUDITORIA` que requiere.
+- Atributos de `OBJETO_AUDITORIA` (modelo de dominio): `fecha_hora`, usuario, `entidad`, `id_entidad`, `accion`
+  (`ALTA`, `MODIFICACION`, `BAJA_LOGICA`, `BAJA_FISICA`) y `motivo_sistema` con el formato de RNS-AUD-04. Un registro
+  por campo modificado; los registros son inmutables (RNS-AUD-03).
+- Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (modelo de dominio, `OBJETO_AUDITORIA`).
+- Nunca se registra el hash de una contraseña: un restablecimiento queda auditado como modificación del campo, sin
+  sus valores.
+
+**Pendiente de implementación:** el subscriber y la entidad todavía no existen. Al incorporarlos se marcan
+`Categoria`, `Rol` y `Usuario`, y desde entonces cada maestro nuevo se marca como auditado en su entidad.
 
 ### 7.5 Esquema de la base de datos
 
