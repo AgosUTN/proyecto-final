@@ -4,12 +4,14 @@ import { authOpenApi, authRouter } from './auth/auth.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { Rol } from './roles/rol.entity';
+import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
 import { Usuario } from './usuarios/usuario.entity';
 
 /** Módulos de la API: una línea por módulo. `app.ts` los monta bajo `/api`. */
 export const MODULOS: Modulo[] = [
   { ruta: '/auth', router: authRouter, openapi: authOpenApi, publico: true },
   { ruta: '/categorias', router: categoriasRouter, openapi: categoriasOpenApi },
+  { ruta: '/roles', router: rolesRouter, openapi: rolesOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
