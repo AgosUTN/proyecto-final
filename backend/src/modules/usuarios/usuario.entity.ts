@@ -3,14 +3,18 @@ import { Entity, ManyToOne, Property } from '@mikro-orm/decorators/legacy';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { Rol } from '../roles/rol.entity';
 
-/** Credencial de acceso (modelo de dominio, USUARIO). El CRUD de usuarios está pendiente. */
+/**
+ * Credencial de acceso (modelo de dominio, USUARIO). Se audita (RNS-AUD-02) cuando exista el mecanismo de auditoría
+ * (convenciones, sección 7.4).
+ */
 @Entity()
 export class Usuario extends BaseEntity {
-  /** Login único. */
+  /** Login único (RNS-USU-03). */
   @Property({ length: 50, unique: true })
   nombreUsuario!: string;
 
-  @Property({ length: 254 })
+  /** Único (RNS-USU-03). Se guarda en minúsculas. */
+  @Property({ length: 254, unique: true })
   email!: string;
 
   /** Hash de bcrypt. Es perezoso y oculto: solo se carga para verificar el inicio de sesión y nunca se serializa. */
