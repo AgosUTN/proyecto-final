@@ -1061,7 +1061,7 @@ export interface paths {
                 /**
                  * @description `ROL_NOMBRE_DUPLICADO`: Ya existe un rol con ese nombre.
                  *
-                 *     `ROL_ULTIMO_ADMINISTRADOR`: El rol es el último rol activo con permiso para administrar usuarios que tiene usuarios activos: no puede perder ese permiso.
+                 *     `ROL_ULTIMO_ADMINISTRADOR`: El rol es el último rol activo con permiso para administrar usuarios que tiene usuarios activos y no puede perder ese permiso.
                  */
                 409: {
                     headers: {
