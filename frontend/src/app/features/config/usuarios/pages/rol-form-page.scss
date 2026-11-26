@@ -1,0 +1,66 @@
+@use 'mixins' as m;
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  max-width: var(--ancho-formulario);
+}
+
+.formulario__campos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.permisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-6);
+}
+
+.permisos__resumen {
+  margin: 0;
+}
+
+.permisos__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--esp-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--borde);
+}
+
+.permisos__titulo {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: baseline;
+  float: left;
+  width: 100%;
+  margin-bottom: var(--esp-1);
+  padding: 0;
+  font: var(--t-cuerpo);
+  font-weight: 600;
+  color: var(--carbon-900);
+
+  & + * {
+    clear: both;
+  }
+}
+
+.permisos__todos {
+  font-weight: 500;
+}
+
+.permisos__lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-4) var(--esp-6);
+
+  @include m.hasta(sm) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

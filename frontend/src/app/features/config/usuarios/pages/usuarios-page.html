@@ -1,0 +1,136 @@
+<app-cabecera titulo="Usuarios y roles" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="primario" routerLink="nuevo">
+    <app-icono nombre="mas" />Nuevo usuario
+  </a>
+</app-cabecera>
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de usuarios y roles"
+  controla="tabla-usuarios"
+  [opciones]="secciones"
+  [seleccion]="'usuarios'"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  id="tabla-usuarios"
+  etiqueta="Usuarios del sistema"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-usuarios"
+      >Buscar usuarios por nombre de usuario o correo electrónico</label
+    >
+    <input
+      id="buscar-usuarios"
+      class="usuarios__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por usuario o correo electrónico"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-rol">Filtrar por rol</label>
+    <select
+      id="filtro-rol"
+      class="usuarios__rol"
+      appInput
+      [value]="rolId()"
+      (change)="filtrarRol($event)"
+    >
+      <option value="">Todos los roles</option>
+      @for (rol of opcionesRol(); track rol.id) {
+        <option [value]="rol.id" [selected]="rolId() === '' + rol.id">{{ rol.nombre }}</option>
+      }
+    </select>
+    <label class="check usuarios__inactivos">
+      <input type="checkbox" [checked]="incluirInactivos()" (change)="alternarInactivos($event)" />
+      <span>Incluir inactivos</span>
+    </label>
+  </div>
+
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="usuarios__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="nombreUsuario" let-u>
+    <span class="celda-principal">{{ u.nombreUsuario }}</span>
+    <span class="celda-secundaria">{{ u.email }}</span>
+  </ng-template>
+
+  <ng-template appCelda="ultimoAcceso" let-u>
+    @if (u.ultimoAcceso) {
+      <span class="num">{{ u.ultimoAcceso | fecha: 'hora' }}</span>
+    } @else {
+      <span class="t-sec">Sin accesos</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-u>
+    @if (u.activo) {
+      <app-sello tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-u>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + u.nombreUsuario"
+      [acciones]="acciones().get(u.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los usuarios"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún usuario coincide con los filtros"
+      texto="Ajustar la búsqueda o el rol, o quitar los filtros para ver todos los usuarios."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Dar de alta el primer usuario"
+      texto="Cada usuario accede al sistema con su nombre de usuario y los permisos de su rol."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="nuevo">
+        <app-icono nombre="mas" />Nuevo usuario
+      </a>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

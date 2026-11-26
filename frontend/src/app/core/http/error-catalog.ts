@@ -18,8 +18,10 @@ const TEXTOS: Record<string, string> = {
   CUERPO_DEMASIADO_GRANDE: 'Los datos enviados superan el tamaño máximo permitido.',
   DEMASIADOS_INTENTOS:
     'Se superó el límite de intentos de inicio de sesión. Es posible volver a intentarlo dentro de 15 minutos.',
-  ERROR_INTERNO: 'Se produjo un error interno y la operación no se completó. Intentar nuevamente en unos minutos.',
-  SIN_CONEXION: 'No fue posible conectar con el servidor. Verificar la conexión e intentar nuevamente.',
+  ERROR_INTERNO:
+    'Se produjo un error interno y la operación no se completó. Intentar nuevamente en unos minutos.',
+  SIN_CONEXION:
+    'No fue posible conectar con el servidor. Verificar la conexión e intentar nuevamente.',
 
   // Autenticación
   CREDENCIALES_INVALIDAS: 'El nombre de usuario o la contraseña no son válidos.',
@@ -28,7 +30,24 @@ const TEXTOS: Record<string, string> = {
   CATEGORIA_NOMBRE_DUPLICADO: 'Ya existe una categoría con ese nombre en el mismo nivel.',
   CATEGORIA_CON_SUBCATEGORIAS:
     'La categoría tiene subcategorías y no puede eliminarse. Primero eliminar o mover sus subcategorías.',
-  CATEGORIA_CICLO: 'La categoría padre no puede ser la misma categoría ni una de sus subcategorías.',
+  CATEGORIA_CICLO:
+    'La categoría padre no puede ser la misma categoría ni una de sus subcategorías.',
+
+  // Roles
+  ROL_NOMBRE_DUPLICADO: 'Ya existe un rol con ese nombre.',
+  ROL_CON_USUARIOS_ACTIVOS:
+    'El rol tiene usuarios activos y no puede eliminarse. Primero deben asignarse esos usuarios a otro rol.',
+  ROL_ULTIMO_ADMINISTRADOR:
+    'El rol no puede perder el permiso para administrar usuarios porque es el último rol activo que lo otorga a usuarios activos.',
+
+  // Usuarios
+  USUARIO_NOMBRE_DUPLICADO: 'Ya existe un usuario con ese nombre de usuario.',
+  USUARIO_EMAIL_DUPLICADO: 'Ya existe un usuario con ese correo electrónico.',
+  USUARIO_ROL_INACTIVO:
+    'El rol está inactivo y no puede asignarse. Debe reactivarse el rol o asignarse otro.',
+  USUARIO_PROPIO: 'Un usuario no puede eliminar ni desactivar su propia cuenta.',
+  USUARIO_ULTIMO_ADMINISTRADOR:
+    'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
@@ -57,5 +76,7 @@ export function textoDeValidacion(errores: ValidationErrors | null): string | nu
   if (errores['required']) return 'Campo obligatorio.';
   if (errores['maxlength']) return `Hasta ${errores['maxlength'].requiredLength} caracteres.`;
   if (errores['minlength']) return `Al menos ${errores['minlength'].requiredLength} caracteres.`;
+  if (errores['email']) return 'El correo electrónico no tiene un formato válido.';
+  if (errores['pattern']) return 'El valor no tiene un formato válido.';
   return 'El valor no es válido.';
 }

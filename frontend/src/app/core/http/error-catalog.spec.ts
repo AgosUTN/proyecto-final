@@ -5,8 +5,26 @@ describe('Catálogo de errores', () => {
     expect(textoDeError('CATEGORIA_CON_SUBCATEGORIAS')).toContain('tiene subcategorías');
   });
 
+  it('tiene texto para los errores de negocio de roles y usuarios', () => {
+    const generico = textoDeError('CODIGO_NUEVO');
+    for (const code of [
+      'ROL_NOMBRE_DUPLICADO',
+      'ROL_CON_USUARIOS_ACTIVOS',
+      'ROL_ULTIMO_ADMINISTRADOR',
+      'USUARIO_NOMBRE_DUPLICADO',
+      'USUARIO_EMAIL_DUPLICADO',
+      'USUARIO_ROL_INACTIVO',
+      'USUARIO_PROPIO',
+      'USUARIO_ULTIMO_ADMINISTRADOR',
+    ]) {
+      expect(textoDeError(code)).not.toBe(generico);
+    }
+  });
+
   it('devuelve un texto genérico para un código desconocido', () => {
-    expect(textoDeError('CODIGO_NUEVO')).toBe('No fue posible completar la operación. Intentar nuevamente.');
+    expect(textoDeError('CODIGO_NUEVO')).toBe(
+      'No fue posible completar la operación. Intentar nuevamente.',
+    );
   });
 
   it('traduce los errores de validación y prioriza el del servidor', () => {
@@ -14,6 +32,12 @@ describe('Catálogo de errores', () => {
     expect(textoDeValidacion({ required: true })).toBe('Campo obligatorio.');
     expect(textoDeValidacion({ maxlength: { requiredLength: 80, actualLength: 81 } })).toBe(
       'Hasta 80 caracteres.',
+    );
+    expect(textoDeValidacion({ email: true })).toBe(
+      'El correo electrónico no tiene un formato válido.',
+    );
+    expect(textoDeValidacion({ pattern: { requiredPattern: '^a$' } })).toBe(
+      'El valor no tiene un formato válido.',
     );
     expect(textoDeValidacion({ required: true, servidor: 'CATEGORIA_CICLO' })).toBe(
       textoDeError('CATEGORIA_CICLO'),

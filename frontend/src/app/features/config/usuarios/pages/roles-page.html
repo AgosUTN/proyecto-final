@@ -1,0 +1,118 @@
+<app-cabecera titulo="Usuarios y roles" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="primario" routerLink="nuevo">
+    <app-icono nombre="mas" />Nuevo rol
+  </a>
+</app-cabecera>
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de usuarios y roles"
+  controla="tabla-roles"
+  [opciones]="secciones"
+  [seleccion]="'roles'"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  id="tabla-roles"
+  etiqueta="Roles del sistema"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-roles">Buscar roles por nombre</label>
+    <input
+      id="buscar-roles"
+      class="roles__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por nombre"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="check roles__inactivos">
+      <input type="checkbox" [checked]="incluirInactivos()" (change)="alternarInactivos($event)" />
+      <span>Incluir inactivos</span>
+    </label>
+  </div>
+
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="roles__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="usuariosActivos" let-r>
+    @if (r.usuariosActivos > 0) {
+      <a class="num" routerLink="/config/usuarios" [queryParams]="{ rolId: r.id }">{{
+        r.usuariosActivos
+      }}</a>
+    } @else {
+      <span class="num t-sec">0</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-r>
+    @if (r.activo) {
+      <app-sello tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-r>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + r.nombre"
+      [acciones]="acciones().get(r.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los roles"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (query().q) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún rol coincide con «{{ query().q }}»"
+      texto="Ajustar la búsqueda o quitarla para ver todos los roles."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarBusqueda()">
+        Quitar búsqueda
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Crear el primer rol"
+      texto="Cada rol reúne los permisos que se asignan a un grupo de usuarios."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="nuevo">
+        <app-icono nombre="mas" />Nuevo rol
+      </a>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

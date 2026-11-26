@@ -1,0 +1,21 @@
+.secciones {
+  display: block;
+  margin-bottom: var(--esp-5);
+}
+
+.usuarios__buscar {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.usuarios__rol {
+  flex: 0 1 220px;
+}
+
+.usuarios__inactivos {
+  align-items: center;
+}
+
+.usuarios__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
