@@ -3,6 +3,7 @@ import type { EntityClass } from '@mikro-orm/core';
 import { defineConfig } from '@mikro-orm/mysql';
 import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { env } from '../../config/env';
+import { AuditoriaSubscriber } from '../../modules/auditoria/auditoria.subscriber';
 import { logger } from '../logger';
 import { BaseEntity } from './base.entity';
 
@@ -22,6 +23,8 @@ export function configuracionOrm(entidades: EntityClass<object>[]) {
     metadataProvider: ReflectMetadataProvider,
     entities: [BaseEntity, ...entidades],
     discovery: { warnWhenNoEntities: false },
+    // Auditoría de los maestros marcados con @Auditada (convenciones, sección 7.4)
+    subscribers: [new AuditoriaSubscriber()],
 
     debug: env.NODE_ENV === 'development',
     colors: false,
