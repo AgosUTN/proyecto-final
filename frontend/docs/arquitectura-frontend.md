@@ -116,7 +116,7 @@ La configuración de permisos sugerida para cada perfil está en la sección 5.6
 | RNS-MOV-03 | El ajuste manual exige motivo |
 | RNS-VENTA-05 | Estados de venta con `<app-sello>` y su familia de color (design-system.md, «Color»); transiciones solo las permitidas |
 | RNS-VENTA-07/10/11 | Los totales y precios de una venta registrada son de solo lectura |
-| RNS-MPG-01 | Medios de pago: efectivo, débito y crédito |
+| RNS-MPG-01 | Medios de pago: efectivo, débito, crédito y transferencia |
 
 ---
 
