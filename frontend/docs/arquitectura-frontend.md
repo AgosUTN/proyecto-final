@@ -663,8 +663,8 @@ mantiene.
 
 ## 6. Features del sistema
 
-Implementadas: `auth` (inicio de sesión de empleados), `config/categorias` y `config/usuarios` (pestañas Usuarios y
-Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`). El resto muestra `PaginaPendiente`
+Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
+Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`) y `auditoria`. El resto muestra `PaginaPendiente`
 hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
