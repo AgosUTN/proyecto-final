@@ -1,0 +1,60 @@
+import { leerMotivo } from './motivo';
+
+describe('Lectura del motivo de auditoría', () => {
+  it('separa el campo, el valor anterior y el valor nuevo', () => {
+    expect(leerMotivo('MODIFICACION', 'MODIFICACION_nombre_FROM_Vajilla_TO_Cristalería')).toEqual({
+      campo: 'Nombre',
+      anterior: 'Vajilla',
+      nuevo: 'Cristalería',
+    });
+  });
+
+  it('traduce los valores nulos y booleanos', () => {
+    expect(leerMotivo('ALTA', 'ALTA_padre_id_FROM_NULL_TO_NULL')).toEqual({
+      campo: 'Categoría padre',
+      anterior: 'Sin valor',
+      nuevo: 'Sin valor',
+    });
+    expect(leerMotivo('BAJA_LOGICA', 'BAJA_LOGICA_activo_FROM_true_TO_false')).toEqual({
+      campo: 'Activo',
+      anterior: 'Sí',
+      nuevo: 'No',
+    });
+  });
+
+  it('muestra las listas separadas por comas', () => {
+    expect(
+      leerMotivo(
+        'MODIFICACION',
+        'MODIFICACION_permisos_FROM_["stock:leer"]_TO_["stock:leer","stock:ajustar"]',
+      ),
+    ).toEqual({
+      campo: 'Permisos',
+      anterior: 'stock:leer',
+      nuevo: 'stock:leer, stock:ajustar',
+    });
+  });
+
+  it('conserva los guiones bajos de los valores', () => {
+    expect(
+      leerMotivo('MODIFICACION', 'MODIFICACION_descripcion_FROM_uso_interno_TO_uso_externo'),
+    ).toEqual({
+      campo: 'Descripción',
+      anterior: 'uso_interno',
+      nuevo: 'uso_externo',
+    });
+  });
+
+  it('admite un cambio registrado sin valores, como una contraseña', () => {
+    expect(leerMotivo('MODIFICACION', 'MODIFICACION_hash_contrasena')).toEqual({
+      campo: 'Contraseña',
+      anterior: null,
+      nuevo: null,
+    });
+  });
+
+  it('devuelve null ante un motivo con otro formato', () => {
+    expect(leerMotivo('ALTA', 'MODIFICACION_nombre_FROM_a_TO_b')).toBeNull();
+    expect(leerMotivo('ALTA', 'ALTA_nombre_FROM_a')).toBeNull();
+  });
+});

@@ -1,0 +1,86 @@
+import { AccionAuditoria, EntidadAuditada } from './models/objeto-auditoria-fila.dto';
+
+/** Cambio de un campo, leído del motivo del sistema (`ACCION_CAMPO_FROM_VALOR_ANTERIOR_TO_VALOR_NUEVO`, RNS-AUD-04). */
+export interface CambioAuditado {
+  /** Nombre legible del campo. */
+  campo: string;
+  /** Valores legibles; `null` cuando el registro no guarda valores, como en una contraseña. */
+  anterior: string | null;
+  nuevo: string | null;
+}
+
+export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
+  CATEGORIA: 'Categoría',
+  ROL: 'Rol',
+  USUARIO: 'Usuario',
+};
+
+export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
+  ALTA: 'Alta',
+  MODIFICACION: 'Modificación',
+  BAJA_LOGICA: 'Baja lógica',
+  BAJA_FISICA: 'Baja física',
+};
+
+/** Nombres legibles de las columnas auditadas. Una columna sin texto se muestra con su nombre técnico. */
+const TEXTOS_CAMPO: Record<string, string> = {
+  nombre: 'Nombre',
+  descripcion: 'Descripción',
+  activo: 'Activo',
+  padre_id: 'Categoría padre',
+  permisos: 'Permisos',
+  nombre_usuario: 'Nombre de usuario',
+  email: 'Correo electrónico',
+  rol_id: 'Rol',
+  hash_contrasena: 'Contraseña',
+};
+
+const SEPARADOR_ANTERIOR = '_FROM_';
+const SEPARADOR_NUEVO = '_TO_';
+
+/** Lista de textos guardada como JSON (por ejemplo, los permisos de un rol), o `null` si el valor no lo es. */
+function lista(valor: string): string[] | null {
+  if (!valor.startsWith('[')) return null;
+  try {
+    const datos: unknown = JSON.parse(valor);
+    return Array.isArray(datos) && datos.every((d) => typeof d === 'string') ? datos : null;
+  } catch {
+    return null;
+  }
+}
+
+function valorLegible(valor: string): string {
+  if (valor === 'NULL') return 'Sin valor';
+  if (valor === 'true') return 'Sí';
+  if (valor === 'false') return 'No';
+  const elementos = lista(valor);
+  if (elementos) return elementos.length ? elementos.join(', ') : 'Sin valor';
+  return valor;
+}
+
+/**
+ * Interpreta el motivo de un registro de auditoría. Devuelve `null` si el texto no tiene el formato esperado; la
+ * pantalla muestra entonces el motivo completo.
+ */
+export function leerMotivo(accion: AccionAuditoria, motivo: string): CambioAuditado | null {
+  const prefijo = `${accion}_`;
+  if (!motivo.startsWith(prefijo)) return null;
+  const resto = motivo.slice(prefijo.length);
+
+  const inicioAnterior = resto.indexOf(SEPARADOR_ANTERIOR);
+  if (inicioAnterior === -1) {
+    return { campo: textoDeCampo(resto), anterior: null, nuevo: null };
+  }
+  const valores = resto.slice(inicioAnterior + SEPARADOR_ANTERIOR.length);
+  const inicioNuevo = valores.indexOf(SEPARADOR_NUEVO);
+  if (inicioNuevo === -1) return null;
+  return {
+    campo: textoDeCampo(resto.slice(0, inicioAnterior)),
+    anterior: valorLegible(valores.slice(0, inicioNuevo)),
+    nuevo: valorLegible(valores.slice(inicioNuevo + SEPARADOR_NUEVO.length)),
+  };
+}
+
+function textoDeCampo(columna: string): string {
+  return TEXTOS_CAMPO[columna] ?? columna;
+}
