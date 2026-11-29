@@ -1954,6 +1954,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los cambios auditados
+         * @description Un registro por campo dado de alta, modificado o eliminado en una entidad auditada (RNS-AUD-01 a 04). Filtros por entidad, registro, usuario, acción y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria); búsqueda libre en el motivo (`q`). Solo lectura: los registros son inmutables (RNS-AUD-03).
+         *
+         *     Permiso requerido: `auditoria:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fechaHora" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    entidad?: "CATEGORIA" | "ROL" | "USUARIO";
+                    idEntidad?: number;
+                    usuarioId?: number;
+                    accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de cambios auditados. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ObjetoAuditoriaFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2065,6 +2159,19 @@ export interface components {
             rolActivo: boolean;
             /** Format: date-time */
             fechaCreacion: string;
+        };
+        ObjetoAuditoriaFila: {
+            id: number;
+            /** Format: date-time */
+            fechaHora: string;
+            usuarioId: number;
+            usuario: string;
+            /** @enum {string} */
+            entidad: "CATEGORIA" | "ROL" | "USUARIO";
+            idEntidad: number;
+            /** @enum {string} */
+            accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
+            motivoSistema: string;
         };
     };
     responses: never;
