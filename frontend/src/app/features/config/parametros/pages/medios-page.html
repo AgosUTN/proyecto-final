@@ -1,0 +1,61 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="tabla-medios"
+  [opciones]="secciones"
+  [seleccion]="'medios'"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  id="tabla-medios"
+  etiqueta="Medios de pago"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+>
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="parametros__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="nombre" let-c>
+    <span class="celda-principal">{{ nombreDe(c) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="comisionPorcentaje" let-c>
+    <span class="num">{{ c.comisionPorcentaje | porcentaje: 2 }}</span>
+  </ng-template>
+
+  <ng-template appAccionesFila let-c>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + nombreDe(c)"
+      [acciones]="acciones().get(c.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los medios de pago"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Catálogo de medios de pago sin inicializar"
+      texto="El sistema crea los medios de pago al iniciar el servidor. Reiniciar el servidor para completarlos."
+    />
+  }
+</app-tabla>

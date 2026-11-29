@@ -16,6 +16,7 @@ describe('Formatos es-AR', () => {
     expect(porcentaje.transform(38.3)).toBe('38,3 %');
     expect(porcentaje.transform(21)).toBe('21 %');
     expect(porcentaje.transform(undefined)).toBe('');
+    expect(porcentaje.transform(2.75, 2)).toBe('2,75 %');
   });
 
   it('fecha: día/mes/año en la zona de Argentina', () => {

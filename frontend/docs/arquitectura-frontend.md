@@ -663,9 +663,11 @@ mantiene.
 
 ## 6. Features del sistema
 
-Implementadas: `auth` (inicio de sesión de empleados), `config/categorias` y `config/usuarios` (pestañas Usuarios y
-Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`). El resto muestra `PaginaPendiente`
-hasta que se implementa.
+Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
+Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`) y `config/parametros` (pestañas Canales de
+venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
+`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
