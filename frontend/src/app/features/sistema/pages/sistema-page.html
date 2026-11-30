@@ -139,6 +139,23 @@
     </div>
   </app-panel>
 
+  <div class="form-indice">
+    <app-indice-secciones etiqueta="Secciones de ejemplo" [secciones]="seccionesEjemplo" />
+    <div class="columna">
+      <app-panel
+        id="guia-seccion-uno"
+        titulo="Primera sección"
+        variante="seccion"
+        descripcion="Índice de secciones del formulario: marca la sección visible y lleva a cada una."
+      >
+        <span class="t-sec">Contenido de la primera sección.</span>
+      </app-panel>
+      <app-panel id="guia-seccion-dos" titulo="Segunda sección" variante="seccion">
+        <span class="t-sec">Contenido de la segunda sección.</span>
+      </app-panel>
+    </div>
+  </div>
+
   <app-tabla
     etiqueta="Tabla de ejemplo"
     [columnas]="columnas"

@@ -49,3 +49,64 @@
     }
   }
 }
+
+// --- Índice de secciones del formulario (app-indice-secciones) -----------------------
+// Columna lateral del patrón Formulario (mockup 03): nombre de cada sección y marca champagne en la visible.
+.form-indice {
+  display: grid;
+  grid-template-columns: 200px minmax(0, var(--ancho-formulario));
+  gap: var(--esp-8);
+  align-items: start;
+
+  // Al ir a una sección, su título no queda debajo de la barra superior
+  [id] {
+    scroll-margin-top: var(--esp-6);
+  }
+}
+
+.indice-secciones {
+  position: sticky;
+  top: var(--esp-6);
+  display: block;
+}
+
+.indice-secciones__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--borde);
+}
+
+.indice-secciones__enlace {
+  display: block;
+  margin-left: -1px;
+  padding: var(--esp-2) var(--esp-4);
+  font: var(--t-cuerpo);
+  color: var(--carbon-600);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+
+  &:hover {
+    color: var(--carbon-900);
+  }
+
+  &:focus-visible {
+    @include m.foco-visible;
+  }
+
+  &[aria-current='location'] {
+    font-weight: 600;
+    color: var(--botella-700);
+    border-left-color: var(--champagne-600);
+  }
+}
+
+@include m.hasta(md) {
+  .form-indice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .indice-secciones {
+    display: none;
+  }
+}

@@ -97,6 +97,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `app-alerta`                                                   | Contexto en línea                                                                                                             |
 | `app-menu-acciones`                                            | Botón «…» de cada fila con el menú del CDK; acciones por input, las destructivas con `peligro`. Va en `appAccionesFila`       |
 | `app-barra-acciones`                                           | Barra fija al pie del formulario: aviso de campos a corregir y botones (Cancelar, secundaria, principal)                      |
+| `app-indice-secciones` + `.form-indice`                       | Columna lateral del formulario por secciones: marca la sección visible y lleva a cada una. Se oculta debajo de 960 px          |
 | `ToastService`                                                 | Confirma una acción repitiendo su verbo ("Crear producto" → "Producto creado.")                                               |
 | `DialogoService`                                               | `confirmar()` para acciones difíciles de deshacer; `abrirDrawer()` con `app-drawer`                                           |
 | `app-estado-vacio`                                             | Invitación a actuar, no lamento                                                                                               |
@@ -110,13 +111,13 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | --- | --- | --- |
 | Tablero | `01-panel.png` | `app-cabecera` + `app-cifras` + paneles en grilla + `app-tabla` |
 | Listado | `02-productos-listado.png` | `app-cabecera` + `app-pestanas` + `app-tabla` (herramientas, masiva, `app-paginador`, `app-menu-acciones` por fila) |
-| Formulario | `03-producto-nuevo.png` | `app-cabecera` + índice de secciones + `app-panel variante="seccion"` + `app-barra-acciones` |
+| Formulario | `03-producto-nuevo.png` | `app-cabecera` + `app-indice-secciones` (con dos o más secciones) + `app-panel variante="seccion"` + `app-barra-acciones` |
 | Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` + columna principal + columna lateral de paneles de datos |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |
 
-El índice de secciones y la columna lateral del detalle todavía no son componentes: se incorporan a
-`shared/ui` con la primera feature que los use, y desde entonces todas las demás los reutilizan. La barra
-de acciones del formulario ya es `app-barra-acciones`.
+La columna lateral del detalle todavía no es un componente: se incorpora a `shared/ui` con la primera feature
+que la use, y desde entonces todas las demás la reutilizan. El índice de secciones ya es `app-indice-secciones`
+y la barra de acciones del formulario, `app-barra-acciones`.
 
 ## Formatos
 

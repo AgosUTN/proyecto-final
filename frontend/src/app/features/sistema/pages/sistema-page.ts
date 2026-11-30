@@ -14,6 +14,7 @@ import {
   Drawer,
   EstadoVacio,
   Icono,
+  IndiceSecciones,
   InputCampo,
   MenuAcciones,
   OpcionAutocompletar,
@@ -65,6 +66,7 @@ interface FilaEjemplo {
     ChipFiltro,
     EstadoVacio,
     Icono,
+    IndiceSecciones,
     InputCampo,
     MenuAcciones,
     Paginador,
@@ -112,6 +114,11 @@ export default class SistemaPage {
     { valor: 'anio', etiqueta: 'Año' },
   ];
   protected readonly periodo = signal('semana');
+
+  protected readonly seccionesEjemplo = [
+    { id: 'guia-seccion-uno', etiqueta: 'Primera sección' },
+    { id: 'guia-seccion-dos', etiqueta: 'Segunda sección' },
+  ];
 
   protected readonly accionesMenu: AccionMenu[] = [
     { etiqueta: 'Editar', alHacer: () => this.toasts.info('Acción «Editar» seleccionada.') },
