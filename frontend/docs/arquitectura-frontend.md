@@ -664,8 +664,8 @@ mantiene.
 
 Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `compras/proveedores` e
-`inventario/productos` (primera entrega: listado, alta y edición con variantes, precio y costo con vigencia; las fotos,
-la activación y el historial de precios quedan para la segunda). El resto muestra
+`inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes, precio y costo con vigencia,
+fotos por variante, activación e historial de precios y costos). El resto muestra
 `PaginaPendiente`
 hasta que se implementa.
 

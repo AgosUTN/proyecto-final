@@ -1,11 +1,39 @@
 <app-cabecera [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
-  @if (producto(); as p) {
-    @if (p.activo) {
-      <app-sello cabecera-junto tono="exito">Activo</app-sello>
-    } @else {
-      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+  <ng-container cabecera-junto>
+    @if (producto(); as p) {
+      @if (p.activo) {
+        <app-sello tono="exito">Activo</app-sello>
+      } @else {
+        <app-sello tono="neutro">Inactivo</app-sello>
+      }
     }
-  }
+  </ng-container>
+  <ng-container cabecera-acciones>
+    @if (producto(); as p) {
+      @if (!soloLectura()) {
+        @if (p.activo) {
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="cambiandoEstado()"
+            (click)="desactivar()"
+          >
+            Desactivar producto
+          </button>
+        } @else {
+          <button
+            appBoton="secundario"
+            type="button"
+            [disabled]="!principalConFoto()"
+            [cargando]="cambiandoEstado()"
+            (click)="activar()"
+          >
+            Activar producto
+          </button>
+        }
+      }
+    }
+  </ng-container>
 </app-cabecera>
 
 @if (noEncontrado()) {
@@ -39,8 +67,12 @@
       @if (producto(); as p) {
         @if (!p.activo) {
           <app-alerta tono="info" titulo="El producto está inactivo.">
-            No se vende ni se publica hasta su activación, que requiere la foto de la variante
-            principal.
+            @if (principalConFoto()) {
+              No se vende ni se publica. Puede activarse con «Activar producto».
+            } @else {
+              No se vende ni se publica. Para activarlo, la variante principal debe tener al menos
+              una foto.
+            }
           </app-alerta>
         }
       }
@@ -265,12 +297,17 @@
               </app-campo>
             </div>
             @if (producto()) {
-              <div class="formulario__acciones" *can="'precios:editar'">
-                <button appBoton="secundario" type="button" (click)="registrar('precio')">
-                  Registrar precio
-                </button>
-                <button appBoton="secundario" type="button" (click)="registrar('costo')">
-                  Registrar costo
+              <div class="formulario__acciones">
+                <ng-container *can="'precios:editar'">
+                  <button appBoton="secundario" type="button" (click)="registrar('precio')">
+                    Registrar precio
+                  </button>
+                  <button appBoton="secundario" type="button" (click)="registrar('costo')">
+                    Registrar costo
+                  </button>
+                </ng-container>
+                <button appBoton="terciario" type="button" (click)="verHistorial()">
+                  Ver historial
                 </button>
               </div>
             }
@@ -363,6 +400,41 @@
               </div>
             }
           </div>
+        }
+      </app-panel>
+
+      <app-panel
+        id="fotos"
+        titulo="Fotos"
+        variante="seccion"
+        descripcion="JPG, PNG o WebP de hasta 5 MB, hasta 10 por variante. La primera de cada variante es la que se muestra primero."
+      >
+        @if (cargando()) {
+          <app-skeleton [anchos]="['90%', '60%']" />
+        } @else if (producto(); as p) {
+          <div class="formulario__campos">
+            @for (v of p.variantes; track v.id) {
+              <app-fotos-variante
+                [sku]="v.codigoSku"
+                [fotos]="v.fotos"
+                [esPrincipal]="v.esPrincipal"
+                [editable]="!soloLectura()"
+                [ocupado]="varianteOcupada() === v.id"
+                (subir)="subirFoto(v.id, $event)"
+                (ordenar)="ordenarFotos(v.id, $event)"
+                (eliminar)="eliminarFoto(v, $event)"
+              />
+            }
+            @if (variantesSinGuardar()) {
+              <p class="t-peq t-sec formulario__nota">
+                Las variantes nuevas admiten fotos después de guardar los cambios.
+              </p>
+            }
+          </div>
+        } @else {
+          <p class="t-peq t-sec formulario__nota">
+            Las fotos se agregan después de crear el producto, desde su edición.
+          </p>
         }
       </app-panel>
 

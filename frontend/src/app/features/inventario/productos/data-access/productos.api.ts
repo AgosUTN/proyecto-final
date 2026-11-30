@@ -10,7 +10,7 @@ import {
   ProductoEdicionDto,
   RegistroVigenciaDto,
 } from './models/producto-alta.dto';
-import { ProductoDetalleDto } from './models/producto-detalle.dto';
+import { HistorialDto, ProductoDetalleDto } from './models/producto-detalle.dto';
 import { ProductoFilaDto } from './models/producto-fila.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from './models/opciones.dto';
 
@@ -30,6 +30,7 @@ export class ProductosApi {
 
   readonly listarUrl = this.crud.listarUrl;
   readonly obtenerUrl = this.crud.obtenerUrl;
+  readonly obtener = this.crud.obtener;
   readonly crear = this.crud.crear;
   readonly actualizar = this.crud.actualizar;
   readonly eliminar = this.crud.eliminar;
@@ -45,6 +46,48 @@ export class ProductosApi {
   registrarCosto(id: number, dto: RegistroVigenciaDto): Observable<ProductoDetalleDto> {
     return this.http
       .post<Respuesta<ProductoDetalleDto>>(`productos/${id}/costos`, dto)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Activa el producto con sus variantes; la variante principal debe tener al menos una foto. */
+  activar(id: number): Observable<ProductoDetalleDto> {
+    return this.http
+      .post<Respuesta<ProductoDetalleDto>>(`productos/${id}/activar`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Sube una foto a la variante: el archivo viaja tal cual, con su tipo como `Content-Type`. */
+  subirFoto(id: number, varianteId: number, archivo: File): Observable<ProductoDetalleDto> {
+    return this.http
+      .post<Respuesta<ProductoDetalleDto>>(
+        `productos/${id}/variantes/${varianteId}/fotos`,
+        archivo,
+        {
+          headers: { 'Content-Type': archivo.type },
+        },
+      )
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Nuevo orden de las fotos de la variante: todas sus fotos, la primera con orden 1. */
+  ordenarFotos(id: number, varianteId: number, ids: number[]): Observable<ProductoDetalleDto> {
+    return this.http
+      .put<Respuesta<ProductoDetalleDto>>(`productos/${id}/variantes/${varianteId}/fotos/orden`, {
+        ids,
+      })
+      .pipe(map((r) => r.datos));
+  }
+
+  eliminarFoto(id: number, fotoId: number): Observable<ProductoDetalleDto> {
+    return this.http
+      .delete<Respuesta<ProductoDetalleDto>>(`productos/${id}/fotos/${fotoId}`)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Historial de precios y costos, del más reciente al más antiguo. */
+  historial(id: number): Observable<HistorialDto> {
+    return this.http
+      .get<Respuesta<HistorialDto>>(`productos/${id}/historial`)
       .pipe(map((r) => r.datos));
   }
 

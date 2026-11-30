@@ -20,7 +20,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Subject, debounceTime, startWith, switchMap } from 'rxjs';
+import { Observable, Subject, debounceTime, filter, startWith, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe } from '@core/formatters/ars.pipe';
@@ -48,9 +48,15 @@ import {
   Skeleton,
   ToastService,
 } from '@shared/ui';
+import { FOTO_TAMANIO_MAXIMO, FotosVariante, TIPOS_FOTO } from '../components/fotos-variante';
+import { abrirHistorialVigencias } from '../components/historial-vigencias';
 import { abrirRegistrarVigencia, TipoVigencia } from '../components/registrar-vigencia';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
-import { ProductoDetalleDto } from '../data-access/models/producto-detalle.dto';
+import {
+  FotoDto,
+  ProductoDetalleDto,
+  VarianteDto,
+} from '../data-access/models/producto-detalle.dto';
 import { ProductosApi } from '../data-access/productos.api';
 import { generarSku } from '../data-access/sku';
 
@@ -95,6 +101,7 @@ const SECCIONES: (SeccionIndice & { campos: CampoProducto[] })[] = [
   { id: 'proveedores', etiqueta: 'Proveedores', campos: ['proveedorIds'] },
   { id: 'precio', etiqueta: 'Precio y costo', campos: ['precio', 'costo'] },
   { id: 'variantes', etiqueta: 'Variantes', campos: ['variantes'] },
+  { id: 'fotos', etiqueta: 'Fotos', campos: [] },
   { id: 'dimensiones', etiqueta: 'Dimensiones y envío', campos: ['pesoUnitario'] },
 ];
 
@@ -134,6 +141,7 @@ function numeroONulo(valor: number | null): number | null {
     ReactiveFormsModule,
     RouterLink,
     Can,
+    FotosVariante,
     Cabecera,
     IndiceSecciones,
     Panel,
@@ -297,6 +305,18 @@ export default class ProductoFormPage {
   /** Control del autocompletar: se vacía después de cada selección. */
   protected readonly proveedorBuscado = new FormControl<ProveedorOpcionDto | null>(null);
 
+  /** RNS-STK-03: la variante principal tiene al menos una foto, condición para activar el producto. */
+  protected readonly principalConFoto = computed(
+    () => !!this.producto()?.variantes.some((v) => v.esPrincipal && v.fotos.length > 0),
+  );
+  /** Hay variantes agregadas en el formulario que todavía no se guardaron. */
+  protected readonly variantesSinGuardar = computed(() =>
+    (this.valor().variantes ?? []).some((v) => v.id === null || v.id === undefined),
+  );
+  /** Variante con una operación de fotos en curso. */
+  protected readonly varianteOcupada = signal<number | null>(null);
+  protected readonly cambiandoEstado = signal(false);
+
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
@@ -454,6 +474,148 @@ export default class ProductoFormPage {
       });
   }
 
+  protected activar(): void {
+    const producto = this.producto();
+    if (!producto) return;
+    this.cambiandoEstado.set(true);
+    this.errorAccion.set(null);
+    this.api
+      .activar(producto.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (actualizado) => {
+          this.cambiandoEstado.set(false);
+          this.producto.set(actualizado);
+          this.toasts.exito('Producto activado.');
+        },
+        error: (error: unknown) => {
+          this.cambiandoEstado.set(false);
+          this.errorAccion.set(textoDeError(codigoDe(error)));
+        },
+      });
+  }
+
+  protected desactivar(): void {
+    const producto = this.producto();
+    if (!producto) return;
+    this.errorAccion.set(null);
+    this.dialogo
+      .confirmar({
+        titulo: 'Desactivar producto',
+        mensaje: `El producto «${producto.nombre}» y sus variantes dejarán de venderse y publicarse. Puede volver a activarse.`,
+        accion: 'Desactivar producto',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.cambiandoEstado.set(true);
+          return this.api.desactivar([producto.id]);
+        }),
+        switchMap(() => this.api.obtener(producto.id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (actualizado) => {
+          this.cambiandoEstado.set(false);
+          this.producto.set(actualizado);
+          this.toasts.exito('Producto desactivado.');
+        },
+        error: (error: unknown) => {
+          this.cambiandoEstado.set(false);
+          this.errorAccion.set(textoDeError(codigoDe(error)));
+        },
+      });
+  }
+
+  protected subirFoto(varianteId: number, archivo: File): void {
+    const producto = this.producto();
+    if (!producto) return;
+    this.errorAccion.set(null);
+    if (!TIPOS_FOTO.includes(archivo.type)) {
+      this.errorAccion.set(textoDeError('PRODUCTO_FOTO_FORMATO'));
+      return;
+    }
+    if (archivo.size > FOTO_TAMANIO_MAXIMO) {
+      this.errorAccion.set('La foto supera el tamaño máximo de 5 MB.');
+      return;
+    }
+    this.ejecutarFoto(
+      varianteId,
+      this.api.subirFoto(producto.id, varianteId, archivo),
+      'Foto agregada.',
+    );
+  }
+
+  protected ordenarFotos(varianteId: number, ids: number[]): void {
+    const producto = this.producto();
+    if (!producto) return;
+    this.errorAccion.set(null);
+    this.ejecutarFoto(
+      varianteId,
+      this.api.ordenarFotos(producto.id, varianteId, ids),
+      'Orden de fotos guardado.',
+    );
+  }
+
+  protected eliminarFoto(variante: VarianteDto, foto: FotoDto): void {
+    const producto = this.producto();
+    if (!producto) return;
+    this.errorAccion.set(null);
+    const desactiva = producto.activo && variante.esPrincipal && variante.fotos.length === 1;
+    this.dialogo
+      .confirmar({
+        titulo: 'Eliminar foto',
+        mensaje: desactiva
+          ? 'Es la única foto de la variante principal: al eliminarla, el producto y sus variantes quedarán inactivos.'
+          : `La foto ${foto.orden} de ${variante.codigoSku} se eliminará.`,
+        accion: 'Eliminar foto',
+        peligro: true,
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.ejecutarFoto(
+          variante.id,
+          this.api.eliminarFoto(producto.id, foto.id),
+          desactiva ? 'Foto eliminada. El producto quedó inactivo.' : 'Foto eliminada.',
+        ),
+      );
+  }
+
+  protected verHistorial(): void {
+    const producto = this.producto();
+    if (!producto) return;
+    this.errorAccion.set(null);
+    this.api
+      .historial(producto.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (historial) =>
+          abrirHistorialVigencias(this.dialogo, { producto: producto.nombre, historial }),
+        error: (error: unknown) => this.errorAccion.set(textoDeError(codigoDe(error))),
+      });
+  }
+
+  /** Ejecuta una operación de fotos de la variante y actualiza el producto con la respuesta. */
+  private ejecutarFoto(
+    varianteId: number,
+    operacion: Observable<ProductoDetalleDto>,
+    mensaje: string,
+  ): void {
+    this.varianteOcupada.set(varianteId);
+    operacion.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (actualizado) => {
+        this.varianteOcupada.set(null);
+        this.producto.set(actualizado);
+        this.toasts.exito(mensaje);
+      },
+      error: (error: unknown) => {
+        this.varianteOcupada.set(null);
+        this.errorAccion.set(textoDeError(codigoDe(error)));
+      },
+    });
+  }
+
   protected guardar(): void {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
@@ -499,9 +661,15 @@ export default class ProductoFormPage {
         });
 
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.toasts.exito(id ? 'Cambios guardados.' : 'Producto creado.');
-        void this.router.navigate(['/inventario/productos']);
+      next: (producto) => {
+        if (id) {
+          this.toasts.exito('Cambios guardados.');
+          void this.router.navigate(['/inventario/productos']);
+        } else {
+          // Las fotos se agregan desde la edición: el alta continúa ahí
+          this.toasts.exito('Producto creado.');
+          void this.router.navigate(['/inventario/productos', producto.id]);
+        }
       },
       error: (error: unknown) => {
         this.guardando.set(false);

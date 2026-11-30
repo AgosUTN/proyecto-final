@@ -68,6 +68,11 @@ const TEXTOS: Record<string, string> = {
     'El tamaño debe indicar la capacidad con un número, por ejemplo 250 ml.',
   PRODUCTO_VARIANTE_PRINCIPAL: 'La variante principal no puede eliminarse.',
   PRODUCTO_VIGENCIA_DUPLICADA: 'Ya existe un registro con esa fecha de vigencia.',
+  PRODUCTO_SIN_FOTO_PRINCIPAL:
+    'El producto no puede activarse: la variante principal debe tener al menos una foto.',
+  PRODUCTO_FOTO_FORMATO: 'La foto debe ser una imagen JPG, PNG o WebP.',
+  PRODUCTO_FOTOS_LIMITE: 'La variante alcanzó el máximo de 10 fotos.',
+  PRODUCTO_ORDEN_FOTOS: 'El orden de las fotos cambió. Actualizar la página e intentar nuevamente.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
