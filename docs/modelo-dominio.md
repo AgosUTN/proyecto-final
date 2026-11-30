@@ -47,6 +47,13 @@ Clasificación jerárquica de productos. Permite análisis ABC y filtrado en cat
 - `PRODUCTO`: cada `CATEGORÍA` se asocia con 0..N `PRODUCTO`; cada `PRODUCTO` se asocia con 1 `CATEGORÍA`.
 - Consigo misma (reflexiva): un extremo en el rol «Subcateogria» con multiplicidad 0..N y otro extremo sin rol con multiplicidad 0..1. Es decir, cada `CATEGORÍA` tiene 0..1 categoría padre y 0..N subcategorías.
 
+**Reglas**
+
+- Un producto solo se asocia a una categoría hoja (sin subcategorías) y activa (RNS-CAT-06/07). Por eso no se crea
+  una subcategoría bajo una categoría que ya tiene productos, ni se mueve una categoría debajo de ella.
+- RNS-CAT-10: una categoría con productos no se borra; queda inactiva (baja lógica). La Entrega 3 y el documento «DER y
+  Anotaciones» dicen que la baja se rechaza; el equipo decidió la baja lógica de este modelo.
+
 ### PRODUCTO
 
 Bien físico disponible para la venta. Objeto central del negocio.
@@ -55,13 +62,23 @@ Bien físico disponible para la venta. Objeto central del negocio.
 |---|---|---|---|
 | `nombre` | String | sí |  |
 | `descripcion` | Text | sí | Para catálogo online |
-| `stock_minimo` | Integer | sí | Umbral para alerta de reposición |
-| `codigo_interno` | String | sí |  |
-| `peso_unitario` | Decimal | no |  |
-| `tamaño_por_capacidad` | Boolean | no |  |
-| `activo` | Boolean | sí |  |
-| `/stock_total` | Integer | — |  |
+| `stock_minimo` | Integer | sí | Umbral para alerta de reposición. De 0 en adelante |
+| `codigo_interno` | String | sí | Único (RNS-STK-10). Letras sin tilde, números y guiones, en mayúsculas. No se edita después del alta, porque forma parte de los SKU |
+| `peso_unitario` | Decimal | no | En kilogramos (RNS-STK-17) |
+| `tamaño_por_capacidad` | Boolean | no | Si el tamaño de sus variantes es una capacidad (RNS-STK-14) |
+| `activo` | Boolean | sí | Se crea inactivo: se activa cuando su variante principal tiene foto (RNS-STK-03) |
+| `/stock_total` | Integer | — | Suma de `cantidad_disponible` de sus variantes |
 | `/dias_sin_movimiento` | Integer | — |  |
+
+**Reglas**
+
+- Se da de alta con al menos una variante (RNS-STK-01), un precio y un costo iniciales vigentes desde el alta, una
+  categoría hoja activa y uno o más proveedores activos (RNS-OC-10).
+- Los precios y costos nuevos se registran con su fecha de vigencia; no puede haber dos con la misma (CUU9.2).
+- Baja: física mientras ninguna venta, compra ni movimiento de stock lo referencie; baja lógica si alguno lo hace. Al
+  borrarse arrastra sus variantes, precios, costos y stock.
+- Se audita (RNS-AUD-02).
+- No tiene marca: la Entrega 3 (CUU9.1) la menciona, pero el modelo no tiene la entidad.
 
 **Relaciones**
 
@@ -78,15 +95,25 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `codigo_sku` | String | sí | BAZ-001-AZUL-250 |
+| `codigo_sku` | String | sí | Generado y único (RNS-STK-11 a 14): `CODIGO-COLOR-MATERIAL-TAMAÑO`, omitiendo los atributos vacíos. Ej: BAZ-001-AZU-250 |
 | `color` | String | no |  |
 | `material` | String | no |  |
-| `tamaño` | String | no |  |
-| `es_principal` | Boolean | sí |  |
+| `tamaño` | String | no | Con número si el producto tiene `tamaño_por_capacidad` |
+| `es_principal` | Boolean | sí | La primera variante creada (RNS-STK-02) |
 | `alto_cm` | Decimal | no |  |
 | `ancho_cm` | Decimal | no |  |
 | `largo_cm` | Decimal | no |  |
-| `activo` | Boolean | sí |  |
+| `activo` | Boolean | sí | Se crea inactiva |
+
+**Reglas**
+
+- Código de cada atributo: las primeras tres letras en mayúsculas y sin tildes (Ámbar → AMB). El tamaño de un producto
+  con `tamaño_por_capacidad` usa su número (250 ml → 250).
+- La combinación de color, material y tamaño no se repite dentro del producto (CUU9.4). Si dos variantes generan el
+  mismo SKU, se rechaza y deben diferenciarse.
+- No se elimina la variante principal. Al crearse, se crea su `STOCK_DISPONIBLE` en 0 (RNS-MOV-09): el stock entra
+  por compras o ajustes.
+- Se audita (RNS-AUD-02).
 
 **Relaciones**
 
