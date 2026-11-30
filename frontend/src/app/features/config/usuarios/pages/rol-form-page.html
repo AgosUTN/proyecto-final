@@ -1,0 +1,125 @@
+<app-cabecera [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+  @if (rol(); as r) {
+    @if (r.activo) {
+      <app-sello cabecera-junto tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+    }
+  }
+</app-cabecera>
+
+@if (noEncontrado()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="El rol solicitado no existe"
+      texto="Es posible que se haya eliminado. Volver al listado para seleccionar otro."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/config/usuarios/roles">Ir a roles</a>
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio icono="alerta" titulo="No fue posible cargar el rol" [texto]="mensaje">
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <app-panel
+      titulo="Datos generales"
+      variante="seccion"
+      descripcion="Cómo se identifica el rol al asignarlo a un usuario."
+    >
+      @if (edicion() && detalle.isLoading()) {
+        <app-skeleton [anchos]="['60%', '90%']" />
+      } @else {
+        <div class="formulario__campos">
+          @if (errorAccion(); as mensaje) {
+            <app-alerta tono="error" rol="alert" titulo="El rol no se guardó.">{{
+              mensaje
+            }}</app-alerta>
+          }
+          <app-campo etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
+            <input appInput formControlName="nombre" maxlength="80" autocomplete="off" />
+          </app-campo>
+          <app-campo
+            etiqueta="Descripción"
+            obligatorio
+            ayuda="Responsabilidades del rol. Hasta 255 caracteres."
+            [error]="errorDe('descripcion')"
+          >
+            <textarea appInput formControlName="descripcion" rows="3" maxlength="255"></textarea>
+          </app-campo>
+        </div>
+      }
+    </app-panel>
+
+    <app-panel
+      titulo="Permisos"
+      variante="seccion"
+      descripcion="Acciones que el rol habilita. Los usuarios del rol obtienen exactamente estos permisos."
+    >
+      @if (edicion() && detalle.isLoading()) {
+        <app-skeleton [anchos]="['40%', '80%', '75%', '85%']" />
+      } @else {
+        <div class="permisos">
+          @if (errorDe('permisos'); as mensaje) {
+            <app-alerta tono="error" rol="alert">{{ mensaje }}</app-alerta>
+          }
+          <p class="t-sec permisos__resumen" aria-live="polite">
+            {{ seleccion().length }} de {{ totalPermisos }} permisos seleccionados.
+          </p>
+
+          @for (grupo of grupos; track grupo.grupo) {
+            <fieldset class="permisos__grupo">
+              <legend class="permisos__titulo">
+                {{ grupo.grupo }}
+                <span class="t-peq t-sec"
+                  >{{ cantidadEnGrupo(grupo) }} de {{ grupo.permisos.length }}</span
+                >
+              </legend>
+              @if (grupo.permisos.length > 1) {
+                <label class="check permisos__todos">
+                  <input
+                    type="checkbox"
+                    [checked]="cantidadEnGrupo(grupo) === grupo.permisos.length"
+                    [indeterminate]="
+                      cantidadEnGrupo(grupo) > 0 && cantidadEnGrupo(grupo) < grupo.permisos.length
+                    "
+                    (change)="alternarGrupo(grupo, $any($event.target).checked)"
+                  />
+                  <span>Seleccionar todos</span>
+                </label>
+              }
+              <div class="permisos__lista">
+                @for (p of grupo.permisos; track p.permiso) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      [checked]="seleccionados().has(p.permiso)"
+                      (change)="alternar(p.permiso, $any($event.target).checked)"
+                    />
+                    <span>
+                      {{ p.etiqueta }}
+                      <span class="check__detalle">{{ p.descripcion }}</span>
+                    </span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+        </div>
+      }
+    </app-panel>
+
+    <app-barra-acciones [aviso]="aviso()">
+      <a appBoton="terciario" routerLink="/config/usuarios/roles">Cancelar</a>
+      <button appBoton="primario" type="submit" [cargando]="guardando()">
+        {{ edicion() ? 'Guardar cambios' : 'Crear rol' }}
+      </button>
+    </app-barra-acciones>
+  </form>
+}

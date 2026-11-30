@@ -455,18 +455,28 @@ Se auditan los maestros (RNS-AUD). Un subscriber de MikroORM registrará sus alt
 usuario de la sesión y los valores anteriores y nuevos. Las entidades auditadas se marcan en su definición; el
 servicio no escribe la auditoría a mano.
 
-**Pendiente:** el mecanismo se incorpora después del primer maestro, una vez definidos en el modelo de dominio los
-atributos de `OBJETO_AUDITORIA` que requiere.
+- Atributos de `OBJETO_AUDITORIA` (modelo de dominio): `fecha_hora`, usuario, `entidad`, `id_entidad`, `accion`
+  (`ALTA`, `MODIFICACION`, `BAJA_LOGICA`, `BAJA_FISICA`) y `motivo_sistema` con el formato de RNS-AUD-04. Un registro
+  por campo modificado; los registros son inmutables (RNS-AUD-03).
+- Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (modelo de dominio, `OBJETO_AUDITORIA`).
+- Nunca se registra el hash de una contraseña: un restablecimiento queda auditado como modificación del campo, sin
+  sus valores.
+
+**Pendiente de implementación:** el subscriber y la entidad todavía no existen. Al incorporarlos se marcan
+`Categoria`, `Rol` y `Usuario`, y desde entonces cada maestro nuevo se marca como auditado en su entidad.
 
 ### 7.5 Esquema de la base de datos
 
 - El esquema se sincroniza al arrancar con `orm.schema.update({ safe: true })`: crea tablas y columnas, pero no
   borra. Para sumar una entidad alcanza con registrarla en `ENTIDADES` (sección 2.3).
 - Por ahora no se usan migraciones ni seeders.
-- Única excepción, el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
+- Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
   «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
+- **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago y la
+  política de devolución que falten, con valores iniciales que el administrador ajusta desde Parámetros. Las filas
+  existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se consultan y se editan.
 
 ---
 

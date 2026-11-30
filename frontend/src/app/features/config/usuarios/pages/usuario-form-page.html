@@ -1,0 +1,142 @@
+<app-cabecera [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+  @if (usuario(); as u) {
+    @if (u.activo) {
+      <app-sello cabecera-junto tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+    }
+  }
+</app-cabecera>
+
+@if (noEncontrado()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="El usuario solicitado no existe"
+      texto="Es posible que se haya eliminado. Volver al listado para seleccionar otro."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/config/usuarios">Ir a usuarios</a>
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio icono="alerta" titulo="No fue posible cargar el usuario" [texto]="mensaje">
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <app-panel
+      titulo="Datos de acceso"
+      variante="seccion"
+      descripcion="Con el nombre de usuario y la contraseña, el empleado inicia sesión con los permisos de su rol."
+    >
+      @if (edicion() && detalle.isLoading()) {
+        <app-skeleton [anchos]="['70%', '55%', '45%']" />
+      } @else {
+        <div class="formulario__campos">
+          @if (errorAccion(); as mensaje) {
+            <app-alerta tono="error" rol="alert" titulo="La operación no se completó.">{{
+              mensaje
+            }}</app-alerta>
+          }
+          @if (usuario(); as u) {
+            @if (!u.rolActivo) {
+              <app-alerta tono="adv" titulo="El rol asignado está inactivo.">
+                El usuario no tiene permisos hasta que se reactive el rol o se le asigne otro.
+              </app-alerta>
+            }
+          }
+
+          <div class="form-grilla">
+            <app-campo
+              etiqueta="Nombre de usuario"
+              obligatorio
+              ayuda="Letras sin tilde, números, punto, guion y guion bajo."
+              [error]="errorDe('nombreUsuario')"
+            >
+              <input
+                appInput
+                formControlName="nombreUsuario"
+                maxlength="50"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+            </app-campo>
+
+            <app-campo etiqueta="Correo electrónico" obligatorio [error]="errorDe('email')">
+              <input
+                appInput
+                type="email"
+                formControlName="email"
+                maxlength="254"
+                autocomplete="off"
+              />
+            </app-campo>
+          </div>
+
+          <app-campo
+            etiqueta="Rol"
+            obligatorio
+            ayuda="Define los permisos del usuario. Solo se asignan roles activos."
+            [error]="errorDe('rolId')"
+          >
+            <app-autocompletar
+              formControlName="rolId"
+              placeholder="Buscar rol"
+              [opciones]="opcionesRol()"
+              (busqueda)="buscarRol($event)"
+            />
+          </app-campo>
+
+          @if (!edicion()) {
+            <app-campo
+              etiqueta="Contraseña inicial"
+              obligatorio
+              ayuda="Entre 8 y 72 caracteres. Debe comunicarse al usuario por un medio seguro."
+              [error]="errorDe('contrasena')"
+            >
+              <input
+                appInput
+                type="password"
+                formControlName="contrasena"
+                maxlength="72"
+                autocomplete="new-password"
+              />
+            </app-campo>
+          } @else if (usuario(); as u) {
+            <dl class="formulario__datos">
+              <div>
+                <dt class="t-etiqueta">Último acceso</dt>
+                <dd class="num">
+                  {{
+                    u.ultimoAcceso ? (u.ultimoAcceso | fecha: 'hora') : 'Sin accesos registrados'
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt class="t-etiqueta">Fecha de alta</dt>
+                <dd class="num">{{ u.fechaCreacion | fecha }}</dd>
+              </div>
+            </dl>
+          }
+        </div>
+      }
+    </app-panel>
+
+    <app-barra-acciones [aviso]="aviso()">
+      <a appBoton="terciario" routerLink="/config/usuarios">Cancelar</a>
+      @if (edicion() && usuario()) {
+        <button appBoton="secundario" type="button" (click)="restablecer()">
+          Restablecer contraseña
+        </button>
+      }
+      <button appBoton="primario" type="submit" [cargando]="guardando()">
+        {{ edicion() ? 'Guardar cambios' : 'Crear usuario' }}
+      </button>
+    </app-barra-acciones>
+  </form>
+}
