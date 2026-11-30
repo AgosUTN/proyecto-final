@@ -1,0 +1,115 @@
+@use 'mixins' as m;
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  min-width: 0;
+}
+
+.formulario__campos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.formulario__codigo {
+  text-transform: uppercase;
+}
+
+.formulario__nota {
+  margin: 0;
+}
+
+.formulario__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.asignados {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+}
+
+.asignados__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  min-height: var(--alto-control);
+  padding: var(--esp-1) var(--esp-2) var(--esp-1) var(--esp-3);
+
+  & + & {
+    border-top: 1px solid var(--borde);
+  }
+}
+
+.variantes {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+}
+
+.variantes__fila {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr) var(--alto-control);
+  gap: var(--esp-3);
+  align-items: start;
+  padding: var(--esp-3);
+
+  & + & {
+    border-top: 1px solid var(--borde);
+  }
+
+  @include m.hasta(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.variantes__sku {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.variantes__codigo {
+  overflow-wrap: anywhere;
+  padding-top: var(--esp-1);
+}
+
+.variantes__quitar {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--esp-6);
+}
+
+.variantes__error {
+  grid-column: 1 / -1;
+}
+
+.medidas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.medidas__fila {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: var(--esp-2);
+  }
+}

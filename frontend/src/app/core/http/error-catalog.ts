@@ -52,6 +52,23 @@ const TEXTOS: Record<string, string> = {
   // Proveedores
   PROVEEDOR_CUIT_DUPLICADO: 'Ya existe un proveedor con ese CUIT.',
 
+  // Productos
+  CATEGORIA_PADRE_CON_PRODUCTOS:
+    'La categoría superior tiene productos asignados y no admite subcategorías.',
+  PRODUCTO_CODIGO_DUPLICADO: 'Ya existe un producto con ese código interno.',
+  PRODUCTO_CATEGORIA_NO_HOJA:
+    'La categoría tiene subcategorías. Debe seleccionarse una categoría sin subcategorías.',
+  PRODUCTO_CATEGORIA_INACTIVA: 'La categoría está inactiva y no puede asignarse.',
+  PRODUCTO_PROVEEDOR_INACTIVO: 'Uno de los proveedores está inactivo y no puede asignarse.',
+  PRODUCTO_VARIANTE_DUPLICADA:
+    'Otra variante tiene la misma combinación de color, material y tamaño.',
+  PRODUCTO_SKU_DUPLICADO:
+    'El SKU generado ya existe. Deben diferenciarse el color, el material o el tamaño.',
+  PRODUCTO_TAMANIO_SIN_CAPACIDAD:
+    'El tamaño debe indicar la capacidad con un número, por ejemplo 250 ml.',
+  PRODUCTO_VARIANTE_PRINCIPAL: 'La variante principal no puede eliminarse.',
+  PRODUCTO_VIGENCIA_DUPLICADA: 'Ya existe un registro con esa fecha de vigencia.',
+
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
   FORMATO_INVALIDO: 'El valor no tiene un formato válido.',

@@ -1,18 +1,30 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core/auth/permission.guard';
 
-// Pantalla provisoria hasta implementar la feature: reemplazar loadComponent por './pages/<pagina>'.
 export default [
   {
     path: '',
     canActivate: [permissionGuard('productos:leer')],
-    title: 'Productos',
-    data: {
-      breadcrumb: 'Productos',
-      titulo: 'Productos',
-      descripcion:
-        'Catálogo de productos y variantes, con precios, costos, fotos y publicación en la tienda online y Mercado Libre.',
-    },
-    loadComponent: () => import('@shared/ui/pagina-pendiente/pagina-pendiente'),
+    data: { breadcrumb: 'Productos' },
+    children: [
+      {
+        path: '',
+        title: 'Productos',
+        loadComponent: () => import('./pages/productos-page'),
+      },
+      {
+        path: 'nuevo',
+        title: 'Nuevo producto',
+        canActivate: [permissionGuard('productos:editar')],
+        data: { breadcrumb: 'Nuevo producto' },
+        loadComponent: () => import('./pages/producto-form-page'),
+      },
+      {
+        path: ':id',
+        title: 'Producto',
+        data: { breadcrumb: 'Producto' },
+        loadComponent: () => import('./pages/producto-form-page'),
+      },
+    ],
   },
 ] satisfies Routes;

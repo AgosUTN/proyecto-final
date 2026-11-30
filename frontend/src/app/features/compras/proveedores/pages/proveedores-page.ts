@@ -204,7 +204,7 @@ export default class ProveedoresPage {
       .confirmar({
         titulo: 'Eliminar proveedor',
         mensaje:
-          `El proveedor «${proveedor.razonSocial}» se eliminará. Si tiene órdenes de compra, quedará desactivado, ` +
+          `El proveedor «${proveedor.razonSocial}» se eliminará. Si tiene productos asignados u órdenes de compra, quedará desactivado, ` +
           'no recibirá órdenes nuevas y podrá reactivarse.',
         accion: 'Eliminar proveedor',
         peligro: true,

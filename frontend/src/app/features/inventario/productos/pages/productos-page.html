@@ -1,0 +1,197 @@
+<app-cabecera titulo="Productos" [bajada]="bajada()">
+  <a *can="'productos:editar'" cabecera-acciones appBoton="primario" routerLink="nuevo">
+    <app-icono nombre="mas" />Nuevo producto
+  </a>
+</app-cabecera>
+
+<app-pestanas
+  class="productos__vistas"
+  etiqueta="Estado del producto"
+  controla="tabla-productos"
+  [opciones]="vistas()"
+  [seleccion]="vista()"
+  (seleccionChange)="cambiarVista($event)"
+/>
+
+<app-tabla
+  id="tabla-productos"
+  etiqueta="Productos del catálogo"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [seleccionable]="puedeEditar()"
+  [(seleccion)]="seleccion"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-productos"
+      >Buscar productos por nombre o código interno</label
+    >
+    <input
+      id="buscar-productos"
+      class="productos__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por nombre o código interno"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-categoria">Filtrar por categoría</label>
+    <select
+      id="filtro-categoria"
+      class="productos__categoria"
+      appInput
+      [value]="categoria()"
+      (change)="filtrar('categoriaId', $event)"
+    >
+      <option value="">Todas las categorías</option>
+      @for (c of opcionesCategoria(); track c.id) {
+        <option [value]="c.id" [selected]="categoria() === '' + c.id">
+          {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+    <select
+      id="filtro-proveedor"
+      class="productos__proveedor"
+      appInput
+      [value]="proveedor()"
+      (change)="filtrar('proveedorId', $event)"
+    >
+      <option value="">Todos los proveedores</option>
+      @for (p of opcionesProveedor(); track p.id) {
+        <option [value]="p.id" [selected]="proveedor() === '' + p.id">{{ p.razonSocial }}</option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-stock">Filtrar por nivel de stock</label>
+    <select
+      id="filtro-stock"
+      class="productos__stock"
+      appInput
+      [value]="stock()"
+      (change)="filtrar('stock', $event)"
+    >
+      <option value="">Todo el stock</option>
+      @for (n of nivelesStock; track n.valor) {
+        <option [value]="n.valor" [selected]="stock() === n.valor">{{ n.etiqueta }}</option>
+      }
+    </select>
+  </div>
+
+  <ng-container tabla-masiva>
+    <button
+      appBoton="secundario"
+      tamanio="sm"
+      type="button"
+      [disabled]="procesando()"
+      (click)="cambiarCategoriaSeleccion()"
+    >
+      Cambiar categoría
+    </button>
+    <button
+      appBoton="secundario"
+      tamanio="sm"
+      type="button"
+      [disabled]="procesando()"
+      (click)="desactivarSeleccion()"
+    >
+      Desactivar
+    </button>
+  </ng-container>
+
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="productos__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="nombre" let-p>
+    <span class="celda-principal">{{ p.nombre }}</span>
+    <span class="celda-secundaria num">{{ p.codigoInterno }}</span>
+  </ng-template>
+
+  <ng-template appCelda="cantidadVariantes" let-p>
+    <span class="num">{{ p.cantidadVariantes }}</span>
+  </ng-template>
+
+  <ng-template appCelda="precio" let-p>
+    @if (p.precio !== null) {
+      <span class="num">{{ p.precio | ars }}</span>
+    } @else {
+      <span class="t-sec">Sin precio vigente</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="stockDisponible" let-p>
+    <span class="num" [class.productos__stock-bajo]="p.stockDisponible < p.stockMinimo">{{
+      p.stockDisponible
+    }}</span>
+    @if (p.stockDisponible < p.stockMinimo) {
+      <span class="celda-secundaria num">mín. {{ p.stockMinimo }}</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-p>
+    @if (p.activo) {
+      <app-sello tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-p>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + p.nombre"
+      [acciones]="acciones().get(p.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los productos"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún producto coincide con los filtros"
+      texto="Ajustar la búsqueda o los filtros, o quitarlos para ver todos los productos."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Registrar el primer producto"
+      texto="Cada producto se registra con sus variantes, su precio y su costo, y queda inactivo hasta su activación."
+    >
+      <a *can="'productos:editar'" vacio-acciones appBoton="secundario" routerLink="nuevo">
+        <app-icono nombre="mas" />Nuevo producto
+      </a>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>
