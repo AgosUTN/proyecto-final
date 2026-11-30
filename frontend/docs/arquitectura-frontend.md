@@ -240,8 +240,7 @@ frontend/src/
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
    │  │                        menu-acciones · barra-acciones
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  └─ forms/                server-errors.ts · validators/ (pendiente: se crea con el primer
-   │                           validador propio)
+   │  └─ forms/                server-errors.ts · validators/ (cuit.validator.ts)
    │
    └─ features/
       ├─ auth/                 login de empleados y de clientes
@@ -663,8 +662,9 @@ mantiene.
 
 ## 6. Features del sistema
 
-Implementadas: `auth` (inicio de sesión de empleados), `config/categorias` y `config/usuarios` (pestañas Usuarios y
-Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`). El resto muestra `PaginaPendiente`
+Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
+Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`) y `compras/proveedores`. El resto muestra
+`PaginaPendiente`
 hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |

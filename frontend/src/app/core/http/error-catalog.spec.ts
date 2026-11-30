@@ -43,4 +43,11 @@ describe('Catálogo de errores', () => {
       textoDeError('CATEGORIA_CICLO'),
     );
   });
+
+  it('traduce el error de CUIT y tiene texto para el CUIT duplicado de un proveedor', () => {
+    expect(textoDeValidacion({ cuit: true })).toBe(
+      'El CUIT no es válido. Verificar los 11 dígitos.',
+    );
+    expect(textoDeError('PROVEEDOR_CUIT_DUPLICADO')).toBe('Ya existe un proveedor con ese CUIT.');
+  });
 });
