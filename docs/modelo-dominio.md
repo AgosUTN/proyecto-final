@@ -404,14 +404,26 @@ Abastecedor de mercadería. Núcleo del proceso de compra.
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `razon_social` | String | sí |  |
-| `cuit` | String | sí |  |
-| `email` | String | sí |  |
+| `cuit` | String | sí | 11 dígitos, sin guiones, con dígito verificador válido. Único entre los proveedores |
+| `email` | String | sí | Se guarda en minúsculas |
 | `telefono` | String | sí |  |
-| `plazo_entrega_dias` | Integer | sí | Ej: 3-5 días |
-| `metodos_pago` | String | sí | Transferencia, cheque, efectivo |
+| `plazo_entrega_dias` | Integer | sí | Ej: 3-5 días. De 0 a 365 |
+| `metodos_pago` | Lista | sí | Al menos uno de TRANSFERENCIA \| CHEQUE \| EFECTIVO (los valores de `PAGO_PROVEEDOR.metodo_pago`) |
 | `condicion_tributaria` | Enum | sí | IVA \| MONOTRIBUTO \| EXENTO |
-| `monto_minimo_compra` | Decimal | sí |  |
-| `activo` | Boolean | sí |  |
+| `monto_minimo_compra` | Decimal | sí | Mayor o igual a 0 |
+| `activo` | Boolean | sí | Baja lógica: falso cuando se elimina un proveedor con órdenes de compra |
+
+**Reglas**
+
+- El CUIT identifica al proveedor: no puede repetirse, aunque el proveedor esté inactivo.
+- No se emiten órdenes de compra a un proveedor inactivo; las ya emitidas continúan su curso (RNS-OC-09).
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
+
+**Baja**
+
+- Con al menos una orden de compra: baja lógica (`activo` en falso).
+- Sin órdenes de compra: baja física.
+- Un proveedor inactivo puede reactivarse.
 
 **Relaciones**
 
