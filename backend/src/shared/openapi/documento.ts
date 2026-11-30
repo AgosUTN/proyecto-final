@@ -23,12 +23,16 @@ function erroresComunes(ruta: DocRuta): DefinicionError[] {
   const errores: DefinicionError[] = [];
   if (ruta.params || ruta.query || ruta.body) errores.push(ERRORES_GENERALES.VALIDACION);
   if (ruta.body) errores.push(ERRORES_GENERALES.JSON_INVALIDO, ERRORES_GENERALES.CUERPO_DEMASIADO_GRANDE);
+  if (ruta.cuerpoBinario) errores.push(ERRORES_GENERALES.CUERPO_DEMASIADO_GRANDE);
   if (!ruta.publica) errores.push(ERRORES_GENERALES.SESION_INVALIDA);
   if (ruta.permiso) errores.push(ERRORES_GENERALES.SIN_PERMISO);
   if (ruta.params) errores.push(ERRORES_GENERALES.NO_ENCONTRADO);
   errores.push(ERRORES_GENERALES.ERROR_INTERNO);
   return errores;
 }
+
+/** Esquema de un cuerpo o una respuesta binaria (imagen, archivo). */
+const ESQUEMA_BINARIO = { type: 'string', format: 'binary' } as const;
 
 type CodigoStatus = `${1 | 2 | 3 | 4 | 5}${string}`;
 
@@ -37,6 +41,13 @@ function respuestas(ruta: DocRuta): ZodOpenApiResponsesObject {
     [String(ruta.respuesta.status) as CodigoStatus]: {
       description: ruta.respuesta.descripcion,
       ...(ruta.respuesta.esquema ? { content: { 'application/json': { schema: ruta.respuesta.esquema } } } : {}),
+      ...(ruta.respuesta.binaria
+        ? {
+            content: Object.fromEntries(
+              ruta.respuesta.binaria.map((tipo) => [tipo, { schema: ESQUEMA_BINARIO }]),
+            ),
+          }
+        : {}),
     },
   };
 
@@ -75,6 +86,16 @@ function operacion(ruta: DocRuta, etiqueta: string): ZodOpenApiOperationObject {
       ...(ruta.query ? { query: ruta.query } : {}),
     },
     ...(ruta.body ? { requestBody: { required: true, content: { 'application/json': { schema: ruta.body } } } } : {}),
+    ...(ruta.cuerpoBinario
+      ? {
+          requestBody: {
+            required: true,
+            content: Object.fromEntries(
+              ruta.cuerpoBinario.map((tipo) => [tipo, { schema: ESQUEMA_BINARIO }]),
+            ),
+          },
+        }
+      : {}),
     responses: respuestas(ruta),
   };
 }

@@ -32,6 +32,11 @@ const esquemaEnv = z.object({
   ADMIN_USUARIO: opcional(z.string().trim().min(1).max(50)),
   ADMIN_EMAIL: opcional(z.email().max(254)),
   ADMIN_CONTRASENA: opcional(z.string().min(8).max(72)),
+  /** Dónde se guardan los archivos, como las fotos de productos (convenciones, sección 7.6). */
+  ALMACENAMIENTO_ARCHIVOS: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['base-de-datos']).default('base-de-datos'),
+  ),
 });
 
 export type Env = z.infer<typeof esquemaEnv>;

@@ -76,7 +76,10 @@ Bien físico disponible para la venta. Objeto central del negocio.
   categoría hoja activa y uno o más proveedores activos (RNS-OC-10).
 - Los precios y costos nuevos se registran con su fecha de vigencia; no puede haber dos con la misma (CUU9.2).
 - Baja: física mientras ninguna venta, compra ni movimiento de stock lo referencie; baja lógica si alguno lo hace. Al
-  borrarse arrastra sus variantes, precios, costos y stock.
+  borrarse arrastra sus variantes, precios, costos, fotos y stock.
+- Se activa con la acción «Activar producto», solo si su variante principal tiene al menos una foto (RNS-STK-03).
+  Activarlo o desactivarlo aplica también a todas sus variantes; una variante agregada a un producto activo nace activa
+  (decisión del equipo).
 - Se audita (RNS-AUD-02).
 - No tiene marca: la Entrega 3 (CUU9.1) la menciona, pero el modelo no tiene la entidad.
 
@@ -103,7 +106,7 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 | `alto_cm` | Decimal | no |  |
 | `ancho_cm` | Decimal | no |  |
 | `largo_cm` | Decimal | no |  |
-| `activo` | Boolean | sí | Se crea inactiva |
+| `activo` | Boolean | sí | Se crea inactiva; se activa y se desactiva junto con su producto |
 
 **Reglas**
 
@@ -130,8 +133,17 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `url` | String | sí |  |
-| `orden` | Integer | sí |  |
+| `url` | String | sí | Dirección desde la que se muestra la imagen |
+| `orden` | Integer | sí | Desde 1; la de orden 1 se muestra primero (RNS-STK-06) |
+
+**Reglas**
+
+- Una variante tiene de 0 a 10 fotos; la principal necesita al menos una para activar el producto (RNS-STK-03/04).
+- Una variante sin fotos propias muestra las de la variante principal (RNS-STK-05).
+- Formatos JPG, PNG y WebP, de hasta 5 MB cada foto (decisión del equipo).
+- Al eliminar una foto se reordenan las restantes. Si era la última de la variante principal de un producto activo, el
+  producto y sus variantes pasan a inactivos (decisión del equipo).
+- Los archivos se guardan en la base de datos; el almacenamiento es configurable (convenciones de la API, sección 7.6).
 
 **Relaciones**
 

@@ -1,21 +1,70 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
 import { bajaDto, respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { controller } from './productos.controller';
-import { accionMasivaDto, productoDetalleDto, productoFilaDto } from './productos.dto';
+import { accionMasivaDto, historialDto, productoDetalleDto, productoFilaDto } from './productos.dto';
 import { ERRORES } from './productos.errors';
+import { FOTO_TAMANIO_MAXIMO, TIPOS_FOTO } from './productos.fotos';
 import {
+  archivoFotoParamsSchema,
+  fotoParamsSchema,
+  ordenFotosSchema,
   productoAltaSchema,
   productoCambioCategoriaSchema,
   productoEdicionSchema,
   productoPaginaSchema,
   productoSeleccionSchema,
   registroVigenciaSchema,
+  varianteParamsSchema,
 } from './productos.schemas';
 
 export const productosRouter = Router();
+
+/**
+ * La foto llega como cuerpo binario (`Content-Type: image/jpeg`, `image/png` o `image/webp`), sin dependencias de
+ * subida de archivos. El servicio valida el formato real por su contenido.
+ */
+const cuerpoDeFoto = express.raw({ type: [...TIPOS_FOTO], limit: FOTO_TAMANIO_MAXIMO });
+
+productosRouter.get(
+  '/fotos/:fotoId/archivo',
+  requirePermission('productos:leer'),
+  validar({ params: archivoFotoParamsSchema }),
+  controller.archivoDeFoto,
+);
+productosRouter.get(
+  '/:id/historial',
+  requirePermission('productos:leer'),
+  validar({ params: idParamsSchema }),
+  controller.historial,
+);
+productosRouter.post(
+  '/:id/activar',
+  requirePermission('productos:editar'),
+  validar({ params: idParamsSchema }),
+  controller.activar,
+);
+productosRouter.post(
+  '/:id/variantes/:varianteId/fotos',
+  requirePermission('productos:editar'),
+  cuerpoDeFoto,
+  validar({ params: varianteParamsSchema }),
+  controller.agregarFoto,
+);
+productosRouter.put(
+  '/:id/variantes/:varianteId/fotos/orden',
+  requirePermission('productos:editar'),
+  validar({ params: varianteParamsSchema, body: ordenFotosSchema }),
+  controller.ordenarFotos,
+);
+productosRouter.delete(
+  '/:id/fotos/:fotoId',
+  requirePermission('productos:editar'),
+  validar({ params: fotoParamsSchema }),
+  controller.eliminarFoto,
+);
 
 productosRouter.get('/', requirePermission('productos:leer'), validar({ query: productoPaginaSchema }), controller.listar);
 productosRouter.get('/:id', requirePermission('productos:leer'), validar({ params: idParamsSchema }), controller.obtener);
@@ -67,6 +116,71 @@ const ERRORES_ASIGNACION = [
 ];
 
 export const productosOpenApi: DocRuta[] = [
+  {
+    metodo: 'get',
+    ruta: '/fotos/:fotoId/archivo',
+    resumen: 'Obtener el archivo de una foto',
+    descripcion: 'Devuelve la imagen tal como se guardó. Es la `url` de las fotos que el almacenamiento no publica.',
+    permiso: 'productos:leer',
+    params: archivoFotoParamsSchema,
+    respuesta: { status: 200, descripcion: 'Imagen de la foto.', binaria: [...TIPOS_FOTO] },
+  },
+  {
+    metodo: 'get',
+    ruta: '/:id/historial',
+    resumen: 'Consultar el historial de precios y costos',
+    descripcion: 'Todos los registros, del más reciente al más antiguo, con el vigente marcado (RNS-STK-15/18).',
+    permiso: 'productos:leer',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Historial del producto.', esquema: respuestaDatos(historialDto) },
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/activar',
+    resumen: 'Activar un producto',
+    descripcion:
+      'Activa el producto con todas sus variantes. La variante principal debe tener al menos una foto (RNS-STK-03); ' +
+      'las variantes sin fotos propias usan las de la principal (RNS-STK-05).',
+    permiso: 'productos:editar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Producto activo.', esquema: respuestaDatos(productoDetalleDto) },
+    errores: [ERRORES.SIN_FOTO_PRINCIPAL],
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/variantes/:varianteId/fotos',
+    resumen: 'Agregar una foto a una variante',
+    descripcion:
+      'Recibe la imagen como cuerpo binario, JPG, PNG o WebP, de hasta 5 MB. Se agrega al final del orden; cada ' +
+      'variante admite hasta 10 fotos.',
+    permiso: 'productos:editar',
+    params: varianteParamsSchema,
+    cuerpoBinario: [...TIPOS_FOTO],
+    respuesta: { status: 201, descripcion: 'Producto con la foto agregada.', esquema: respuestaDatos(productoDetalleDto) },
+    errores: [ERRORES.FOTO_FORMATO, ERRORES.FOTOS_LIMITE],
+  },
+  {
+    metodo: 'put',
+    ruta: '/:id/variantes/:varianteId/fotos/orden',
+    resumen: 'Ordenar las fotos de una variante',
+    descripcion: 'Recibe todas las fotos de la variante en el nuevo orden; la primera pasa a ser la de orden 1 (RNS-STK-06).',
+    permiso: 'productos:editar',
+    params: varianteParamsSchema,
+    body: ordenFotosSchema,
+    respuesta: { status: 200, descripcion: 'Producto con las fotos ordenadas.', esquema: respuestaDatos(productoDetalleDto) },
+    errores: [ERRORES.ORDEN_FOTOS],
+  },
+  {
+    metodo: 'delete',
+    ruta: '/:id/fotos/:fotoId',
+    resumen: 'Eliminar una foto',
+    descripcion:
+      'Elimina la foto y su archivo, y reordena las restantes. Si era la última de la variante principal de un producto ' +
+      'activo, el producto se desactiva con sus variantes.',
+    permiso: 'productos:editar',
+    params: fotoParamsSchema,
+    respuesta: { status: 200, descripcion: 'Producto sin la foto.', esquema: respuestaDatos(productoDetalleDto) },
+  },
   {
     metodo: 'get',
     ruta: '/',

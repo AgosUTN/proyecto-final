@@ -1,5 +1,6 @@
 import type { EntityClass } from '@mikro-orm/core';
 import type { Modulo } from '../shared/http/modulo';
+import { Archivo } from './archivos/archivo.entity';
 import { authOpenApi, authRouter } from './auth/auth.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
@@ -8,6 +9,7 @@ import { ProductoPrecio } from './productos/producto-precio.entity';
 import { ProductoVariante } from './productos/producto-variante.entity';
 import { Producto } from './productos/producto.entity';
 import { productosOpenApi, productosRouter } from './productos/productos.routes';
+import { VarianteFoto } from './productos/variante-foto.entity';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
 import { Rol } from './roles/rol.entity';
@@ -36,5 +38,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   ProductoVariante,
   ProductoPrecio,
   ProductoCosto,
+  VarianteFoto,
   StockDisponible,
+  Archivo,
 ];

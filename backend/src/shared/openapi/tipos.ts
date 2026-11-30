@@ -20,7 +20,15 @@ export interface DocRuta {
   params?: ZodObject;
   query?: ZodObject;
   body?: ZodType;
-  respuesta: { status: number; descripcion: string; esquema?: ZodType };
+  /** Cuerpo binario (por ejemplo, una imagen) con los tipos MIME que acepta, en lugar de `body` JSON. */
+  cuerpoBinario?: string[];
+  respuesta: {
+    status: number;
+    descripcion: string;
+    esquema?: ZodType;
+    /** Respuesta binaria con estos tipos MIME (por ejemplo, el archivo de una foto), en lugar de `esquema` JSON. */
+    binaria?: string[];
+  };
   /** Errores de negocio que puede devolver la ruta. Los comunes (400, 401, 403, 404, 500) se agregan solos. */
   errores?: DefinicionError[];
 }

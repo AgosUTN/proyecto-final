@@ -478,6 +478,24 @@ servicio no escribe la auditoría a mano.
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 
+### 7.6 Archivos
+
+Los archivos que guardan los módulos (por ahora, las fotos de productos) pasan por `archivosService`
+(`modules/archivos`), que expone una interfaz única: `guardar`, `obtener` y `eliminar`. Dónde quedan los bytes lo
+decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
+
+| Valor           | Almacenamiento                                                                 |
+| --------------- | ------------------------------------------------------------------------------ |
+| `base-de-datos` | Por defecto. Cada archivo es una fila de la tabla `archivo` (`MEDIUMBLOB`) |
+
+- Para guardar los archivos en otro lugar (disco, nube) se agrega una implementación de `Almacen` en
+  `modules/archivos` y su valor en `ALMACENAMIENTO_ARCHIVOS`. Los módulos que guardan archivos no cambian.
+- Quien guarda un archivo conserva su clave. Si el almacenamiento no publica una dirección, el módulo sirve el archivo
+  a través de su propia ruta, con su permiso (por ejemplo, `GET /api/productos/fotos/:fotoId/archivo`).
+- `modules/archivos` no tiene rutas ni DTOs: solo registra su entidad en `ENTIDADES`.
+- Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
+  subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
+
 ---
 
 ## 8. Contrato OpenAPI

@@ -46,4 +46,24 @@ export const ERRORES = {
     code: 'PRODUCTO_VIGENCIA_DUPLICADA',
     mensaje: 'Ya existe un registro con esa fecha de vigencia.',
   },
+  SIN_FOTO_PRINCIPAL: {
+    status: 409,
+    code: 'PRODUCTO_SIN_FOTO_PRINCIPAL',
+    mensaje: 'El producto no puede activarse: la variante principal debe tener al menos una foto.',
+  },
+  FOTO_FORMATO: {
+    status: 400,
+    code: 'PRODUCTO_FOTO_FORMATO',
+    mensaje: 'La foto debe ser una imagen JPG, PNG o WebP.',
+  },
+  FOTOS_LIMITE: {
+    status: 409,
+    code: 'PRODUCTO_FOTOS_LIMITE',
+    mensaje: 'La variante alcanzó el máximo de 10 fotos.',
+  },
+  ORDEN_FOTOS: {
+    status: 409,
+    code: 'PRODUCTO_ORDEN_FOTOS',
+    mensaje: 'El orden indicado debe incluir todas las fotos de la variante, sin repetirlas.',
+  },
 } as const satisfies Record<string, DefinicionError>;

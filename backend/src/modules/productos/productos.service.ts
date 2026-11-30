@@ -5,6 +5,7 @@ import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
 import { Categoria } from '../categorias/categoria.entity';
+import { archivosService } from '../archivos/archivos.service';
 import { Proveedor } from '../proveedores/proveedor.entity';
 import { stockService } from '../stock/stock.service';
 import { ProductoCosto } from './producto-costo.entity';
@@ -12,6 +13,7 @@ import { ProductoPrecio } from './producto-precio.entity';
 import { ProductoVariante } from './producto-variante.entity';
 import { Producto } from './producto.entity';
 import { ERRORES } from './productos.errors';
+import { FOTOS_POR_VARIANTE, tipoDeImagen } from './productos.fotos';
 import type {
   ProductoAltaDto,
   ProductoCambioCategoriaDto,
@@ -20,12 +22,16 @@ import type {
   RegistroVigenciaDto,
 } from './productos.schemas';
 import { claveCombinacion, generarSku, type AtributosVariante } from './productos.sku';
+import { VarianteFoto } from './variante-foto.entity';
 
 export type TipoBaja = 'fisica' | 'logica';
 
 /** Relaciones que necesita el mapper. */
 const POBLAR_FILA = ['categoria', 'precios', 'variantes', 'variantes.stock'] as const;
-const POBLAR_DETALLE = [...POBLAR_FILA, 'costos', 'proveedores'] as const;
+const POBLAR_DETALLE = [...POBLAR_FILA, 'costos', 'proveedores', 'variantes.fotos'] as const;
+
+/** Dirección de una foto servida por la API, cuando el almacenamiento no le da una pública. */
+const urlDeFotoEnApi = (id: number) => `/api/productos/fotos/${id}/archivo`;
 
 /** Las columnas `datetime` guardan segundos: los instantes se comparan y se guardan sin milisegundos. */
 function sinMilisegundos(fecha: Date): Date {
@@ -113,24 +119,51 @@ function datosVariante(variante: ProductoAltaDto['variantes'][number], codigoSku
   };
 }
 
-/** Crea una variante con su stock en 0 (RNS-MOV-09). */
+/**
+ * Crea una variante con su stock en 0 (RNS-MOV-09). En un producto activo nace activa: sin fotos propias usa las de la
+ * principal (RNS-STK-05).
+ */
 function crearVariante(producto: Producto, datos: ReturnType<typeof datosVariante>, esPrincipal: boolean): void {
-  const variante = em().create(ProductoVariante, { ...datos, producto, esPrincipal });
+  const variante = em().create(ProductoVariante, { ...datos, producto, esPrincipal, activo: producto.activo });
   stockService.crearParaVariante(variante);
+}
+
+/** Activa o desactiva el producto junto con todas sus variantes (decisión del equipo). Requiere las variantes cargadas. */
+function cambiarEstado(producto: Producto, activo: boolean): void {
+  producto.activo = activo;
+  for (const variante of producto.variantes.getItems()) variante.activo = activo;
+}
+
+/** Elimina del almacenamiento los archivos de las fotos de las variantes indicadas. */
+async function eliminarArchivosDeVariantes(variantes: ProductoVariante[]): Promise<void> {
+  if (variantes.length === 0) return;
+  const fotos = await em().find(VarianteFoto, { variante: { $in: variantes } });
+  for (const foto of fotos) await archivosService.eliminar(foto.clave);
+}
+
+/** Variante del producto (404 si no existe o es de otro producto), con sus fotos. */
+async function varianteDelProducto(productoId: number, varianteId: number): Promise<ProductoVariante> {
+  const variante = await em().findOne(
+    ProductoVariante,
+    { id: varianteId, producto: productoId },
+    { populate: ['fotos', 'producto'] },
+  );
+  if (!variante) throw new ApiError(ERRORES_GENERALES.NO_ENCONTRADO);
+  return variante;
+}
+
+/** Productos de una acción masiva; si alguno no existe, 404 sin cambiar ninguno. */
+async function productosSeleccionados(ids: number[]): Promise<Producto[]> {
+  const unicos = [...new Set(ids)];
+  const productos = await em().find(Producto, { id: { $in: unicos } }, { populate: ['variantes'] });
+  if (productos.length !== unicos.length) throw new ApiError(ERRORES_GENERALES.NO_ENCONTRADO);
+  return productos;
 }
 
 /**
  * Producto utilizado (modelo de dominio, PRODUCTO, «Baja»): referenciado por una venta, una compra o un movimiento de
  * stock. Punto de control: cuando existan esos módulos, consultar a sus servicios.
  */
-/** Productos de una acción masiva; si alguno no existe, 404 sin cambiar ninguno. */
-async function productosSeleccionados(ids: number[]): Promise<Producto[]> {
-  const unicos = [...new Set(ids)];
-  const productos = await em().find(Producto, { id: { $in: unicos } });
-  if (productos.length !== unicos.length) throw new ApiError(ERRORES_GENERALES.NO_ENCONTRADO);
-  return productos;
-}
-
 async function estaUtilizado(_producto: Producto): Promise<boolean> {
   return false;
 }
@@ -232,6 +265,7 @@ export const productosService = {
       producto.proveedores.set(proveedores);
 
       await stockService.eliminarDeVariantes(eliminadas);
+      await eliminarArchivosDeVariantes(eliminadas);
       for (const variante of eliminadas) producto.variantes.remove(variante);
       dto.variantes.forEach((variante, i) => {
         const datos = datosVariante(variante, skus[i]!);
@@ -275,12 +309,13 @@ export const productosService = {
   async eliminar(id: number): Promise<TipoBaja> {
     const producto = await buscarOFallar(Producto, id, { populate: ['variantes', 'precios', 'costos'] });
     if (await estaUtilizado(producto)) {
-      producto.activo = false;
+      cambiarEstado(producto, false);
       await em().flush();
       return 'logica';
     }
     await em().transactional(async () => {
       await stockService.eliminarDeVariantes(producto.variantes.getItems());
+      await eliminarArchivosDeVariantes(producto.variantes.getItems());
       em().remove(producto);
       await em().flush();
     });
@@ -299,14 +334,104 @@ export const productosService = {
     });
   },
 
-  /** Desactiva varios productos: dejan de venderse y publicarse. Devuelve cuántos estaban activos. */
+  /** Desactiva varios productos con sus variantes: dejan de venderse y publicarse. Devuelve cuántos estaban activos. */
   async desactivar(ids: number[]): Promise<number> {
     return em().transactional(async () => {
       const activos = (await productosSeleccionados(ids)).filter((p) => p.activo);
-      for (const producto of activos) producto.activo = false;
+      for (const producto of activos) cambiarEstado(producto, false);
       await em().flush();
       return activos.length;
     });
+  },
+
+  /**
+   * Activa el producto con todas sus variantes. RNS-STK-03: la variante principal debe tener al menos una foto; las
+   * demás sin fotos propias usan las de la principal (RNS-STK-05).
+   */
+  async activar(id: number): Promise<Producto> {
+    const producto = await buscarOFallar(Producto, id, { populate: ['variantes', 'variantes.fotos'] });
+    const principal = producto.variantes.getItems().find((v) => v.esPrincipal);
+    if (!principal || principal.fotos.length === 0) throw new ApiError(ERRORES.SIN_FOTO_PRINCIPAL);
+    cambiarEstado(producto, true);
+    await em().flush();
+    em().clear();
+    return this.obtener(id);
+  },
+
+  /**
+   * Agrega una foto al final de la variante (RNS-STK-04). Se valida el formato por su contenido y el máximo de fotos
+   * por variante; el archivo queda en el almacenamiento configurado.
+   */
+  async agregarFoto(id: number, varianteId: number, contenido: unknown): Promise<Producto> {
+    const tipo = Buffer.isBuffer(contenido) ? tipoDeImagen(contenido) : null;
+    if (!tipo) throw new ApiError(ERRORES.FOTO_FORMATO);
+    await em().transactional(async () => {
+      const variante = await varianteDelProducto(id, varianteId);
+      if (variante.fotos.length >= FOTOS_POR_VARIANTE) throw new ApiError(ERRORES.FOTOS_LIMITE);
+      const { clave, urlPublica } = await archivosService.guardar(contenido as Buffer, tipo);
+      const orden = Math.max(0, ...variante.fotos.getItems().map((f) => f.orden)) + 1;
+      const foto = em().create(VarianteFoto, { variante, clave, orden, url: urlPublica ?? '' });
+      await em().flush();
+      if (!urlPublica) foto.url = urlDeFotoEnApi(foto.id);
+      await em().flush();
+    });
+    em().clear();
+    return this.obtener(id);
+  },
+
+  /** RNS-STK-04/06: nuevo orden de las fotos de la variante; la primera de la lista pasa a ser la de orden 1. */
+  async ordenarFotos(id: number, varianteId: number, ids: number[]): Promise<Producto> {
+    await em().transactional(async () => {
+      const variante = await varianteDelProducto(id, varianteId);
+      const fotos = new Map(variante.fotos.getItems().map((f) => [f.id, f]));
+      if (ids.length !== fotos.size || new Set(ids).size !== ids.length || ids.some((fotoId) => !fotos.has(fotoId))) {
+        throw new ApiError(ERRORES.ORDEN_FOTOS, { campo: 'ids' });
+      }
+      ids.forEach((fotoId, i) => (fotos.get(fotoId)!.orden = i + 1));
+      await em().flush();
+    });
+    em().clear();
+    return this.obtener(id);
+  },
+
+  /**
+   * Elimina una foto y reordena las restantes. Si era la última de la variante principal de un producto activo, el
+   * producto se desactiva con sus variantes (RNS-STK-03, decisión del equipo).
+   */
+  async eliminarFoto(id: number, fotoId: number): Promise<Producto> {
+    await em().transactional(async () => {
+      const foto = await em().findOne(
+        VarianteFoto,
+        { id: fotoId, variante: { producto: id } },
+        { populate: ['variante', 'variante.fotos', 'variante.producto', 'variante.producto.variantes'] },
+      );
+      if (!foto) throw new ApiError(ERRORES_GENERALES.NO_ENCONTRADO);
+      const variante = foto.variante;
+      const producto = variante.producto;
+      variante.fotos.remove(foto);
+      variante.fotos.getItems().forEach((restante, i) => (restante.orden = i + 1));
+      if (variante.esPrincipal && variante.fotos.length === 0 && producto.activo) cambiarEstado(producto, false);
+      await archivosService.eliminar(foto.clave);
+      await em().flush();
+    });
+    em().clear();
+    return this.obtener(id);
+  },
+
+  /** Archivo de una foto, para mostrarla (404 si la foto o su archivo no existen). */
+  async archivoDeFoto(fotoId: number) {
+    const foto = await buscarOFallar(VarianteFoto, fotoId);
+    const archivo = await archivosService.obtener(foto.clave);
+    if (!archivo) throw new ApiError(ERRORES_GENERALES.NO_ENCONTRADO);
+    return archivo;
+  },
+
+  /** RNS-STK-15/18: historial de precios y costos del producto, del más reciente al más antiguo. */
+  async historial(id: number) {
+    const producto = await buscarOFallar(Producto, id);
+    const precios = await em().find(ProductoPrecio, { producto }, { orderBy: { precioDesde: 'desc' } });
+    const costos = await em().find(ProductoCosto, { producto }, { orderBy: { fechaDesde: 'desc' } });
+    return { producto, precios, costos };
   },
 
   /** Si algún producto usa la categoría (RNS-CAT-10). Lo consulta el módulo de categorías. */

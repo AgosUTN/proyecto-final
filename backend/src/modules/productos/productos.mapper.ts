@@ -3,7 +3,7 @@ import type { ProductoCosto } from './producto-costo.entity';
 import type { ProductoPrecio } from './producto-precio.entity';
 import type { ProductoVariante } from './producto-variante.entity';
 import type { Producto } from './producto.entity';
-import type { ProductoDetalleDto, ProductoFilaDto, VarianteDto } from './productos.dto';
+import type { HistorialDto, ProductoDetalleDto, ProductoFilaDto, VarianteDto } from './productos.dto';
 
 /** RNS-STK-18: el registro más reciente que no sea posterior al momento de consulta. */
 function vigente<T>(registros: T[], desde: (registro: T) => Date, ahora = new Date()): T | null {
@@ -36,6 +36,24 @@ const VarianteMapper = (v: ProductoVariante): VarianteDto => ({
   largoCm: numeroONulo(v.largoCm),
   activo: v.activo,
   stockDisponible: v.stock?.cantidadDisponible ?? 0,
+  fotos: v.fotos.isInitialized()
+    ? v.fotos.getItems().map((f) => ({ id: f.id, url: f.url, orden: f.orden }))
+    : [],
+});
+
+/** Historial ordenado del más reciente al más antiguo, marcando el registro vigente. */
+function historialDe<T>(registros: T[], desde: (registro: T) => Date, valor: (registro: T) => number) {
+  const vigenteActual = vigente(registros, desde);
+  return registros.map((registro) => ({
+    valor: dinero.redondear(Number(valor(registro))),
+    desde: desde(registro).toISOString(),
+    vigente: registro === vigenteActual,
+  }));
+}
+
+export const HistorialMapper = (precios: ProductoPrecio[], costos: ProductoCosto[]): HistorialDto => ({
+  precios: historialDe(precios, (r) => r.precioDesde, (r) => r.valor),
+  costos: historialDe(costos, (r) => r.fechaDesde, (r) => r.valor),
 });
 
 /** Requiere `categoria`, `precios`, `variantes` y `variantes.stock` cargados; el detalle, además, `costos` y `proveedores`. */

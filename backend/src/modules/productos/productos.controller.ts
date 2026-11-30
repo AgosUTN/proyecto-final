@@ -1,13 +1,17 @@
 import type { Request, Response } from 'express';
 import type { IdParamsDto } from '../../shared/http/validar';
-import { ProductoMapper } from './productos.mapper';
+import { HistorialMapper, ProductoMapper } from './productos.mapper';
 import type {
+  ArchivoFotoParamsDto,
+  FotoParamsDto,
+  OrdenFotosDto,
   ProductoAltaDto,
   ProductoCambioCategoriaDto,
   ProductoEdicionDto,
   ProductoSeleccionDto,
   ProductoPaginaDto,
   RegistroVigenciaDto,
+  VarianteParamsDto,
 } from './productos.schemas';
 import { productosService as service } from './productos.service';
 
@@ -48,6 +52,40 @@ export const controller = {
   async desactivar(_req: Request, res: Response) {
     const { ids }: ProductoSeleccionDto = res.locals.validado.body;
     res.json({ datos: { actualizados: await service.desactivar(ids) } });
+  },
+
+  async activar(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: ProductoMapper.detalle(await service.activar(id)) });
+  },
+
+  async agregarFoto(req: Request, res: Response) {
+    const { id, varianteId }: VarianteParamsDto = res.locals.validado.params;
+    res.status(201).json({ datos: ProductoMapper.detalle(await service.agregarFoto(id, varianteId, req.body)) });
+  },
+
+  async ordenarFotos(_req: Request, res: Response) {
+    const { id, varianteId }: VarianteParamsDto = res.locals.validado.params;
+    const { ids }: OrdenFotosDto = res.locals.validado.body;
+    res.json({ datos: ProductoMapper.detalle(await service.ordenarFotos(id, varianteId, ids)) });
+  },
+
+  async eliminarFoto(_req: Request, res: Response) {
+    const { id, fotoId }: FotoParamsDto = res.locals.validado.params;
+    res.json({ datos: ProductoMapper.detalle(await service.eliminarFoto(id, fotoId)) });
+  },
+
+  async archivoDeFoto(_req: Request, res: Response) {
+    const { fotoId }: ArchivoFotoParamsDto = res.locals.validado.params;
+    const archivo = await service.archivoDeFoto(fotoId);
+    // El archivo de una foto no cambia: si se reemplaza, la foto nueva tiene otro id
+    res.set('Cache-Control', 'private, max-age=86400').type(archivo.tipo).send(archivo.contenido);
+  },
+
+  async historial(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    const { precios, costos } = await service.historial(id);
+    res.json({ datos: HistorialMapper(precios, costos) });
   },
 
   async registrarPrecio(_req: Request, res: Response) {

@@ -102,6 +102,29 @@ export const productoCambioCategoriaSchema = z
   .meta({ id: 'ProductoCambioCategoria' });
 export type ProductoCambioCategoriaDto = z.infer<typeof productoCambioCategoriaSchema>;
 
+/** Parámetros de las rutas de fotos de una variante. */
+export const varianteParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  varianteId: z.coerce.number().int().positive(),
+});
+export type VarianteParamsDto = z.infer<typeof varianteParamsSchema>;
+
+export const fotoParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  fotoId: z.coerce.number().int().positive(),
+});
+export type FotoParamsDto = z.infer<typeof fotoParamsSchema>;
+
+export const archivoFotoParamsSchema = z.object({ fotoId: z.coerce.number().int().positive() });
+export type ArchivoFotoParamsDto = z.infer<typeof archivoFotoParamsSchema>;
+
+/** Nuevo orden de las fotos de una variante: todas sus fotos, la primera de la lista con orden 1 (RNS-STK-06). */
+export const ordenFotosSchema = z
+  .object({ ids: z.array(z.number().int().positive()).min(1).max(10) })
+  .strict()
+  .meta({ id: 'ProductoOrdenFotos' });
+export type OrdenFotosDto = z.infer<typeof ordenFotosSchema>;
+
 export const productoPaginaSchema = esquemaPagina({
   ordenables: ['nombre', 'codigoInterno', 'id'],
   filtros: {
