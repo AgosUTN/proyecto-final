@@ -14,6 +14,13 @@ function tieneHastaDosDecimales(valor: number): boolean {
  */
 export const montoSchema = z.number().min(0).max(MONTO_MAXIMO).refine(tieneHastaDosDecimales, { abort: true });
 
+/** Monto mayor que 0, como un precio o un costo. Un valor de 0 o negativo responde `FUERA_DE_RANGO`. */
+export const montoPositivoSchema = z
+  .number()
+  .positive()
+  .max(MONTO_MAXIMO)
+  .refine(tieneHastaDosDecimales, { abort: true });
+
 /**
  * Montos en centavos (convenciones, sección 7.1): los servicios operan con enteros, nunca con decimales en coma
  * flotante. Se guardan como `DECIMAL(12,2)` y viajan en JSON como número con dos decimales.

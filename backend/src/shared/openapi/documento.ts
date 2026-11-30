@@ -56,6 +56,9 @@ function respuestas(ruta: DocRuta): ZodOpenApiResponsesObject {
 }
 
 function acceso(ruta: DocRuta): string {
+  if (Array.isArray(ruta.permiso)) {
+    return `Permiso requerido: uno de ${ruta.permiso.map((permiso) => `\`${permiso}\``).join(', ')}.`;
+  }
   if (ruta.permiso) return `Permiso requerido: \`${ruta.permiso}\`.`;
   return ruta.publica ? 'Acceso público.' : 'Requiere sesión iniciada.';
 }

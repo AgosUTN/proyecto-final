@@ -3,15 +3,24 @@ import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
+import { productosService } from '../productos/productos.service';
 import { Categoria } from './categoria.entity';
 import { ERRORES } from './categorias.errors';
 import type { CategoriaAltaDto, CategoriaEdicionDto, CategoriaPaginaDto } from './categorias.schemas';
 
 export type TipoBaja = 'fisica' | 'logica';
 
-/** RNS-CAT-02/08: sin `padreId` es una categoría raíz; con `padreId`, el padre debe existir (404 si no). */
-function resolverPadre(padreId: number | null): Promise<Categoria> | null {
-  return padreId === null ? null : buscarOFallar(Categoria, padreId);
+/**
+ * RNS-CAT-02/08: sin `padreId` es una categoría raíz; con `padreId`, el padre debe existir (404 si no). RNS-CAT-06: un
+ * producto solo se asocia a una categoría hoja, por lo que una categoría con productos no recibe subcategorías.
+ */
+async function resolverPadre(padreId: number | null, padreActualId?: number): Promise<Categoria | null> {
+  if (padreId === null) return null;
+  const padre = await buscarOFallar(Categoria, padreId);
+  if (padre.id !== padreActualId && (await productosService.categoriaTieneProductos(padre))) {
+    throw new ApiError(ERRORES.PADRE_CON_PRODUCTOS, { campo: 'padreId' });
+  }
+  return padre;
 }
 
 /** RNS-CAT-13: no hay dos categorías hermanas con el mismo nombre (sin distinguir mayúsculas ni tildes). */
@@ -34,12 +43,9 @@ async function validarSinCiclo(categoria: Categoria, padre: Categoria): Promise<
   }
 }
 
-/**
- * RNS-CAT-10: una categoría referenciada por algún producto no se borra físicamente; se desactiva (baja lógica).
- * Punto de control: cuando exista el módulo de productos, consultar a su servicio si algún producto la referencia.
- */
-async function estaUtilizada(_categoria: Categoria): Promise<boolean> {
-  return false;
+/** RNS-CAT-10: una categoría referenciada por algún producto no se borra físicamente; se desactiva (baja lógica). */
+function estaUtilizada(categoria: Categoria): Promise<boolean> {
+  return productosService.categoriaTieneProductos(categoria);
 }
 
 export const service = {
@@ -47,6 +53,7 @@ export const service = {
     const where: FilterQuery<Categoria> = {};
     if (query.padreId !== undefined) where.padre = query.padreId;
     if (query.raiz) where.padre = null;
+    if (query.hoja) where.subcategorias = { $none: {} };
     return paginar(em(), Categoria, query, { buscarEn: ['nombre'], where, populate: ['padre'] });
   },
 
@@ -64,7 +71,7 @@ export const service = {
 
   async actualizar(id: number, dto: CategoriaEdicionDto): Promise<Categoria> {
     const categoria = await this.obtener(id);
-    const padre = await resolverPadre(dto.padreId);
+    const padre = await resolverPadre(dto.padreId, categoria.padre?.id);
     if (padre) await validarSinCiclo(categoria, padre);
     await validarNombreUnico(dto.nombre, padre, categoria.id);
     categoria.nombre = dto.nombre;

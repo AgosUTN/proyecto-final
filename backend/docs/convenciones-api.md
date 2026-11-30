@@ -403,6 +403,9 @@ utiliza.
   `SESION_INVALIDA`. Se aplica una sola vez a todos los módulos no públicos y, además, en `/auth/me`.
 - `requirePermission('stock:ajustar')` se declara en cada ruta y responde 403 si el usuario no tiene el permiso.
   La autorización verifica permisos, nunca el nombre del rol.
+- Con varios permisos, `requirePermission('parametros:editar', 'productos:leer')` deja pasar a quien tenga al menos
+  uno. Se usa en las consultas de un maestro que otra pantalla necesita para elegir valores (por ejemplo, las
+  categorías y los proveedores en el formulario de productos); la escritura conserva un único permiso.
 - Los roles son un maestro más: el administrador los crea con un nombre y los permisos que elige (`ROL.permisos`
   en el modelo de dominio). No existen roles fijos en el código. Un rol inactivo no otorga permisos: la sesión sigue
   siendo válida, pero `requirePermission` responde 403 y `/auth/me` devuelve la lista de permisos vacía.

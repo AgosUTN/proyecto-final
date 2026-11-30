@@ -438,7 +438,7 @@ Abastecedor de mercadería. Núcleo del proceso de compra.
 | `metodos_pago` | Lista | sí | Al menos uno de TRANSFERENCIA \| CHEQUE \| EFECTIVO (los valores de `PAGO_PROVEEDOR.metodo_pago`) |
 | `condicion_tributaria` | Enum | sí | IVA \| MONOTRIBUTO \| EXENTO |
 | `monto_minimo_compra` | Decimal | sí | Mayor o igual a 0 |
-| `activo` | Boolean | sí | Baja lógica: falso cuando se elimina un proveedor con órdenes de compra |
+| `activo` | Boolean | sí | Baja lógica: falso cuando se elimina un proveedor asignado a productos o con órdenes de compra |
 
 **Reglas**
 
@@ -448,8 +448,8 @@ Abastecedor de mercadería. Núcleo del proceso de compra.
 
 **Baja**
 
-- Con al menos una orden de compra: baja lógica (`activo` en falso).
-- Sin órdenes de compra: baja física.
+- Asignado a algún producto o con al menos una orden de compra: baja lógica (`activo` en falso).
+- Sin productos ni órdenes de compra: baja física.
 - Un proveedor inactivo puede reactivarse.
 
 **Relaciones**

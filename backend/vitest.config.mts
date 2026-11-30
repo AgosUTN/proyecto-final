@@ -16,5 +16,8 @@ export default defineConfig({
     globalSetup: ['test/apoyo/global.ts'],
     // Todos los archivos comparten la base de prueba
     fileParallelism: false,
+    // Vaciar las tablas de la base de prueba lleva varios segundos en Docker Desktop; un caso que lo repite dentro de su
+    // cuerpo supera el límite de 5 s por defecto
+    testTimeout: 20_000,
   },
 });

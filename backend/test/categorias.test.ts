@@ -134,7 +134,6 @@ describe('Categorías', () => {
       });
     });
 
-    it.todo('RNS-CAT-10: aplica baja lógica a una categoría referenciada por algún producto (requiere Producto)');
   });
 
   describe('GET /api/categorias', () => {

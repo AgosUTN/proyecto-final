@@ -50,7 +50,7 @@ export class Proveedor extends BaseEntity {
   @Property({ type: new DecimalType('number'), precision: 12, scale: 2 })
   montoMinimoCompra!: number;
 
-  /** Baja lógica: falso cuando se elimina un proveedor con órdenes de compra. */
+  /** Baja lógica: falso cuando se elimina un proveedor asignado a productos o con órdenes de compra. */
   @Property({ type: 'boolean', default: true })
   activo: boolean & Opt = true;
 }

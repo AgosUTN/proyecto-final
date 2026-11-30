@@ -12,7 +12,7 @@ export const proveedoresRouter = Router();
 
 proveedoresRouter.get(
   '/',
-  requirePermission('proveedores:gestionar'),
+  requirePermission('proveedores:gestionar', 'productos:leer'),
   validar({ query: proveedorPaginaSchema }),
   controller.listar,
 );
@@ -54,8 +54,9 @@ export const proveedoresOpenApi: DocRuta[] = [
     resumen: 'Listar proveedores',
     descripcion:
       'Búsqueda por razón social, CUIT (con o sin guiones) o correo electrónico (`q`) y filtro por condición ' +
-      'tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`.',
-    permiso: 'proveedores:gestionar',
+      'tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se ' +
+      'consulta para filtrar productos y asignarles proveedores.',
+    permiso: ['proveedores:gestionar', 'productos:leer'],
     query: proveedorPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de proveedores.', esquema: respuestaPagina(proveedorFilaDto) },
   },
@@ -95,7 +96,7 @@ export const proveedoresOpenApi: DocRuta[] = [
     ruta: '/:id',
     resumen: 'Eliminar un proveedor',
     descripcion:
-      'Baja física si ninguna orden de compra lo referencia; baja lógica si alguna lo referencia (modelo de dominio, ' +
+      'Baja física si ningún producto ni orden de compra lo referencia; baja lógica en caso contrario (modelo de dominio, ' +
       'PROVEEDOR). A un proveedor inactivo no se le emiten órdenes de compra (RNS-OC-09).',
     permiso: 'proveedores:gestionar',
     params: idParamsSchema,

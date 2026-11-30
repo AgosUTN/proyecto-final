@@ -11,8 +11,11 @@ export interface DocRuta {
   ruta: string;
   resumen: string;
   descripcion?: string;
-  /** Permiso que exige la ruta. Sin permiso, la ruta solo exige sesión, salvo que sea `publica`. */
-  permiso?: Permiso;
+  /**
+   * Permiso que exige la ruta o, con una lista, permisos de los que alcanza uno. Sin permiso, la ruta solo exige sesión,
+   * salvo que sea `publica`.
+   */
+  permiso?: Permiso | [Permiso, ...Permiso[]];
   publica?: boolean;
   params?: ZodObject;
   query?: ZodObject;

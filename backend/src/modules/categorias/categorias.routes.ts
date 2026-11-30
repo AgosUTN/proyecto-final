@@ -13,7 +13,7 @@ export const categoriasRouter = Router();
 
 categoriasRouter.get(
   '/',
-  requirePermission('parametros:editar'),
+  requirePermission('parametros:editar', 'productos:leer'),
   validar({ query: categoriaPaginaSchema }),
   controller.listar,
 );
@@ -47,8 +47,10 @@ export const categoriasOpenApi: DocRuta[] = [
     metodo: 'get',
     ruta: '/',
     resumen: 'Listar categorías',
-    descripcion: 'Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`.',
-    permiso: 'parametros:editar',
+    descripcion:
+      'Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con ' +
+      '`productos:leer` se consulta para filtrar productos y asignarles una categoría.',
+    permiso: ['parametros:editar', 'productos:leer'],
     query: categoriaPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de categorías.', esquema: respuestaPagina(categoriaFilaDto) },
   },
@@ -64,11 +66,13 @@ export const categoriasOpenApi: DocRuta[] = [
     metodo: 'post',
     ruta: '/',
     resumen: 'Crear una categoría',
-    descripcion: 'Con `padreId` nulo se crea una categoría raíz (RNS-CAT-02); si no, el padre debe existir (RNS-CAT-08).',
+    descripcion:
+      'Con `padreId` nulo se crea una categoría raíz (RNS-CAT-02); si no, el padre debe existir (RNS-CAT-08) y no tener ' +
+      'productos asignados (RNS-CAT-06).',
     permiso: 'parametros:editar',
     body: categoriaAltaSchema,
     respuesta: { status: 201, descripcion: 'Categoría creada.', esquema: respuestaDatos(categoriaDetalleDto) },
-    errores: [ERRORES.NOMBRE_DUPLICADO, ERRORES_GENERALES.NO_ENCONTRADO],
+    errores: [ERRORES.NOMBRE_DUPLICADO, ERRORES.PADRE_CON_PRODUCTOS, ERRORES_GENERALES.NO_ENCONTRADO],
   },
   {
     metodo: 'put',
@@ -79,7 +83,7 @@ export const categoriasOpenApi: DocRuta[] = [
     params: idParamsSchema,
     body: categoriaEdicionSchema,
     respuesta: { status: 200, descripcion: 'Categoría actualizada.', esquema: respuestaDatos(categoriaDetalleDto) },
-    errores: [ERRORES.NOMBRE_DUPLICADO, ERRORES.CICLO],
+    errores: [ERRORES.NOMBRE_DUPLICADO, ERRORES.CICLO, ERRORES.PADRE_CON_PRODUCTOS],
   },
   {
     metodo: 'delete',
