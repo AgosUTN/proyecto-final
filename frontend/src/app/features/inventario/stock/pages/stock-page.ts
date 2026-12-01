@@ -123,12 +123,18 @@ export default class StockPage {
 
   protected readonly query = pageQueryDesdeUrl({ orden: 'producto' });
 
-  /** Consulta para la API, sin la variante elegida (no filtra el listado). */
-  private readonly consultaApi = computed<PageQuery>(() => {
-    const consulta = this.query();
-    const { [PARAM_VARIANTE]: _variante, ...filtros } = consulta.filtros ?? {};
-    return { ...consulta, filtros };
-  });
+  /**
+   * Consulta para la API, sin la variante elegida (no filtra el listado). Solo cambia si cambian sus valores: elegir o
+   * cerrar una variante no vuelve a pedir el listado.
+   */
+  private readonly consultaApi = computed<PageQuery>(
+    () => {
+      const consulta = this.query();
+      const { [PARAM_VARIANTE]: _variante, ...filtros } = consulta.filtros ?? {};
+      return { ...consulta, filtros };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
 
   protected readonly lista = httpResource<Paginado<StockFilaDto>>(() =>
     this.api.listarUrl(this.consultaApi()),
