@@ -184,5 +184,16 @@ describe('Categorías', () => {
       const { body } = await request(contexto.app).get(RUTA).set('Cookie', otra).expect(403);
       expect(body.code).toBe('SIN_PERMISO');
     });
+
+    it('permite listar con stock:leer, para filtrar el stock, pero no crear', async () => {
+      await crearUsuario(contexto.orm, { nombreUsuario: 'deposito', permisos: ['stock:leer'] });
+      const otra = await iniciarSesion(contexto.app, 'deposito');
+      await request(contexto.app).get(RUTA).set('Cookie', otra).expect(200);
+      await request(contexto.app)
+        .post(RUTA)
+        .set('Cookie', otra)
+        .send({ nombre: 'Vajilla', descripcion: 'Platos y fuentes.', padreId: null })
+        .expect(403);
+    });
   });
 });
