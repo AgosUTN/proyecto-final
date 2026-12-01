@@ -2048,6 +2048,699 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canales-de-venta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los canales de venta
+         * @description Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id" | "nombre";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de canales de venta. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CanalVentaFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canales-de-venta/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un canal de venta
+         * @description Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle del canal. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CanalVentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar un canal de venta
+         * @description Edita la comisión, informativa (RNS-CAN-03), y los indicadores del canal. El nombre es fijo y no se edita.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CanalVentaEdicion"];
+                };
+            };
+            responses: {
+                /** @description Canal actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CanalVentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medios-de-pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los medios de pago
+         * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id" | "nombre";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de medios de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MedioPagoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medios-de-pago/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un medio de pago
+         * @description Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle del medio de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MedioPagoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar un medio de pago
+         * @description Edita la comisión, informativa (RNS-MPG-02), y si el medio requiere procesamiento. El nombre es fijo y no se edita.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MedioPagoEdicion"];
+                };
+            };
+            responses: {
+                /** @description Medio de pago actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MedioPagoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/politica-de-devolucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la política de devolución
+         * @description Registro único, creado al arrancar.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Política de devolución vigente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PoliticaDevolucionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar la política de devolución
+         * @description Define los días desde la compra en los que se acepta una devolución sin motivo, de 0 a 365.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PoliticaDevolucionEdicion"];
+                };
+            };
+            responses: {
+                /** @description Política de devolución actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PoliticaDevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2089,6 +2782,18 @@ export interface components {
         };
         RestablecerContrasena: {
             contrasena: string;
+        };
+        CanalVentaEdicion: {
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
+        };
+        MedioPagoEdicion: {
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+        };
+        PoliticaDevolucionEdicion: {
+            diasHastaSinMotivo: number;
         };
         ApiError: {
             status: number;
@@ -2172,6 +2877,45 @@ export interface components {
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
             motivoSistema: string;
+        };
+        CanalVentaFila: {
+            id: number;
+            /** @enum {string} */
+            nombre: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
+        };
+        CanalVentaDetalle: {
+            id: number;
+            /** @enum {string} */
+            nombre: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        MedioPagoFila: {
+            id: number;
+            /** @enum {string} */
+            nombre: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+        };
+        MedioPagoDetalle: {
+            id: number;
+            /** @enum {string} */
+            nombre: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        PoliticaDevolucionDetalle: {
+            diasHastaSinMotivo: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
         };
     };
     responses: never;

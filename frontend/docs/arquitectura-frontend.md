@@ -116,7 +116,7 @@ La configuración de permisos sugerida para cada perfil está en la sección 5.6
 | RNS-MOV-03 | El ajuste manual exige motivo |
 | RNS-VENTA-05 | Estados de venta con `<app-sello>` y su familia de color (design-system.md, «Color»); transiciones solo las permitidas |
 | RNS-VENTA-07/10/11 | Los totales y precios de una venta registrada son de solo lectura |
-| RNS-MPG-01 | Medios de pago: efectivo, débito y crédito |
+| RNS-MPG-01 | Medios de pago: efectivo, débito, crédito y transferencia |
 
 ---
 
@@ -664,8 +664,10 @@ mantiene.
 ## 6. Features del sistema
 
 Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
-Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`) y `auditoria`. El resto muestra `PaginaPendiente`
-hasta que se implementa.
+Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
+venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
+`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos) y `auditoria`. El
+resto muestra `PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|

@@ -3,8 +3,14 @@ import type { Modulo } from '../shared/http/modulo';
 import { auditoriaOpenApi, auditoriaRouter } from './auditoria/auditoria.routes';
 import { ObjetoAuditoria } from './auditoria/objeto-auditoria.entity';
 import { authOpenApi, authRouter } from './auth/auth.routes';
+import { CanalVenta } from './canales-venta/canal-venta.entity';
+import { canalesVentaOpenApi, canalesVentaRouter } from './canales-venta/canales-venta.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
+import { MedioPago } from './medios-pago/medio-pago.entity';
+import { mediosPagoOpenApi, mediosPagoRouter } from './medios-pago/medios-pago.routes';
+import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.entity';
+import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
 import { Rol } from './roles/rol.entity';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
 import { Usuario } from './usuarios/usuario.entity';
@@ -17,6 +23,9 @@ export const MODULOS: Modulo[] = [
   { ruta: '/roles', router: rolesRouter, openapi: rolesOpenApi },
   { ruta: '/usuarios', router: usuariosRouter, openapi: usuariosOpenApi },
   { ruta: '/auditoria', router: auditoriaRouter, openapi: auditoriaOpenApi },
+  { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
+  { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
+  { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -25,4 +34,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   Usuario,
   Categoria,
   ObjetoAuditoria,
+  CanalVenta,
+  MedioPago,
+  PoliticaDevolucion,
 ];

@@ -66,6 +66,8 @@ export function textoDeError(code: string): string {
   return TEXTOS[code] ?? TEXTO_GENERICO;
 }
 
+const FORMATO_LIMITE = new Intl.NumberFormat('es-AR');
+
 /**
  * Texto del primer error de un control de formulario, para el `[error]` de `app-campo`. Contempla los validadores
  * de Angular y el error `servidor` que deja `applyServerErrors`.
@@ -76,6 +78,8 @@ export function textoDeValidacion(errores: ValidationErrors | null): string | nu
   if (errores['required']) return 'Campo obligatorio.';
   if (errores['maxlength']) return `Hasta ${errores['maxlength'].requiredLength} caracteres.`;
   if (errores['minlength']) return `Al menos ${errores['minlength'].requiredLength} caracteres.`;
+  if (errores['min']) return `El valor mínimo es ${FORMATO_LIMITE.format(errores['min'].min)}.`;
+  if (errores['max']) return `El valor máximo es ${FORMATO_LIMITE.format(errores['max'].max)}.`;
   if (errores['email']) return 'El correo electrónico no tiene un formato válido.';
   if (errores['pattern']) return 'El valor no tiene un formato válido.';
   return 'El valor no es válido.';
