@@ -28,14 +28,14 @@
 >
   <div tabla-herramientas class="tabla-herramientas">
     <label class="sr-only" for="buscar-productos"
-      >Buscar productos por nombre o código interno</label
+      >Buscar productos por nombre, código interno o SKU</label
     >
     <input
       id="buscar-productos"
       class="productos__buscar"
       appInput
       type="search"
-      placeholder="Buscar por nombre o código interno"
+      placeholder="Buscar por nombre, código o SKU"
       autocomplete="off"
       [value]="texto()"
       (input)="buscar($event)"
@@ -113,8 +113,17 @@
   }
 
   <ng-template appCelda="nombre" let-p>
-    <span class="celda-principal">{{ p.nombre }}</span>
-    <span class="celda-secundaria num">{{ p.codigoInterno }}</span>
+    <div class="productos__producto">
+      @if (p.fotoPrincipal) {
+        <img class="productos__miniatura" [src]="p.fotoPrincipal" alt="" loading="lazy" />
+      } @else {
+        <span class="productos__miniatura productos__miniatura--vacia" aria-hidden="true"></span>
+      }
+      <span class="productos__textos">
+        <span class="celda-principal">{{ p.nombre }}</span>
+        <span class="celda-secundaria num">{{ p.codigoInterno }}</span>
+      </span>
+    </div>
   </ng-template>
 
   <ng-template appCelda="cantidadVariantes" let-p>
@@ -126,6 +135,11 @@
       <span class="num">{{ p.precio | ars }}</span>
     } @else {
       <span class="t-sec">Sin precio vigente</span>
+    }
+    @if (p.precioProximo; as proximo) {
+      <span class="celda-secundaria num"
+        >Desde {{ proximo.desde | fecha }}: {{ proximo.valor | ars }}</span
+      >
     }
   </ng-template>
 

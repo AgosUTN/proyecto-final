@@ -25,3 +25,26 @@
   color: var(--adv);
   font-weight: 600;
 }
+
+.productos__producto {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.productos__textos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.productos__miniatura {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+  background: var(--arena);
+}

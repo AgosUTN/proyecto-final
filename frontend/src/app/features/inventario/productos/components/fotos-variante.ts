@@ -1,3 +1,10 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragPlaceholder,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Boton, Icono } from '@shared/ui';
 import { FotoDto } from '../data-access/models/producto-detalle.dto';
@@ -12,12 +19,13 @@ export const FOTO_TAMANIO_MAXIMO = 5 * 1024 * 1024;
 export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
- * Fotos de una variante en su orden de visualización (RNS-STK-04/06): permite agregar, mover y quitar. Solo emite las
- * acciones; quien lo usa llama a la API.
+ * Fotos de una variante en su orden de visualización (RNS-STK-04/06): permite agregar, quitar y reordenar, arrastrando
+ * las fotos o con los botones de mover (estos también sirven con teclado). Solo emite las acciones; quien lo usa llama a
+ * la API.
  */
 @Component({
   selector: 'app-fotos-variante',
-  imports: [Boton, Icono],
+  imports: [Boton, Icono, CdkDropList, CdkDrag, CdkDragPlaceholder],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fotos-variante">
@@ -30,9 +38,17 @@ export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
       </div>
 
       @if (fotos().length) {
-        <ol class="fotos-variante__lista" [attr.aria-label]="'Fotos de ' + sku()">
+        <ol
+          class="fotos-variante__lista"
+          cdkDropList
+          cdkDropListOrientation="mixed"
+          [cdkDropListDisabled]="!editable() || ocupado()"
+          [attr.aria-label]="'Fotos de ' + sku()"
+          (cdkDropListDropped)="soltar($event)"
+        >
           @for (foto of fotos(); track foto.id; let i = $index; let ultima = $last) {
-            <li class="fotos-variante__item">
+            <li class="fotos-variante__item" cdkDrag [cdkDragData]="foto">
+              <div class="fotos-variante__hueco" *cdkDragPlaceholder></div>
               <img
                 class="fotos-variante__imagen"
                 [src]="foto.url"
@@ -144,6 +160,27 @@ export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
       gap: var(--esp-1);
     }
 
+    .fotos-variante__item.cdk-drag:not(.cdk-drag-disabled) .fotos-variante__imagen {
+      cursor: grab;
+    }
+
+    .fotos-variante__item.cdk-drag-preview {
+      box-shadow: var(--sombra-pop);
+      border-radius: var(--r-sm);
+      background: var(--superficie);
+    }
+
+    .fotos-variante__hueco {
+      aspect-ratio: 1;
+      border: 1px dashed var(--borde-control);
+      border-radius: var(--r-sm);
+      background: var(--botella-50);
+    }
+
+    .cdk-drop-list-dragging .fotos-variante__item:not(.cdk-drag-placeholder) {
+      transition: transform var(--t-media) var(--ease);
+    }
+
     .fotos-variante__imagen {
       width: 100%;
       aspect-ratio: 1;
@@ -182,6 +219,14 @@ export class FotosVariante {
   protected readonly maximo = FOTOS_POR_VARIANTE;
   protected readonly tipos = TIPOS_FOTO.join(',');
   protected readonly ids = computed(() => this.fotos().map((f) => f.id));
+
+  /** Fin del arrastre: si la foto cambió de lugar, emite el nuevo orden. */
+  protected soltar(evento: CdkDragDrop<FotoDto[]>): void {
+    if (evento.previousIndex === evento.currentIndex) return;
+    const ids = [...this.ids()];
+    moveItemInArray(ids, evento.previousIndex, evento.currentIndex);
+    this.ordenar.emit(ids);
+  }
 
   protected mover(indice: number, desplazamiento: -1 | 1): void {
     const ids = [...this.ids()];

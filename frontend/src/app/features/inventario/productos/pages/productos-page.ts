@@ -15,6 +15,7 @@ import { Observable, filter, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe } from '@core/formatters/ars.pipe';
+import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import { Paginado } from '@shared/data-access/api.types';
@@ -93,6 +94,7 @@ function codigoDe(error: unknown): string {
     InputCampo,
     Sello,
     ArsPipe,
+    FechaPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './productos-page.html',

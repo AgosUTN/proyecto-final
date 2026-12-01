@@ -23,7 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, Subject, debounceTime, filter, startWith, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
-import { ArsPipe } from '@core/formatters/ars.pipe';
+import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
@@ -104,6 +104,8 @@ const SECCIONES: (SeccionIndice & { campos: CampoProducto[] })[] = [
   { id: 'fotos', etiqueta: 'Fotos', campos: [] },
   { id: 'dimensiones', etiqueta: 'Dimensiones y envío', campos: ['pesoUnitario'] },
 ];
+
+const formatoFecha = new FechaPipe();
 
 const MAXIMO_VARIANTES = 50;
 const MAXIMO_PROVEEDORES = 20;
@@ -339,6 +341,17 @@ export default class ProductoFormPage {
       untracked(() => (bloqueado ? this.form.disable() : this.form.enable()));
       untracked(() => this.ajustarModoEdicion());
     });
+  }
+
+  /** Desde cuándo rige el precio vigente y, si hay uno programado, cuál sigue. */
+  protected ayudaPrecio(): string | null {
+    const producto = this.producto();
+    if (!producto?.precioVigente) return null;
+    const vigente = `Vigente desde el ${formatoFecha.transform(producto.precioVigente.desde)}.`;
+    const proximo = producto.precioProximo;
+    return proximo
+      ? `${vigente} Desde el ${formatoFecha.transform(proximo.desde)} regirá ${formatearArs(proximo.valor)}.`
+      : vigente;
   }
 
   protected titulo(): string {

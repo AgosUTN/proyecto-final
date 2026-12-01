@@ -227,11 +227,7 @@
                 etiqueta="Precio de venta"
                 obligatorio
                 prefijo="$"
-                [ayuda]="
-                  producto()?.precioVigente
-                    ? 'Vigente desde el ' + (producto()!.precioVigente!.desde | fecha) + '.'
-                    : null
-                "
+                [ayuda]="ayudaPrecio()"
                 [error]="errorDe('precio')"
               >
                 @if (producto(); as p) {
