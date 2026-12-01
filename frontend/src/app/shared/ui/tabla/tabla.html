@@ -81,7 +81,16 @@
         }
       } @else {
         @for (fila of filas(); track claveFila()(fila)) {
-          <tr [class.tabla__fila--sel]="estaSeleccionada(fila)">
+          <tr
+            [class.tabla__fila--sel]="estaSeleccionada(fila)"
+            [class.tabla__fila--activable]="activable()"
+            [class.tabla__fila--activa]="esActiva(fila)"
+            [attr.tabindex]="activable() ? 0 : null"
+            [attr.aria-current]="esActiva(fila) ? 'true' : null"
+            (click)="activar(fila, $event)"
+            (keydown.enter)="activar(fila, $event)"
+            (keydown.space)="activar(fila, $event)"
+          >
             @if (seleccionable()) {
               <td class="tabla__check">
                 <label class="check">

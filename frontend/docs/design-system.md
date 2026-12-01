@@ -88,10 +88,11 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `[appBoton]`                                                   | `primario` · `secundario` · `terciario` · `peligro` · `neutro`; `tamanio`, `soloIcono`, `cargando`. Un solo primario por vista |
 | `app-campo` + `[appInput]`                                     | Etiqueta, control, ayuda, error. El input toma id y aria del campo                                                            |
 | `app-autocompletar`                                            | Combobox con lista; el filtrado lo hace quien lo usa (`busqueda`). Compatible con formularios reactivos                       |
-| `app-tabla`                                                    | Tabla única: columnas, orden, selección, cargando, vacío, slots de herramientas/masiva/pie. En móvil se apila                 |
+| `app-tabla`                                                    | Tabla única: columnas, orden, selección, fila activa (`activable`, `[(activa)]`), cargando, vacío, slots. En móvil se apila |
 | `app-paginador`                                                | Paginación del servidor, en el slot `tabla-pie`                                                                               |
 | `app-cabecera`                                                 | Filete + título + bajada + acciones. Abre todas las pantallas                                                                 |
 | `app-panel`                                                    | Superficie base; `variante="seccion"` para formularios                                                                        |
+| `app-panel-detalle` + `.listado-detalle`                       | Detalle del registro activo junto a la tabla; bloques `.panel-detalle__seccion`. Debajo de 960 px, a pantalla completa      |
 | `app-cifras`                                                   | Indicadores tipográficos en una fila, no tarjetas                                                                             |
 | `app-sello`                                                    | Estado con una de las cinco familias                                                                                          |
 | `app-alerta`                                                   | Contexto en línea                                                                                                             |
@@ -111,6 +112,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | --- | --- | --- |
 | Tablero | `01-panel.png` | `app-cabecera` + `app-cifras` + paneles en grilla + `app-tabla` |
 | Listado | `02-productos-listado.png` | `app-cabecera` + `app-pestanas` + `app-tabla` (herramientas, masiva, `app-paginador`, `app-menu-acciones` por fila) |
+| Listado con detalle | `12-stock-escritorio.png`, `15-stock-telefono.png` | Listado con `app-tabla activable` dentro de `.listado-detalle` + `app-panel-detalle` del registro activo; las acciones abren un drawer (`13`, `14`) |
 | Formulario | `03-producto-nuevo.png` | `app-cabecera` + `app-indice-secciones` (con dos o más secciones) + `app-panel variante="seccion"` + `app-barra-acciones` |
 | Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` + columna principal + columna lateral de paneles de datos |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |

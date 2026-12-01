@@ -149,3 +149,122 @@
     margin: 2px 0 0;
   }
 }
+
+// --- Listado con detalle (mockup 12): tabla con fila activa y panel lateral ----------
+.listado-detalle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--esp-5);
+  align-items: start;
+
+  @include m.hasta(lg) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  @include m.hasta(md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.panel-detalle {
+  position: sticky;
+  top: calc(var(--alto-barra) + var(--esp-4));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--alto-barra) - var(--esp-8));
+  overflow-y: auto;
+
+  // A pantalla completa en tablet y teléfono: tapa el listado hasta volver
+  @include m.hasta(md) {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-detalle);
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.panel-detalle__cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-4) var(--esp-4) var(--esp-3);
+  border-bottom: 1px solid var(--borde);
+
+  @include m.hasta(md) {
+    flex-direction: column;
+    gap: var(--esp-2);
+  }
+}
+
+.panel-detalle__titulos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+
+    &:focus {
+      outline: none;
+    }
+  }
+}
+
+.panel-detalle__volver {
+  display: none;
+
+  @include m.hasta(md) {
+    display: inline-flex;
+    margin-left: calc(-1 * var(--esp-3));
+  }
+}
+
+.panel-detalle__cerrar {
+  @include m.hasta(md) {
+    display: none;
+  }
+}
+
+.panel-detalle__seccion {
+  padding: var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @include m.hasta(md) {
+    .btn {
+      min-height: var(--alto-control-lg);
+    }
+  }
+}
+
+.panel-detalle__seccion-titulo {
+  margin: 0 0 var(--esp-3);
+  font: var(--t-etiqueta);
+  color: var(--carbon-600);
+}
+
+// Pares etiqueta y valor en una grilla de dos columnas, con el valor a la derecha
+.datos-par {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px var(--esp-4);
+  margin: 0;
+  font: var(--t-cuerpo);
+
+  dt {
+    color: var(--carbon-600);
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}

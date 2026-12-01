@@ -14,4 +14,5 @@ export * from './toast/toast';
 export * from './menu-acciones/menu-acciones';
 export * from './barra-acciones/barra-acciones';
 export * from './indice-secciones/indice-secciones';
+export * from './panel-detalle/panel-detalle';
 export { default as PaginaPendiente } from './pagina-pendiente/pagina-pendiente';

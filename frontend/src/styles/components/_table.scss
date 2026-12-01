@@ -50,6 +50,24 @@
       background: var(--botella-100);
     }
 
+    // Listado con detalle: la fila cuyo detalle se muestra al lado
+    &.tabla__fila--activable {
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--botella-700);
+        outline-offset: -2px;
+      }
+    }
+
+    &.tabla__fila--activa {
+      background: var(--botella-100);
+
+      td:first-child {
+        box-shadow: inset 3px 0 0 var(--botella-700);
+      }
+    }
+
     &:last-child td {
       border-bottom: 0;
     }
@@ -298,6 +316,17 @@ th[aria-sort='descending'] .tabla__orden {
       &::before {
         content: none;
       }
+    }
+  }
+}
+
+// En la lista apilada la fila activa se marca en todo su borde izquierdo, no en la primera celda
+@include m.hasta(sm) {
+  .tabla--apilable tbody tr.tabla__fila--activa {
+    box-shadow: inset 3px 0 0 var(--botella-700);
+
+    td:first-child {
+      box-shadow: none;
     }
   }
 }

@@ -183,5 +183,32 @@
     <app-paginador tabla-pie [total]="0" [(pagina)]="pagina" [(tamanio)]="tamanio" />
   </app-tabla>
 
+  <div class="listado-detalle">
+    <app-tabla
+      etiqueta="Listado con detalle"
+      [columnas]="columnasDetalle"
+      [filas]="filasDetalle"
+      [claveFila]="claveFila"
+      activable
+      [(activa)]="activa"
+    >
+      <div tabla-herramientas class="tabla-herramientas">
+        <span class="t-panel">Listado con detalle</span>
+      </div>
+    </app-tabla>
+    @if (registroActivo(); as r) {
+      <app-panel-detalle [titulo]="r.nombre ?? ''" subtitulo="Registro de ejemplo" (cerrar)="activa.set(null)">
+        <div class="panel-detalle__seccion">
+          <dl class="datos-par">
+            <dt>Estado</dt>
+            <dd>{{ r.estado }}</dd>
+            <dt>Cantidad</dt>
+            <dd class="num">{{ r.importe }}</dd>
+          </dl>
+        </div>
+      </app-panel-detalle>
+    }
+  </div>
+
   <app-panel titulo="Skeleton"><app-skeleton /></app-panel>
 </div>

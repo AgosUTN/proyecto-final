@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AccionMenu,
@@ -21,6 +21,7 @@ import {
   OrdenTabla,
   Paginador,
   Panel,
+  PanelDetalle,
   Pestanas,
   Segmentado,
   Sello,
@@ -46,6 +47,9 @@ class DrawerEjemplo {}
 
 interface FilaEjemplo {
   id: number;
+  nombre?: string;
+  estado?: string;
+  importe?: number;
 }
 
 /**
@@ -71,6 +75,7 @@ interface FilaEjemplo {
     MenuAcciones,
     Paginador,
     Panel,
+    PanelDetalle,
     Pestanas,
     Segmentado,
     Sello,
@@ -141,6 +146,18 @@ export default class SistemaPage {
   protected readonly claveFila = (f: FilaEjemplo) => f.id;
   protected readonly cargando = signal(false);
   protected readonly orden = signal<OrdenTabla | null>({ clave: 'nombre', direccion: 'asc' });
+  protected readonly filasDetalle: FilaEjemplo[] = [
+    { id: 1, nombre: 'Primer registro', estado: 'Con stock', importe: 25 },
+    { id: 2, nombre: 'Segundo registro', estado: 'Stock bajo', importe: 4 },
+  ];
+  protected readonly activa = signal<number | string | null>(2);
+  protected readonly registroActivo = computed(
+    () => this.filasDetalle.find((f) => f.id === this.activa()) ?? null,
+  );
+  protected readonly columnasDetalle: ColumnaTabla<FilaEjemplo>[] = [
+    { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (f) => f.nombre },
+    { clave: 'importe', encabezado: 'Cantidad', alinear: 'fin', valor: (f) => f.importe },
+  ];
   protected readonly pagina = signal(1);
   protected readonly tamanio = signal(25);
 

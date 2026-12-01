@@ -66,6 +66,8 @@ export class AccionesFila {
  *
  * - Orden: el encabezado alterna asc/desc y emite (ordenChange). El orden lo aplica la API.
  * - Selección: [(seleccion)] con las claves seleccionadas; muestra la barra [tabla-masiva].
+ * - Fila activa: con `activable`, [(activa)] es la fila cuyo detalle se muestra al lado (listado con detalle). Se
+ *   activa con un clic o con Intro y Espacio; los botones, enlaces y casillas de la fila conservan su acción.
  * - Estados: cargando (skeleton), vacío ([tabla-vacia] o mensaje por defecto).
  * - Slots: [tabla-herramientas] (búsqueda y filtros), [tabla-masiva], [tabla-vacia], [tabla-pie].
  * - En pantallas angostas las filas se apilan como lista (no se achica la tabla).
@@ -92,6 +94,8 @@ export class Tabla<T> {
   readonly densidad = input<'comoda' | 'compacta'>('comoda');
 
   readonly seleccion = model<ClaveFila[]>([]);
+  readonly activable = input(false, { transform: booleanAttribute });
+  readonly activa = model<ClaveFila | null>(null);
   readonly orden = model<OrdenTabla | null>(null);
 
   private readonly celdas = contentChildren(CeldaTabla);
@@ -125,6 +129,19 @@ export class Tabla<T> {
 
   protected estaSeleccionada(fila: T): boolean {
     return this.seleccion().includes(this.claveFila()(fila));
+  }
+
+  protected esActiva(fila: T): boolean {
+    return this.activable() && this.activa() === this.claveFila()(fila);
+  }
+
+  /** Activa la fila, salvo que el clic o la tecla sean de un control propio de la fila. */
+  protected activar(fila: T, evento: Event): void {
+    if (!this.activable()) return;
+    const objetivo = evento.target as HTMLElement | null;
+    if (objetivo?.closest('button, a, input, label, select, textarea')) return;
+    if (evento instanceof KeyboardEvent) evento.preventDefault();
+    this.activa.set(this.claveFila()(fila));
   }
 
   protected alternar(fila: T): void {
