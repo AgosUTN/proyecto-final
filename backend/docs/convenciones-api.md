@@ -432,7 +432,7 @@ utiliza.
 El servicio decide en `eliminar()`. Todos los maestros siguen el mismo criterio:
 
 1. **Si una regla de negocio impide la baja** (por ejemplo, RNS-CAT-09: categoría con subcategorías; o un rol con
-   usuarios activos, según el modelo de dominio): 409 con el código de esa regla.
+   usuarios activos, según las decisiones de implementación): 409 con el código de esa regla.
 2. **Maestro utilizado**, es decir, con al menos un registro de otra entidad que lo referencia (por ejemplo, una
    categoría con productos, RNS-CAT-10): baja lógica (`activo = false`). Los listados la ocultan salvo con
    `incluirInactivos=true`.
@@ -458,7 +458,7 @@ servicio no escribe la auditoría a mano.
 - Atributos de `OBJETO_AUDITORIA` (modelo de dominio): `fecha_hora`, usuario, `entidad`, `id_entidad`, `accion`
   (`ALTA`, `MODIFICACION`, `BAJA_LOGICA`, `BAJA_FISICA`) y `motivo_sistema` con el formato de RNS-AUD-04. Un registro
   por campo modificado; los registros son inmutables (RNS-AUD-03).
-- Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (modelo de dominio, `OBJETO_AUDITORIA`).
+- Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (decisiones de implementación, `OBJETO_AUDITORIA`).
 - Nunca se registra el hash de una contraseña: un restablecimiento queda auditado como modificación del campo, sin
   sus valores.
 

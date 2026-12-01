@@ -62,7 +62,7 @@ async function validarQuedaOtroAdministrador(usuario: Usuario): Promise<void> {
 }
 
 /**
- * Usuario utilizado (modelo de dominio, USUARIO, «Baja»): inició sesión al menos una vez, de modo que sus acciones
+ * Usuario utilizado (decisiones de implementación, USUARIO, «Baja»): inició sesión al menos una vez, de modo que sus acciones
  * pueden estar referenciadas en otros registros. Cubre la auditoría: solo un usuario que inició sesión puede figurar
  * como autor de un cambio auditado. Punto de control: cuando existan ventas, evaluaciones o pedidos, sumar aquí la
  * consulta a sus servicios.
@@ -108,7 +108,7 @@ export const usuariosService = {
   },
 
   /**
-   * Baja según la sección 7.2 de las convenciones, con el criterio de utilizado del modelo de dominio: baja lógica si
+   * Baja según la sección 7.2 de las convenciones, con el criterio de utilizado de las decisiones de implementación: baja lógica si
    * el usuario inició sesión alguna vez; si no, baja física. Nadie elimina su propia cuenta ni al último administrador.
    */
   async eliminar(id: number, idSesion: number): Promise<TipoBaja> {

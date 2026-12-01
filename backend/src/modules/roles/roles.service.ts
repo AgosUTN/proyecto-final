@@ -11,7 +11,7 @@ import type { RolAltaDto, RolEdicionDto, RolPaginaDto } from './roles.schemas';
 
 export type TipoBaja = 'fisica' | 'logica';
 
-/** Permiso que el sistema nunca puede quedar sin otorgar a algún usuario activo (modelo de dominio, ROL, «Baja»). */
+/** Permiso que el sistema nunca puede quedar sin otorgar a algún usuario activo (decisiones de implementación, ROL, «Baja»). */
 export const PERMISO_ADMINISTRAR_USUARIOS: Permiso = 'usuarios:administrar';
 
 /** Si el rol, tal como está guardado, otorga el permiso de administrar usuarios. */
@@ -79,7 +79,7 @@ export const rolesService = {
   },
 
   /**
-   * Baja según el modelo de dominio (ROL, «Baja»), que reemplaza a la regla general de la sección 7.2: con usuarios
+   * Baja según las decisiones de implementación (ROL, «Baja»), que reemplaza a la regla general de la sección 7.2: con usuarios
    * activos se rechaza; solo con usuarios inactivos, baja lógica; sin usuarios, baja física.
    */
   async eliminar(id: number): Promise<TipoBaja> {
