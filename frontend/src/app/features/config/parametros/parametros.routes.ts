@@ -1,17 +1,30 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core/auth/permission.guard';
 
-// Pantalla provisoria hasta implementar la feature: reemplazar loadComponent por './pages/<pagina>'.
+// Una ruta por pestaña. Las tarifas de envío se incorporan junto con los pedidos.
 export default [
   {
     path: '',
     canActivate: [permissionGuard('parametros:editar')],
-    title: 'Parámetros',
-    data: {
-      breadcrumb: 'Parámetros',
-      titulo: 'Parámetros',
-      descripcion: 'Canales de venta, medios de pago, política de devolución y tarifas de envío.',
-    },
-    loadComponent: () => import('@shared/ui/pagina-pendiente/pagina-pendiente'),
+    data: { breadcrumb: 'Parámetros' },
+    children: [
+      {
+        path: '',
+        title: 'Canales de venta',
+        loadComponent: () => import('./pages/canales-page'),
+      },
+      {
+        path: 'medios-de-pago',
+        title: 'Medios de pago',
+        data: { breadcrumb: 'Medios de pago' },
+        loadComponent: () => import('./pages/medios-page'),
+      },
+      {
+        path: 'politica-de-devolucion',
+        title: 'Política de devolución',
+        data: { breadcrumb: 'Política de devolución' },
+        loadComponent: () => import('./pages/politica-page'),
+      },
+    ],
   },
 ] satisfies Routes;

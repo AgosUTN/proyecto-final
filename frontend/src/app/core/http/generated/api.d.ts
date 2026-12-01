@@ -273,9 +273,9 @@ export interface paths {
         };
         /**
          * Listar categorías
-         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría.
+         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`.
+         *     Permiso requerido: `parametros:editar`.
          */
         get: {
             parameters: {
@@ -288,7 +288,6 @@ export interface paths {
                     incluirInactivos?: string;
                     padreId?: number;
                     raiz?: string;
-                    hoja?: string;
                 };
                 header?: never;
                 path?: never;
@@ -351,7 +350,7 @@ export interface paths {
         put?: never;
         /**
          * Crear una categoría
-         * @description Con `padreId` nulo se crea una categoría raíz (RNS-CAT-02); si no, el padre debe existir (RNS-CAT-08) y no tener productos asignados (RNS-CAT-06).
+         * @description Con `padreId` nulo se crea una categoría raíz (RNS-CAT-02); si no, el padre debe existir (RNS-CAT-08).
          *
          *     Permiso requerido: `parametros:editar`.
          */
@@ -419,11 +418,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /**
-                 * @description `CATEGORIA_NOMBRE_DUPLICADO`: Ya existe una categoría con ese nombre en el mismo nivel.
-                 *
-                 *     `CATEGORIA_PADRE_CON_PRODUCTOS`: La categoría elegida como superior tiene productos asignados y no admite subcategorías.
-                 */
+                /** @description `CATEGORIA_NOMBRE_DUPLICADO`: Ya existe una categoría con ese nombre en el mismo nivel. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -614,8 +609,6 @@ export interface paths {
                  * @description `CATEGORIA_NOMBRE_DUPLICADO`: Ya existe una categoría con ese nombre en el mismo nivel.
                  *
                  *     `CATEGORIA_CICLO`: La categoría no puede depender de sí misma ni de una subcategoría propia.
-                 *
-                 *     `CATEGORIA_PADRE_CON_PRODUCTOS`: La categoría elegida como superior tiene productos asignados y no admite subcategorías.
                  */
                 409: {
                     headers: {
@@ -1970,9 +1963,9 @@ export interface paths {
         };
         /**
          * Listar proveedores
-         * @description Búsqueda por razón social, CUIT (con o sin guiones) o correo electrónico (`q`) y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
+         * @description Búsqueda por razón social, CUIT (con o sin guiones) o correo electrónico (`q`) y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`.
          *
-         *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`.
+         *     Permiso requerido: `proveedores:gestionar`.
          */
         get: {
             parameters: {
@@ -2324,7 +2317,7 @@ export interface paths {
         post?: never;
         /**
          * Eliminar un proveedor
-         * @description Baja física si ningún producto ni orden de compra lo referencia; baja lógica en caso contrario (modelo de dominio, PROVEEDOR). A un proveedor inactivo no se le emiten órdenes de compra (RNS-OC-09).
+         * @description Baja física si ninguna orden de compra lo referencia; baja lógica si alguna lo referencia (modelo de dominio, PROVEEDOR). A un proveedor inactivo no se le emiten órdenes de compra (RNS-OC-09).
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2492,7 +2485,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/productos": {
+    "/api/auditoria": {
         parameters: {
             query?: never;
             header?: never;
@@ -2500,24 +2493,25 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar productos
-         * @description Búsqueda por nombre o código interno (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos inactivos se omiten salvo con `incluirInactivos=true`. El precio es el vigente y el stock, la suma de sus variantes.
+         * Listar los cambios auditados
+         * @description Un registro por campo dado de alta, modificado o eliminado en una entidad auditada (RNS-AUD-01 a 04). Filtros por entidad, registro, usuario, acción y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria); búsqueda libre en el motivo (`q`). Solo lectura: los registros son inmutables (RNS-AUD-03).
          *
-         *     Permiso requerido: `productos:leer`.
+         *     Permiso requerido: `auditoria:leer`.
          */
         get: {
             parameters: {
                 query?: {
                     pagina?: number;
                     tamanio?: number;
-                    orden?: "nombre" | "codigoInterno" | "id";
+                    orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    incluirInactivos?: string;
-                    activo?: string;
-                    categoriaId?: number;
-                    proveedorId?: number;
-                    stock?: "BAJO" | "SIN_STOCK";
+                    entidad?: "CATEGORIA" | "PROVEEDOR" | "ROL" | "USUARIO";
+                    idEntidad?: number;
+                    usuarioId?: number;
+                    accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
+                    desde?: string;
+                    hasta?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2525,14 +2519,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Página de productos. */
+                /** @description Página de cambios auditados. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProductoFila"][];
+                            datos: components["schemas"]["ObjetoAuditoriaFila"][];
                             total: number;
                             pagina: number;
                             tamanio: number;
@@ -2578,41 +2572,56 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canales-de-venta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Crear un producto
-         * @description Crea el producto inactivo con sus variantes, la primera como principal (RNS-STK-02), su precio y su costo vigentes desde el alta. El SKU de cada variante lo genera el sistema (RNS-STK-11 a 14) y su stock nace en 0. La categoría debe ser hoja y estar activa; los proveedores, activos.
+         * Listar los canales de venta
+         * @description Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `productos:editar`.
+         *     Permiso requerido: `parametros:editar`.
          */
-        post: {
+        get: {
             parameters: {
-                query?: never;
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id" | "nombre";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProductoAlta"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Producto creado. */
-                201: {
+                /** @description Página de canales de venta. */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProductoDetalle"];
+                            datos: components["schemas"]["CanalVentaFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
                         };
                     };
                 };
-                /**
-                 * @description `VALIDACION`: Los datos enviados no son válidos.
-                 *
-                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
-                 */
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2639,38 +2648,6 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /**
-                 * @description `PRODUCTO_CODIGO_DUPLICADO`: Ya existe un producto con ese código interno.
-                 *
-                 *     `PRODUCTO_CATEGORIA_NO_HOJA`: La categoría tiene subcategorías y no puede asignarse a un producto. Debe elegirse una categoría sin subcategorías.
-                 *
-                 *     `PRODUCTO_CATEGORIA_INACTIVA`: La categoría está inactiva y no puede asignarse a un producto.
-                 *
-                 *     `PRODUCTO_PROVEEDOR_INACTIVO`: Uno de los proveedores está inactivo y no puede asignarse a un producto.
-                 *
-                 *     `PRODUCTO_VARIANTE_DUPLICADA`: Otra variante del producto tiene la misma combinación de color, material y tamaño.
-                 *
-                 *     `PRODUCTO_SKU_DUPLICADO`: El SKU generado para la variante ya existe. Deben diferenciarse sus atributos.
-                 *
-                 *     `PRODUCTO_TAMANIO_SIN_CAPACIDAD`: El tamaño debe indicar la capacidad con un número, porque el producto mide su tamaño por capacidad.
-                 */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
-                413: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
                     headers: {
@@ -2682,13 +2659,15 @@ export interface paths {
                 };
             };
         };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/productos/{id}": {
+    "/api/canales-de-venta/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2696,10 +2675,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener un producto
-         * @description Incluye sus variantes con su stock, sus proveedores y el precio y el costo vigentes.
-         *
-         *     Permiso requerido: `productos:leer`.
+         * Obtener un canal de venta
+         * @description Permiso requerido: `parametros:editar`.
          */
         get: {
             parameters: {
@@ -2712,14 +2689,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Detalle del producto. */
+                /** @description Detalle del canal. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProductoDetalle"];
+                            datos: components["schemas"]["CanalVentaDetalle"];
                         };
                     };
                 };
@@ -2771,10 +2748,10 @@ export interface paths {
             };
         };
         /**
-         * Editar un producto
-         * @description Recibe el formulario completo, sin el código interno, el precio ni el costo. Las variantes con `id` se actualizan y se recalcula su SKU; las nuevas se crean con stock en 0; las omitidas se eliminan, salvo la principal.
+         * Editar un canal de venta
+         * @description Edita la comisión, informativa (RNS-CAN-03), y los indicadores del canal. El nombre es fijo y no se edita.
          *
-         *     Permiso requerido: `productos:editar`.
+         *     Permiso requerido: `parametros:editar`.
          */
         put: {
             parameters: {
@@ -2787,18 +2764,18 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ProductoEdicion"];
+                    "application/json": components["schemas"]["CanalVentaEdicion"];
                 };
             };
             responses: {
-                /** @description Producto actualizado. */
+                /** @description Canal actualizado. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProductoDetalle"];
+                            datos: components["schemas"]["CanalVentaDetalle"];
                         };
                     };
                 };
@@ -2835,29 +2812,6 @@ export interface paths {
                 };
                 /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
                 404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /**
-                 * @description `PRODUCTO_CATEGORIA_NO_HOJA`: La categoría tiene subcategorías y no puede asignarse a un producto. Debe elegirse una categoría sin subcategorías.
-                 *
-                 *     `PRODUCTO_CATEGORIA_INACTIVA`: La categoría está inactiva y no puede asignarse a un producto.
-                 *
-                 *     `PRODUCTO_PROVEEDOR_INACTIVO`: Uno de los proveedores está inactivo y no puede asignarse a un producto.
-                 *
-                 *     `PRODUCTO_VARIANTE_DUPLICADA`: Otra variante del producto tiene la misma combinación de color, material y tamaño.
-                 *
-                 *     `PRODUCTO_SKU_DUPLICADO`: El SKU generado para la variante ya existe. Deben diferenciarse sus atributos.
-                 *
-                 *     `PRODUCTO_TAMANIO_SIN_CAPACIDAD`: El tamaño debe indicar la capacidad con un número, porque el producto mide su tamaño por capacidad.
-                 *
-                 *     `PRODUCTO_VARIANTE_PRINCIPAL`: La variante principal no puede eliminarse.
-                 */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2886,13 +2840,112 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medios-de-pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Eliminar un producto
-         * @description Baja física, con sus variantes, precios, costos y stock, si ninguna venta, compra ni movimiento de stock lo referencia; baja lógica en caso contrario (modelo de dominio, PRODUCTO).
+         * Listar los medios de pago
+         * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `productos:editar`.
+         *     Permiso requerido: `parametros:editar`.
          */
-        delete: {
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id" | "nombre";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de medios de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MedioPagoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medios-de-pago/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un medio de pago
+         * @description Permiso requerido: `parametros:editar`.
+         */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -2903,14 +2956,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Tipo de baja aplicada. */
+                /** @description Detalle del medio de pago. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["Baja"];
+                            datos: components["schemas"]["MedioPagoDetalle"];
                         };
                     };
                 };
@@ -2961,232 +3014,13 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/productos/cambiar-categoria": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
-         * Cambiar la categoría de varios productos
-         * @description Asigna la misma categoría, hoja y activa, a los productos seleccionados. Si alguno no existe, no cambia ninguno.
+         * Editar un medio de pago
+         * @description Edita la comisión, informativa (RNS-MPG-02), y si el medio requiere procesamiento. El nombre es fijo y no se edita.
          *
-         *     Permiso requerido: `productos:editar`.
+         *     Permiso requerido: `parametros:editar`.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProductoCambioCategoria"];
-                };
-            };
-            responses: {
-                /** @description Cantidad de productos que cambiaron. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            datos: components["schemas"]["ProductoAccionMasiva"];
-                        };
-                    };
-                };
-                /**
-                 * @description `VALIDACION`: Los datos enviados no son válidos.
-                 *
-                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
-                 */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /**
-                 * @description `PRODUCTO_CATEGORIA_NO_HOJA`: La categoría tiene subcategorías y no puede asignarse a un producto. Debe elegirse una categoría sin subcategorías.
-                 *
-                 *     `PRODUCTO_CATEGORIA_INACTIVA`: La categoría está inactiva y no puede asignarse a un producto.
-                 */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
-                413: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/productos/desactivar": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Desactivar varios productos
-         * @description Los productos seleccionados dejan de venderse y publicarse. Si alguno no existe, no cambia ninguno.
-         *
-         *     Permiso requerido: `productos:editar`.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProductoSeleccion"];
-                };
-            };
-            responses: {
-                /** @description Cantidad de productos desactivados. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            datos: components["schemas"]["ProductoAccionMasiva"];
-                        };
-                    };
-                };
-                /**
-                 * @description `VALIDACION`: Los datos enviados no son válidos.
-                 *
-                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
-                 */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
-                413: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/productos/{id}/precios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Registrar un precio
-         * @description Agrega un precio de venta con su fecha de vigencia, que puede ser futura (CUU9.2). El historial se conserva.
-         *
-         *     Permiso requerido: `precios:editar`.
-         */
-        post: {
+        put: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -3197,18 +3031,18 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["RegistroVigencia"];
+                    "application/json": components["schemas"]["MedioPagoEdicion"];
                 };
             };
             responses: {
-                /** @description Producto con su precio vigente. */
+                /** @description Medio de pago actualizado. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProductoDetalle"];
+                            datos: components["schemas"]["MedioPagoDetalle"];
                         };
                     };
                 };
@@ -3252,15 +3086,6 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PRODUCTO_VIGENCIA_DUPLICADA`: Ya existe un registro con esa fecha de vigencia. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
                 /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
                 413: {
                     headers: {
@@ -3281,50 +3106,111 @@ export interface paths {
                 };
             };
         };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/productos/{id}/costos": {
+    "/api/politica-de-devolucion": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Registrar un costo
-         * @description Agrega un costo con su fecha de vigencia, que puede ser futura (RNS-STK-15/18). El historial se conserva.
+         * Obtener la política de devolución
+         * @description Registro único, creado al arrancar.
          *
-         *     Permiso requerido: `precios:editar`.
+         *     Permiso requerido: `parametros:editar`.
          */
-        post: {
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    id: number;
-                };
+                path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RegistroVigencia"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Producto con su costo vigente. */
+                /** @description Política de devolución vigente. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProductoDetalle"];
+                            datos: components["schemas"]["PoliticaDevolucionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar la política de devolución
+         * @description Define los días desde la compra en los que se acepta una devolución sin motivo, de 0 a 365.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PoliticaDevolucionEdicion"];
+                };
+            };
+            responses: {
+                /** @description Política de devolución actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PoliticaDevolucionDetalle"];
                         };
                     };
                 };
@@ -3359,24 +3245,6 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `PRODUCTO_VIGENCIA_DUPLICADA`: Ya existe un registro con esa fecha de vigencia. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
                 /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
                 413: {
                     headers: {
@@ -3397,6 +3265,7 @@ export interface paths {
                 };
             };
         };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3467,55 +3336,17 @@ export interface components {
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
         };
-        ProductoAlta: {
-            nombre: string;
-            descripcion: string;
-            stockMinimo: number;
-            pesoUnitario: number | null;
-            tamanioPorCapacidad: boolean;
-            categoriaId: number;
-            proveedorIds: number[];
-            codigoInterno: string;
-            precio: number;
-            costo: number;
-            variantes: {
-                color: string | null;
-                material: string | null;
-                tamanio: string | null;
-                altoCm: number | null;
-                anchoCm: number | null;
-                largoCm: number | null;
-            }[];
+        CanalVentaEdicion: {
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
         };
-        ProductoEdicion: {
-            nombre: string;
-            descripcion: string;
-            stockMinimo: number;
-            pesoUnitario: number | null;
-            tamanioPorCapacidad: boolean;
-            categoriaId: number;
-            proveedorIds: number[];
-            variantes: {
-                id?: number;
-                color: string | null;
-                material: string | null;
-                tamanio: string | null;
-                altoCm: number | null;
-                anchoCm: number | null;
-                largoCm: number | null;
-            }[];
+        MedioPagoEdicion: {
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
         };
-        ProductoCambioCategoria: {
-            ids: number[];
-            categoriaId: number;
-        };
-        ProductoSeleccion: {
-            ids: number[];
-        };
-        RegistroVigencia: {
-            valor: number;
-            /** Format: date-time */
-            desde: string;
+        PoliticaDevolucionEdicion: {
+            diasHastaSinMotivo: number;
         };
         ApiError: {
             status: number;
@@ -3612,64 +3443,57 @@ export interface components {
             /** Format: date-time */
             fechaCreacion: string;
         };
-        ProductoFila: {
+        ObjetoAuditoriaFila: {
             id: number;
-            nombre: string;
-            codigoInterno: string;
-            categoria: string;
-            cantidadVariantes: number;
-            precio: number | null;
-            stockDisponible: number;
-            stockMinimo: number;
-            activo: boolean;
-        };
-        ProductoDetalle: {
-            id: number;
-            nombre: string;
-            codigoInterno: string;
-            categoria: string;
-            cantidadVariantes: number;
-            precio: number | null;
-            stockDisponible: number;
-            stockMinimo: number;
-            activo: boolean;
-            descripcion: string;
-            categoriaId: number;
-            proveedores: {
-                id: number;
-                razonSocial: string;
-            }[];
-            pesoUnitario: number | null;
-            tamanioPorCapacidad: boolean;
-            precioVigente: {
-                valor: number;
-                /** Format: date-time */
-                desde: string;
-            } | null;
-            costoVigente: {
-                valor: number;
-                /** Format: date-time */
-                desde: string;
-            } | null;
-            variantes: components["schemas"]["ProductoVariante"][];
             /** Format: date-time */
-            fechaCreacion: string;
+            fechaHora: string;
+            usuarioId: number;
+            usuario: string;
+            /** @enum {string} */
+            entidad: "CATEGORIA" | "PROVEEDOR" | "ROL" | "USUARIO";
+            idEntidad: number;
+            /** @enum {string} */
+            accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
+            motivoSistema: string;
         };
-        ProductoVariante: {
+        CanalVentaFila: {
             id: number;
-            codigoSku: string;
-            color: string | null;
-            material: string | null;
-            tamanio: string | null;
-            esPrincipal: boolean;
-            altoCm: number | null;
-            anchoCm: number | null;
-            largoCm: number | null;
-            activo: boolean;
-            stockDisponible: number;
+            /** @enum {string} */
+            nombre: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
         };
-        ProductoAccionMasiva: {
-            actualizados: number;
+        CanalVentaDetalle: {
+            id: number;
+            /** @enum {string} */
+            nombre: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        MedioPagoFila: {
+            id: number;
+            /** @enum {string} */
+            nombre: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+        };
+        MedioPagoDetalle: {
+            id: number;
+            /** @enum {string} */
+            nombre: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        PoliticaDevolucionDetalle: {
+            diasHastaSinMotivo: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
         };
     };
     responses: never;

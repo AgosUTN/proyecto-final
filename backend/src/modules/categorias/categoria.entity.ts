@@ -1,9 +1,11 @@
 import { Collection, type Opt } from '@mikro-orm/core';
 import { Entity, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 
-/** Clasificación jerárquica de productos (modelo de dominio, CATEGORÍA). */
+/** Clasificación jerárquica de productos (modelo de dominio, CATEGORÍA). Se audita (RNS-AUD-02). */
 @Entity()
+@Auditada('CATEGORIA')
 export class Categoria extends BaseEntity {
   @Property({ length: 80 })
   nombre!: string;
