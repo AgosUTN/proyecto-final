@@ -1163,7 +1163,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `ROL_CON_USUARIOS_ACTIVOS`: El rol tiene usuarios activos y no puede eliminarse. Primero deben asignarse esos usuarios a otro rol. */
+                /** @description `ROL_CON_USUARIOS_ACTIVOS`: El rol tiene usuarios activos y no puede desactivarse. Primero deben asignarse esos usuarios a otro rol. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1727,7 +1727,7 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `USUARIO_PROPIO`: Un usuario no puede eliminar ni desactivar su propia cuenta.
+                 * @description `USUARIO_PROPIO`: Un usuario no puede desactivar su propia cuenta.
                  *
                  *     `USUARIO_ULTIMO_ADMINISTRADOR`: La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios y no puede realizarse.
                  */
