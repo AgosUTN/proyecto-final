@@ -462,18 +462,37 @@ servicio no escribe la auditoría a mano.
 - Nunca se registra el hash de una contraseña: un restablecimiento queda auditado como modificación del campo, sin
   sus valores.
 
-**Pendiente de implementación:** el subscriber y la entidad todavía no existen. Al incorporarlos se marcan
-`Categoria`, `Rol` y `Usuario`, y desde entonces cada maestro nuevo se marca como auditado en su entidad.
+**Mecanismo:**
+
+- Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
+  `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
+  sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
+  `Categoria`, `Rol` y `Usuario`; cada maestro nuevo se marca desde su creación.
+- `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
+  registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
+  una modificación, solo los campos que cambiaron; en la baja física, cada campo con su último valor; y el paso de
+  `activo` de verdadero a falso, como `BAJA_LOGICA`. `CAMPO` es el nombre de la columna (`padre_id`). No se auditan
+  `id`, `fechaCreacion` ni `fechaUltimaModificacion`.
+- Los registros se escriben en la misma transacción que el cambio, antes de confirmarla: si la operación se revierte,
+  no queda auditoría.
+- El usuario sale de `contextoSesion` (`shared/auth/contexto-sesion.ts`), que `autenticar` fija para el resto de la
+  request con `AsyncLocalStorage`. Un cambio sin sesión (el administrador inicial al arrancar, el último acceso del
+  inicio de sesión) no se audita, porque el objeto de auditoría exige un usuario.
+- `GET /api/auditoria` (`auditoria:leer`) lista los registros con filtros por entidad, registro, usuario, acción y rango
+  de fechas (`desde` inclusive, `hasta` exclusivo). No hay rutas para crear, editar ni eliminar registros.
 
 ### 7.5 Esquema de la base de datos
 
 - El esquema se sincroniza al arrancar con `orm.schema.update({ safe: true })`: crea tablas y columnas, pero no
   borra. Para sumar una entidad alcanza con registrarla en `ENTIDADES` (sección 2.3).
 - Por ahora no se usan migraciones ni seeders.
-- Única excepción, el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
+- Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
   «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
+- **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago y la
+  política de devolución que falten, con valores iniciales que el administrador ajusta desde Parámetros. Las filas
+  existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se consultan y se editan.
 
 ---
 

@@ -63,8 +63,9 @@ async function validarQuedaOtroAdministrador(usuario: Usuario): Promise<void> {
 
 /**
  * Usuario utilizado (modelo de dominio, USUARIO, «Baja»): inició sesión al menos una vez, de modo que sus acciones
- * pueden estar referenciadas en otros registros. Punto de control: cuando existan ventas, evaluaciones, pedidos o
- * auditoría, sumar aquí la consulta a sus servicios.
+ * pueden estar referenciadas en otros registros. Cubre la auditoría: solo un usuario que inició sesión puede figurar
+ * como autor de un cambio auditado. Punto de control: cuando existan ventas, evaluaciones o pedidos, sumar aquí la
+ * consulta a sus servicios.
  */
 function estaUtilizado(usuario: Usuario): boolean {
   return usuario.ultimoAcceso != null;

@@ -1954,7 +1954,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/proveedores": {
+    "/api/auditoria": {
         parameters: {
             query?: never;
             header?: never;
@@ -1962,21 +1962,25 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar proveedores
-         * @description Búsqueda por razón social, CUIT (con o sin guiones) o correo electrónico (`q`) y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`.
+         * Listar los cambios auditados
+         * @description Un registro por campo dado de alta, modificado o eliminado en una entidad auditada (RNS-AUD-01 a 04). Filtros por entidad, registro, usuario, acción y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria); búsqueda libre en el motivo (`q`). Solo lectura: los registros son inmutables (RNS-AUD-03).
          *
-         *     Permiso requerido: `proveedores:gestionar`.
+         *     Permiso requerido: `auditoria:leer`.
          */
         get: {
             parameters: {
                 query?: {
                     pagina?: number;
                     tamanio?: number;
-                    orden?: "razonSocial" | "plazoEntregaDias" | "montoMinimoCompra" | "id";
+                    orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    incluirInactivos?: string;
-                    condicionTributaria?: "IVA" | "MONOTRIBUTO" | "EXENTO";
+                    entidad?: "CATEGORIA" | "ROL" | "USUARIO";
+                    idEntidad?: number;
+                    usuarioId?: number;
+                    accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
+                    desde?: string;
+                    hasta?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1984,14 +1988,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Página de proveedores. */
+                /** @description Página de cambios auditados. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProveedorFila"][];
+                            datos: components["schemas"]["ObjetoAuditoriaFila"][];
                             total: number;
                             pagina: number;
                             tamanio: number;
@@ -2037,41 +2041,56 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canales-de-venta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Crear un proveedor
-         * @description El CUIT se acepta con o sin guiones, debe tener dígito verificador válido y no puede repetirse entre proveedores. El monto mínimo de compra admite hasta dos decimales.
+         * Listar los canales de venta
+         * @description Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `proveedores:gestionar`.
+         *     Permiso requerido: `parametros:editar`.
          */
-        post: {
+        get: {
             parameters: {
-                query?: never;
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id" | "nombre";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProveedorAlta"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Proveedor creado. */
-                201: {
+                /** @description Página de canales de venta. */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProveedorDetalle"];
+                            datos: components["schemas"]["CanalVentaFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
                         };
                     };
                 };
-                /**
-                 * @description `VALIDACION`: Los datos enviados no son válidos.
-                 *
-                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
-                 */
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2098,24 +2117,6 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor con ese CUIT. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
-                413: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
                     headers: {
@@ -2127,13 +2128,15 @@ export interface paths {
                 };
             };
         };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/proveedores/{id}": {
+    "/api/canales-de-venta/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2141,8 +2144,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener un proveedor
-         * @description Permiso requerido: `proveedores:gestionar`.
+         * Obtener un canal de venta
+         * @description Permiso requerido: `parametros:editar`.
          */
         get: {
             parameters: {
@@ -2155,14 +2158,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Detalle del proveedor. */
+                /** @description Detalle del canal. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProveedorDetalle"];
+                            datos: components["schemas"]["CanalVentaDetalle"];
                         };
                     };
                 };
@@ -2214,10 +2217,10 @@ export interface paths {
             };
         };
         /**
-         * Editar un proveedor
-         * @description Recibe el formulario completo. El CUIT no puede ser el de otro proveedor.
+         * Editar un canal de venta
+         * @description Edita la comisión, informativa (RNS-CAN-03), y los indicadores del canal. El nombre es fijo y no se edita.
          *
-         *     Permiso requerido: `proveedores:gestionar`.
+         *     Permiso requerido: `parametros:editar`.
          */
         put: {
             parameters: {
@@ -2230,18 +2233,18 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ProveedorEdicion"];
+                    "application/json": components["schemas"]["CanalVentaEdicion"];
                 };
             };
             responses: {
-                /** @description Proveedor actualizado. */
+                /** @description Canal actualizado. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProveedorDetalle"];
+                            datos: components["schemas"]["CanalVentaDetalle"];
                         };
                     };
                 };
@@ -2278,15 +2281,6 @@ export interface paths {
                 };
                 /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
                 404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor con ese CUIT. */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2315,102 +2309,112 @@ export interface paths {
             };
         };
         post?: never;
-        /**
-         * Eliminar un proveedor
-         * @description Baja física si ninguna orden de compra lo referencia; baja lógica si alguna lo referencia (modelo de dominio, PROVEEDOR). A un proveedor inactivo no se le emiten órdenes de compra (RNS-OC-09).
-         *
-         *     Permiso requerido: `proveedores:gestionar`.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Tipo de baja aplicada. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            datos: components["schemas"]["Baja"];
-                        };
-                    };
-                };
-                /** @description `VALIDACION`: Los datos enviados no son válidos. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/proveedores/{id}/reactivar": {
+    "/api/medios-de-pago": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Reactivar un proveedor
-         * @description Vuelve a activar un proveedor dado de baja lógica. Si ya está activo, no cambia nada.
+         * Listar los medios de pago
+         * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `proveedores:gestionar`.
+         *     Permiso requerido: `parametros:editar`.
          */
-        post: {
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id" | "nombre";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de medios de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MedioPagoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medios-de-pago/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un medio de pago
+         * @description Permiso requerido: `parametros:editar`.
+         */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -2421,14 +2425,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Proveedor activo. */
+                /** @description Detalle del medio de pago. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["ProveedorDetalle"];
+                            datos: components["schemas"]["MedioPagoDetalle"];
                         };
                     };
                 };
@@ -2479,6 +2483,258 @@ export interface paths {
                 };
             };
         };
+        /**
+         * Editar un medio de pago
+         * @description Edita la comisión, informativa (RNS-MPG-02), y si el medio requiere procesamiento. El nombre es fijo y no se edita.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MedioPagoEdicion"];
+                };
+            };
+            responses: {
+                /** @description Medio de pago actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MedioPagoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/politica-de-devolucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la política de devolución
+         * @description Registro único, creado al arrancar.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Política de devolución vigente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PoliticaDevolucionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar la política de devolución
+         * @description Define los días desde la compra en los que se acepta una devolución sin motivo, de 0 a 365.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PoliticaDevolucionEdicion"];
+                };
+            };
+            responses: {
+                /** @description Política de devolución actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PoliticaDevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2527,27 +2783,17 @@ export interface components {
         RestablecerContrasena: {
             contrasena: string;
         };
-        ProveedorAlta: {
-            razonSocial: string;
-            cuit: string;
-            email: string;
-            telefono: string;
-            plazoEntregaDias: number;
-            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
-            /** @enum {string} */
-            condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
-            montoMinimoCompra: number;
+        CanalVentaEdicion: {
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
         };
-        ProveedorEdicion: {
-            razonSocial: string;
-            cuit: string;
-            email: string;
-            telefono: string;
-            plazoEntregaDias: number;
-            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
-            /** @enum {string} */
-            condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
-            montoMinimoCompra: number;
+        MedioPagoEdicion: {
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+        };
+        PoliticaDevolucionEdicion: {
+            diasHastaSinMotivo: number;
         };
         ApiError: {
             status: number;
@@ -2619,30 +2865,57 @@ export interface components {
             /** Format: date-time */
             fechaCreacion: string;
         };
-        ProveedorFila: {
+        ObjetoAuditoriaFila: {
             id: number;
-            razonSocial: string;
-            cuit: string;
-            /** @enum {string} */
-            condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
-            plazoEntregaDias: number;
-            montoMinimoCompra: number;
-            activo: boolean;
-        };
-        ProveedorDetalle: {
-            id: number;
-            razonSocial: string;
-            cuit: string;
-            /** @enum {string} */
-            condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
-            plazoEntregaDias: number;
-            montoMinimoCompra: number;
-            activo: boolean;
-            email: string;
-            telefono: string;
-            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
             /** Format: date-time */
-            fechaCreacion: string;
+            fechaHora: string;
+            usuarioId: number;
+            usuario: string;
+            /** @enum {string} */
+            entidad: "CATEGORIA" | "ROL" | "USUARIO";
+            idEntidad: number;
+            /** @enum {string} */
+            accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
+            motivoSistema: string;
+        };
+        CanalVentaFila: {
+            id: number;
+            /** @enum {string} */
+            nombre: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
+        };
+        CanalVentaDetalle: {
+            id: number;
+            /** @enum {string} */
+            nombre: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            comisionPorcentaje: number;
+            esAutomatizado: boolean;
+            requiereEnvio: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        MedioPagoFila: {
+            id: number;
+            /** @enum {string} */
+            nombre: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+        };
+        MedioPagoDetalle: {
+            id: number;
+            /** @enum {string} */
+            nombre: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            requiereProcesamiento: boolean;
+            comisionPorcentaje: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        PoliticaDevolucionDetalle: {
+            diasHastaSinMotivo: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
         };
     };
     responses: never;
