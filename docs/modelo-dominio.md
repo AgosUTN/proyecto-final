@@ -202,8 +202,18 @@ Snapshot en tiempo real del inventario. Desnormalizado por performance.
 |---|---|---|---|
 | `cantidad_disponible` | Integer | sí | Stock real hoy |
 | `ultima_actualizacion` | Timestamp | sí |  |
-| `/cantidad_reservada` | Integer | — |  |
-| `/cantidad_pendiente` | Integer | — |  |
+| `/cantidad_reservada` | Integer | — | Vendido en ventas completadas cuyo pedido no se despachó (RNS-MOV-07) |
+| `/cantidad_pendiente` | Integer | — | Pedido a proveedores y todavía no recibido (RNS-MOV-07) |
+
+**Reglas**
+
+- Cada variante tiene exactamente un registro, que se crea en 0 con la variante (RNS-MOV-09).
+- `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
+  (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
+- `cantidad_reservada` y `cantidad_pendiente` se calculan con pedidos y órdenes de compra; hasta que esas entidades se
+  implementen, valen 0 (decisión del equipo).
+- Una variante se informa «sin stock» con `cantidad_disponible` en 0 y «stock bajo» cuando la suma de las variantes de
+  su producto es menor que `PRODUCTO.stock_minimo` (decisión del equipo).
 
 **Relaciones**
 
@@ -215,14 +225,28 @@ Registro de cada cambio de stock (entrada, venta, devolución). Auditoría compl
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `tipo_movimiento` | Enum | sí | ENTRADA_COMPRA \| VENTA_MOSTRADOR \| VENTA_ML \| VENTA_ECOMMERCE \| DEVOLUCIÓN \| AJUSTE \| PÉRDIDA |
-| `cantidad` | Integer | sí | Positiva o negativa |
+| `tipo_movimiento` | Enum | sí | ENTRADA_COMPRA \| VENTA_MOSTRADOR \| VENTA_ML \| VENTA_ECOMMERCE \| DEVOLUCIÓN \| AJUSTE_INVENTARIO \| PÉRDIDA \| REVERSION_VENTA (RNS-MOV-06) |
+| `cantidad` | Integer | sí | Positiva o negativa, según el tipo |
 | `fecha_movimiento` | Timestamp | sí |  |
-| `motivo` | String | no |  |
+| `motivo` | String | no | Obligatorio en `AJUSTE_INVENTARIO` y `PÉRDIDA` (RNS-MOV-03) |
+
+**Reglas**
+
+- El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
+  negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
+  los movimientos de una venta cancelada.
+- El ajuste manual (CUU9.5) registra un AJUSTE_INVENTARIO o una PÉRDIDA, con motivo. La cantidad se ingresa como
+  diferencia o como cantidad contada; en ese caso, el sistema calcula la diferencia con el stock registrado (decisión
+  del equipo).
+- Registra el usuario que lo generó; los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario
+  (RNS-MOV-04).
+- Es inmutable: no se modifica ni se elimina. Como evento de negocio, no se audita (RNS-AUD-05).
+- Una variante con movimientos está utilizada: su baja es lógica (convenciones de la API, sección 7.2).
 
 **Relaciones**
 
 - `PRODUCTO_VARIANTE`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..N `MOVIMIENTO_STOCK`.
+- `USUARIO`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `USUARIO`, el que lo registró; cada `USUARIO` se asocia con 0..N `MOVIMIENTO_STOCK` (RNS-MOV-04, decisión del equipo).
 - `LINEA_VENTA`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `LINEA_VENTA`; cada `LINEA_VENTA` se asocia con 0..2 `MOVIMIENTO_STOCK`.
 - `LINEA_RECEPCIÓN`: cada `MOVIMIENTO_STOCK` se asocia con una cantidad sin definir de `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 0..1 `MOVIMIENTO_STOCK`.
 
