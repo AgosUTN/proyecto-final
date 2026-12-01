@@ -11,6 +11,8 @@ export interface CambioAuditado {
 
 export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   CATEGORIA: 'Categoría',
+  PRODUCTO: 'Producto',
+  PRODUCTO_VARIANTE: 'Variante de producto',
   PROVEEDOR: 'Proveedor',
   ROL: 'Rol',
   USUARIO: 'Usuario',
@@ -41,6 +43,20 @@ const TEXTOS_CAMPO: Record<string, string> = {
   metodos_pago: 'Métodos de pago',
   condicion_tributaria: 'Condición tributaria',
   monto_minimo_compra: 'Monto mínimo de compra',
+  stock_minimo: 'Stock mínimo',
+  codigo_interno: 'Código interno',
+  peso_unitario: 'Peso unitario',
+  tamanio_por_capacidad: 'Tamaño por capacidad',
+  categoria_id: 'Categoría',
+  producto_id: 'Producto',
+  codigo_sku: 'SKU',
+  color: 'Color',
+  material: 'Material',
+  tamanio: 'Tamaño',
+  es_principal: 'Variante principal',
+  alto_cm: 'Alto en cm',
+  ancho_cm: 'Ancho en cm',
+  largo_cm: 'Largo en cm',
 };
 
 const SEPARADOR_ANTERIOR = '_FROM_';
