@@ -1,0 +1,262 @@
+<app-cabecera titulo="Stock y variantes" [bajada]="bajada()" />
+
+<app-pestanas
+  class="stock__secciones"
+  etiqueta="Secciones de stock"
+  [opciones]="secciones"
+  seleccion="stock"
+  (seleccionChange)="irA($event)"
+/>
+
+@if (errorAccion(); as mensaje) {
+  <app-alerta class="stock__aviso" tono="error" rol="alert" titulo="El ajuste no se registró.">{{
+    mensaje
+  }}</app-alerta>
+}
+
+<div class="listado-detalle">
+  <app-tabla
+    etiqueta="Stock por variante"
+    [columnas]="columnas"
+    [filas]="filas()"
+    [claveFila]="claveFila"
+    [descripcionFila]="descripcionFila"
+    [cargando]="lista.isLoading() && !lista.hasValue()"
+    [orden]="orden()"
+    (ordenChange)="ordenar($event)"
+    activable
+    [activa]="activa()"
+    (activaChange)="elegir($event)"
+  >
+    <div tabla-herramientas class="tabla-herramientas">
+      <label class="sr-only" for="buscar-stock"
+        >Buscar por nombre o código interno del producto, o por SKU</label
+      >
+      <input
+        id="buscar-stock"
+        class="stock__buscar"
+        appInput
+        type="search"
+        placeholder="Buscar por producto, código o SKU"
+        autocomplete="off"
+        [value]="texto()"
+        (input)="buscar($event)"
+      />
+      <label class="sr-only" for="filtro-categoria">Filtrar por categoría</label>
+      <select
+        id="filtro-categoria"
+        class="stock__categoria"
+        appInput
+        [value]="categoria()"
+        (change)="filtrar('categoriaId', $event)"
+      >
+        <option value="">Todas las categorías</option>
+        @for (c of opcionesCategoria(); track c.id) {
+          <option [value]="c.id" [selected]="categoria() === '' + c.id">
+            {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
+          </option>
+        }
+      </select>
+      <label class="sr-only" for="filtro-nivel">Filtrar por nivel de stock</label>
+      <select
+        id="filtro-nivel"
+        class="stock__filtro"
+        appInput
+        [value]="nivel()"
+        (change)="filtrar('nivel', $event)"
+      >
+        <option value="">Todo el stock</option>
+        @for (n of niveles; track n.valor) {
+          <option [value]="n.valor" [selected]="nivel() === n.valor">{{ n.etiqueta }}</option>
+        }
+      </select>
+      <label class="sr-only" for="filtro-estado">Filtrar por estado de la variante</label>
+      <select
+        id="filtro-estado"
+        class="stock__filtro"
+        appInput
+        [value]="estado()"
+        (change)="filtrar('activo', $event)"
+      >
+        <option value="">Activas e inactivas</option>
+        <option value="true" [selected]="estado() === 'true'">Activas</option>
+        <option value="false" [selected]="estado() === 'false'">Inactivas</option>
+      </select>
+    </div>
+
+    <ng-template appCelda="producto" let-f>
+      <span class="celda-principal"
+        >{{ f.producto }}
+        @if (!f.activo) {
+          <app-sello class="stock__inactiva" tono="neutro">Inactiva</app-sello>
+        }
+      </span>
+      <span class="celda-secundaria num"
+        >{{ f.codigoSku }}{{ atributosDe(f) ? ' · ' + atributosDe(f) : '' }}</span
+      >
+    </ng-template>
+
+    <ng-template appCelda="disponible" let-f>
+      <span class="num">{{ f.disponible }}</span>
+    </ng-template>
+
+    <ng-template appCelda="estado" let-f>
+      <app-sello [tono]="selloDeNivel(f.nivel).tono">{{ selloDeNivel(f.nivel).texto }}</app-sello>
+    </ng-template>
+
+    <ng-template appAccionesFila let-f>
+      <app-menu-acciones
+        [etiqueta]="'Acciones de ' + f.producto + ', SKU ' + f.codigoSku"
+        [acciones]="acciones().get(f.varianteId) ?? []"
+      />
+    </ng-template>
+
+    @if (errorCarga(); as mensaje) {
+      <app-estado-vacio
+        tabla-vacia
+        icono="alerta"
+        titulo="No fue posible cargar el stock"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    } @else if (filtrado()) {
+      <app-estado-vacio
+        tabla-vacia
+        titulo="Ninguna variante coincide con los filtros"
+        texto="Ajustar la búsqueda o los filtros, o quitarlos para ver todo el stock."
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+          Quitar filtros
+        </button>
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio
+        tabla-vacia
+        titulo="Registrar productos para controlar su stock"
+        texto="Cada variante de producto tiene su stock, que comienza en 0 y se actualiza con los ajustes y los movimientos."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/inventario/productos">Ir a productos</a>
+      </app-estado-vacio>
+    }
+
+    <app-paginador
+      tabla-pie
+      [total]="total()"
+      [pagina]="query().pagina"
+      (paginaChange)="query.actualizar({ pagina: $event })"
+      [tamanio]="query().tamanio"
+      (tamanioChange)="query.actualizar({ tamanio: $event })"
+    />
+  </app-tabla>
+
+  @if (activa() !== null) {
+    <app-panel-detalle
+      [titulo]="variante()?.producto ?? 'Detalle de la variante'"
+      [subtitulo]="variante() ? 'SKU ' + variante()!.codigoSku : null"
+      (cerrar)="elegir(null)"
+    >
+      @if (variante(); as v) {
+        <div class="panel-detalle__seccion">
+          <div class="stock__existencias">
+            <div class="stock__cifra">
+              <span class="cifras__etiqueta">Disponible</span>
+              <span class="t-cifra">{{ v.disponible }}</span>
+              @if (v.nivel === 'BAJO') {
+                <span class="stock__nota stock__nota--adv"
+                  >El producto suma {{ v.totalProducto }}
+                  {{ v.totalProducto === 1 ? 'unidad' : 'unidades' }}; su mínimo es
+                  {{ v.stockMinimoProducto }}.</span
+                >
+              } @else if (v.nivel === 'SIN_STOCK') {
+                <span class="stock__nota stock__nota--error"
+                  >La variante no tiene unidades disponibles.</span
+                >
+              }
+            </div>
+            <app-sello [tono]="selloDeNivel(v.nivel).tono">{{
+              selloDeNivel(v.nivel).texto
+            }}</app-sello>
+          </div>
+        </div>
+
+        <div class="panel-detalle__seccion">
+          <dl class="datos-par">
+            <dt>Reservado para pedidos</dt>
+            <dd class="num">{{ v.reservada }}</dd>
+            <dt>Pendiente de recepción</dt>
+            <dd class="num">{{ v.pendiente }}</dd>
+            <dt>Categoría</dt>
+            <dd>{{ v.categoria }}</dd>
+            @if (atributosDe(v)) {
+              <dt>Atributos</dt>
+              <dd>{{ atributosDe(v) }}</dd>
+            }
+            <dt>Estado</dt>
+            <dd>{{ v.activo ? 'Activa' : 'Inactiva' }}</dd>
+            <dt>Última actualización</dt>
+            <dd class="num">{{ v.ultimaActualizacion | fecha: 'hora' }}</dd>
+          </dl>
+        </div>
+
+        @if (puedeAjustar()) {
+          <div class="panel-detalle__seccion">
+            <button class="stock__ajustar" appBoton="primario" type="button" (click)="ajustar(v)">
+              Ajustar stock
+            </button>
+          </div>
+        }
+
+        <div class="panel-detalle__seccion">
+          <h3 class="panel-detalle__seccion-titulo">Últimos movimientos</h3>
+          @if (v.ultimosMovimientos.length === 0) {
+            <p class="t-sec stock__sin-movimientos">
+              La variante no tiene movimientos registrados.
+            </p>
+          } @else {
+            <ul class="stock__movimientos">
+              @for (m of v.ultimosMovimientos; track m.id) {
+                <li>
+                  <span class="stock__mov-tipo">{{ textosTipo[m.tipo] }}</span>
+                  <span class="stock__mov-cantidad num" [class.stock__mov-cantidad--salida]="m.cantidad < 0">{{
+                    cantidadConSigno(m.cantidad)
+                  }}</span>
+                  <span class="stock__mov-meta"
+                    >{{ m.fecha | fecha: 'hora' }}{{ m.motivo ? ' · ' + m.motivo : ''
+                    }}{{ m.usuario ? ' · ' + m.usuario : '' }}</span
+                  >
+                </li>
+              }
+            </ul>
+          }
+          <a
+            class="stock__enlace"
+            routerLink="/inventario/stock/movimientos"
+            [queryParams]="{ varianteId: v.varianteId }"
+            >Ver todos los movimientos</a
+          >
+        </div>
+      } @else if (errorDetalle(); as mensaje) {
+        <div class="panel-detalle__seccion">
+          <app-alerta tono="error" titulo="No fue posible cargar la variante.">{{
+            mensaje
+          }}</app-alerta>
+          <button
+            class="stock__reintentar"
+            appBoton="secundario"
+            type="button"
+            (click)="detalle.reload()"
+          >
+            Reintentar
+          </button>
+        </div>
+      } @else {
+        <div class="panel-detalle__seccion">
+          <app-skeleton />
+        </div>
+      }
+    </app-panel-detalle>
+  }
+</div>

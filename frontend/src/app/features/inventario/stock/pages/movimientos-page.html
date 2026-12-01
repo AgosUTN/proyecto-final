@@ -1,0 +1,137 @@
+<app-cabecera titulo="Stock y variantes" [bajada]="bajada()" />
+
+<app-pestanas
+  class="movimientos__secciones"
+  etiqueta="Secciones de stock"
+  [opciones]="secciones"
+  seleccion="movimientos"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  etiqueta="Movimientos de stock"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-movimientos">Buscar por motivo, producto o SKU</label>
+    <input
+      id="buscar-movimientos"
+      class="movimientos__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por motivo, producto o SKU"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-tipo">Filtrar por tipo de movimiento</label>
+    <select
+      id="filtro-tipo"
+      class="movimientos__tipo"
+      appInput
+      [value]="tipo()"
+      (change)="filtrar('tipo', $event)"
+    >
+      <option value="">Todos los tipos</option>
+      @for (opcion of opcionesTipo; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="tipo() === opcion[0]">{{ opcion[1] }}</option>
+      }
+    </select>
+    <label class="movimientos__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        appInput
+        type="date"
+        [value]="desde()"
+        [max]="hasta()"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="movimientos__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        appInput
+        type="date"
+        [value]="hasta()"
+        [min]="desde()"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (varianteId() !== null) {
+    <div tabla-herramientas class="movimientos__chips">
+      <app-chip-filtro (quitar)="quitarVariante()">{{ nombreVariante() }}</app-chip-filtro>
+    </div>
+  }
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="movimientos__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="fecha" let-m>
+    <span class="num">{{ m.fecha | fecha: 'hora' }}</span>
+  </ng-template>
+
+  <ng-template appCelda="variante" let-m>
+    @if (m.codigoSku) {
+      <span class="celda-principal">{{ m.producto }}</span>
+      <span class="celda-secundaria num">{{ m.codigoSku }}</span>
+    } @else {
+      <span class="t-sec">Sin variante asociada</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="cantidad" let-m>
+    <span class="num" [class.movimientos__salida]="m.cantidad < 0">{{
+      cantidadConSigno(m.cantidad)
+    }}</span>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los movimientos"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún movimiento coincide con los filtros"
+      texto="Ajustar la búsqueda o los filtros, o quitarlos para ver todo el historial."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin movimientos registrados"
+      texto="Los ajustes manuales, y más adelante las ventas, compras y devoluciones, quedan registrados en este historial."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

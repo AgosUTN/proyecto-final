@@ -73,6 +73,8 @@ const TEXTOS: Record<string, string> = {
   PRODUCTO_FOTO_FORMATO: 'La foto debe ser una imagen JPG, PNG o WebP.',
   PRODUCTO_FOTOS_LIMITE: 'La variante alcanzó el máximo de 10 fotos.',
   PRODUCTO_ORDEN_FOTOS: 'El orden de las fotos cambió. Actualizar la página e intentar nuevamente.',
+  STOCK_NEGATIVO: 'La operación dejaría el stock disponible de la variante en un valor negativo.',
+  STOCK_SIN_DIFERENCIA: 'La cantidad contada coincide con el stock disponible y no genera un ajuste.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',

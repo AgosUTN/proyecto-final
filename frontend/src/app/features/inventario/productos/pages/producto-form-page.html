@@ -366,6 +366,20 @@
                     @if (grupo.controls.esPrincipal.value) {
                       <app-sello tono="info">Principal</app-sello>
                     }
+                    @if (grupo.controls.id.value !== null) {
+                      <span class="t-peq variantes__stock"
+                        >Stock disponible:
+                        <span class="num">{{ stockDe(grupo.controls.id.value) ?? 0 }}</span></span
+                      >
+                    }
+                    @if (puedeVerStock() && grupo.controls.id.value !== null) {
+                      <a
+                        class="variantes__movimientos"
+                        routerLink="/inventario/stock/movimientos"
+                        [queryParams]="{ varianteId: grupo.controls.id.value }"
+                        >Ver movimientos</a
+                      >
+                    }
                   </div>
                   <div class="variantes__quitar">
                     @if (!grupo.controls.esPrincipal.value && !soloLectura()) {

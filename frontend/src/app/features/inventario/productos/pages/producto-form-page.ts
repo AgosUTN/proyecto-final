@@ -181,6 +181,13 @@ export default class ProductoFormPage {
 
   protected readonly edicion = computed(() => this.id() !== undefined);
   protected readonly soloLectura = computed(() => !this.auth.puede('productos:editar'));
+  protected readonly puedeVerStock = computed(() => this.auth.puede('stock:leer'));
+
+  /** Stock disponible de una variante guardada, para mostrarlo junto a su SKU. */
+  protected stockDe(varianteId: number | null): number | null {
+    if (varianteId === null) return null;
+    return this.producto()?.variantes.find((v) => v.id === varianteId)?.stockDisponible ?? null;
+  }
   protected readonly idProducto = computed(() => {
     const id = Number(this.id());
     return Number.isInteger(id) && id > 0 ? id : null;

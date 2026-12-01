@@ -81,6 +81,16 @@
   min-width: 0;
 }
 
+.variantes__stock {
+  color: var(--carbon-600);
+}
+
+.variantes__movimientos {
+  font: var(--t-peq);
+  color: var(--botella-700);
+  text-underline-offset: 3px;
+}
+
 .variantes__codigo {
   overflow-wrap: anywhere;
   padding-top: var(--esp-1);
