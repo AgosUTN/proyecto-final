@@ -1,5 +1,6 @@
 import { Collection, DecimalType, type Opt } from '@mikro-orm/core';
 import { Entity, ManyToMany, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { Categoria } from '../categorias/categoria.entity';
 import { Proveedor } from '../proveedores/proveedor.entity';
@@ -9,9 +10,10 @@ import { ProductoVariante } from './producto-variante.entity';
 
 /**
  * Bien físico disponible para la venta (modelo de dominio, PRODUCTO). Es el todo de sus variantes, precios y costos:
- * se crean y se borran con él. Se audita (RNS-AUD-02) cuando exista el mecanismo de auditoría.
+ * se crean y se borran con él. Se audita (RNS-AUD-02).
  */
 @Entity()
+@Auditada('PRODUCTO')
 export class Producto extends BaseEntity {
   @Property({ length: 150 })
   nombre!: string;

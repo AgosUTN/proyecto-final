@@ -1,14 +1,16 @@
 import { DecimalType, type Opt } from '@mikro-orm/core';
 import { Entity, ManyToOne, OneToOne, Property } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { StockDisponible } from '../stock/stock-disponible.entity';
 import { Producto } from './producto.entity';
 
 /**
  * Versión de un producto según su color, material y tamaño (modelo de dominio, PRODUCTO_VARIANTE). Entidad débil del
- * producto. Se audita (RNS-AUD-02) cuando exista el mecanismo de auditoría.
+ * producto. Se audita (RNS-AUD-02).
  */
 @Entity()
+@Auditada('PRODUCTO_VARIANTE')
 export class ProductoVariante extends BaseEntity {
   @ManyToOne(() => Producto)
   producto!: Producto;

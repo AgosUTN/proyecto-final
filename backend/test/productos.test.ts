@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ObjetoAuditoria } from '../src/modules/auditoria/objeto-auditoria.entity';
 import { Categoria } from '../src/modules/categorias/categoria.entity';
 import { ProductoCosto } from '../src/modules/productos/producto-costo.entity';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
@@ -370,6 +371,25 @@ describe('Productos', () => {
       const em = contexto.orm.em.fork();
       expect(await em.count(ProductoVariante, {})).toBe(0);
       expect(await em.count(StockDisponible, {})).toBe(0);
+    });
+  });
+
+  describe('Auditoría', () => {
+    it('RNS-AUD-02: registra los cambios del producto y de sus variantes', async () => {
+      const producto = await crearProducto();
+      await editar(producto.id, edicion(producto, { stockMinimo: 20 })).expect(200);
+      await request(contexto.app).delete(`${RUTA}/${producto.id}`).set('Cookie', cookie).expect(200);
+
+      const em = contexto.orm.em.fork();
+      const motivos = async (entidad: string) =>
+        (await em.find(ObjetoAuditoria, { entidad })).map((registro) => registro.motivoSistema);
+      const delProducto = await motivos('PRODUCTO');
+      expect(delProducto).toContain('ALTA_codigo_interno_FROM_NULL_TO_BAZ-001');
+      expect(delProducto).toContain('MODIFICACION_stock_minimo_FROM_10_TO_20');
+      expect(delProducto).toContain('BAJA_FISICA_nombre_FROM_Vaso de vidrio_TO_NULL');
+      const deVariantes = await motivos('PRODUCTO_VARIANTE');
+      expect(deVariantes).toContain('ALTA_codigo_sku_FROM_NULL_TO_BAZ-001-AZU-250');
+      expect(deVariantes).toContain('BAJA_FISICA_codigo_sku_FROM_BAZ-001-AMB-350_TO_NULL');
     });
   });
 
