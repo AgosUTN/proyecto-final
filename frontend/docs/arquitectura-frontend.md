@@ -764,6 +764,7 @@ features/inventario/stock/
 |---|---|---|
 | Stores, pipes, guards, mapeo de errores, `PageQuery` | Vitest | Obligatorio para todo lo nuevo en `core` y `shared/data-access` |
 | Componentes de `shared/ui` críticos (`tabla`, `sello`, `campo`, `autocompletar`) | Vitest con `TestBed` | Comportamiento visible, no detalles internos |
+| Pantallas y drawers con lógica propia (filtros en la URL, reglas de un formulario, permisos) | Vitest con `TestBed`, `RouterTestingHarness` y `HttpTestingController` | Lo que la persona ve y lo que se envía a la API; ejemplos en `inventario/stock` y en el formulario de producto |
 
 No se escriben tests end to end. Los archivos `.spec.ts` vacíos no se commitean.
 
