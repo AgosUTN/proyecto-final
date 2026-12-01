@@ -16,6 +16,13 @@ function numeroONulo(valor: number | null | undefined): number | null {
   return valor == null ? null : Number(valor);
 }
 
+/** El registro de fecha futura más cercana; `null` si no hay ninguno programado. */
+function proximo<T>(registros: T[], desde: (registro: T) => Date, ahora = new Date()): T | null {
+  return registros
+    .filter((registro) => desde(registro) > ahora)
+    .sort((a, b) => desde(a).getTime() - desde(b).getTime())[0] ?? null;
+}
+
 const precioVigente = (p: Producto) => vigente<ProductoPrecio>(p.precios.getItems(), (r) => r.precioDesde);
 const costoVigente = (p: Producto) => vigente<ProductoCosto>(p.costos.getItems(), (r) => r.fechaDesde);
 
@@ -56,7 +63,10 @@ export const HistorialMapper = (precios: ProductoPrecio[], costos: ProductoCosto
   costos: historialDe(costos, (r) => r.fechaDesde, (r) => r.valor),
 });
 
-/** Requiere `categoria`, `precios`, `variantes` y `variantes.stock` cargados; el detalle, además, `costos` y `proveedores`. */
+/**
+ * Requiere `categoria`, `precios`, `variantes`, `variantes.stock` y `variantes.fotos` cargados; el detalle, además,
+ * `costos` y `proveedores`.
+ */
 export const ProductoMapper = {
   fila: (p: Producto): ProductoFilaDto => {
     const precio = precioVigente(p);
@@ -67,6 +77,16 @@ export const ProductoMapper = {
       categoria: p.categoria.nombre,
       cantidadVariantes: p.variantes.getItems().length,
       precio: precio ? dinero.redondear(Number(precio.valor)) : null,
+      precioProximo: (() => {
+        const siguiente = proximo<ProductoPrecio>(p.precios.getItems(), (r) => r.precioDesde);
+        return siguiente
+          ? { valor: dinero.redondear(Number(siguiente.valor)), desde: siguiente.precioDesde.toISOString() }
+          : null;
+      })(),
+      fotoPrincipal: (() => {
+        const principal = p.variantes.getItems().find((v) => v.esPrincipal);
+        return principal?.fotos.isInitialized() ? (principal.fotos.getItems()[0]?.url ?? null) : null;
+      })(),
       stockDisponible: p.variantes.getItems().reduce((total, v) => total + (v.stock?.cantidadDisponible ?? 0), 0),
       stockMinimo: p.stockMinimo,
       activo: p.activo,

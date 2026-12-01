@@ -186,7 +186,7 @@ export const productosOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Listar productos',
     descripcion:
-      'Búsqueda por nombre o código interno (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos ' +
+      'Búsqueda por nombre, código interno o SKU de una variante (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos ' +
       'inactivos se omiten salvo con `incluirInactivos=true`. El precio es el vigente y el stock, la suma de sus variantes.',
     permiso: 'productos:leer',
     query: productoPaginaSchema,

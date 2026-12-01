@@ -1,9 +1,10 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
 import { dinero } from '../../shared/dinero';
 import { em } from '../../shared/db/orm';
+import { estaEnUso } from '../../shared/db/uso';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
-import { paginar } from '../../shared/http/paginacion';
+import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { Categoria } from '../categorias/categoria.entity';
 import { archivosService } from '../archivos/archivos.service';
 import { Proveedor } from '../proveedores/proveedor.entity';
@@ -27,8 +28,8 @@ import { VarianteFoto } from './variante-foto.entity';
 export type TipoBaja = 'fisica' | 'logica';
 
 /** Relaciones que necesita el mapper. */
-const POBLAR_FILA = ['categoria', 'precios', 'variantes', 'variantes.stock'] as const;
-const POBLAR_DETALLE = [...POBLAR_FILA, 'costos', 'proveedores', 'variantes.fotos'] as const;
+const POBLAR_FILA = ['categoria', 'precios', 'variantes', 'variantes.stock', 'variantes.fotos'] as const;
+const POBLAR_DETALLE = [...POBLAR_FILA, 'costos', 'proveedores'] as const;
 
 /** Dirección de una foto servida por la API, cuando el almacenamiento no le da una pública. */
 const urlDeFotoEnApi = (id: number) => `/api/productos/fotos/${id}/archivo`;
@@ -161,18 +162,22 @@ async function productosSeleccionados(ids: number[]): Promise<Producto[]> {
 }
 
 /**
- * Producto utilizado (modelo de dominio, PRODUCTO, «Baja»): referenciado por una venta, una compra o un movimiento de
- * stock. Punto de control: cuando existan esos módulos, consultar a sus servicios.
+ * Variante utilizada: referenciada por una venta, una compra o un movimiento de stock. Mientras lo esté, no se elimina.
+ * Lo informan los verificadores de uso de esos módulos (convenciones, sección 7.2).
  */
-async function estaUtilizado(_producto: Producto): Promise<boolean> {
-  return false;
+function varianteUtilizada(variante: ProductoVariante): Promise<boolean> {
+  return estaEnUso('variante', variante.id);
 }
 
 /**
- * Variante utilizada: referenciada por una venta, una compra o un movimiento de stock. Mientras lo esté, no se elimina.
- * Punto de control: cuando existan esos módulos, consultar a sus servicios.
+ * Producto utilizado (modelo de dominio, PRODUCTO, «Baja»): referenciado por una venta, una compra o un movimiento de
+ * stock, directamente o a través de alguna de sus variantes. Requiere las variantes cargadas.
  */
-async function varianteUtilizada(_variante: ProductoVariante): Promise<boolean> {
+async function estaUtilizado(producto: Producto): Promise<boolean> {
+  if (await estaEnUso('producto', producto.id)) return true;
+  for (const variante of producto.variantes.getItems()) {
+    if (await varianteUtilizada(variante)) return true;
+  }
   return false;
 }
 
@@ -184,11 +189,17 @@ export const productosService = {
     if (query.activo !== undefined) where.activo = query.activo;
     if (query.categoriaId !== undefined) where.categoria = query.categoriaId;
     if (query.proveedorId !== undefined) where.proveedores = query.proveedorId;
-    return paginar(em(), Producto, query, {
-      buscarEn: ['nombre', 'codigoInterno'],
-      where,
-      populate: [...POBLAR_FILA],
-    });
+    if (query.q) {
+      // Búsqueda por nombre, código interno o SKU de cualquiera de sus variantes
+      const patron = `%${escaparLike(query.q)}%`;
+      const variantes = await em().find(ProductoVariante, { codigoSku: { $like: patron } }, { fields: ['producto'] });
+      where.$or = [
+        { nombre: { $like: patron } },
+        { codigoInterno: { $like: patron } },
+        { id: { $in: [...new Set(variantes.map((v) => v.producto.id))] } },
+      ];
+    }
+    return paginar(em(), Producto, query, { where, populate: [...POBLAR_FILA] });
   },
 
   obtener(id: number): Promise<Producto> {
@@ -434,13 +445,9 @@ export const productosService = {
     return { producto, precios, costos };
   },
 
-  /** Si algún producto usa la categoría (RNS-CAT-10). Lo consulta el módulo de categorías. */
+  /** Si algún producto usa la categoría. Lo consulta el módulo de categorías antes de asignarle subcategorías (RNS-CAT-06). */
   async categoriaTieneProductos(categoria: Categoria): Promise<boolean> {
     return (await em().count(Producto, { categoria })) > 0;
   },
 
-  /** Si algún producto tiene asignado al proveedor (RNS-OC-10). Lo consulta el módulo de proveedores. */
-  async proveedorTieneProductos(proveedor: Proveedor): Promise<boolean> {
-    return (await em().count(Producto, { proveedores: proveedor })) > 0;
-  },
 };

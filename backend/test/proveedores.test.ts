@@ -1,7 +1,8 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { cuitValido } from '../src/shared/cuit';
+import { registrarVerificadorDeUso } from '../src/shared/db/uso';
 import { dinero } from '../src/shared/dinero';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
@@ -249,7 +250,23 @@ describe('Proveedores', () => {
       await obtener(proveedor.id).expect(404);
     });
 
-    it.todo('aplica baja lógica a un proveedor con órdenes de compra (requiere Orden de compra)');
+    describe('con un módulo que lo utiliza (simula las órdenes de compra)', () => {
+      let quitar: (() => void) | undefined;
+      afterEach(() => quitar?.());
+
+      it('aplica baja lógica a un proveedor utilizado', async () => {
+        const proveedor = await crearProveedor();
+        quitar = registrarVerificadorDeUso({
+          recurso: 'proveedor',
+          modulo: 'prueba',
+          enUso: async (id) => id === proveedor.id,
+        });
+        await request(contexto.app)
+          .delete(`${RUTA}/${proveedor.id}`)
+          .set('Cookie', cookie)
+          .expect(200, { datos: { baja: 'logica' } });
+      });
+    });
   });
 
   describe('POST /api/proveedores/:id/reactivar', () => {

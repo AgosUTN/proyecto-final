@@ -103,6 +103,13 @@ describe('Fotos, activación e historial de productos', () => {
       expect(Buffer.compare(archivo.body as Buffer, PNG)).toBe(0);
     });
 
+    it('informa en el listado la primera foto de la variante principal', async () => {
+      const producto = await crearProducto();
+      const { body: conFoto } = await subirFoto(producto, principalDe(producto).id, PNG).expect(201);
+      const { body } = await request(contexto.app).get(`${RUTA}?incluirInactivos=true`).set('Cookie', cookie).expect(200);
+      expect(body.datos[0].fotoPrincipal).toBe(principalDe(conFoto.datos).fotos[0]!.url);
+    });
+
     it('agrega las fotos al final del orden', async () => {
       const producto = await crearProducto();
       const varianteId = principalDe(producto).id;

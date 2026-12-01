@@ -9,6 +9,7 @@ import { ProductoPrecio } from './productos/producto-precio.entity';
 import { ProductoVariante } from './productos/producto-variante.entity';
 import { Producto } from './productos/producto.entity';
 import { productosOpenApi, productosRouter } from './productos/productos.routes';
+import { productosVerificadoresUso } from './productos/productos.uso';
 import { VarianteFoto } from './productos/variante-foto.entity';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
@@ -25,7 +26,12 @@ export const MODULOS: Modulo[] = [
   { ruta: '/roles', router: rolesRouter, openapi: rolesOpenApi },
   { ruta: '/usuarios', router: usuariosRouter, openapi: usuariosOpenApi },
   { ruta: '/proveedores', router: proveedoresRouter, openapi: proveedoresOpenApi },
-  { ruta: '/productos', router: productosRouter, openapi: productosOpenApi },
+  {
+    ruta: '/productos',
+    router: productosRouter,
+    openapi: productosOpenApi,
+    verificadoresUso: productosVerificadoresUso,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */

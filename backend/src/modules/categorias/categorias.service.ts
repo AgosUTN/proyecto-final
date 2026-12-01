@@ -1,5 +1,6 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
 import { em } from '../../shared/db/orm';
+import { estaEnUso } from '../../shared/db/uso';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
@@ -45,7 +46,7 @@ async function validarSinCiclo(categoria: Categoria, padre: Categoria): Promise<
 
 /** RNS-CAT-10: una categoría referenciada por algún producto no se borra físicamente; se desactiva (baja lógica). */
 function estaUtilizada(categoria: Categoria): Promise<boolean> {
-  return productosService.categoriaTieneProductos(categoria);
+  return estaEnUso('categoria', categoria.id);
 }
 
 export const service = {

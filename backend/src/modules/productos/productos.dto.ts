@@ -17,6 +17,10 @@ export const productoFilaDto = z
     cantidadVariantes: z.number().int(),
     /** Precio de venta vigente (RNS-STK-18); nulo si todavía no rige ninguno. */
     precio: z.number().nullable(),
+    /** Próximo precio programado: el de fecha futura más cercana; nulo si no hay. */
+    precioProximo: vigenciaDto.nullable(),
+    /** Dirección de la primera foto de la variante principal (RNS-STK-06); nula si no tiene fotos. */
+    fotoPrincipal: z.string().nullable(),
     /** Suma del stock disponible de sus variantes (`stock_total`). */
     stockDisponible: z.number().int(),
     stockMinimo: z.number().int(),

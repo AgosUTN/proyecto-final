@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Categoria } from '../src/modules/categorias/categoria.entity';
 import { ProductoCosto } from '../src/modules/productos/producto-costo.entity';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
@@ -8,6 +8,7 @@ import { claveCombinacion, codigoAtributo, codigoTamanio, generarSku } from '../
 import { MetodoPagoProveedor, Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { StockDisponible } from '../src/modules/stock/stock-disponible.entity';
 import type { Permiso } from '../src/shared/auth/permisos';
+import { registrarVerificadorDeUso, type RecursoVerificable } from '../src/shared/db/uso';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 
@@ -270,6 +271,8 @@ describe('Productos', () => {
           categoria: 'Vasos',
           cantidadVariantes: 2,
           precio: 4500,
+          precioProximo: null,
+          fotoPrincipal: null,
           stockDisponible: 0,
           stockMinimo: 10,
           activo: false,
@@ -279,6 +282,28 @@ describe('Productos', () => {
       expect((await listar('?incluirInactivos=true&q=jar')).body.datos.map((p: { nombre: string }) => p.nombre)).toEqual([
         'Jarra',
       ]);
+    });
+
+    it('busca también por el SKU de cualquiera de sus variantes', async () => {
+      await crearProducto();
+      await crearProducto({ codigoInterno: 'JAR-001', nombre: 'Jarra' });
+      const { body } = await request(contexto.app)
+        .get(`${RUTA}?incluirInactivos=true&q=BAZ-001-AMB`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(body.datos.map((p: { codigoInterno: string }) => p.codigoInterno)).toEqual(['BAZ-001']);
+    });
+
+    it('informa el próximo precio programado', async () => {
+      const producto = await crearProducto();
+      const desde = new Date(Date.now() + 10 * 86_400_000).toISOString();
+      await request(contexto.app)
+        .post(`${RUTA}/${producto.id}/precios`)
+        .set('Cookie', cookie)
+        .send({ valor: 5200, desde })
+        .expect(200);
+      const { body } = await request(contexto.app).get(`${RUTA}?incluirInactivos=true`).set('Cookie', cookie).expect(200);
+      expect(body.datos[0]).toMatchObject({ precio: 4500, precioProximo: { valor: 5200 } });
     });
 
     it('exige el permiso productos:leer', async () => {
@@ -370,6 +395,37 @@ describe('Productos', () => {
       const em = contexto.orm.em.fork();
       expect(await em.count(ProductoVariante, {})).toBe(0);
       expect(await em.count(StockDisponible, {})).toBe(0);
+    });
+  });
+
+  describe('Verificadores de uso (simulan ventas, compras y movimientos de stock)', () => {
+    let quitar: (() => void) | undefined;
+    afterEach(() => quitar?.());
+
+    /** Simula un módulo futuro que referencia los registros indicados. */
+    const simularUso = (recurso: RecursoVerificable, ids: number[]) => {
+      quitar = registrarVerificadorDeUso({ recurso, modulo: 'prueba', enUso: async (id) => ids.includes(id) });
+    };
+
+    it('aplica baja lógica a un producto con una variante utilizada y desactiva sus variantes', async () => {
+      const producto = await crearProducto();
+      simularUso('variante', [producto.variantes[1]!.id]);
+      await request(contexto.app).delete(`${RUTA}/${producto.id}`).set('Cookie', cookie).expect(200, { datos: { baja: 'logica' } });
+      const { body } = await obtener(producto.id).expect(200);
+      expect([body.datos.activo, ...body.datos.variantes.map((v: { activo: boolean }) => v.activo)]).toEqual([false, false, false]);
+    });
+
+    it('aplica baja lógica a un producto utilizado directamente', async () => {
+      const producto = await crearProducto();
+      simularUso('producto', [producto.id]);
+      await request(contexto.app).delete(`${RUTA}/${producto.id}`).set('Cookie', cookie).expect(200, { datos: { baja: 'logica' } });
+    });
+
+    it('rechaza quitar en la edición una variante utilizada', async () => {
+      const producto = await crearProducto();
+      simularUso('variante', [producto.variantes[1]!.id]);
+      const body = edicion(producto, { variantes: [edicion(producto).variantes[0]] });
+      expect((await editar(producto.id, body).expect(409)).body.code).toBe('EN_USO');
     });
   });
 

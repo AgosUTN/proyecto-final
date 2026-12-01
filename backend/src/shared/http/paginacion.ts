@@ -53,7 +53,7 @@ export interface OpcionesPaginar<T extends object, P extends string> {
 }
 
 /** Escapa los comodines de LIKE para que `q` se busque como texto literal. */
-function escaparLike(texto: string): string {
+export function escaparLike(texto: string): string {
   return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
 }
 

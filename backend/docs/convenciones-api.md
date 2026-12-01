@@ -443,6 +443,17 @@ El servicio decide en `eliminar()`. Todos los maestros siguen el mismo criterio:
 
 La respuesta informa qué baja se aplicó, para que el frontend muestre «eliminado» o «desactivado».
 
+**Verificadores de uso.** Que un maestro esté utilizado lo informan los módulos que lo referencian, no el módulo dueño:
+
+- Cada módulo declara sus usos en un archivo `<modulo>.uso.ts` (por ejemplo, `productos.uso.ts`: una categoría o un
+  proveedor asignados a un producto) y los agrega en su línea de `modules/index.ts` (`verificadoresUso`). `crearApp`
+  los registra al arrancar.
+- El servicio dueño consulta `estaEnUso(recurso, id)` (`shared/db/uso.ts`) en `eliminar()`. No importa a los módulos que
+  lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
+- Recursos verificables: `producto`, `variante`, `proveedor` y `categoria`. Un recurso nuevo se agrega al tipo
+  `RecursoVerificable`.
+- Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
+
 ### 7.3 Transacciones y concurrencia
 
 - Cada request usa su propio `EntityManager` (`RequestContext`). Los servicios lo obtienen con `em()`.

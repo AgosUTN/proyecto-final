@@ -2,10 +2,10 @@ import type { FilterQuery } from '@mikro-orm/mysql';
 import { normalizarCuit } from '../../shared/cuit';
 import { dinero } from '../../shared/dinero';
 import { em } from '../../shared/db/orm';
+import { estaEnUso } from '../../shared/db/uso';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
-import { productosService } from '../productos/productos.service';
 import { MetodoPagoProveedor, Proveedor } from './proveedor.entity';
 import { ERRORES } from './proveedores.errors';
 import type { ProveedorAltaDto, ProveedorEdicionDto, ProveedorPaginaDto } from './proveedores.schemas';
@@ -40,10 +40,10 @@ function textoDeBusqueda(q: string | undefined): string | undefined {
 
 /**
  * Proveedor utilizado (modelo de dominio, PROVEEDOR, «Baja»): asignado a algún producto o con al menos una orden de
- * compra. Punto de control: cuando exista el módulo de órdenes de compra, consultar también a su servicio.
+ * compra. Lo informan los verificadores de uso de esos módulos (convenciones, sección 7.2).
  */
 function estaUtilizado(proveedor: Proveedor): Promise<boolean> {
-  return productosService.proveedorTieneProductos(proveedor);
+  return estaEnUso('proveedor', proveedor.id);
 }
 
 /** CRUD del maestro de proveedores. */
