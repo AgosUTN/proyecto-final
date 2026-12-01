@@ -214,7 +214,7 @@ describe('Usuarios', () => {
       expect(body).toEqual({
         status: 409,
         code: 'USUARIO_PROPIO',
-        mensaje: 'Un usuario no puede eliminar ni desactivar su propia cuenta.',
+        mensaje: 'Un usuario no puede desactivar su propia cuenta.',
       });
     });
 
