@@ -4009,6 +4009,470 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar el stock por variante
+         * @description Una fila por variante, activas e inactivas salvo que se filtre por `activo`. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
+         *
+         *     Permiso requerido: `stock:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "producto" | "sku" | "disponible" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    categoriaId?: number;
+                    nivel?: "BAJO" | "SIN_STOCK";
+                    activo?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de stock por variante. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["StockFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumir el stock
+         * @description Cantidad de variantes y de productos, variantes sin stock y variantes con su producto bajo el mínimo.
+         *
+         *     Permiso requerido: `stock:leer`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Resumen del stock. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["StockResumen"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los movimientos de stock
+         * @description Historial inmutable de movimientos (RNS-MOV-04), del más reciente al más antiguo salvo otra dirección. Filtros por variante, tipo, usuario y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria); búsqueda (`q`) en el motivo, el SKU y el nombre del producto.
+         *
+         *     Permiso requerido: `stock:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    varianteId?: number;
+                    tipo?: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+                    usuarioId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de movimientos de stock. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MovimientoStockFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el stock de una variante
+         * @description `id` es el de la variante. Incluye sus últimos 10 movimientos.
+         *
+         *     Permiso requerido: `stock:leer`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stock de la variante. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["StockDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/{id}/ajustar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar un ajuste manual de stock
+         * @description CUU9.5. `modo=DIFERENCIA`: en el ajuste de inventario, la cantidad a sumar o restar (nunca 0); en la pérdida, las unidades perdidas, que se descuentan. `modo=CONTEO`: la cantidad contada en el depósito; el sistema calcula la diferencia con el stock registrado. El motivo es obligatorio (RNS-MOV-03) y el stock nunca queda negativo (RNS-MOV-02).
+         *
+         *     Permiso requerido: `stock:ajustar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AjusteStock"];
+                };
+            };
+            responses: {
+                /** @description Stock de la variante actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["StockDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `STOCK_NEGATIVO`: La operación dejaría el stock disponible de la variante en un valor negativo.
+                 *
+                 *     `STOCK_SIN_DIFERENCIA`: La cantidad contada coincide con el stock disponible y no genera un ajuste.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auditoria": {
         parameters: {
             query?: never;
@@ -4913,6 +5377,21 @@ export interface components {
             /** Format: date-time */
             desde: string;
         };
+        AjusteStock: {
+            /** @constant */
+            modo: "DIFERENCIA";
+            /** @enum {string} */
+            tipo: "AJUSTE_INVENTARIO" | "PERDIDA";
+            cantidad: number;
+            motivo: string;
+        } | {
+            /** @constant */
+            modo: "CONTEO";
+            /** @constant */
+            tipo: "AJUSTE_INVENTARIO";
+            cantidad: number;
+            motivo: string;
+        };
         CanalVentaEdicion: {
             comisionPorcentaje: number;
             esAutomatizado: boolean;
@@ -5110,6 +5589,64 @@ export interface components {
         };
         ProductoAccionMasiva: {
             actualizados: number;
+        };
+        StockFila: {
+            varianteId: number;
+            productoId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            categoria: string;
+            activo: boolean;
+            disponible: number;
+            reservada: number;
+            pendiente: number;
+            totalProducto: number;
+            stockMinimoProducto: number;
+            nivel: ("BAJO" | "SIN_STOCK") | null;
+            /** Format: date-time */
+            ultimaActualizacion: string;
+        };
+        StockResumen: {
+            variantes: number;
+            productos: number;
+            sinStock: number;
+            bajoMinimo: number;
+        };
+        MovimientoStockFila: {
+            id: number;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+            cantidad: number;
+            motivo: string | null;
+            usuario: string | null;
+            varianteId: number | null;
+            codigoSku: string | null;
+            producto: string | null;
+        };
+        StockDetalle: {
+            varianteId: number;
+            productoId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            categoria: string;
+            activo: boolean;
+            disponible: number;
+            reservada: number;
+            pendiente: number;
+            totalProducto: number;
+            stockMinimoProducto: number;
+            nivel: ("BAJO" | "SIN_STOCK") | null;
+            /** Format: date-time */
+            ultimaActualizacion: string;
+            ultimosMovimientos: components["schemas"]["MovimientoStockFila"][];
         };
         ObjetoAuditoriaFila: {
             id: number;
