@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ObjetoAuditoria } from '../src/modules/auditoria/objeto-auditoria.entity';
 import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { cuitValido } from '../src/shared/cuit';
 import { dinero } from '../src/shared/dinero';
@@ -265,6 +266,24 @@ describe('Proveedores', () => {
 
     it('responde 404 NO_ENCONTRADO si el proveedor no existe', async () => {
       await request(contexto.app).post(`${RUTA}/9999/reactivar`).set('Cookie', cookie).expect(404);
+    });
+  });
+
+  describe('Auditoría', () => {
+    it('RNS-AUD-02: registra el alta, la modificación y la baja de un proveedor', async () => {
+      const proveedor = await crearProveedor();
+      await request(contexto.app)
+        .put(`${RUTA}/${proveedor.id}`)
+        .set('Cookie', cookie)
+        .send(datos({ telefono: '011 4000-9999' }))
+        .expect(200);
+      await request(contexto.app).delete(`${RUTA}/${proveedor.id}`).set('Cookie', cookie).expect(200);
+
+      const registros = await contexto.orm.em.fork().find(ObjetoAuditoria, { entidad: 'PROVEEDOR', idEntidad: proveedor.id });
+      const motivos = registros.map((r) => r.motivoSistema);
+      expect(motivos).toContain('ALTA_razon_social_FROM_NULL_TO_Cristalería Rigolleau S.A.');
+      expect(motivos).toContain('MODIFICACION_telefono_FROM_011 4000-1234_TO_011 4000-9999');
+      expect(motivos).toContain('BAJA_FISICA_cuit_FROM_30712345671_TO_NULL');
     });
   });
 

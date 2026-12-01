@@ -1,5 +1,6 @@
 import { DecimalType, type Opt } from '@mikro-orm/core';
 import { Entity, Enum, Property } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 
 /** Condición tributaria del proveedor (modelo de dominio, PROVEEDOR). */
@@ -18,9 +19,11 @@ export enum MetodoPagoProveedor {
 
 /**
  * Abastecedor de mercadería (modelo de dominio, PROVEEDOR). Las órdenes de compra, los compromisos de pago y la cuenta
- * corriente se incorporan con el bloque de compras; la relación con los productos (RNS-OC-10), con Productos.
+ * corriente se incorporan con el bloque de compras; la relación con los productos (RNS-OC-10), con Productos. Se audita
+ * (RNS-AUD-02).
  */
 @Entity()
+@Auditada('PROVEEDOR')
 export class Proveedor extends BaseEntity {
   @Property({ length: 150 })
   razonSocial!: string;
