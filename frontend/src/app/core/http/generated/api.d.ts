@@ -273,9 +273,9 @@ export interface paths {
         };
         /**
          * Listar categorías
-         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría.
+         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría; con `stock:leer`, para filtrar el stock.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`.
+         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`, `stock:leer`.
          */
         get: {
             parameters: {
