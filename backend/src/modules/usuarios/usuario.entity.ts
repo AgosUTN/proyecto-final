@@ -1,13 +1,15 @@
 import type { Opt } from '@mikro-orm/core';
 import { Entity, ManyToOne, Property } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { Rol } from '../roles/rol.entity';
 
 /**
- * Credencial de acceso (modelo de dominio, USUARIO). Se audita (RNS-AUD-02) cuando exista el mecanismo de auditoría
- * (convenciones, sección 7.4).
+ * Credencial de acceso (modelo de dominio, USUARIO). Se audita (RNS-AUD-02): la contraseña, sin sus valores; el último
+ * acceso, que actualiza el inicio de sesión, no se audita (convenciones, sección 7.4).
  */
 @Entity()
+@Auditada('USUARIO', { sinValores: ['hashContrasena'], ignorar: ['ultimoAcceso'] })
 export class Usuario extends BaseEntity {
   /** Login único (RNS-USU-03). */
   @Property({ length: 50, unique: true })

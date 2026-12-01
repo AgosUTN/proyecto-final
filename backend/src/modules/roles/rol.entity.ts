@@ -1,13 +1,14 @@
 import type { Opt } from '@mikro-orm/core';
 import { Entity, Formula, Property } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 
 /**
  * Rol definido por el administrador: nombre y permisos elegidos del catálogo del sistema (modelo de dominio, ROL).
- * La autorización verifica los permisos, nunca el nombre del rol. Se audita (modelo de dominio, RNS-AUD-02) cuando
- * exista el mecanismo de auditoría (convenciones, sección 7.4).
+ * La autorización verifica los permisos, nunca el nombre del rol. Se audita (modelo de dominio, RNS-AUD-02).
  */
 @Entity()
+@Auditada('ROL')
 export class Rol extends BaseEntity {
   /** Único entre los roles, sin distinguir mayúsculas ni tildes (intercalación de MySQL). */
   @Property({ length: 80, unique: true })

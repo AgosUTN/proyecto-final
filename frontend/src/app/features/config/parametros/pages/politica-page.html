@@ -1,0 +1,74 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="politica-devolucion"
+  [opciones]="secciones"
+  [seleccion]="'politica'"
+  (seleccionChange)="irA($event)"
+/>
+
+<div id="politica-devolucion">
+  @if (errorCarga(); as mensaje) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la política de devolución"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else {
+    <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      @if (errorAccion(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="Los cambios no se guardaron.">{{
+          mensaje
+        }}</app-alerta>
+      }
+
+      <app-panel
+        titulo="Plazo de devolución"
+        variante="seccion"
+        descripcion="Días posteriores a la compra en los que se acepta una devolución sin indicar motivo. Rige para las solicitudes nuevas."
+      >
+        @if (detalle.isLoading() && !politica()) {
+          <app-skeleton [anchos]="['40%', '70%']" />
+        } @else {
+          <div class="formulario__campos">
+            <app-campo
+              class="formulario__dias"
+              etiqueta="Días para devolver sin motivo"
+              sufijo="días"
+              obligatorio
+              [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, toda devolución requiere un motivo.'"
+              [error]="errorDias()"
+            >
+              <input
+                appInput="num"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                [max]="diasMaximos"
+                step="1"
+                formControlName="diasHastaSinMotivo"
+              />
+            </app-campo>
+            @if (politica(); as p) {
+              <p class="t-peq t-sec formulario__meta">
+                Última modificación: {{ p.fechaUltimaModificacion | fecha: 'hora' }}
+              </p>
+            }
+          </div>
+        }
+      </app-panel>
+
+      <app-barra-acciones [aviso]="aviso()">
+        <button appBoton="primario" type="submit" [cargando]="guardando()">Guardar cambios</button>
+      </app-barra-acciones>
+    </form>
+  }
+</div>

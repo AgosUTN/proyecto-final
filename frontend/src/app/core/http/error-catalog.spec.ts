@@ -33,6 +33,8 @@ describe('Catálogo de errores', () => {
     expect(textoDeValidacion({ maxlength: { requiredLength: 80, actualLength: 81 } })).toBe(
       'Hasta 80 caracteres.',
     );
+    expect(textoDeValidacion({ min: { min: 0, actual: -1 } })).toBe('El valor mínimo es 0.');
+    expect(textoDeValidacion({ max: { max: 365, actual: 400 } })).toBe('El valor máximo es 365.');
     expect(textoDeValidacion({ email: true })).toBe(
       'El correo electrónico no tiene un formato válido.',
     );

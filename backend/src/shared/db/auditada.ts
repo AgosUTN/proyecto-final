@@ -1,0 +1,32 @@
+/**
+ * Entidades auditadas (convenciones, sección 7.4; modelo de dominio, OBJETO_AUDITORIA). El nombre es el que se guarda
+ * en `OBJETO_AUDITORIA.entidad` y el que acepta el filtro del listado de auditoría. Cada maestro nuevo suma aquí su
+ * nombre y se marca con `@Auditada` en su entidad.
+ */
+export const ENTIDADES_AUDITADAS = ['CATEGORIA', 'PRODUCTO', 'PRODUCTO_VARIANTE', 'PROVEEDOR', 'ROL', 'USUARIO'] as const;
+export type EntidadAuditada = (typeof ENTIDADES_AUDITADAS)[number];
+
+export interface OpcionesAuditoria {
+  /** Propiedades cuyo cambio se registra sin sus valores, como el hash de una contraseña. */
+  sinValores?: string[];
+  /** Propiedades que no se auditan, como datos técnicos que el sistema actualiza solo. */
+  ignorar?: string[];
+}
+
+export interface DefinicionAuditoria extends Required<OpcionesAuditoria> {
+  nombre: EntidadAuditada;
+}
+
+const registro = new Map<Function, DefinicionAuditoria>();
+
+/** Marca una entidad como auditada: el subscriber de auditoría registra sus altas, modificaciones y bajas. */
+export function Auditada(nombre: EntidadAuditada, opciones: OpcionesAuditoria = {}): ClassDecorator {
+  return (clase) => {
+    registro.set(clase, { nombre, sinValores: opciones.sinValores ?? [], ignorar: opciones.ignorar ?? [] });
+  };
+}
+
+/** Definición de auditoría de una entidad, o `undefined` si no se audita. */
+export function definicionAuditoria(clase: Function): DefinicionAuditoria | undefined {
+  return registro.get(clase);
+}

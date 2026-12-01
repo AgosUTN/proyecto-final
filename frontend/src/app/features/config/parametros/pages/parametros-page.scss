@@ -1,0 +1,29 @@
+.secciones {
+  display: block;
+  margin-bottom: var(--esp-5);
+}
+
+.parametros__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  max-width: var(--ancho-formulario);
+}
+
+.formulario__campos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.formulario__dias {
+  max-width: 360px;
+}
+
+.formulario__meta {
+  margin: 0;
+}

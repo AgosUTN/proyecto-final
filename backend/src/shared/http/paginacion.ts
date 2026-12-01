@@ -73,7 +73,8 @@ export async function paginar<T extends object, P extends string = never>(
   }
 
   const orden: Record<string, 'asc' | 'desc'>[] = [{ [query.orden]: query.direccion }];
-  if (query.orden !== 'id') orden.push({ id: 'asc' });
+  // Desempate por id en la misma dirección: en un orden descendente, lo más reciente primero también entre empates
+  if (query.orden !== 'id') orden.push({ id: query.direccion });
 
   const [datos, total] = await em.findAndCount(entidad, { $and: condiciones } as FilterQuery<T>, {
     populate: opciones.populate,

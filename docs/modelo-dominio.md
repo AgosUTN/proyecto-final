@@ -278,7 +278,7 @@ Item individual dentro de una venta. Entidad débil de VENTA.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `nombre` | Enum | sí | MOSTRADOR \| MERCADO_LIBRE \| ECOMMERCE_PROPIO \| REDES_SOCIALES  \| VENTA_MANUAL_MAYORISTA |
+| `nombre` | Enum | sí | MOSTRADOR \| MERCADO_LIBRE \| ECOMMERCE_PROPIO \| REDES_SOCIALES \| VENTA_MANUAL_MAYORISTA. Lista fija: las filas se crean al arrancar y solo se editan |
 | `comision_porcentaje` | Decimal | sí | 0% mostrador, 15-20% ML, 0% ecommerce |
 | `es_automatizado` | Boolean | sí | ¿Genera pedido automático? |
 | `requiere_envio` | Boolean | sí |  |
@@ -293,7 +293,7 @@ Item individual dentro de una venta. Entidad débil de VENTA.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `nombre` | Enum | sí | EFECTIVO \| TARJETA_CRÉDITO \| TARJETA_DÉBITO \| TRANSFERENCIA \| |
+| `nombre` | Enum | sí | EFECTIVO \| DEBITO \| CREDITO \| TRANSFERENCIA. Lista fija: las filas se crean al arrancar y solo se editan |
 | `requiere_procesamiento` | Boolean | sí | ¿Necesita reconciliación posterior? |
 | `comision_porcentaje` | Decimal | sí | Tarjeta 2%, ML 15%, etc |
 
@@ -386,7 +386,7 @@ Item devuelto en una devolución. Puede ser devolución parcial.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `dias_hasta_sin_motivo` | Integer | sí |  |
+| `dias_hasta_sin_motivo` | Integer | sí | De 0 a 365. Registro único: se crea al arrancar con 10 días y solo se edita |
 
 ## Pedidos y envíos
 
@@ -745,7 +745,7 @@ calle, número, piso, departamento, código postal, localidad y provincia. Tiene
 Puntos del diagrama que quedaron incompletos o inconsistentes. En las secciones anteriores se transcriben tal cual. Antes de implementar una entidad afectada, el equipo define la resolución y actualiza este documento.
 
 1. **`CLIENTE_MAYORISTA.estado`**: la nota del propio modelo indica que el estado SUSPENDIDO se infiere de un pago atrasado y que el atributo debería reemplazarse por `activo`.
-2. **Enumeraciones incompletas**: `MEDIO_PAGO.nombre` y `DESCUENTO.tipo_descuento` terminan en `|`. No tienen valores definidos `LINEA_VENTA.estado`, `DEVOLUCIÓN.motivo`, `DEVOLUCIÓN.metodo_devolucion` ni `DEVOLUCIÓN.estado`. `PEDIDO.tipo_documento` solo indica «CUIT para mayoristas, DNI para minoristas como mínimo».
+2. **Enumeraciones incompletas**: `DESCUENTO.tipo_descuento` termina en `|` (`MEDIO_PAGO.nombre` quedó definido con cuatro valores). No tienen valores definidos `LINEA_VENTA.estado`, `DEVOLUCIÓN.motivo`, `DEVOLUCIÓN.metodo_devolucion` ni `DEVOLUCIÓN.estado`. `PEDIDO.tipo_documento` solo indica «CUIT para mayoristas, DNI para minoristas como mínimo».
 3. **`PEDIDO`**: `nombre_destinatario` figura dos veces; `observaciones` no tiene tipo (la multiplicidad quedó escrita dentro del nombre); `telefono_contacto` y `telefono_destinatario` se superponen.
 4. **`MOVIMIENTO_STOCK` — `LINEA_RECEPCIÓN`**: falta la multiplicidad del lado de `LINEA_RECEPCIÓN`.
 5. **`COMPROBANTE` reflexiva**: tal como está, cada comprobante se asocia con exactamente un «Comprobante_Devolucion», lo que obligaría a que toda factura tenga una nota de crédito. Lo esperable es que una nota de crédito refiera a 1 comprobante original y que un comprobante original tenga 0..N notas de crédito; los roles parecen invertidos.
