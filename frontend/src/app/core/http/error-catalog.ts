@@ -36,7 +36,7 @@ const TEXTOS: Record<string, string> = {
   // Roles
   ROL_NOMBRE_DUPLICADO: 'Ya existe un rol con ese nombre.',
   ROL_CON_USUARIOS_ACTIVOS:
-    'El rol tiene usuarios activos y no puede eliminarse. Primero deben asignarse esos usuarios a otro rol.',
+    'El rol tiene usuarios activos y no puede desactivarse. Primero deben asignarse esos usuarios a otro rol.',
   ROL_ULTIMO_ADMINISTRADOR:
     'El rol no puede perder el permiso para administrar usuarios porque es el último rol activo que lo otorga a usuarios activos.',
 
@@ -45,7 +45,7 @@ const TEXTOS: Record<string, string> = {
   USUARIO_EMAIL_DUPLICADO: 'Ya existe un usuario con ese correo electrónico.',
   USUARIO_ROL_INACTIVO:
     'El rol está inactivo y no puede asignarse. Debe reactivarse el rol o asignarse otro.',
-  USUARIO_PROPIO: 'Un usuario no puede eliminar ni desactivar su propia cuenta.',
+  USUARIO_PROPIO: 'Un usuario no puede desactivar su propia cuenta.',
   USUARIO_ULTIMO_ADMINISTRADOR:
     'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
