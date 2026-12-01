@@ -16,8 +16,7 @@ export default defineConfig({
     globalSetup: ['test/apoyo/global.ts'],
     // Todos los archivos comparten la base de prueba
     fileParallelism: false,
-    // Vaciar las tablas de la base de prueba lleva varios segundos en Docker Desktop; un caso que lo repite dentro de su
-    // cuerpo supera el límite de 5 s por defecto
+    // Margen para los casos que crean varios usuarios con bcrypt o vacían las tablas dentro de su cuerpo
     testTimeout: 20_000,
   },
 });

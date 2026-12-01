@@ -14,6 +14,25 @@ export interface ContextoDePrueba {
 }
 
 /**
+ * Vacía todas las tablas con DELETE y sin controlar claves foráneas, dentro de una transacción para que el cambio de
+ * `FOREIGN_KEY_CHECKS` rija en la misma conexión. Reemplaza a `orm.schema.clear()`, que usa TRUNCATE: en InnoDB cada
+ * TRUNCATE recrea la tabla y, en Docker Desktop, la limpieza de cada caso llevaba varios segundos aunque las tablas
+ * estuvieran vacías. Los ids no se reinician: los tests no dependen de sus valores.
+ */
+export async function vaciarTablas(orm: MikroORM): Promise<void> {
+  const tablas = new Set(
+    [...orm.getMetadata()]
+      .filter((meta) => meta.tableName && !meta.embeddable && !meta.virtual && !meta.abstract)
+      .map((meta) => meta.tableName),
+  );
+  await orm.em.fork().transactional(async (em) => {
+    await em.execute('SET FOREIGN_KEY_CHECKS = 0');
+    for (const tabla of tablas) await em.execute(`DELETE FROM \`${tabla}\``);
+    await em.execute('SET FOREIGN_KEY_CHECKS = 1');
+  });
+}
+
+/**
  * Prepara el ORM y la app para un archivo de tests: conecta a la base de prueba, limpia las tablas antes de cada caso
  * y cierra la conexión al terminar.
  */
@@ -26,7 +45,7 @@ export function usarContextoDePrueba(): ContextoDePrueba {
     contexto.enContexto = (fn) => RequestContext.create(contexto.orm.em, fn);
   });
   beforeEach(async () => {
-    await contexto.orm.schema.clear();
+    await vaciarTablas(contexto.orm);
   });
   afterAll(async () => {
     await contexto.orm.close();

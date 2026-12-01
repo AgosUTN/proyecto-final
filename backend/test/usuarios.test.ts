@@ -4,7 +4,7 @@ import { Rol } from '../src/modules/roles/rol.entity';
 import { Usuario } from '../src/modules/usuarios/usuario.entity';
 import { usuariosService } from '../src/modules/usuarios/usuarios.service';
 import type { Permiso } from '../src/shared/auth/permisos';
-import { usarContextoDePrueba } from './apoyo/contexto';
+import { usarContextoDePrueba, vaciarTablas } from './apoyo/contexto';
 import { CONTRASENA_DE_PRUEBA, crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 
 const RUTA = '/api/usuarios';
@@ -236,7 +236,7 @@ describe('Usuarios', () => {
     });
 
     it('rechaza dar de baja al último usuario activo con permiso para administrar usuarios', async () => {
-      await contexto.orm.schema.clear();
+      await vaciarTablas(contexto.orm);
       const unico = await crearUsuario(contexto.orm, { nombreUsuario: 'unico', permisos: ['usuarios:administrar'] });
       await expect(contexto.enContexto(() => usuariosService.eliminar(unico.id, 9999))).rejects.toMatchObject({
         code: 'USUARIO_ULTIMO_ADMINISTRADOR',

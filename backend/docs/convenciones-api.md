@@ -566,7 +566,9 @@ decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 ## 11. Tests
 
 - Vitest para tests unitarios y Supertest para endpoints, contra la base de prueba `<DB_NAME>_test` del mismo
-  servidor MySQL. Al iniciar, los tests regeneran su esquema y cada archivo limpia las tablas antes de cada caso.
+  servidor MySQL. Al iniciar, los tests regeneran su esquema y cada archivo vacía las tablas antes de cada caso con
+  `vaciarTablas` (`test/apoyo/contexto.ts`): DELETE sin controlar claves foráneas, porque TRUNCATE recrea cada tabla y
+  multiplica la duración de la suite. Los tests no dependen de los valores de los ids.
 - Los tests viven en `backend/test/` y se ejecutan dentro del contenedor: `docker compose exec backend npm test`.
   La base de prueba la crea el script de inicialización de MySQL (`mysql/init/`) al crear el volumen.
 - Cada regla de negocio tiene al menos un test que la cita en su nombre
