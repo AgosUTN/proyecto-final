@@ -3107,7 +3107,7 @@ export interface paths {
         };
         /**
          * Listar productos
-         * @description Búsqueda por nombre o código interno (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos inactivos se omiten salvo con `incluirInactivos=true`. El precio es el vigente y el stock, la suma de sus variantes.
+         * @description Búsqueda por nombre, código interno o SKU de una variante (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos inactivos se omiten salvo con `incluirInactivos=true`. El precio es el vigente y el stock, la suma de sus variantes.
          *
          *     Permiso requerido: `productos:leer`.
          */
@@ -4242,6 +4242,12 @@ export interface components {
             categoria: string;
             cantidadVariantes: number;
             precio: number | null;
+            precioProximo: {
+                valor: number;
+                /** Format: date-time */
+                desde: string;
+            } | null;
+            fotoPrincipal: string | null;
             stockDisponible: number;
             stockMinimo: number;
             activo: boolean;
@@ -4293,6 +4299,12 @@ export interface components {
             categoria: string;
             cantidadVariantes: number;
             precio: number | null;
+            precioProximo: {
+                valor: number;
+                /** Format: date-time */
+                desde: string;
+            } | null;
+            fotoPrincipal: string | null;
             stockDisponible: number;
             stockMinimo: number;
             activo: boolean;
