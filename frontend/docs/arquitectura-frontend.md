@@ -240,8 +240,7 @@ frontend/src/
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
    │  │                        menu-acciones · barra-acciones
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  └─ forms/                server-errors.ts · validators/ (pendiente: se crea con el primer
-   │                           validador propio)
+   │  └─ forms/                server-errors.ts · validators/ (decimales)
    │
    └─ features/
       ├─ auth/                 login de empleados y de clientes

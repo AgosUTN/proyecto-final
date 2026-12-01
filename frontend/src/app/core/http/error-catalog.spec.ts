@@ -45,4 +45,14 @@ describe('Catálogo de errores', () => {
       textoDeError('CATEGORIA_CICLO'),
     );
   });
+
+  it('traduce el error de decimales antes que el de mínimo o máximo', () => {
+    expect(textoDeValidacion({ decimales: { max: 2 } })).toBe('Hasta dos decimales.');
+    expect(textoDeValidacion({ decimales: { max: 1 } })).toBe('Hasta un decimal.');
+    expect(textoDeValidacion({ decimales: { max: 0 } })).toBe('Sin decimales.');
+    expect(textoDeValidacion({ decimales: { max: 12 } })).toBe('Hasta 12 decimales.');
+    expect(textoDeValidacion({ max: { max: 100, actual: 100.001 }, decimales: { max: 2 } })).toBe(
+      'Hasta dos decimales.',
+    );
+  });
 });
