@@ -23,7 +23,10 @@ import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.en
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
 import { Rol } from './roles/rol.entity';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
+import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
+import { stockOpenApi, stockRouter } from './stock/stock.routes';
+import { stockVerificadoresUso } from './stock/stock.uso';
 import { Usuario } from './usuarios/usuario.entity';
 import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
 
@@ -40,6 +43,7 @@ export const MODULOS: Modulo[] = [
     openapi: productosOpenApi,
     verificadoresUso: productosVerificadoresUso,
   },
+  { ruta: '/stock', router: stockRouter, openapi: stockOpenApi, verificadoresUso: stockVerificadoresUso },
   { ruta: '/auditoria', router: auditoriaRouter, openapi: auditoriaOpenApi },
   { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
@@ -58,6 +62,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   ProductoCosto,
   VarianteFoto,
   StockDisponible,
+  MovimientoStock,
   Archivo,
   ObjetoAuditoria,
   CanalVenta,

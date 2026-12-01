@@ -242,8 +242,8 @@ ORM las encuentre igual al compilar con `tsc` y al ejecutar los tests con Vitest
 - Las reglas de negocio viven en los servicios. Los controladores no acceden al ORM y los servicios no conocen
   Express.
 - Un módulo que necesita a otro llama a su **servicio**. Nunca escribe sobre entidades de otro módulo: por
-  ejemplo, ventas descuenta stock a través del servicio de stock, para que las reglas de stock estén en un solo
-  lugar.
+  ejemplo, ventas descuenta stock con `stockService.registrarMovimiento`, para que las reglas de stock (RNS-MOV) estén
+  en un solo lugar.
 - Leer relaciones entre entidades de distintos módulos a través del ORM está permitido.
 
 ---
@@ -451,7 +451,7 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - El servicio dueño consulta `estaEnUso(recurso, id)` (`shared/db/uso.ts`) en `eliminar()`. No importa a los módulos que
   lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
 - Recursos verificables: `producto`, `variante`, `proveedor` y `categoria`. Un recurso nuevo se agrega al tipo
-  `RecursoVerificable`.
+  `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor) y `stock` (variante con movimientos).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -461,7 +461,8 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   `em()` devuelve el EntityManager de la transacción, de modo que los servicios de otros módulos que se llamen ahí
   participan de ella.
 - Las operaciones sobre stock bloquean la fila (`LockMode.PESSIMISTIC_WRITE`) para evitar ventas simultáneas de
-  la misma unidad.
+  la misma unidad. Lo hace `stockService.registrarMovimiento`, dentro de su propia transacción o de la de quien lo
+  llama; el ajuste manual convierte la cantidad contada en diferencia con la fila ya bloqueada.
 
 ### 7.4 Auditoría
 
