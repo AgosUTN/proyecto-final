@@ -30,6 +30,34 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Registro único: se crea al arrancar con 10 días y solo se edita.
 - `dias_hasta_sin_motivo`: de 0 a 365.
 
+## PROVEEDOR
+
+**Reglas**
+
+- `cuit` se acepta con o sin guiones (`20-12345678-6` o `20123456786`) y se guarda con 11 dígitos. Es único entre
+  todos los proveedores, activos o inactivos: un proveedor dado de baja lógica se reactiva en lugar de crearse de nuevo.
+- Dígito verificador del `cuit`: pesos 5, 4, 3, 2, 7, 6, 5, 4, 3, 2 sobre los diez primeros dígitos; resto de la suma
+  dividida por 11; verificador igual a 11 menos el resto. Un resultado de 11 equivale a 0 y uno de 10 hace inválido
+  al CUIT.
+- `razon_social`: de 1 a 150 caracteres. No es única.
+- `email`: formato de correo electrónico válido, hasta 254 caracteres. Se guarda en minúsculas y no es único.
+- `telefono`: texto libre de 6 a 30 caracteres.
+- `metodos_pago`: texto libre de 1 a 255 caracteres.
+- `plazo_entrega_dias`: entero de 0 a 365. Cero indica entrega inmediata.
+- `monto_minimo_compra`: mayor o igual a 0, con hasta dos decimales. Cero indica que no hay mínimo (RNS-OC-09).
+- No se crea `CUENTA_CORRIENTE_PROVEEDOR`: sus atributos se calculan a partir de los compromisos de pago y los pagos
+  (RNS-CCP-01), que todavía no existen.
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
+
+**Baja**
+
+- Proveedor utilizado: con al menos una orden de compra, en cualquier estado, o al menos un producto que suministra
+  (RNS-OC-10). Baja lógica (`activo` en falso). Los compromisos y pagos dependen de las órdenes, por lo que quedan
+  cubiertos.
+- Proveedor sin utilizar: baja física.
+- Un proveedor inactivo puede reactivarse sin condiciones. No recibe nuevas órdenes de compra; las ya emitidas
+  continúan su curso (RNS-OC-09).
+
 ## USUARIO
 
 **Reglas**

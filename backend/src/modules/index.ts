@@ -11,6 +11,8 @@ import { MedioPago } from './medios-pago/medio-pago.entity';
 import { mediosPagoOpenApi, mediosPagoRouter } from './medios-pago/medios-pago.routes';
 import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.entity';
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
+import { Proveedor } from './proveedores/proveedor.entity';
+import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
 import { Rol } from './roles/rol.entity';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
 import { Usuario } from './usuarios/usuario.entity';
@@ -26,6 +28,7 @@ export const MODULOS: Modulo[] = [
   { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
   { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
+  { ruta: '/proveedores', router: proveedoresRouter, openapi: proveedoresOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -37,4 +40,5 @@ export const ENTIDADES: EntityClass<object>[] = [
   CanalVenta,
   MedioPago,
   PoliticaDevolucion,
+  Proveedor,
 ];
