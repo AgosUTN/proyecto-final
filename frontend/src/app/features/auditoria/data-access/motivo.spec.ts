@@ -45,6 +45,17 @@ describe('Lectura del motivo de auditoría', () => {
     });
   });
 
+  it('muestra el importe con el valor de la base, en pesos y no en centavos', () => {
+    // Motivo que registra el backend al cambiar el monto mínimo de 150.000,50 a 19,99 pesos
+    expect(
+      leerMotivo('MODIFICACION', 'MODIFICACION_monto_minimo_compra_FROM_150000.50_TO_19.99'),
+    ).toEqual({
+      campo: 'Monto mínimo de compra',
+      anterior: '150000.50',
+      nuevo: '19.99',
+    });
+  });
+
   it('admite un cambio registrado sin valores, como una contraseña', () => {
     expect(leerMotivo('MODIFICACION', 'MODIFICACION_hash_contrasena')).toEqual({
       campo: 'Contraseña',

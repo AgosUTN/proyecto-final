@@ -34,6 +34,13 @@ const TEXTOS_CAMPO: Record<string, string> = {
   email: 'Correo electrónico',
   rol_id: 'Rol',
   hash_contrasena: 'Contraseña',
+  razon_social: 'Razón social',
+  cuit: 'CUIT',
+  telefono: 'Teléfono',
+  plazo_entrega_dias: 'Plazo de entrega en días',
+  metodos_pago: 'Métodos de pago',
+  condicion_tributaria: 'Condición tributaria',
+  monto_minimo_compra: 'Monto mínimo de compra',
 };
 
 const SEPARADOR_ANTERIOR = '_FROM_';

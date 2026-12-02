@@ -49,6 +49,11 @@ const TEXTOS: Record<string, string> = {
   USUARIO_ULTIMO_ADMINISTRADOR:
     'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
+  // Proveedores
+  PROVEEDOR_CUIT_DUPLICADO:
+    'Ya existe un proveedor con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
+  PROVEEDOR_CUIT_INVALIDO: 'El CUIT no es válido. Revisar el número.',
+
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
   FORMATO_INVALIDO: 'El valor no tiene un formato válido.',

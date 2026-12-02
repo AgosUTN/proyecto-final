@@ -1,17 +1,29 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core/auth/permission.guard';
 
-// Pantalla provisoria hasta implementar la feature: reemplazar loadComponent por './pages/<pagina>'.
 export default [
   {
     path: '',
     canActivate: [permissionGuard('proveedores:gestionar')],
-    title: 'Proveedores',
-    data: {
-      breadcrumb: 'Proveedores',
-      titulo: 'Proveedores',
-      descripcion: 'Proveedores, compromisos de pago, pagos y cuenta corriente.',
-    },
-    loadComponent: () => import('@shared/ui/pagina-pendiente/pagina-pendiente'),
+    data: { breadcrumb: 'Proveedores' },
+    children: [
+      {
+        path: '',
+        title: 'Proveedores',
+        loadComponent: () => import('./pages/proveedores-page'),
+      },
+      {
+        path: 'nuevo',
+        title: 'Nuevo proveedor',
+        data: { breadcrumb: 'Nuevo proveedor' },
+        loadComponent: () => import('./pages/proveedor-form-page'),
+      },
+      {
+        path: ':id',
+        title: 'Editar proveedor',
+        data: { breadcrumb: 'Editar proveedor' },
+        loadComponent: () => import('./pages/proveedor-form-page'),
+      },
+    ],
   },
 ] satisfies Routes;

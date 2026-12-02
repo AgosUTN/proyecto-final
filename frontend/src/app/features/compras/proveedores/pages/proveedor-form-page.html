@@ -1,0 +1,193 @@
+<app-cabecera [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+  @if (proveedor(); as p) {
+    @if (p.activo) {
+      <app-sello cabecera-junto tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+    }
+  }
+</app-cabecera>
+
+@if (noEncontrado()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="El proveedor solicitado no existe"
+      texto="Es posible que se haya eliminado. Volver al listado para seleccionar otro."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/proveedores">Ir a proveedores</a>
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio icono="alerta" titulo="No fue posible cargar el proveedor" [texto]="mensaje">
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <app-panel
+      titulo="Datos fiscales"
+      variante="seccion"
+      descripcion="Identifican al proveedor en las órdenes de compra y en los comprobantes."
+    >
+      @if (cargando()) {
+        <app-skeleton [anchos]="['70%', '55%', '45%']" />
+      } @else {
+        <div class="formulario__campos">
+          @if (proveedor(); as p) {
+            @if (!p.activo) {
+              <app-alerta tono="adv" titulo="El proveedor está inactivo.">
+                No recibe nuevas órdenes de compra hasta que se reactive desde el listado.
+              </app-alerta>
+            }
+          }
+          @if (errorAccion(); as mensaje) {
+            <app-alerta tono="error" rol="alert" titulo="El proveedor no se guardó.">{{
+              mensaje
+            }}</app-alerta>
+          }
+
+          <app-campo etiqueta="Razón social" obligatorio [error]="errorDe('razonSocial')">
+            <input appInput formControlName="razonSocial" maxlength="150" autocomplete="off" />
+          </app-campo>
+
+          <div class="form-grilla">
+            <app-campo
+              etiqueta="CUIT"
+              obligatorio
+              ayuda="11 dígitos, con o sin guiones."
+              [error]="errorDe('cuit')"
+            >
+              <input
+                appInput
+                formControlName="cuit"
+                inputmode="numeric"
+                maxlength="13"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </app-campo>
+
+            <app-campo
+              etiqueta="Condición tributaria"
+              obligatorio
+              [error]="errorDe('condicionTributaria')"
+            >
+              <select appInput formControlName="condicionTributaria">
+                <option [ngValue]="null" disabled>Seleccionar</option>
+                @for (opcion of condiciones; track opcion[0]) {
+                  <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
+                }
+              </select>
+            </app-campo>
+          </div>
+        </div>
+      }
+    </app-panel>
+
+    <app-panel
+      titulo="Contacto"
+      variante="seccion"
+      descripcion="Medios de comunicación con el proveedor."
+    >
+      @if (cargando()) {
+        <app-skeleton [anchos]="['60%', '40%']" />
+      } @else {
+        <div class="form-grilla">
+          <app-campo etiqueta="Correo electrónico" obligatorio [error]="errorDe('email')">
+            <input
+              appInput
+              type="email"
+              formControlName="email"
+              maxlength="254"
+              autocomplete="off"
+            />
+          </app-campo>
+
+          <app-campo
+            etiqueta="Teléfono"
+            obligatorio
+            ayuda="Con código de área. Entre 6 y 30 caracteres."
+            [error]="errorDe('telefono')"
+          >
+            <input
+              appInput
+              type="tel"
+              formControlName="telefono"
+              maxlength="30"
+              autocomplete="off"
+            />
+          </app-campo>
+        </div>
+      }
+    </app-panel>
+
+    <app-panel
+      titulo="Condiciones comerciales"
+      variante="seccion"
+      descripcion="Condiciones que el proveedor establece para las órdenes de compra."
+    >
+      @if (cargando()) {
+        <app-skeleton [anchos]="['50%', '50%', '80%']" />
+      } @else {
+        <div class="formulario__campos">
+          <div class="form-grilla">
+            <app-campo
+              etiqueta="Plazo de entrega"
+              sufijo="días"
+              obligatorio
+              [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, la entrega es inmediata.'"
+              [error]="errorDe('plazoEntregaDias')"
+            >
+              <input
+                appInput="num"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                [max]="diasMaximos"
+                step="1"
+                formControlName="plazoEntregaDias"
+              />
+            </app-campo>
+
+            <app-campo
+              etiqueta="Monto mínimo de compra"
+              prefijo="$"
+              obligatorio
+              ayuda="Con 0, no se exige un monto mínimo."
+              [error]="errorDe('montoMinimoCompra')"
+            >
+              <input
+                appInput="num"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                formControlName="montoMinimoCompra"
+              />
+            </app-campo>
+          </div>
+
+          <app-campo
+            etiqueta="Métodos de pago"
+            obligatorio
+            ayuda="Por ejemplo: transferencia, cheque."
+            [error]="errorDe('metodosPago')"
+          >
+            <input appInput formControlName="metodosPago" maxlength="255" autocomplete="off" />
+          </app-campo>
+        </div>
+      }
+    </app-panel>
+
+    <app-barra-acciones [aviso]="aviso()">
+      <a appBoton="terciario" routerLink="/compras/proveedores">Cancelar</a>
+      <button appBoton="primario" type="submit" [cargando]="guardando()">
+        {{ edicion() ? 'Guardar cambios' : 'Crear proveedor' }}
+      </button>
+    </app-barra-acciones>
+  </form>
+}
