@@ -13,6 +13,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   CATEGORIA: 'Categoría',
   ROL: 'Rol',
   USUARIO: 'Usuario',
+  PROVEEDOR: 'Proveedor',
 };
 
 export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
