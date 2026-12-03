@@ -91,6 +91,40 @@
   align-items: center;
 }
 
+// Cabecera compacta de los formularios: título a 28 px y bajada breve, para dejar lugar a los campos
+.cabecera--compacta {
+  padding: var(--esp-6) 0 var(--esp-4);
+
+  .filete {
+    margin-bottom: var(--esp-3);
+  }
+
+  h1 {
+    font: var(--t-titulo-movil);
+  }
+
+  .cabecera__bajada {
+    margin-top: var(--esp-2);
+    font: var(--t-peq);
+    color: var(--carbon-600);
+  }
+
+  @include m.hasta(md) {
+    padding: var(--esp-4) 0 var(--esp-3);
+  }
+
+  @include m.hasta(sm) {
+    .cabecera__acciones {
+      width: 100%;
+
+      > * {
+        flex: 1 1 auto;
+        height: var(--alto-control-lg);
+      }
+    }
+  }
+}
+
 // --- Fila de cifras: indicadores tipográficos dentro de un solo panel ---------------
 .cifras {
   display: grid;

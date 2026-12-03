@@ -1,0 +1,139 @@
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { textoDeValidacion } from '@core/http/error-catalog';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
+import {
+  BarraAcciones,
+  Boton,
+  Cabecera,
+  Campo,
+  InputCampo,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
+  Sello,
+  ToastService,
+} from '@shared/ui';
+
+type CampoEjemplo = 'nombre' | 'codigo' | 'cantidad' | 'descripcion' | 'importe' | 'plazo';
+
+const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
+  { id: 'datos', etiqueta: 'Datos generales', campos: ['nombre', 'codigo', 'cantidad', 'descripcion'] },
+  { id: 'condiciones', etiqueta: 'Condiciones', campos: ['importe', 'plazo'] },
+  { id: 'detalle', etiqueta: 'Detalle', campos: [] },
+];
+
+/**
+ * Ejemplo del patrón Formulario para la guía: cabecera compacta, pestañas por sección con indicadores, grilla de
+ * cuatro columnas y barra de acciones fija al pie. Textos genéricos, sin datos del negocio.
+ */
+@Component({
+  selector: 'app-formulario-ejemplo',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    BarraAcciones,
+    Boton,
+    Cabecera,
+    Campo,
+    InputCampo,
+    SeccionFormularioPanel,
+    SeccionesFormulario,
+    Sello,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-cabecera
+      compacta
+      titulo="Formulario de ejemplo"
+      bajada="Registro de ejemplo · código EJ-001 · los campos con * son obligatorios."
+    >
+      <app-sello cabecera-junto tono="neutro">Borrador</app-sello>
+      <button cabecera-acciones appBoton="secundario" type="button">Acción del registro</button>
+    </app-cabecera>
+
+    <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <app-secciones-formulario #ficha etiqueta="Secciones del ejemplo" [secciones]="estado()">
+        <app-seccion-formulario seccion="datos" descripcion="Descripción breve de la sección, en una línea.">
+          <div class="grilla-campos">
+            <app-campo class="ocupa-2" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
+              <input appInput formControlName="nombre" maxlength="80" />
+            </app-campo>
+            <app-campo etiqueta="Código" obligatorio [error]="errorDe('codigo')">
+              <input appInput formControlName="codigo" maxlength="20" />
+            </app-campo>
+            <app-campo etiqueta="Cantidad" obligatorio [error]="errorDe('cantidad')">
+              <input appInput="num" type="number" formControlName="cantidad" min="0" />
+            </app-campo>
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Descripción"
+              obligatorio
+              ayuda="Hasta 255 caracteres."
+              [error]="errorDe('descripcion')"
+            >
+              <textarea appInput formControlName="descripcion" rows="3" maxlength="255"></textarea>
+            </app-campo>
+          </div>
+        </app-seccion-formulario>
+
+        <app-seccion-formulario seccion="condiciones" descripcion="Valores numéricos de la sección.">
+          <div class="grilla-campos">
+            <app-campo etiqueta="Importe" prefijo="$" obligatorio [error]="errorDe('importe')">
+              <input appInput="num" type="number" formControlName="importe" min="0" />
+            </app-campo>
+            <app-campo etiqueta="Plazo" sufijo="días" obligatorio [error]="errorDe('plazo')">
+              <input appInput="num" type="number" formControlName="plazo" min="0" />
+            </app-campo>
+          </div>
+        </app-seccion-formulario>
+
+        <app-seccion-formulario seccion="detalle">
+          <p class="formulario__nota">Sección sin campos obligatorios: no muestra indicador.</p>
+          <a appBoton="terciario" routerLink="/sistema">Volver a la guía</a>
+        </app-seccion-formulario>
+      </app-secciones-formulario>
+
+      <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
+        <a appBoton="terciario" routerLink="/sistema">Cancelar</a>
+        <button appBoton="primario" type="submit">Guardar cambios</button>
+      </app-barra-acciones>
+    </form>
+  `,
+})
+export default class FormularioEjemploPage {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly toasts = inject(ToastService);
+  private readonly ficha = viewChild.required(SeccionesFormulario);
+
+  protected readonly form = this.fb.group({
+    nombre: ['', Validators.required],
+    codigo: ['', Validators.required],
+    cantidad: this.fb.control<number | null>(null, Validators.required),
+    descripcion: ['', Validators.required],
+    importe: this.fb.control<number | null>(null, Validators.required),
+    plazo: this.fb.control<number | null>(null, Validators.required),
+  });
+
+  protected readonly enviado = signal(false);
+  protected readonly estado = estadoSecciones(this.form, SECCIONES, this.enviado);
+
+  protected aviso(): string | null {
+    return avisoDeErrores(this.estado());
+  }
+
+  protected errorDe(campo: CampoEjemplo): string | null {
+    const control = this.form.controls[campo];
+    return control.touched || this.enviado() ? textoDeValidacion(control.errors) : null;
+  }
+
+  protected guardar(): void {
+    this.enviado.set(true);
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.ficha().enfocarPrimerError();
+      return;
+    }
+    this.toasts.exito('Cambios guardados.');
+  }
+}

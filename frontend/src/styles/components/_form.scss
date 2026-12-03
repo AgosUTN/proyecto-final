@@ -1,34 +1,300 @@
-// --- Barra de acciones del formulario (app-barra-acciones) ----------------------
-// Flota al pie del contenido mientras se recorre el formulario: lleva sombra de elemento flotante.
+// Formularios (patrón Formulario, mockups 03, 16 y 17): densidad compacta, grilla de campos, ficha con pestañas por
+// sección (app-secciones-formulario) y barra de acciones fija al pie de la ventana (app-barra-acciones).
 @use '../mixins' as m;
 
-.barra-acciones {
-  position: sticky;
-  bottom: var(--esp-4);
-  z-index: var(--z-barra);
+// --- Formulario compacto --------------------------------------------------------------
+// Controles de 32 px en escritorio y de 44 px táctiles en teléfono. Los listados y filtros conservan 36 px.
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+
+  .campo {
+    gap: var(--esp-1);
+  }
+
+  .campo__ayuda {
+    font: var(--t-micro);
+    font-weight: 400;
+  }
+
+  .input {
+    height: var(--alto-control-sm);
+    padding: 0 10px;
+  }
+
+  textarea.input {
+    height: auto;
+    min-height: 64px;
+    padding: 6px 10px;
+  }
+
+  select.input {
+    padding-right: 30px;
+    background-position: right 8px center;
+  }
+
+  .campo__prefijo {
+    left: 10px;
+  }
+
+  .campo__sufijo {
+    right: 10px;
+  }
+
+  .campo__control--prefijo .input {
+    padding-left: 26px;
+  }
+
+  .campo__control--sufijo .input {
+    padding-right: 40px;
+  }
+
+  @include m.hasta(sm) {
+    .input {
+      height: var(--alto-control-lg);
+      // 16 px evita que el navegador del teléfono amplíe la pantalla al enfocar el campo
+      font-size: 16px;
+    }
+
+    textarea.input {
+      height: auto;
+    }
+
+    .check input {
+      width: 20px;
+      height: 20px;
+      margin-top: 0;
+    }
+  }
+}
+
+.formulario__campos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+}
+
+// Descripción de la sección, al inicio de su pestaña o de la ficha
+.formulario__intro,
+.formulario__nota {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.formulario__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+// Datos de solo lectura dentro de la ficha (último acceso, fecha de alta)
+.formulario__datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--esp-3) var(--esp-4);
+  margin: 0;
+
+  dd {
+    margin: var(--esp-1) 0 0;
+  }
+}
+
+// Grupo de casillas con leyenda (métodos de pago, permisos)
+.formulario__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: var(--esp-2);
+    padding: 0;
+    font: var(--t-etiqueta);
+    color: var(--carbon-900);
+  }
+}
+
+.formulario__checks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: var(--esp-2) var(--esp-5);
+  min-height: var(--alto-control-sm);
+}
+
+// --- Grilla de campos -------------------------------------------------------------------
+// Cuatro columnas en escritorio, dos debajo de 960 px y una en teléfono.
+.grilla-campos {
+  --columnas: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
   gap: var(--esp-3) var(--esp-4);
-  margin-top: var(--esp-6);
-  padding: var(--esp-3) var(--esp-4);
+  align-items: start;
+}
+
+.grilla-campos--3 {
+  --columnas: 3;
+}
+
+.grilla-campos--2 {
+  --columnas: 2;
+}
+
+.ocupa-2 {
+  grid-column: span 2;
+}
+
+.ocupa-3 {
+  grid-column: span 3;
+}
+
+.ocupa-todo {
+  grid-column: 1 / -1;
+}
+
+@include m.hasta(md) {
+  .grilla-campos {
+    --columnas: 2;
+  }
+
+  .ocupa-3 {
+    grid-column: 1 / -1;
+  }
+}
+
+@include m.hasta(sm) {
+  .grilla-campos {
+    --columnas: 1;
+  }
+
+  .ocupa-2 {
+    grid-column: 1 / -1;
+  }
+}
+
+// Medidas cortas (alto, ancho, largo): tres columnas también en teléfono
+.grilla-campos.grilla-campos--compacta {
+  --columnas: 3;
+}
+
+// --- Ficha del formulario (app-secciones-formulario) ---------------------------------------
+.ficha {
+  display: block;
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: var(--r-md);
-  box-shadow: var(--sombra-pop);
+}
+
+// Las pestañas quedan a mano debajo de la barra superior al recorrer una sección larga
+.ficha__pestanas {
+  position: sticky;
+  top: var(--alto-barra);
+  z-index: calc(var(--z-barra) - 1);
+  padding: 0 var(--esp-4);
+  background: var(--superficie);
+  border-radius: var(--r-md) var(--r-md) 0 0;
+
+  .pestanas {
+    gap: var(--esp-5);
+  }
+}
+
+.ficha__cuerpo {
+  padding: var(--esp-5) var(--esp-4);
+}
+
+.seccion-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.contador--error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.pestana[aria-selected='true'] .contador--error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.pestana__completa {
+  display: inline-flex;
+  color: var(--exito);
+}
+
+@include m.hasta(sm) {
+  .ficha__pestanas {
+    padding: 0 var(--esp-3);
+
+    .pestanas {
+      gap: var(--esp-4);
+    }
+
+    .pestana {
+      height: var(--alto-control-lg);
+    }
+  }
+
+  .ficha__cuerpo {
+    padding: var(--esp-4) var(--esp-3);
+  }
+}
+
+// --- Barra de acciones (app-barra-acciones) ------------------------------------------------
+// El host ocupa en el flujo el alto de la barra: el último campo nunca queda debajo de ella.
+.barra-acciones {
+  display: block;
+  height: var(--alto-barra-acciones);
+}
+
+// Fija al pie de la ventana, superpuesta al formulario, con los botones alineados al borde del contenido
+.barra-acciones__barra {
+  position: fixed;
+  left: calc(var(--ancho-lateral) + 1px);
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-barra-acciones);
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
+  min-height: var(--alto-barra-acciones);
+  padding: var(--esp-3)
+    max(
+      var(--margen-pagina),
+      calc((100% - var(--ancho-lateral) - var(--ancho-contenido)) / 2 + var(--margen-pagina))
+    );
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+  box-shadow: var(--sombra-overlay);
 }
 
 .barra-acciones__aviso {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: var(--esp-2);
   min-width: 0;
   font: var(--t-peq);
   color: var(--error);
+}
 
-  &:empty {
-    display: none;
-  }
+.barra-acciones__navegacion {
+  display: flex;
+  gap: var(--esp-1);
 }
 
 .barra-acciones__botones {
@@ -36,77 +302,75 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--esp-2);
-  margin-left: auto;
 }
 
-@include m.hasta(sm) {
-  .barra-acciones__botones {
-    flex-direction: column-reverse;
-    width: 100%;
-
-    > * {
-      width: 100%;
-    }
-  }
+// Un campo enfocado o una sección visitada no quedan detrás de la barra superior, las pestañas ni la barra de acciones
+html {
+  scroll-padding-top: calc(var(--alto-barra) + var(--esp-4));
 }
 
-// --- Índice de secciones del formulario (app-indice-secciones) -----------------------
-// Columna lateral del patrón Formulario (mockup 03): nombre de cada sección y marca champagne en la visible.
-.form-indice {
-  display: grid;
-  grid-template-columns: 200px minmax(0, var(--ancho-formulario));
-  gap: var(--esp-8);
-  align-items: start;
-
-  // Al ir a una sección, su título no queda debajo de la barra superior
-  [id] {
-    scroll-margin-top: var(--esp-6);
-  }
+html:has(.ficha__pestanas) {
+  scroll-padding-top: calc(var(--alto-barra) + var(--alto-pestanas) + var(--esp-4));
 }
 
-.indice-secciones {
-  position: sticky;
-  top: var(--esp-6);
-  display: block;
-}
+html:has(.barra-acciones) {
+  scroll-padding-bottom: calc(var(--alto-barra-acciones) + var(--esp-6));
 
-.indice-secciones__lista {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-left: 1px solid var(--borde);
-}
-
-.indice-secciones__enlace {
-  display: block;
-  margin-left: -1px;
-  padding: var(--esp-2) var(--esp-4);
-  font: var(--t-cuerpo);
-  color: var(--carbon-600);
-  text-decoration: none;
-  border-left: 2px solid transparent;
-
-  &:hover {
-    color: var(--carbon-900);
-  }
-
-  &:focus-visible {
-    @include m.foco-visible;
-  }
-
-  &[aria-current='location'] {
-    font-weight: 600;
-    color: var(--botella-700);
-    border-left-color: var(--champagne-600);
+  // Las notificaciones aparecen por encima de la barra
+  .toasts {
+    bottom: calc(var(--alto-barra-acciones) + var(--esp-4));
   }
 }
 
 @include m.hasta(md) {
-  .form-indice {
-    grid-template-columns: minmax(0, 1fr);
+  .barra-acciones__barra {
+    left: 0;
+    padding-inline: var(--margen-pagina);
+  }
+}
+
+@include m.hasta(sm) {
+  .barra-acciones {
+    height: calc(var(--alto-barra-acciones) + var(--esp-8));
   }
 
-  .indice-secciones {
+  .barra-acciones__barra {
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+    min-height: 0;
+    padding: var(--esp-3) var(--esp-4);
+  }
+
+  .barra-acciones__aviso {
+    flex-basis: 100%;
+    font: var(--t-micro);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // En el teléfono las pestañas quedan a mano: la barra solo lleva los botones
+  .barra-acciones__navegacion {
     display: none;
+  }
+
+  .barra-acciones__botones {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+
+    > * {
+      flex: 1 1 0;
+      min-width: 0;
+      height: var(--alto-control-lg);
+    }
+  }
+
+  html:has(.barra-acciones) {
+    scroll-padding-bottom: 150px;
+
+    .toasts {
+      bottom: 128px;
+    }
   }
 }

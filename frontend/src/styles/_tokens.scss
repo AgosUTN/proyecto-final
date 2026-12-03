@@ -98,7 +98,8 @@
   --alto-barra: 56px;
   --ancho-lateral: 248px;
   --ancho-contenido: 1280px;
-  --ancho-formulario: 820px;
+  --alto-barra-acciones: 64px; // barra de acciones fija al pie de los formularios
+  --alto-pestanas: 40px;
   --margen-pagina: var(--esp-8);
 
   // --- Forma ----------------------------------------------------------------------
@@ -126,6 +127,7 @@
 
   // --- Capas ------------------------------------------------------------------------------
   --z-barra: 10;
+  --z-barra-acciones: 15; // barra de acciones fija al pie de los formularios
   --z-detalle: 20; // panel de detalle a pantalla completa (debajo de 960 px)
   --z-toast: 1100;
 }

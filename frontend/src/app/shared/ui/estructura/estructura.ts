@@ -12,7 +12,7 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
 @Component({
   selector: 'app-cabecera',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'cabecera' },
+  host: { class: 'cabecera', '[class.cabecera--compacta]': 'compacta()' },
   template: `
     <div class="cabecera__texto">
       <div class="filete" aria-hidden="true"></div>
@@ -30,6 +30,8 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
 export class Cabecera {
   readonly titulo = input.required<string>();
   readonly bajada = input<string | null>(null);
+  /** Cabecera de los formularios: título más chico y bajada breve, para dejar lugar a los campos. */
+  readonly compacta = input(false, { transform: booleanAttribute });
 }
 
 /**

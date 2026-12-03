@@ -175,14 +175,3 @@ select.input {
   font: var(--t-peq);
   color: var(--carbon-600);
 }
-
-// Grillas de formulario.
-.form-grilla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: var(--esp-5);
-}
-
-.form-grilla--angosta {
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-}
