@@ -5,6 +5,7 @@ import {
   DestroyRef,
   computed,
   effect,
+  viewChild,
   inject,
   input,
   signal,
@@ -18,6 +19,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import { validadorCuit } from '@shared/forms/validators/cuit.validator';
 import {
@@ -27,10 +29,9 @@ import {
   Cabecera,
   Campo,
   EstadoVacio,
-  IndiceSecciones,
   InputCampo,
-  Panel,
-  SeccionIndice,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
   Sello,
   Skeleton,
   ToastService,
@@ -58,14 +59,13 @@ type CampoProveedor =
   | 'montoMinimoCompra'
   | 'metodosPago';
 
-/** Secciones del formulario, en orden, con los campos de cada una (para el índice y el aviso de la barra). */
-const SECCIONES: (SeccionIndice & { campos: CampoProveedor[] })[] = [
+/** Pestañas del formulario, en orden, con los campos de cada una (para sus indicadores y el aviso de la barra). */
+const SECCIONES: SeccionCampos<CampoProveedor>[] = [
   {
-    id: 'datos-fiscales',
-    etiqueta: 'Datos fiscales',
-    campos: ['razonSocial', 'cuit', 'condicionTributaria'],
+    id: 'identificacion',
+    etiqueta: 'Identificación y contacto',
+    campos: ['razonSocial', 'cuit', 'condicionTributaria', 'email', 'telefono'],
   },
-  { id: 'contacto', etiqueta: 'Contacto', campos: ['email', 'telefono'] },
   {
     id: 'condiciones-comerciales',
     etiqueta: 'Condiciones comerciales',
@@ -83,7 +83,7 @@ function codigoDe(error: unknown): string {
 }
 
 /**
- * Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03, con índice de secciones). Con
+ * Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03, con pestañas por sección). Con
  * `:id` en la ruta carga el proveedor y guarda cambios; sin él, crea uno nuevo.
  */
 @Component({
@@ -92,8 +92,8 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    IndiceSecciones,
-    Panel,
+    SeccionesFormulario,
+    SeccionFormularioPanel,
     Campo,
     InputCampo,
     BarraAcciones,
@@ -106,7 +106,6 @@ function codigoDe(error: unknown): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proveedor-form-page.html',
-  styleUrl: './proveedor-form-page.scss',
 })
 export default class ProveedorFormPage {
   private readonly api = inject(ProveedoresApi);
@@ -118,7 +117,6 @@ export default class ProveedorFormPage {
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
 
-  protected readonly secciones: SeccionIndice[] = SECCIONES;
   protected readonly condiciones = CONDICIONES;
   protected readonly textosCondicion = TEXTOS_CONDICION;
   protected readonly metodos = METODOS_PAGO;
@@ -180,6 +178,9 @@ export default class ProveedorFormPage {
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
 
+  protected readonly estado = estadoSecciones(this.form, SECCIONES, this.enviado);
+  private readonly ficha = viewChild(SeccionesFormulario);
+
   constructor() {
     // Al cargar el proveedor a editar, completa el formulario
     effect(() => {
@@ -208,7 +209,7 @@ export default class ProveedorFormPage {
   protected bajada(): string {
     const proveedor = this.proveedor();
     return proveedor
-      ? `Datos de «${proveedor.razonSocial}». Los campos con * son obligatorios.`
+      ? `${proveedor.razonSocial} · CUIT ${formatoCuit.transform(proveedor.cuit)}. Los campos con * son obligatorios.`
       : 'Abastecedor de mercadería que recibe las órdenes de compra. Los campos con * son obligatorios.';
   }
 
@@ -225,19 +226,7 @@ export default class ProveedorFormPage {
 
   /** Aviso de la barra de acciones: cuántos campos requieren corrección y en qué secciones. */
   protected aviso(): string | null {
-    if (!this.enviado()) return null;
-    const conErrores = SECCIONES.map((s) => ({
-      etiqueta: s.etiqueta,
-      invalidos: s.campos.filter((c) => this.form.controls[c].invalid).length,
-    })).filter((s) => s.invalidos > 0);
-    const total = conErrores.reduce((suma, s) => suma + s.invalidos, 0);
-    if (total === 0) return null;
-    const nombres = conErrores.map((s) => s.etiqueta);
-    const donde =
-      nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`;
-    return total === 1
-      ? `1 campo requiere corrección en ${donde}.`
-      : `${total} campos requieren corrección en ${donde}.`;
+    return avisoDeErrores(this.estado());
   }
 
   protected alternarMetodo(metodo: MetodoPagoProveedor, marcado: boolean): void {
@@ -254,6 +243,7 @@ export default class ProveedorFormPage {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
+      this.ficha()?.enfocarPrimerError();
       return;
     }
 
@@ -276,8 +266,8 @@ export default class ProveedorFormPage {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (!applyServerErrors(this.form, error))
-          this.errorAccion.set(textoDeError(codigoDe(error)));
+        if (applyServerErrors(this.form, error)) this.ficha()?.enfocarPrimerError();
+        else this.errorAccion.set(textoDeError(codigoDe(error)));
       },
     });
   }
