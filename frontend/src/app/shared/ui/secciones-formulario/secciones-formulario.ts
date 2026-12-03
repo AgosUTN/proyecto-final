@@ -159,26 +159,35 @@ export class SeccionesFormulario {
 
   /**
    * Después de un intento de guardar con errores: muestra la primera sección con errores y enfoca su primer control
-   * inválido, o lleva a su mensaje de error si el control no es enfocable (grupos de casillas).
+   * inválido, o lleva a su mensaje de error si el control no es enfocable (grupos de casillas). Espera al próximo
+   * render, para que las pestañas y los campos ya muestren los errores del intento.
    */
   enfocarPrimerError(): void {
-    const seccion = this.secciones().find((s) => (s.errores ?? 0) > 0);
-    if (!seccion) return;
-    this.activa.set(seccion.id);
     afterNextRender(
       () => {
-        const panel = this.host.nativeElement.querySelector(`#${this.idPanel(seccion.id)}`);
-        const destino = panel?.querySelector<HTMLElement>(SELECTOR_ERROR);
-        if (!destino) return;
-        if (destino.matches('input, select, textarea')) {
-          destino.focus();
+        const seccion = this.secciones().find((s) => (s.errores ?? 0) > 0);
+        if (!seccion) return;
+        if (seccion.id === this.actual()) {
+          this.enfocarEn(seccion.id);
           return;
         }
-        const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        destino.scrollIntoView?.({ behavior: reducido ? 'auto' : 'smooth', block: 'center' });
+        this.activa.set(seccion.id);
+        afterNextRender(() => this.enfocarEn(seccion.id), { injector: this.injector });
       },
       { injector: this.injector },
     );
+  }
+
+  private enfocarEn(id: string): void {
+    const panel = this.host.nativeElement.querySelector(`#${this.idPanel(id)}`);
+    const destino = panel?.querySelector<HTMLElement>(SELECTOR_ERROR);
+    if (!destino) return;
+    if (destino.matches('input, select, textarea')) {
+      destino.focus();
+      return;
+    }
+    const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    destino.scrollIntoView?.({ behavior: reducido ? 'auto' : 'smooth', block: 'center' });
   }
 
   /** Flechas, Inicio y Fin según el patrón ARIA de tabs; la pestaña enfocada se muestra. */
