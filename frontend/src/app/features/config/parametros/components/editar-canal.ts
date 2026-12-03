@@ -6,7 +6,7 @@ import { textoDeValidacion } from '@core/http/error-catalog';
 import { Boton, Campo, DialogoService, Drawer, InputCampo } from '@shared/ui';
 import { CanalVentaEdicionDto, CanalVentaFilaDto } from '../data-access/models/canal-venta.dto';
 import { NOMBRE_CANAL } from '../data-access/nombres';
-import { VALIDADORES_COMISION, textoDeComision } from './comision';
+import { VALIDADORES_COMISION } from './comision';
 
 /** Drawer de edición de un canal de venta. Cierra con los datos editados; quien lo abre llama a la API. */
 @Component({
@@ -84,7 +84,7 @@ export class EditarCanal {
   protected errorComision(): string | null {
     const control = this.form.controls.comisionPorcentaje;
     if (!(control.touched || this.enviado())) return null;
-    return textoDeComision(control.errors) ?? textoDeValidacion(control.errors);
+    return textoDeValidacion(control.errors);
   }
 
   protected confirmar(): void {

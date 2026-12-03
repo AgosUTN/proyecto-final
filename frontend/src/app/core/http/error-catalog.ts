@@ -50,7 +50,9 @@ const TEXTOS: Record<string, string> = {
     'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
   // Proveedores
-  PROVEEDOR_CUIT_DUPLICADO: 'Ya existe un proveedor con ese CUIT.',
+  PROVEEDOR_CUIT_DUPLICADO:
+    'Ya existe un proveedor con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
+  PROVEEDOR_CUIT_INVALIDO: 'El CUIT no es válido. Revisar el número.',
 
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:
@@ -95,20 +97,31 @@ export function textoDeError(code: string): string {
 
 const FORMATO_LIMITE = new Intl.NumberFormat('es-AR');
 
+/** Cantidades del 1 al 9 en palabras, como en los textos de ayuda («con hasta dos decimales»). */
+const EN_PALABRAS = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+
+/** Texto del validador `maxDecimales`: «Hasta dos decimales.», «Hasta un decimal.». */
+function textoDeDecimales(max: number): string {
+  if (max === 0) return 'Sin decimales.';
+  const cantidad = EN_PALABRAS[max] || FORMATO_LIMITE.format(max);
+  return `Hasta ${cantidad} ${max === 1 ? 'decimal' : 'decimales'}.`;
+}
+
 /**
  * Texto del primer error de un control de formulario, para el `[error]` de `app-campo`. Contempla los validadores
- * de Angular y el error `servidor` que deja `applyServerErrors`.
+ * de Angular, los propios de `shared/forms/validators` y el error `servidor` que deja `applyServerErrors`.
  */
 export function textoDeValidacion(errores: ValidationErrors | null): string | null {
   if (!errores) return null;
   if (errores['servidor']) return textoDeError(errores['servidor'] as string);
   if (errores['required']) return 'Campo obligatorio.';
+  // Antes que el mínimo y el máximo: ante un valor como 100,001 se informa primero el formato
+  if (errores['decimales']) return textoDeDecimales(errores['decimales'].max);
   if (errores['maxlength']) return `Hasta ${errores['maxlength'].requiredLength} caracteres.`;
   if (errores['minlength']) return `Al menos ${errores['minlength'].requiredLength} caracteres.`;
   if (errores['min']) return `El valor mínimo es ${FORMATO_LIMITE.format(errores['min'].min)}.`;
   if (errores['max']) return `El valor máximo es ${FORMATO_LIMITE.format(errores['max'].max)}.`;
   if (errores['email']) return 'El correo electrónico no tiene un formato válido.';
   if (errores['pattern']) return 'El valor no tiene un formato válido.';
-  if (errores['cuit']) return 'El CUIT no es válido. Verificar los 11 dígitos.';
   return 'El valor no es válido.';
 }

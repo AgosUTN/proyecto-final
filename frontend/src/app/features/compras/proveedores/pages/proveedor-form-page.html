@@ -36,7 +36,7 @@
     @if (proveedor(); as p) {
       @if (!p.activo) {
         <app-alerta tono="adv" titulo="El proveedor está inactivo.">
-          No recibe órdenes de compra nuevas. Se reactiva desde el listado de proveedores.
+          No recibe nuevas órdenes de compra hasta que se reactive desde el listado.
         </app-alerta>
       }
     }
@@ -44,7 +44,7 @@
     <app-secciones-formulario #ficha etiqueta="Secciones del proveedor" [secciones]="estado()">
       <app-seccion-formulario
         seccion="identificacion"
-        descripcion="Cómo se identifica el proveedor en las órdenes de compra y sus comprobantes, y los datos para enviarle las órdenes y coordinar las entregas."
+        descripcion="Identifican al proveedor en las órdenes de compra y en los comprobantes, y son los medios de comunicación con el proveedor."
       >
         @if (cargando()) {
           <app-skeleton [anchos]="['80%', '50%', '60%']" />
@@ -67,9 +67,10 @@
               <input
                 appInput
                 formControlName="cuit"
-                maxlength="13"
                 inputmode="numeric"
+                maxlength="13"
                 autocomplete="off"
+                spellcheck="false"
               />
             </app-campo>
             <app-campo
@@ -78,9 +79,9 @@
               [error]="errorDe('condicionTributaria')"
             >
               <select appInput formControlName="condicionTributaria">
-                <option [ngValue]="null" disabled>Seleccionar condición</option>
-                @for (c of condiciones; track c) {
-                  <option [ngValue]="c">{{ textosCondicion[c] }}</option>
+                <option [ngValue]="null" disabled>Seleccionar</option>
+                @for (opcion of condiciones; track opcion[0]) {
+                  <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
                 }
               </select>
             </app-campo>
@@ -98,7 +99,13 @@
                 autocomplete="off"
               />
             </app-campo>
-            <app-campo etiqueta="Teléfono" obligatorio [error]="errorDe('telefono')">
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Teléfono"
+              obligatorio
+              ayuda="Con código de área. Entre 6 y 30 caracteres."
+              [error]="errorDe('telefono')"
+            >
               <input
                 appInput
                 type="tel"
@@ -113,7 +120,7 @@
 
       <app-seccion-formulario
         seccion="condiciones-comerciales"
-        descripcion="Condiciones que se aplican a las órdenes de compra del proveedor."
+        descripcion="Condiciones que el proveedor establece para las órdenes de compra."
       >
         @if (cargando()) {
           <app-skeleton [anchos]="['45%', '45%', '70%']" />
@@ -121,59 +128,47 @@
           <div class="grilla-campos">
             <app-campo
               etiqueta="Plazo de entrega"
-              obligatorio
               sufijo="días"
-              ayuda="Días que demora la entrega desde la emisión de la orden. De 0 a 365."
+              obligatorio
+              [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, la entrega es inmediata.'"
               [error]="errorDe('plazoEntregaDias')"
             >
               <input
                 appInput="num"
                 type="number"
-                formControlName="plazoEntregaDias"
                 inputmode="numeric"
                 min="0"
-                max="365"
+                [max]="diasMaximos"
                 step="1"
+                formControlName="plazoEntregaDias"
               />
             </app-campo>
             <app-campo
               etiqueta="Monto mínimo de compra"
-              obligatorio
               prefijo="$"
-              ayuda="Una orden por debajo de este monto no puede enviarse al proveedor. Con 0, no hay mínimo."
+              obligatorio
+              ayuda="Con 0, no se exige un monto mínimo."
               [error]="errorDe('montoMinimoCompra')"
             >
               <input
                 appInput="num"
                 type="number"
-                formControlName="montoMinimoCompra"
                 inputmode="decimal"
                 min="0"
                 step="0.01"
+                formControlName="montoMinimoCompra"
               />
             </app-campo>
-            <fieldset class="formulario__grupo ocupa-2">
-              <legend>Métodos de pago <span class="campo__req" aria-hidden="true">*</span></legend>
-              <div class="formulario__checks">
-                @for (m of metodos; track m) {
-                  <label class="check">
-                    <input
-                      type="checkbox"
-                      [checked]="metodosMarcados().has(m)"
-                      (change)="alternarMetodo(m, $any($event.target).checked)"
-                    />
-                    <span>{{ textosMetodo[m] }}</span>
-                  </label>
-                }
-              </div>
-              @if (errorDe('metodosPago'); as mensaje) {
-                <span class="campo__error" role="alert">{{ mensaje }}</span>
-              }
-            </fieldset>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Métodos de pago"
+              obligatorio
+              ayuda="Por ejemplo: transferencia, cheque."
+              [error]="errorDe('metodosPago')"
+            >
+              <input appInput formControlName="metodosPago" maxlength="255" autocomplete="off" />
+            </app-campo>
           </div>
-          @if (proveedor(); as p) {
-            <p class="formulario__nota">Fecha de alta: {{ p.fechaCreacion | fecha }}</p>
-          }
         }
       </app-seccion-formulario>
     </app-secciones-formulario>

@@ -1,21 +1,21 @@
-import { CondicionTributaria } from './models/proveedor-fila.dto';
-import { MetodoPagoProveedor } from './models/proveedor-detalle.dto';
+import { ProveedorFilaDto } from './models/proveedor-fila.dto';
 
-/**
- * Textos de los valores fijos del proveedor. Tipados con los tipos del contrato: un valor nuevo del backend no compila
- * hasta tener su texto. El orden de las claves es el que se muestra.
- */
-export const TEXTOS_CONDICION: Record<CondicionTributaria, string> = {
-  IVA: 'Responsable inscripto en IVA',
+export type CondicionTributaria = ProveedorFilaDto['condicionTributaria'];
+
+/** Textos de la condición tributaria, en el orden en que se ofrecen en el filtro y en el formulario. */
+export const TEXTOS_CONDICION_TRIBUTARIA: Record<CondicionTributaria, string> = {
+  IVA: 'Responsable inscripto',
   MONOTRIBUTO: 'Monotributo',
   EXENTO: 'Exento',
 };
 
-export const TEXTOS_METODO_PAGO: Record<MetodoPagoProveedor, string> = {
-  TRANSFERENCIA: 'Transferencia',
-  CHEQUE: 'Cheque',
-  EFECTIVO: 'Efectivo',
-};
+export const OPCIONES_CONDICION_TRIBUTARIA = Object.entries(TEXTOS_CONDICION_TRIBUTARIA) as [
+  CondicionTributaria,
+  string,
+][];
 
-export const CONDICIONES = Object.keys(TEXTOS_CONDICION) as CondicionTributaria[];
-export const METODOS_PAGO = Object.keys(TEXTOS_METODO_PAGO) as MetodoPagoProveedor[];
+/** Plazo de entrega: cero indica entrega inmediata (decisiones de implementación, PROVEEDOR). */
+export function textoDePlazo(dias: number): string {
+  if (dias === 0) return 'Inmediato';
+  return dias === 1 ? '1 día' : `${dias} días`;
+}

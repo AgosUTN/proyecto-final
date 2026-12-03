@@ -1,62 +1,67 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
-import { normalizarCuit } from '../../shared/cuit';
-import { dinero } from '../../shared/dinero';
 import { em } from '../../shared/db/orm';
 import { estaEnUso } from '../../shared/db/uso';
+import { montoACentavos } from '../../shared/dinero';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
-import { MetodoPagoProveedor, Proveedor } from './proveedor.entity';
+import { Proveedor } from './proveedor.entity';
 import { ERRORES } from './proveedores.errors';
 import type { ProveedorAltaDto, ProveedorEdicionDto, ProveedorPaginaDto } from './proveedores.schemas';
 
 export type TipoBaja = 'fisica' | 'logica';
 
-/** Modelo de dominio, PROVEEDOR: el CUIT no se repite entre proveedores, aunque estén inactivos. */
+/** Pesos del dígito verificador del CUIT, sobre sus diez primeros dígitos. */
+const PESOS_CUIT = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+
+/**
+ * Decisiones de implementación, PROVEEDOR: verificador igual a 11 menos el resto de dividir la suma ponderada por 11.
+ * Un resultado de 11 equivale a 0 y uno de 10 hace inválido al CUIT. Recibe el CUIT ya normalizado a 11 dígitos.
+ */
+function validarCuit(cuit: string): void {
+  const suma = PESOS_CUIT.reduce((total, peso, i) => total + peso * Number(cuit[i]), 0);
+  const verificador = 11 - (suma % 11);
+  const esperado = verificador === 11 ? 0 : verificador;
+  if (esperado === 10 || esperado !== Number(cuit[10])) throw new ApiError(ERRORES.CUIT_INVALIDO, { campo: 'cuit' });
+}
+
+/** Decisiones de implementación, PROVEEDOR: el CUIT es único entre todos los proveedores, activos o inactivos. */
 async function validarCuitUnico(cuit: string, exceptoId?: number): Promise<void> {
   const where: FilterQuery<Proveedor> = { cuit };
   if (exceptoId !== undefined) where.id = { $ne: exceptoId };
   if ((await em().count(Proveedor, where)) > 0) throw new ApiError(ERRORES.CUIT_DUPLICADO, { campo: 'cuit' });
 }
 
-/** Datos del formulario listos para guardar: CUIT sin guiones, métodos sin repetir y monto en dos decimales exactos. */
-function normalizar(dto: ProveedorAltaDto | ProveedorEdicionDto) {
+/** La búsqueda por CUIT admite guiones, igual que el alta: «20-1234» busca «201234». */
+function normalizarBusqueda(q: string | undefined): string | undefined {
+  return q && /^[\d-]+$/.test(q) ? q.replace(/-/g, '') : q;
+}
+
+/** Datos del formulario, con el monto mínimo en centavos. */
+function datosDelFormulario(dto: ProveedorAltaDto | ProveedorEdicionDto) {
   return {
     razonSocial: dto.razonSocial,
-    cuit: normalizarCuit(dto.cuit),
+    cuit: dto.cuit,
     email: dto.email,
     telefono: dto.telefono,
     plazoEntregaDias: dto.plazoEntregaDias,
-    metodosPago: Object.values(MetodoPagoProveedor).filter((metodo) => dto.metodosPago.includes(metodo)),
+    metodosPago: dto.metodosPago,
     condicionTributaria: dto.condicionTributaria,
-    montoMinimoCompra: dinero.redondear(dto.montoMinimoCompra),
+    montoMinimoCompra: montoACentavos(dto.montoMinimoCompra),
   };
 }
 
-/** Un CUIT escrito con guiones se busca como está guardado, sin ellos. */
-function textoDeBusqueda(q: string | undefined): string | undefined {
-  return q && /^[\d\s-]+$/.test(q) ? normalizarCuit(q) : q;
-}
-
 /**
- * Proveedor utilizado (modelo de dominio, PROVEEDOR, «Baja»): asignado a algún producto o con al menos una orden de
- * compra. Lo informan los verificadores de uso de esos módulos (convenciones, sección 7.2).
+ * CRUD de proveedores. RNS-OC-09 (monto mínimo y proveedor inactivo) y RNS-OC-10 (proveedores de cada producto) los
+ * aplican los módulos de órdenes de compra y de productos con `activo` y `montoMinimoCompra`. RNS-CCP-01: la cuenta
+ * corriente no se guarda; se calculará a partir de los compromisos de pago y los pagos.
  */
-function estaUtilizado(proveedor: Proveedor): Promise<boolean> {
-  return estaEnUso('proveedor', proveedor.id);
-}
-
-/** CRUD del maestro de proveedores. */
 export const proveedoresService = {
   listar(query: ProveedorPaginaDto) {
     const where: FilterQuery<Proveedor> = {};
-    if (query.condicionTributaria !== undefined) where.condicionTributaria = query.condicionTributaria;
-    return paginar(
-      em(),
-      Proveedor,
-      { ...query, q: textoDeBusqueda(query.q) },
-      { buscarEn: ['razonSocial', 'cuit', 'email'], where },
-    );
+    if (query.condicionTributaria) where.condicionTributaria = query.condicionTributaria;
+    const consulta = { ...query, q: normalizarBusqueda(query.q) };
+    return paginar(em(), Proveedor, consulta, { buscarEn: ['razonSocial', 'cuit'], where });
   },
 
   obtener(id: number): Promise<Proveedor> {
@@ -64,26 +69,35 @@ export const proveedoresService = {
   },
 
   async crear(dto: ProveedorAltaDto): Promise<Proveedor> {
-    const datos = normalizar(dto);
-    await validarCuitUnico(datos.cuit);
-    const proveedor = em().create(Proveedor, datos);
+    validarCuit(dto.cuit);
+    await validarCuitUnico(dto.cuit);
+    const proveedor = em().create(Proveedor, datosDelFormulario(dto));
     await em().flush();
     return proveedor;
   },
 
   async actualizar(id: number, dto: ProveedorEdicionDto): Promise<Proveedor> {
     const proveedor = await this.obtener(id);
-    const datos = normalizar(dto);
-    await validarCuitUnico(datos.cuit, proveedor.id);
-    Object.assign(proveedor, datos);
+    validarCuit(dto.cuit);
+    await validarCuitUnico(dto.cuit, proveedor.id);
+    Object.assign(proveedor, datosDelFormulario(dto));
     await em().flush();
     return proveedor;
   },
 
-  /** Baja según la sección 7.2 de las convenciones y el modelo de dominio (PROVEEDOR, «Baja»). */
+  /**
+   * Decisiones de implementación, PROVEEDOR («Baja»): un proveedor es utilizado si tiene al menos una orden de compra,
+   * en cualquier estado, o suministra al menos un producto (RNS-OC-10). Lo informan los verificadores de uso de esos
+   * módulos (convenciones, sección 7.2): hoy, el de productos.
+   */
+  estaUtilizado(proveedor: Proveedor): Promise<boolean> {
+    return estaEnUso('proveedor', proveedor.id);
+  },
+
+  /** Baja según la sección 7.2 de las convenciones: lógica si el proveedor está utilizado, física si no. */
   async eliminar(id: number): Promise<TipoBaja> {
     const proveedor = await this.obtener(id);
-    if (await estaUtilizado(proveedor)) {
+    if (await proveedoresService.estaUtilizado(proveedor)) {
       proveedor.activo = false;
       await em().flush();
       return 'logica';
@@ -93,7 +107,7 @@ export const proveedoresService = {
     return 'fisica';
   },
 
-  /** Vuelve a activar un proveedor dado de baja lógica. Si ya está activo, no cambia nada. */
+  /** Vuelve a activar un proveedor dado de baja lógica, sin condiciones. Si ya está activo, no cambia nada. */
   async reactivar(id: number): Promise<Proveedor> {
     const proveedor = await this.obtener(id);
     proveedor.activo = true;

@@ -93,9 +93,7 @@ describe('Formulario de proveedor', () => {
 
     f.escribir('plazoEntregaDias', '7');
     f.escribir('montoMinimoCompra', '0');
-    (
-      f.raiz.querySelector('.formulario__checks input[type="checkbox"]') as HTMLInputElement
-    ).click();
+    f.escribir('metodosPago', 'Transferencia');
     await f.enviar();
     await esperar();
 
@@ -105,7 +103,7 @@ describe('Formulario de proveedor', () => {
       condicionTributaria: 'IVA',
       plazoEntregaDias: 7,
       montoMinimoCompra: 0,
-      metodosPago: ['TRANSFERENCIA'],
+      metodosPago: 'Transferencia',
     });
     pedido.flush({ datos: {} });
     await esperar();

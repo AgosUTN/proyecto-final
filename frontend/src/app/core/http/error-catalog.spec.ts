@@ -5,7 +5,7 @@ describe('Catálogo de errores', () => {
     expect(textoDeError('CATEGORIA_CON_SUBCATEGORIAS')).toContain('tiene subcategorías');
   });
 
-  it('tiene texto para los errores de negocio de roles y usuarios', () => {
+  it('tiene texto para los errores de negocio de roles, usuarios y proveedores', () => {
     const generico = textoDeError('CODIGO_NUEVO');
     for (const code of [
       'ROL_NOMBRE_DUPLICADO',
@@ -16,6 +16,8 @@ describe('Catálogo de errores', () => {
       'USUARIO_ROL_INACTIVO',
       'USUARIO_PROPIO',
       'USUARIO_ULTIMO_ADMINISTRADOR',
+      'PROVEEDOR_CUIT_DUPLICADO',
+      'PROVEEDOR_CUIT_INVALIDO',
     ]) {
       expect(textoDeError(code)).not.toBe(generico);
     }
@@ -46,10 +48,13 @@ describe('Catálogo de errores', () => {
     );
   });
 
-  it('traduce el error de CUIT y tiene texto para el CUIT duplicado de un proveedor', () => {
-    expect(textoDeValidacion({ cuit: true })).toBe(
-      'El CUIT no es válido. Verificar los 11 dígitos.',
+  it('traduce el error de decimales antes que el de mínimo o máximo', () => {
+    expect(textoDeValidacion({ decimales: { max: 2 } })).toBe('Hasta dos decimales.');
+    expect(textoDeValidacion({ decimales: { max: 1 } })).toBe('Hasta un decimal.');
+    expect(textoDeValidacion({ decimales: { max: 0 } })).toBe('Sin decimales.');
+    expect(textoDeValidacion({ decimales: { max: 12 } })).toBe('Hasta 12 decimales.');
+    expect(textoDeValidacion({ max: { max: 100, actual: 100.001 }, decimales: { max: 2 } })).toBe(
+      'Hasta dos decimales.',
     );
-    expect(textoDeError('PROVEEDOR_CUIT_DUPLICADO')).toBe('Ya existe un proveedor con ese CUIT.');
   });
 });

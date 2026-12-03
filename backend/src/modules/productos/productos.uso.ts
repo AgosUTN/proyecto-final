@@ -4,7 +4,7 @@ import { Producto } from './producto.entity';
 
 /**
  * Usos que declara el módulo de productos (convenciones, sección 7.2): una categoría o un proveedor asignados a algún
- * producto están utilizados, y su baja es lógica (RNS-CAT-10; modelo de dominio, PROVEEDOR, «Baja»).
+ * producto están utilizados, y su baja es lógica (RNS-CAT-10; decisiones de implementación, PROVEEDOR, «Baja»).
  */
 export const productosVerificadoresUso: VerificadorUso[] = [
   {

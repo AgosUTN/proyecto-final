@@ -1,5 +1,5 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
-import { dinero } from '../../shared/dinero';
+import { montoACentavos } from '../../shared/dinero';
 import { em } from '../../shared/db/orm';
 import { estaEnUso } from '../../shared/db/uso';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
@@ -170,7 +170,7 @@ function varianteUtilizada(variante: ProductoVariante): Promise<boolean> {
 }
 
 /**
- * Producto utilizado (modelo de dominio, PRODUCTO, «Baja»): referenciado por una venta, una compra o un movimiento de
+ * Producto utilizado (decisiones de implementación, PRODUCTO, «Baja»): referenciado por una venta, una compra o un movimiento de
  * stock, directamente o a través de alguna de sus variantes. Requiere las variantes cargadas.
  */
 async function estaUtilizado(producto: Producto): Promise<boolean> {
@@ -229,8 +229,8 @@ export const productosService = {
       dto.variantes.forEach((variante, i) => crearVariante(producto, datosVariante(variante, skus[i]!), i === 0));
 
       const ahora = sinMilisegundos(new Date());
-      em().create(ProductoPrecio, { producto, precioDesde: ahora, valor: dinero.redondear(dto.precio) });
-      em().create(ProductoCosto, { producto, fechaDesde: ahora, valor: dinero.redondear(dto.costo) });
+      em().create(ProductoPrecio, { producto, precioDesde: ahora, valor: montoACentavos(dto.precio) });
+      em().create(ProductoCosto, { producto, fechaDesde: ahora, valor: montoACentavos(dto.costo) });
       await em().flush();
       return producto.id;
     });
@@ -297,7 +297,7 @@ export const productosService = {
     if ((await em().count(ProductoPrecio, { producto, precioDesde: desde })) > 0) {
       throw new ApiError(ERRORES.VIGENCIA_DUPLICADA, { campo: 'desde' });
     }
-    em().create(ProductoPrecio, { producto, precioDesde: desde, valor: dinero.redondear(dto.valor) });
+    em().create(ProductoPrecio, { producto, precioDesde: desde, valor: montoACentavos(dto.valor) });
     await em().flush();
     em().clear();
     return this.obtener(id);
@@ -310,7 +310,7 @@ export const productosService = {
     if ((await em().count(ProductoCosto, { producto, fechaDesde: desde })) > 0) {
       throw new ApiError(ERRORES.VIGENCIA_DUPLICADA, { campo: 'desde' });
     }
-    em().create(ProductoCosto, { producto, fechaDesde: desde, valor: dinero.redondear(dto.valor) });
+    em().create(ProductoCosto, { producto, fechaDesde: desde, valor: montoACentavos(dto.valor) });
     await em().flush();
     em().clear();
     return this.obtener(id);

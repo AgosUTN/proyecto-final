@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requirePermission } from '../../shared/auth/require-permission';
+import { ERRORES_GENERALES } from '../../shared/http/api-error';
 import { idParamsSchema, validar } from '../../shared/http/validar';
 import { bajaDto, respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
@@ -53,9 +54,9 @@ export const proveedoresOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Listar proveedores',
     descripcion:
-      'Búsqueda por razón social, CUIT (con o sin guiones) o correo electrónico (`q`) y filtro por condición ' +
-      'tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se ' +
-      'consulta para filtrar productos y asignarles proveedores.',
+      'Búsqueda por razón social o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores ' +
+      'inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos ' +
+      'y asignarles proveedores.',
     permiso: ['proveedores:gestionar', 'productos:leer'],
     query: proveedorPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de proveedores.', esquema: respuestaPagina(proveedorFilaDto) },
@@ -73,31 +74,32 @@ export const proveedoresOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Crear un proveedor',
     descripcion:
-      'El CUIT se acepta con o sin guiones, debe tener dígito verificador válido y no puede repetirse entre ' +
-      'proveedores. El monto mínimo de compra admite hasta dos decimales.',
+      'El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no ' +
+      'repetirse entre los proveedores, activos o inactivos. El monto mínimo de compra viaja con hasta dos decimales.',
     permiso: 'proveedores:gestionar',
     body: proveedorAltaSchema,
     respuesta: { status: 201, descripcion: 'Proveedor creado.', esquema: respuestaDatos(proveedorDetalleDto) },
-    errores: [ERRORES.CUIT_DUPLICADO],
+    errores: [ERRORES.CUIT_INVALIDO, ERRORES.CUIT_DUPLICADO],
   },
   {
     metodo: 'put',
     ruta: '/:id',
     resumen: 'Editar un proveedor',
-    descripcion: 'Recibe el formulario completo. El CUIT no puede ser el de otro proveedor.',
+    descripcion:
+      'Recibe el formulario completo, con las mismas reglas del alta. El estado se cambia con eliminar y reactivar.',
     permiso: 'proveedores:gestionar',
     params: idParamsSchema,
     body: proveedorEdicionSchema,
     respuesta: { status: 200, descripcion: 'Proveedor actualizado.', esquema: respuestaDatos(proveedorDetalleDto) },
-    errores: [ERRORES.CUIT_DUPLICADO],
+    errores: [ERRORES.CUIT_INVALIDO, ERRORES.CUIT_DUPLICADO],
   },
   {
     metodo: 'delete',
     ruta: '/:id',
     resumen: 'Eliminar un proveedor',
     descripcion:
-      'Baja física si ningún producto ni orden de compra lo referencia; baja lógica en caso contrario (modelo de dominio, ' +
-      'PROVEEDOR). A un proveedor inactivo no se le emiten órdenes de compra (RNS-OC-09).',
+      'Baja lógica si el proveedor tiene órdenes de compra o suministra productos; baja física si no. Un proveedor ' +
+      'inactivo no recibe nuevas órdenes de compra (RNS-OC-09).',
     permiso: 'proveedores:gestionar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Tipo de baja aplicada.', esquema: respuestaDatos(bajaDto) },
@@ -106,9 +108,10 @@ export const proveedoresOpenApi: DocRuta[] = [
     metodo: 'post',
     ruta: '/:id/reactivar',
     resumen: 'Reactivar un proveedor',
-    descripcion: 'Vuelve a activar un proveedor dado de baja lógica. Si ya está activo, no cambia nada.',
+    descripcion: 'Vuelve a activar un proveedor dado de baja lógica. Si el proveedor ya está activo, no cambia nada.',
     permiso: 'proveedores:gestionar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Proveedor activo.', esquema: respuestaDatos(proveedorDetalleDto) },
+    errores: [ERRORES_GENERALES.NO_ENCONTRADO],
   },
 ];

@@ -1,21 +1,28 @@
 import { z } from 'zod';
-import { cuitSchema } from '../../shared/cuit';
 import { montoSchema } from '../../shared/dinero';
 import { esquemaPagina, filtroInactivos } from '../../shared/http/paginacion';
-import { CondicionTributaria, MetodoPagoProveedor } from './proveedor.entity';
+import { CondicionTributaria } from './proveedor.entity';
+
+/** CUIT con o sin guiones: `20-12345678-6` o `20123456786`. */
+const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
 
 const campos = {
   razonSocial: z.string().trim().min(1).max(150),
-  /** Con o sin guiones; se guarda sin ellos. Dígito verificador válido. */
-  cuit: cuitSchema,
+  /** Con o sin guiones; se guarda con 11 dígitos. El dígito verificador lo controla el servicio. */
+  cuit: z
+    .string()
+    .trim()
+    .regex(FORMATO_CUIT)
+    .overwrite((cuit) => cuit.replace(/-/g, '')),
   /** Se guarda en minúsculas. */
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
-  telefono: z.string().trim().min(1).max(30),
+  telefono: z.string().trim().min(6).max(30),
+  /** De 0 a 365 días. Cero indica entrega inmediata. */
   plazoEntregaDias: z.number().int().min(0).max(365),
-  /** Al menos un método; los repetidos se guardan una sola vez. */
-  metodosPago: z.array(z.enum(MetodoPagoProveedor)).min(1),
+  /** Texto libre: transferencia, cheque, efectivo. */
+  metodosPago: z.string().trim().min(1).max(255),
   condicionTributaria: z.enum(CondicionTributaria),
-  /** En pesos, de 0 en adelante y con hasta dos decimales. */
+  /** Con hasta dos decimales. Cero indica que no hay mínimo (RNS-OC-09). */
   montoMinimoCompra: montoSchema,
 };
 
@@ -27,7 +34,7 @@ export const proveedorEdicionSchema = z.object(campos).strict().meta({ id: 'Prov
 export type ProveedorEdicionDto = z.infer<typeof proveedorEdicionSchema>;
 
 export const proveedorPaginaSchema = esquemaPagina({
-  ordenables: ['razonSocial', 'plazoEntregaDias', 'montoMinimoCompra', 'id'],
+  ordenables: ['razonSocial', 'cuit', 'plazoEntregaDias', 'montoMinimoCompra', 'id'],
   filtros: {
     ...filtroInactivos,
     /** Solo los proveedores con esa condición tributaria. */

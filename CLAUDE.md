@@ -55,4 +55,5 @@ refactor(fundaciones)!: separar agregado de la capa de persistencia
 ## Documentación vigente
 
 - El modelo de dominio está en `docs/modelo-dominio.md`. Es la única fuente para entidades, atributos y relaciones.
+- Las decisiones de implementación que la Entrega 3 no define (unicidad, validaciones, bajas, catálogos fijos) están en `docs/decisiones-de-implementacion.md`. Las reglas y decisiones no se escriben en el modelo de dominio.
 - No buscar documentación eliminada en el historial de git (`git log`, `git show`, checkout de commits anteriores). El plan de desarrollo quedó descartado y no se usa.

@@ -1,4 +1,4 @@
-import { dinero } from '../../shared/dinero';
+import { centavosAMonto } from '../../shared/dinero';
 import type { ProductoCosto } from './producto-costo.entity';
 import type { ProductoPrecio } from './producto-precio.entity';
 import type { ProductoVariante } from './producto-variante.entity';
@@ -52,7 +52,7 @@ const VarianteMapper = (v: ProductoVariante): VarianteDto => ({
 function historialDe<T>(registros: T[], desde: (registro: T) => Date, valor: (registro: T) => number) {
   const vigenteActual = vigente(registros, desde);
   return registros.map((registro) => ({
-    valor: dinero.redondear(Number(valor(registro))),
+    valor: centavosAMonto(valor(registro)),
     desde: desde(registro).toISOString(),
     vigente: registro === vigenteActual,
   }));
@@ -76,11 +76,11 @@ export const ProductoMapper = {
       codigoInterno: p.codigoInterno,
       categoria: p.categoria.nombre,
       cantidadVariantes: p.variantes.getItems().length,
-      precio: precio ? dinero.redondear(Number(precio.valor)) : null,
+      precio: precio ? centavosAMonto(precio.valor) : null,
       precioProximo: (() => {
         const siguiente = proximo<ProductoPrecio>(p.precios.getItems(), (r) => r.precioDesde);
         return siguiente
-          ? { valor: dinero.redondear(Number(siguiente.valor)), desde: siguiente.precioDesde.toISOString() }
+          ? { valor: centavosAMonto(siguiente.valor), desde: siguiente.precioDesde.toISOString() }
           : null;
       })(),
       fotoPrincipal: (() => {
@@ -107,10 +107,10 @@ export const ProductoMapper = {
       pesoUnitario: numeroONulo(p.pesoUnitario),
       tamanioPorCapacidad: p.tamanioPorCapacidad,
       precioVigente: precio
-        ? { valor: dinero.redondear(Number(precio.valor)), desde: precio.precioDesde.toISOString() }
+        ? { valor: centavosAMonto(precio.valor), desde: precio.precioDesde.toISOString() }
         : null,
       costoVigente: costo
-        ? { valor: dinero.redondear(Number(costo.valor)), desde: costo.fechaDesde.toISOString() }
+        ? { valor: centavosAMonto(costo.valor), desde: costo.fechaDesde.toISOString() }
         : null,
       variantes: variantesOrdenadas(p).map(VarianteMapper),
       fechaCreacion: p.fechaCreacion.toISOString(),

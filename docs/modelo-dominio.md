@@ -2,6 +2,8 @@
 
 Transcripción del modelo conceptual de datos del Bazar Champagne Florentina (diagrama de StarUML, versión final de la Entrega 3). Este documento es la única fuente para entidades, atributos y relaciones. Si algo no figura acá, no forma parte del modelo: se consulta antes de inventarlo.
 
+Este documento no incluye reglas de negocio. Las reglas (RNS) están en la Entrega 3, y las decisiones que el equipo toma donde la Entrega 3 no define nada (unicidad, validaciones, bajas, catálogos fijos) están en [`decisiones-de-implementacion.md`](decisiones-de-implementacion.md).
+
 ## Cómo leer este documento
 
 - **Obligatorio**: «sí» cuando el diagrama no indica multiplicidad; «no» cuando indica `[0..1]`.
@@ -39,20 +41,13 @@ Clasificación jerárquica de productos. Permite análisis ABC y filtrado en cat
 |---|---|---|---|
 | `nombre` | String | sí | Ej: Artículos de Cocina |
 | `descripcion` | String | sí |  |
-| `activo` | Boolean | sí | Baja lógica: falso cuando se elimina una categoría referenciada por algún producto |
+| `activo` | Boolean | sí |  |
 
 **Relaciones**
 
 - `DESCUENTO`: cada `CATEGORÍA` se asocia con 0..N `DESCUENTO`; cada `DESCUENTO` se asocia con 0..1 `CATEGORÍA`.
 - `PRODUCTO`: cada `CATEGORÍA` se asocia con 0..N `PRODUCTO`; cada `PRODUCTO` se asocia con 1 `CATEGORÍA`.
 - Consigo misma (reflexiva): un extremo en el rol «Subcateogria» con multiplicidad 0..N y otro extremo sin rol con multiplicidad 0..1. Es decir, cada `CATEGORÍA` tiene 0..1 categoría padre y 0..N subcategorías.
-
-**Reglas**
-
-- Un producto solo se asocia a una categoría hoja (sin subcategorías) y activa (RNS-CAT-06/07). Por eso no se crea
-  una subcategoría bajo una categoría que ya tiene productos, ni se mueve una categoría debajo de ella.
-- RNS-CAT-10: una categoría con productos no se borra; queda inactiva (baja lógica). La Entrega 3 y el documento «DER y
-  Anotaciones» dicen que la baja se rechaza; el equipo decidió la baja lógica de este modelo.
 
 ### PRODUCTO
 
@@ -62,26 +57,13 @@ Bien físico disponible para la venta. Objeto central del negocio.
 |---|---|---|---|
 | `nombre` | String | sí |  |
 | `descripcion` | Text | sí | Para catálogo online |
-| `stock_minimo` | Integer | sí | Umbral para alerta de reposición. De 0 en adelante |
-| `codigo_interno` | String | sí | Único (RNS-STK-10). Letras sin tilde, números y guiones, en mayúsculas. No se edita después del alta, porque forma parte de los SKU |
-| `peso_unitario` | Decimal | no | En kilogramos (RNS-STK-17) |
-| `tamaño_por_capacidad` | Boolean | no | Si el tamaño de sus variantes es una capacidad (RNS-STK-14) |
-| `activo` | Boolean | sí | Se crea inactivo: se activa cuando su variante principal tiene foto (RNS-STK-03) |
-| `/stock_total` | Integer | — | Suma de `cantidad_disponible` de sus variantes |
+| `stock_minimo` | Integer | sí | Umbral para alerta de reposición |
+| `codigo_interno` | String | sí |  |
+| `peso_unitario` | Decimal | no |  |
+| `tamaño_por_capacidad` | Boolean | no |  |
+| `activo` | Boolean | sí |  |
+| `/stock_total` | Integer | — |  |
 | `/dias_sin_movimiento` | Integer | — |  |
-
-**Reglas**
-
-- Se da de alta con al menos una variante (RNS-STK-01), un precio y un costo iniciales vigentes desde el alta, una
-  categoría hoja activa y uno o más proveedores activos (RNS-OC-10).
-- Los precios y costos nuevos se registran con su fecha de vigencia; no puede haber dos con la misma (CUU9.2).
-- Baja: física mientras ninguna venta, compra ni movimiento de stock lo referencie; baja lógica si alguno lo hace. Al
-  borrarse arrastra sus variantes, precios, costos, fotos y stock.
-- Se activa con la acción «Activar producto», solo si su variante principal tiene al menos una foto (RNS-STK-03).
-  Activarlo o desactivarlo aplica también a todas sus variantes; una variante agregada a un producto activo nace activa
-  (decisión del equipo).
-- Se audita (RNS-AUD-02).
-- No tiene marca: la Entrega 3 (CUU9.1) la menciona, pero el modelo no tiene la entidad.
 
 **Relaciones**
 
@@ -98,25 +80,15 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `codigo_sku` | String | sí | Generado y único (RNS-STK-11 a 14): `CODIGO-COLOR-MATERIAL-TAMAÑO`, omitiendo los atributos vacíos. Ej: BAZ-001-AZU-250 |
+| `codigo_sku` | String | sí | BAZ-001-AZUL-250 |
 | `color` | String | no |  |
 | `material` | String | no |  |
-| `tamaño` | String | no | Con número si el producto tiene `tamaño_por_capacidad` |
-| `es_principal` | Boolean | sí | La primera variante creada (RNS-STK-02) |
+| `tamaño` | String | no |  |
+| `es_principal` | Boolean | sí |  |
 | `alto_cm` | Decimal | no |  |
 | `ancho_cm` | Decimal | no |  |
 | `largo_cm` | Decimal | no |  |
-| `activo` | Boolean | sí | Se crea inactiva; se activa y se desactiva junto con su producto |
-
-**Reglas**
-
-- Código de cada atributo: las primeras tres letras en mayúsculas y sin tildes (Ámbar → AMB). El tamaño de un producto
-  con `tamaño_por_capacidad` usa su número (250 ml → 250).
-- La combinación de color, material y tamaño no se repite dentro del producto (CUU9.4). Si dos variantes generan el
-  mismo SKU, se rechaza y deben diferenciarse.
-- No se elimina la variante principal. Al crearse, se crea su `STOCK_DISPONIBLE` en 0 (RNS-MOV-09): el stock entra
-  por compras o ajustes.
-- Se audita (RNS-AUD-02).
+| `activo` | Boolean | sí |  |
 
 **Relaciones**
 
@@ -133,17 +105,8 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `url` | String | sí | Dirección desde la que se muestra la imagen |
-| `orden` | Integer | sí | Desde 1; la de orden 1 se muestra primero (RNS-STK-06) |
-
-**Reglas**
-
-- Una variante tiene de 0 a 10 fotos; la principal necesita al menos una para activar el producto (RNS-STK-03/04).
-- Una variante sin fotos propias muestra las de la variante principal (RNS-STK-05).
-- Formatos JPG, PNG y WebP, de hasta 5 MB cada foto (decisión del equipo).
-- Al eliminar una foto se reordenan las restantes. Si era la última de la variante principal de un producto activo, el
-  producto y sus variantes pasan a inactivos (decisión del equipo).
-- Los archivos se guardan en la base de datos; el almacenamiento es configurable (convenciones de la API, sección 7.6).
+| `url` | String | sí |  |
+| `orden` | Integer | sí |  |
 
 **Relaciones**
 
@@ -202,18 +165,8 @@ Snapshot en tiempo real del inventario. Desnormalizado por performance.
 |---|---|---|---|
 | `cantidad_disponible` | Integer | sí | Stock real hoy |
 | `ultima_actualizacion` | Timestamp | sí |  |
-| `/cantidad_reservada` | Integer | — | Vendido en ventas completadas cuyo pedido no se despachó (RNS-MOV-07) |
-| `/cantidad_pendiente` | Integer | — | Pedido a proveedores y todavía no recibido (RNS-MOV-07) |
-
-**Reglas**
-
-- Cada variante tiene exactamente un registro, que se crea en 0 con la variante (RNS-MOV-09).
-- `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
-  (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
-- `cantidad_reservada` y `cantidad_pendiente` se calculan con pedidos y órdenes de compra; hasta que esas entidades se
-  implementen, valen 0 (decisión del equipo).
-- Una variante se informa «sin stock» con `cantidad_disponible` en 0 y «stock bajo» cuando la suma de las variantes de
-  su producto es menor que `PRODUCTO.stock_minimo` (decisión del equipo).
+| `/cantidad_reservada` | Integer | — |  |
+| `/cantidad_pendiente` | Integer | — |  |
 
 **Relaciones**
 
@@ -226,27 +179,14 @@ Registro de cada cambio de stock (entrada, venta, devolución). Auditoría compl
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `tipo_movimiento` | Enum | sí | ENTRADA_COMPRA \| VENTA_MOSTRADOR \| VENTA_ML \| VENTA_ECOMMERCE \| DEVOLUCIÓN \| AJUSTE_INVENTARIO \| PÉRDIDA \| REVERSION_VENTA (RNS-MOV-06) |
-| `cantidad` | Integer | sí | Positiva o negativa, según el tipo |
+| `cantidad` | Integer | sí | Positiva o negativa |
 | `fecha_movimiento` | Timestamp | sí |  |
-| `motivo` | String | no | Obligatorio en `AJUSTE_INVENTARIO` y `PÉRDIDA` (RNS-MOV-03) |
-
-**Reglas**
-
-- El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
-  negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
-  los movimientos de una venta cancelada.
-- El ajuste manual (CUU9.5) registra un AJUSTE_INVENTARIO o una PÉRDIDA, con motivo. La cantidad se ingresa como
-  diferencia o como cantidad contada; en ese caso, el sistema calcula la diferencia con el stock registrado (decisión
-  del equipo).
-- Registra el usuario que lo generó; los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario
-  (RNS-MOV-04).
-- Es inmutable: no se modifica ni se elimina. Como evento de negocio, no se audita (RNS-AUD-05).
-- Una variante con movimientos está utilizada: su baja es lógica (convenciones de la API, sección 7.2).
+| `motivo` | String | no |  |
 
 **Relaciones**
 
 - `PRODUCTO_VARIANTE`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..N `MOVIMIENTO_STOCK`.
-- `USUARIO`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `USUARIO`, el que lo registró; cada `USUARIO` se asocia con 0..N `MOVIMIENTO_STOCK` (RNS-MOV-04, decisión del equipo).
+- `USUARIO`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `USUARIO`, el que lo registró; cada `USUARIO` se asocia con 0..N `MOVIMIENTO_STOCK` (RNS-MOV-04).
 - `LINEA_VENTA`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `LINEA_VENTA`; cada `LINEA_VENTA` se asocia con 0..2 `MOVIMIENTO_STOCK`.
 - `LINEA_RECEPCIÓN`: cada `MOVIMIENTO_STOCK` se asocia con una cantidad sin definir de `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 0..1 `MOVIMIENTO_STOCK`.
 
@@ -302,7 +242,7 @@ Item individual dentro de una venta. Entidad débil de VENTA.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `nombre` | Enum | sí | MOSTRADOR \| MERCADO_LIBRE \| ECOMMERCE_PROPIO \| REDES_SOCIALES \| VENTA_MANUAL_MAYORISTA. Lista fija: las filas se crean al arrancar y solo se editan |
+| `nombre` | Enum | sí | MOSTRADOR \| MERCADO_LIBRE \| ECOMMERCE_PROPIO \| REDES_SOCIALES \| VENTA_MANUAL_MAYORISTA |
 | `comision_porcentaje` | Decimal | sí | 0% mostrador, 15-20% ML, 0% ecommerce |
 | `es_automatizado` | Boolean | sí | ¿Genera pedido automático? |
 | `requiere_envio` | Boolean | sí |  |
@@ -317,7 +257,7 @@ Item individual dentro de una venta. Entidad débil de VENTA.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `nombre` | Enum | sí | EFECTIVO \| DEBITO \| CREDITO \| TRANSFERENCIA. Lista fija: las filas se crean al arrancar y solo se editan |
+| `nombre` | Enum | sí | EFECTIVO \| DEBITO \| CREDITO \| TRANSFERENCIA |
 | `requiere_procesamiento` | Boolean | sí | ¿Necesita reconciliación posterior? |
 | `comision_porcentaje` | Decimal | sí | Tarjeta 2%, ML 15%, etc |
 
@@ -410,7 +350,7 @@ Item devuelto en una devolución. Puede ser devolución parcial.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `dias_hasta_sin_motivo` | Integer | sí | De 0 a 365. Registro único: se crea al arrancar con 10 días y solo se edita |
+| `dias_hasta_sin_motivo` | Integer | sí |  |
 
 ## Pedidos y envíos
 
@@ -467,26 +407,14 @@ Abastecedor de mercadería. Núcleo del proceso de compra.
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `razon_social` | String | sí |  |
-| `cuit` | String | sí | 11 dígitos, sin guiones, con dígito verificador válido. Único entre los proveedores |
-| `email` | String | sí | Se guarda en minúsculas |
+| `cuit` | String | sí |  |
+| `email` | String | sí |  |
 | `telefono` | String | sí |  |
-| `plazo_entrega_dias` | Integer | sí | Ej: 3-5 días. De 0 a 365 |
-| `metodos_pago` | Lista | sí | Al menos uno de TRANSFERENCIA \| CHEQUE \| EFECTIVO (los valores de `PAGO_PROVEEDOR.metodo_pago`) |
+| `plazo_entrega_dias` | Integer | sí | Ej: 3-5 días |
+| `metodos_pago` | String | sí | Transferencia, cheque, efectivo |
 | `condicion_tributaria` | Enum | sí | IVA \| MONOTRIBUTO \| EXENTO |
-| `monto_minimo_compra` | Decimal | sí | Mayor o igual a 0 |
-| `activo` | Boolean | sí | Baja lógica: falso cuando se elimina un proveedor asignado a productos o con órdenes de compra |
-
-**Reglas**
-
-- El CUIT identifica al proveedor: no puede repetirse, aunque el proveedor esté inactivo.
-- No se emiten órdenes de compra a un proveedor inactivo; las ya emitidas continúan su curso (RNS-OC-09).
-- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
-
-**Baja**
-
-- Asignado a algún producto o con al menos una orden de compra: baja lógica (`activo` en falso).
-- Sin productos ni órdenes de compra: baja física.
-- Un proveedor inactivo puede reactivarse.
+| `monto_minimo_compra` | Decimal | sí |  |
+| `activo` | Boolean | sí |  |
 
 **Relaciones**
 
@@ -636,26 +564,6 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 | `activo` | Boolean | sí |  |
 | `ultimo_acceso` | Timestamp | no | Nulo hasta el primer inicio de sesión |
 
-**Reglas**
-
-- `nombre_usuario` y `email` son únicos, sin distinguir mayúsculas ni tildes (RNS-USU-03). El email se guarda en
-  minúsculas.
-- Contraseña de los empleados (RNS-USU-03): el administrador la define al dar de alta al usuario (8 a 72 caracteres) y
-  puede restablecerla en cualquier momento. El cambio de la propia contraseña por parte de cada usuario queda para una
-  etapa posterior. Los usuarios cliente (RNS-USU-02) quedan fuera hasta definir la sesión de cliente.
-- Solo se asignan roles activos. Un usuario inactivo no inicia sesión.
-- Un usuario no puede eliminar ni desactivar su propia cuenta.
-- Ninguna operación sobre usuarios puede dejar al sistema sin al menos un usuario activo cuyo rol activo otorgue
-  `usuarios:administrar` (misma protección que la baja de `ROL`).
-- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
-
-**Baja**
-
-- Usuario utilizado: con al menos un inicio de sesión registrado (`ultimo_acceso` no nulo), porque desde ese momento
-  sus acciones pueden quedar referenciadas en otros registros. Baja lógica (`activo` en falso).
-- Usuario sin utilizar (nunca inició sesión): baja física.
-- Un usuario inactivo se reactiva solo si su rol está activo.
-
 **Relaciones**
 
 - `EVALUACION`: cada `USUARIO` se asocia con 0..N `EVALUACION`; cada `EVALUACION` se asocia con 1 `USUARIO`.
@@ -670,35 +578,19 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 
 ### ROL
 
-Maestro administrable: el administrador crea cada rol con el nombre y los permisos que decide. La autorización de
-cada endpoint verifica si el usuario tiene el permiso que la ruta exige, nunca el nombre del rol.
+Maestro administrable: el administrador define el nombre y los permisos de cada rol.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `id_rol` | Integer | sí | [PK] |
-| `nombre` | String | sí | Definido por el administrador. Único, sin distinguir mayúsculas ni tildes |
+| `nombre` | String | sí | Definido por el administrador |
 | `descripcion` | String | sí |  |
-| `permisos` | JSON | sí | Array de códigos del catálogo de permisos del sistema (los que exigen los endpoints). Al menos uno |
-| `activo` | Boolean | sí | Baja lógica: falso cuando se elimina un rol cuyos usuarios están todos inactivos |
+| `permisos` | JSON | sí | Array de códigos del catálogo de permisos del sistema (los que exigen los endpoints) |
+| `activo` | Boolean | sí |  |
 
 **Relaciones**
 
 - `USUARIO`: cada `ROL` se asocia con 0..N `USUARIO`; cada `USUARIO` se asocia con 1 `ROL`.
-
-**Baja**
-
-- Sin usuarios: baja física.
-- Solo con usuarios inactivos: baja lógica (`activo` en falso).
-- Con al menos un usuario activo: la baja se rechaza; primero se reasignan esos usuarios a otro rol.
-- El último rol activo con el permiso `usuarios:administrar` que tenga usuarios activos no se da de baja ni pierde ese
-  permiso, para que el sistema no quede sin administrador.
-- Un rol inactivo no se asigna a usuarios y no otorga permisos. Puede reactivarse.
-
-**Otras reglas**
-
-- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: son la configuración de referencia de
-  los roles iniciales y cada rol tiene los permisos que le asigna el administrador.
-- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 ### CLIENTE_MINORISTA
 
@@ -741,22 +633,14 @@ Cliente corporativo con datos fiscales, límite de crédito, precios diferenciad
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `fecha_hora` | Timestamp | sí |  |
-| `motivo_sistema` | String | sí | Generado por el sistema con el formato `ACCION_CAMPO_FROM_VALOR_ANTERIOR_TO_VALOR_NUEVO` (RNS-AUD-04) |
-| `entidad` | String | sí | Nombre de la entidad auditada: `CATEGORIA`, `ROL`, `USUARIO`… (RNS-AUD-01) |
+| `motivo_sistema` | String | sí |  |
+| `entidad` | String | sí | Nombre de la entidad auditada |
 | `id_entidad` | Integer | sí | Identificador del registro auditado |
 | `accion` | Enum | sí | ALTA \| MODIFICACION \| BAJA_LOGICA \| BAJA_FISICA |
 
 **Relaciones**
 
 - `USUARIO`: cada `OBJETO_AUDITORIA` se asocia con 1 `USUARIO`; cada `USUARIO` se asocia con 0..N `OBJETO_AUDITORIA`.
-
-**Reglas**
-
-- Un registro por campo modificado (RNS-AUD-03 y RNS-AUD-04). El registro es inmutable: no se edita ni se elimina.
-- Entidades auditadas: las de RNS-AUD-02 (`CATEGORÍA`, `PRODUCTO`, `PRODUCTO_VARIANTE`, `DESCUENTO`, `PROVEEDOR`,
-  `CLIENTE_MAYORISTA`, `PEDIDO`, `ORDEN_COMPRA` y `COMPROMISO_PAGO`), más `ROL` y `USUARIO`, que registran quién otorga
-  qué permisos a quién. Los eventos de negocio no se auditan (RNS-AUD-05).
-- `id_entidad` no es una clave foránea: el registro se conserva aunque el auditado se elimine (baja física).
 
 ## Tipos de dato
 

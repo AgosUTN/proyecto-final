@@ -5,7 +5,7 @@ import { BaseEntity } from '../../shared/db/base.entity';
 
 /**
  * Rol definido por el administrador: nombre y permisos elegidos del catálogo del sistema (modelo de dominio, ROL).
- * La autorización verifica los permisos, nunca el nombre del rol. Se audita (modelo de dominio, RNS-AUD-02).
+ * La autorización verifica los permisos, nunca el nombre del rol. Se audita (RNS-AUD-02).
  */
 @Entity()
 @Auditada('ROL')

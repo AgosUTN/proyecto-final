@@ -1,6 +1,6 @@
-import { DecimalType } from '@mikro-orm/core';
 import { Entity, ManyToOne, Property } from '@mikro-orm/decorators/legacy';
 import { BaseEntity } from '../../shared/db/base.entity';
+import { MontoType } from '../../shared/dinero';
 import { Producto } from './producto.entity';
 
 /**
@@ -15,7 +15,7 @@ export class ProductoPrecio extends BaseEntity {
   @Property({ type: 'datetime' })
   precioDesde!: Date;
 
-  /** `DECIMAL(12,2)`; el servicio lo calcula en centavos. */
-  @Property({ type: new DecimalType('number'), precision: 12, scale: 2 })
+  /** Importe en centavos (convenciones, sección 7.1). */
+  @Property({ type: MontoType })
   valor!: number;
 }

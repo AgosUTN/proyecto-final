@@ -6,7 +6,7 @@ import { ProductoCosto } from '../src/modules/productos/producto-costo.entity';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
 import { Producto } from '../src/modules/productos/producto.entity';
 import { claveCombinacion, codigoAtributo, codigoTamanio, generarSku } from '../src/modules/productos/productos.sku';
-import { MetodoPagoProveedor, Proveedor } from '../src/modules/proveedores/proveedor.entity';
+import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { StockDisponible } from '../src/modules/stock/stock-disponible.entity';
 import type { Permiso } from '../src/shared/auth/permisos';
 import { registrarVerificadorDeUso, type RecursoVerificable } from '../src/shared/db/uso';
@@ -72,7 +72,7 @@ describe('Productos', () => {
       email: `${cuit}@proveedor.test`,
       telefono: '011 4000-1234',
       plazoEntregaDias: 5,
-      metodosPago: [MetodoPagoProveedor.TRANSFERENCIA],
+      metodosPago: 'Transferencia',
       condicionTributaria: 'IVA',
       montoMinimoCompra: 0,
       activo,

@@ -129,6 +129,7 @@ que la use, y desde entonces todas las demás la reutilizan. Las pestañas del f
 
 - Montos y fechas en formato argentino (`es-AR`): `$1.284.600`, `14/11/2026`. Se resuelven con los
   pipes de `core/formatters` (arquitectura, sección 5.2), nunca con formato manual en la plantilla.
+- CUIT con guiones: `20-12345678-6`, con el pipe `cuit`. La API lo guarda y lo devuelve con 11 dígitos.
 - Cifras en tablas: alineadas a la derecha, `tabular-nums`. Cifras destacadas: `.t-cifra`.
 
 ## Rutas, menú y migas

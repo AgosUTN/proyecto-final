@@ -254,7 +254,7 @@ export const productosOpenApi: DocRuta[] = [
     resumen: 'Eliminar un producto',
     descripcion:
       'Baja física, con sus variantes, precios, costos y stock, si ninguna venta, compra ni movimiento de stock lo ' +
-      'referencia; baja lógica en caso contrario (modelo de dominio, PRODUCTO).',
+      'referencia; baja lógica en caso contrario (decisiones de implementación, PRODUCTO).',
     permiso: 'productos:editar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Tipo de baja aplicada.', esquema: respuestaDatos(bajaDto) },

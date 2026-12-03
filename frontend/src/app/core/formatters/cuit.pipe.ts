@@ -1,16 +1,20 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
+const ONCE_DIGITOS = /^(\d{2})(\d{8})(\d)$/;
+
 /**
- * CUIT con guiones: {{ proveedor.cuit | cuit }} → `30-71234567-1`. El backend lo guarda y lo envía sin guiones. Un valor
- * que no tiene 11 dígitos se muestra tal como llega.
+ * CUIT con guiones: `20123456786` → `20-12345678-6`. La API guarda y devuelve los 11 dígitos sin guiones; un valor
+ * con otro formato se devuelve sin cambios.
  */
+export function formatearCuit(cuit: string): string {
+  const partes = ONCE_DIGITOS.exec(cuit);
+  return partes ? `${partes[1]}-${partes[2]}-${partes[3]}` : cuit;
+}
+
+/** {{ proveedor.cuit | cuit }} → `20-12345678-6`. Sin valor, devuelve una cadena vacía. */
 @Pipe({ name: 'cuit' })
 export class CuitPipe implements PipeTransform {
   transform(valor: string | null | undefined): string {
-    if (!valor) return '';
-    const digitos = valor.replace(/\D/g, '');
-    return digitos.length === 11
-      ? `${digitos.slice(0, 2)}-${digitos.slice(2, 10)}-${digitos.slice(10)}`
-      : valor;
+    return valor ? formatearCuit(valor) : '';
   }
 }
