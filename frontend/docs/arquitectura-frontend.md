@@ -582,6 +582,11 @@ export class ProductosApi {
   título y la acción («Crear producto» / «Guardar cambios»).
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
+- **Disposición** según el patrón Formulario de `design-system.md`: pestañas por sección (`app-secciones-formulario`),
+  grilla de cuatro columnas y barra de acciones fija al pie. Cada página declara sus secciones con los campos de cada
+  una (`SeccionCampos`); `estadoSecciones` y `avisoDeErrores` (`shared/forms/secciones.ts`) calculan los
+  indicadores de las pestañas y el aviso de la barra. Al guardar con errores, propios o del servidor, la página llama a
+  `enfocarPrimerError()` de la ficha.
 - Validadores propios en `shared/forms/validators/` (por ejemplo, CUIT).
 - Signal Forms queda para evaluar más adelante; no se usa en esta entrega.
 

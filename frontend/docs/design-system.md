@@ -4,7 +4,8 @@ Fuente de verdad de la identidad visual del ERP de Bazar Champagne Florentina. C
 [`arquitectura-frontend.md`](./arquitectura-frontend.md), que define cómo se construye el frontend;
 este documento define cómo se ve. Los textos de interfaz siguen las reglas de `CLAUDE.md` (raíz).
 
-- Guía viva con todos los componentes: `npm start` y abrir `/sistema` (solo en desarrollo).
+- Guía viva con todos los componentes: `npm start` y abrir `/sistema` (solo en desarrollo); el formulario completo
+  está en `/sistema/formulario`.
 - Mockups de referencia por tipo de pantalla: [`docs/mockups/`](./mockups/README.md).
 
 ## Concepto
@@ -57,7 +58,9 @@ Estilos de texto: `.t-display`, `.t-titulo`, `.t-seccion`, `.t-bajada`, `.t-cifr
 ## Espacio, forma y movimiento
 
 - Base 4 px: `--esp-1` (4) … `--esp-16` (64).
-- Controles: 32 / 36 (estándar) / 44 (táctil). Barra superior 56. Lateral 248. Contenido máx. 1280.
+- Controles: 32 / 36 (estándar) / 44 (táctil). Los formularios (`.formulario`) usan 32 en escritorio y 44 en
+  teléfono; listados y filtros, 36. Barra superior 56. Barra de acciones del formulario 64. Lateral 248. Contenido
+  máx. 1280, también para los formularios.
 - Radios: `xs` 2 (sellos), `sm` 4 (controles), `md` 6 (paneles). Nada más redondeado.
 - Sombras solo en lo que flota (`--sombra-pop`: menús; `--sombra-overlay`: modales, drawers, toasts).
   Los paneles se separan con borde.
@@ -90,15 +93,16 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `app-autocompletar`                                            | Combobox con lista; el filtrado lo hace quien lo usa (`busqueda`). Compatible con formularios reactivos                       |
 | `app-tabla`                                                    | Tabla única: columnas, orden, selección, fila activa (`activable`, `[(activa)]`), cargando, vacío, slots. En móvil se apila |
 | `app-paginador`                                                | Paginación del servidor, en el slot `tabla-pie`                                                                               |
-| `app-cabecera`                                                 | Filete + título + bajada + acciones. Abre todas las pantallas                                                                 |
+| `app-cabecera`                                                 | Filete + título + bajada + acciones. Abre todas las pantallas; `compacta` en los formularios                                                                 |
 | `app-panel`                                                    | Superficie base; `variante="seccion"` para formularios                                                                        |
 | `app-panel-detalle` + `.listado-detalle`                       | Detalle del registro activo junto a la tabla; bloques `.panel-detalle__seccion`. Debajo de 960 px, a pantalla completa      |
 | `app-cifras`                                                   | Indicadores tipográficos en una fila, no tarjetas                                                                             |
 | `app-sello`                                                    | Estado con una de las cinco familias                                                                                          |
 | `app-alerta`                                                   | Contexto en línea                                                                                                             |
 | `app-menu-acciones`                                            | Botón «…» de cada fila con el menú del CDK; acciones por input, las destructivas con `peligro`. Va en `appAccionesFila`       |
-| `app-barra-acciones`                                           | Barra fija al pie del formulario: aviso de campos a corregir y botones (Cancelar, secundaria, principal)                      |
-| `app-indice-secciones` + `.form-indice`                       | Columna lateral del formulario por secciones: marca la sección visible y lleva a cada una. Se oculta debajo de 960 px          |
+| `app-barra-acciones`                                           | Fija al pie de la ventana y superpuesta al formulario, con espacio reservado debajo del último campo: aviso de campos a corregir, «Sección anterior/siguiente» y botones (Cancelar, secundaria, principal) |
+| `app-secciones-formulario` + `app-seccion-formulario`          | Formulario por pestañas: una sección por pestaña, con campos con error, ✓ de sección completa o cantidad. Pestañas fijas bajo la barra superior |
+| `.grilla-campos`                                               | Grilla de campos de cuatro columnas (dos debajo de 960 px, una en teléfono), con `.ocupa-2`, `.ocupa-3` y `.ocupa-todo` |
 | `ToastService`                                                 | Confirma una acción repitiendo su verbo ("Crear producto" → "Producto creado.")                                               |
 | `DialogoService`                                               | `confirmar()` para acciones difíciles de deshacer; `abrirDrawer()` con `app-drawer`                                           |
 | `app-estado-vacio`                                             | Invitación a actuar, no lamento                                                                                               |
@@ -113,13 +117,13 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Tablero | `01-panel.png` | `app-cabecera` + `app-cifras` + paneles en grilla + `app-tabla` |
 | Listado | `02-productos-listado.png` | `app-cabecera` + `app-pestanas` + `app-tabla` (herramientas, masiva, `app-paginador`, `app-menu-acciones` por fila) |
 | Listado con detalle | `12-stock-escritorio.png`, `15-stock-telefono.png` | Listado con `app-tabla activable` dentro de `.listado-detalle` + `app-panel-detalle` del registro activo; las acciones abren un drawer (`13`, `14`) |
-| Formulario | `03-producto-nuevo.png` | `app-cabecera` + `app-indice-secciones` (con dos o más secciones) + `app-panel variante="seccion"` + `app-barra-acciones` |
+| Formulario | `03-producto-nuevo.png`, `16-formulario-telefono.png`, `17-formulario-pantalla-baja.png` | `app-cabecera compacta` + `app-secciones-formulario` (con dos o más secciones; con una, una `.ficha`) + `.grilla-campos` + `app-barra-acciones`. Al guardar con errores, se muestra la primera sección con errores y se enfoca su primer campo |
 | Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` + columna principal + columna lateral de paneles de datos |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |
 
 La columna lateral del detalle todavía no es un componente: se incorpora a `shared/ui` con la primera feature
-que la use, y desde entonces todas las demás la reutilizan. El índice de secciones ya es `app-indice-secciones`
-y la barra de acciones del formulario, `app-barra-acciones`.
+que la use, y desde entonces todas las demás la reutilizan. Las pestañas del formulario ya son
+`app-secciones-formulario` y la barra de acciones, `app-barra-acciones`.
 
 ## Formatos
 
