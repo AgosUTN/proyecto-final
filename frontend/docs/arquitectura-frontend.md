@@ -227,7 +227,7 @@ frontend/src/
    │  ├─ http/                 api-base.interceptor.ts · credentials.interceptor.ts · error.interceptor.ts
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
-   │  ├─ formatters/           ars.pipe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR)
+   │  ├─ formatters/           ars.pipe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
    │  └─ estados/              estados.ts (estado backend → texto y tono de <app-sello>); pendiente:
    │                           se crea con la primera feature que muestre estados
    │
@@ -240,7 +240,7 @@ frontend/src/
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
    │  │                        menu-acciones · barra-acciones
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  └─ forms/                server-errors.ts · validators/ (cuit.validator.ts)
+   │  └─ forms/                server-errors.ts · validators/ (decimales)
    │
    └─ features/
       ├─ auth/                 login de empleados y de clientes
@@ -582,7 +582,7 @@ export class ProductosApi {
   título y la acción («Crear producto» / «Guardar cambios»).
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
-- Validadores propios en `shared/forms/validators/` (por ejemplo, CUIT).
+- Validadores propios en `shared/forms/validators/` (por ejemplo, `maxDecimales`).
 - Signal Forms queda para evaluar más adelante; no se usa en esta entrega.
 
 ### 5.10 Tipos compartidos con el backend
@@ -666,7 +666,8 @@ Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `co
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
 venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
 `/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
-`compras/proveedores`, `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
+`compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
+incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos) e `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual). El resto muestra `PaginaPendiente` hasta que se implementa.

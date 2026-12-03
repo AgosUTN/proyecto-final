@@ -1,15 +1,15 @@
 import { z } from 'zod';
-import { CondicionTributaria, MetodoPagoProveedor } from './proveedor.entity';
+import { CondicionTributaria } from './proveedor.entity';
 
 export const proveedorFilaDto = z
   .object({
     id: z.number().int(),
     razonSocial: z.string(),
-    /** 11 dígitos, sin guiones. */
+    /** Once dígitos, sin guiones. */
     cuit: z.string(),
     condicionTributaria: z.enum(CondicionTributaria),
     plazoEntregaDias: z.number().int(),
-    /** En pesos, con dos decimales. */
+    /** Número con dos decimales. Cero indica que no hay mínimo. */
     montoMinimoCompra: z.number(),
     activo: z.boolean(),
   })
@@ -20,10 +20,7 @@ export const proveedorDetalleDto = proveedorFilaDto
   .extend({
     email: z.string(),
     telefono: z.string(),
-    /** En el orden de los métodos de pago del modelo. */
-    metodosPago: z.array(z.enum(MetodoPagoProveedor)),
-    /** Fecha y hora del alta (ISO 8601, UTC). */
-    fechaCreacion: z.iso.datetime(),
+    metodosPago: z.string(),
   })
   .meta({ id: 'ProveedorDetalle' });
 export type ProveedorDetalleDto = z.infer<typeof proveedorDetalleDto>;

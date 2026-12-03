@@ -425,17 +425,53 @@ utiliza.
 - Los maestros agregan `activo: boolean` (por defecto `true`) para la baja lógica.
 - Las relaciones se declaran según el modelo de dominio. Los atributos derivados del modelo no se almacenan: se
   calculan en el servicio o en la consulta.
-- Montos: `DECIMAL(12,2)` en la base. En el servicio se opera en centavos (enteros) con `shared/dinero.ts`, nunca
-  con `number` decimal. En JSON viajan como número con dos decimales.
+- Montos: `DECIMAL(12,2)` en la base. En la entidad y en el servicio se opera en centavos (enteros) con
+  `shared/dinero.ts`, nunca con `number` decimal. En JSON viajan como número con dos decimales.
 - Fechas: se guardan en UTC y viajan en ISO 8601. La zona de Argentina se aplica solo al mostrar.
 - Estados: enums de TypeScript con los valores del modelo.
+
+**Declaración de un importe.** `shared/dinero.ts` reúne el tipo de columna, el esquema de entrada y las
+conversiones. Ejemplo con `monto_minimo_compra` de `PROVEEDOR`:
+
+```ts
+// proveedor.entity.ts
+/** Monto mínimo de compra al proveedor, en centavos. */
+@Property({ type: MontoType })
+montoMinimoCompra!: number;
+```
+
+```ts
+// proveedores.schemas.ts (entrada)
+montoMinimoCompra: montoSchema,
+
+// proveedores.service.ts
+proveedor.montoMinimoCompra = montoACentavos(dto.montoMinimoCompra);
+
+// proveedores.mapper.ts
+montoMinimoCompra: centavosAMonto(p.montoMinimoCompra),
+
+// proveedores.dto.ts (salida)
+montoMinimoCompra: z.number(),
+```
+
+- **Entidad.** La propiedad conserva el nombre del modelo, sin sufijo, y su JSDoc aclara que está en centavos.
+  `MontoType` declara la columna `DECIMAL(12,2)`, de modo que la propiedad no lleva `precision` ni `scale`. Convierte
+  por texto en ambos sentidos (`'19.99'` ↔ `1999`), sin pasar por punto flotante, y rechaza un importe que no entra
+  en la columna. La auditoría registra el valor de la base (`19.99`), no los centavos.
+- **Esquema.** `montoSchema` admite números mayores o iguales a 0, con hasta dos decimales y hasta `MONTO_MAXIMO`
+  (9.999.999.999,99). Da los mismos códigos por campo que `porcentajeSchema`: `REQUERIDO`, `FORMATO_INVALIDO` (otro
+  tipo o más de dos decimales) y `FUERA_DE_RANGO`. No redondea: un valor con más de dos decimales se rechaza.
+- **Servicio.** Convierte la entrada con `montoACentavos` y opera siempre en centavos.
+- **Mapper y DTO.** El mapper convierte con `centavosAMonto`; el DTO de salida declara `z.number()`.
+- Los porcentajes, como las comisiones, no son montos: usan `DecimalType('number')` y `porcentajeSchema`
+  (`shared/porcentaje.ts`).
 
 ### 7.2 Bajas
 
 El servicio decide en `eliminar()`. Todos los maestros siguen el mismo criterio:
 
 1. **Si una regla de negocio impide la baja** (por ejemplo, RNS-CAT-09: categoría con subcategorías; o un rol con
-   usuarios activos, según el modelo de dominio): 409 con el código de esa regla.
+   usuarios activos, según las decisiones de implementación): 409 con el código de esa regla.
 2. **Maestro utilizado**, es decir, con al menos un registro de otra entidad que lo referencia (por ejemplo, una
    categoría con productos, RNS-CAT-10): baja lógica (`activo = false`). Los listados la ocultan salvo con
    `incluirInactivos=true`.
@@ -473,7 +509,7 @@ servicio no escribe la auditoría a mano.
 - Atributos de `OBJETO_AUDITORIA` (modelo de dominio): `fecha_hora`, usuario, `entidad`, `id_entidad`, `accion`
   (`ALTA`, `MODIFICACION`, `BAJA_LOGICA`, `BAJA_FISICA`) y `motivo_sistema` con el formato de RNS-AUD-04. Un registro
   por campo modificado; los registros son inmutables (RNS-AUD-03).
-- Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (modelo de dominio, `OBJETO_AUDITORIA`).
+- Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (decisiones de implementación, `OBJETO_AUDITORIA`).
 - Nunca se registra el hash de una contraseña: un restablecimiento queda auditado como modificación del campo, sin
   sus valores.
 

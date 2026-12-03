@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Archivo } from '../src/modules/archivos/archivo.entity';
 import { Categoria } from '../src/modules/categorias/categoria.entity';
 import { tipoDeImagen } from '../src/modules/productos/productos.fotos';
-import { MetodoPagoProveedor, Proveedor } from '../src/modules/proveedores/proveedor.entity';
+import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 
@@ -53,7 +53,7 @@ describe('Fotos, activación e historial de productos', () => {
       email: 'ventas@rigolleau.test',
       telefono: '011 4000-1234',
       plazoEntregaDias: 5,
-      metodosPago: [MetodoPagoProveedor.TRANSFERENCIA],
+      metodosPago: 'Transferencia',
       condicionTributaria: 'IVA',
       montoMinimoCompra: 0,
     } as never);

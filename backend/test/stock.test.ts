@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Categoria } from '../src/modules/categorias/categoria.entity';
-import { MetodoPagoProveedor, Proveedor } from '../src/modules/proveedores/proveedor.entity';
+import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { MovimientoStock, TipoMovimientoStock } from '../src/modules/stock/movimiento-stock.entity';
 import { StockDisponible } from '../src/modules/stock/stock-disponible.entity';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
@@ -38,7 +38,7 @@ describe('Stock', () => {
       email: 'ventas@rigolleau.test',
       telefono: '011 4000-1234',
       plazoEntregaDias: 5,
-      metodosPago: [MetodoPagoProveedor.TRANSFERENCIA],
+      metodosPago: 'Transferencia',
       condicionTributaria: 'IVA',
       montoMinimoCompra: 0,
     } as never);

@@ -5,7 +5,7 @@
 </app-cabecera>
 
 <app-tabla
-  etiqueta="Proveedores de mercadería"
+  etiqueta="Proveedores"
   [columnas]="columnas"
   [filas]="filas()"
   [claveFila]="claveFila"
@@ -15,14 +15,14 @@
 >
   <div tabla-herramientas class="tabla-herramientas">
     <label class="sr-only" for="buscar-proveedores"
-      >Buscar proveedores por razón social, CUIT o correo electrónico</label
+      >Buscar proveedores por razón social o CUIT</label
     >
     <input
       id="buscar-proveedores"
       class="proveedores__buscar"
       appInput
       type="search"
-      placeholder="Buscar por razón social, CUIT o correo"
+      placeholder="Buscar por razón social o CUIT"
       autocomplete="off"
       [value]="texto()"
       (input)="buscar($event)"
@@ -36,8 +36,8 @@
       (change)="filtrarCondicion($event)"
     >
       <option value="">Todas las condiciones</option>
-      @for (c of condiciones; track c) {
-        <option [value]="c" [selected]="condicion() === c">{{ textosCondicion[c] }}</option>
+      @for (opcion of condiciones; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="condicion() === opcion[0]">{{ opcion[1] }}</option>
       }
     </select>
     <label class="check proveedores__inactivos">
@@ -54,20 +54,15 @@
     </div>
   }
 
-  <ng-template appCelda="razonSocial" let-p>
-    <span class="celda-principal">{{ p.razonSocial }}</span>
-    <span class="celda-secundaria num">CUIT {{ p.cuit | cuit }}</span>
-  </ng-template>
-
-  <ng-template appCelda="plazoEntregaDias" let-p>
-    <span class="num">{{ p.plazoEntregaDias === 1 ? '1 día' : p.plazoEntregaDias + ' días' }}</span>
+  <ng-template appCelda="cuit" let-p>
+    <span class="num">{{ p.cuit | cuit }}</span>
   </ng-template>
 
   <ng-template appCelda="montoMinimoCompra" let-p>
-    @if (p.montoMinimoCompra > 0) {
-      <span class="num">{{ p.montoMinimoCompra | ars }}</span>
-    } @else {
+    @if (p.montoMinimoCompra === 0) {
       <span class="t-sec">Sin mínimo</span>
+    } @else {
+      {{ p.montoMinimoCompra | ars }}
     }
   </ng-template>
 
@@ -110,8 +105,8 @@
   } @else {
     <app-estado-vacio
       tabla-vacia
-      titulo="Registrar el primer proveedor"
-      texto="Los proveedores reciben las órdenes de compra y abastecen los productos del catálogo."
+      titulo="Dar de alta el primer proveedor"
+      texto="Cada proveedor registra sus datos fiscales, su contacto y las condiciones comerciales de las órdenes de compra."
     >
       <a vacio-acciones appBoton="secundario" routerLink="nuevo">
         <app-icono nombre="mas" />Nuevo proveedor

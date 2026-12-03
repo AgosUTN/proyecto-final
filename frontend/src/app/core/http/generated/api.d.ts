@@ -1970,7 +1970,7 @@ export interface paths {
         };
         /**
          * Listar proveedores
-         * @description Búsqueda por razón social, CUIT (con o sin guiones) o correo electrónico (`q`) y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
+         * @description Búsqueda por razón social o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
          *
          *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`.
          */
@@ -1979,7 +1979,7 @@ export interface paths {
                 query?: {
                     pagina?: number;
                     tamanio?: number;
-                    orden?: "razonSocial" | "plazoEntregaDias" | "montoMinimoCompra" | "id";
+                    orden?: "razonSocial" | "cuit" | "plazoEntregaDias" | "montoMinimoCompra" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
                     incluirInactivos?: string;
@@ -2046,7 +2046,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un proveedor
-         * @description El CUIT se acepta con o sin guiones, debe tener dígito verificador válido y no puede repetirse entre proveedores. El monto mínimo de compra admite hasta dos decimales.
+         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no repetirse entre los proveedores, activos o inactivos. El monto mínimo de compra viaja con hasta dos decimales.
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2105,7 +2105,11 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor con ese CUIT. */
+                /**
+                 * @description `PROVEEDOR_CUIT_INVALIDO`: El dígito verificador del CUIT no es válido.
+                 *
+                 *     `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT.
+                 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2222,7 +2226,7 @@ export interface paths {
         };
         /**
          * Editar un proveedor
-         * @description Recibe el formulario completo. El CUIT no puede ser el de otro proveedor.
+         * @description Recibe el formulario completo, con las mismas reglas del alta. El estado se cambia con eliminar y reactivar.
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2292,7 +2296,11 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor con ese CUIT. */
+                /**
+                 * @description `PROVEEDOR_CUIT_INVALIDO`: El dígito verificador del CUIT no es válido.
+                 *
+                 *     `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT.
+                 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2324,7 +2332,7 @@ export interface paths {
         post?: never;
         /**
          * Eliminar un proveedor
-         * @description Baja física si ningún producto ni orden de compra lo referencia; baja lógica en caso contrario (modelo de dominio, PROVEEDOR). A un proveedor inactivo no se le emiten órdenes de compra (RNS-OC-09).
+         * @description Baja lógica si el proveedor tiene órdenes de compra o suministra productos; baja física si no. Un proveedor inactivo no recibe nuevas órdenes de compra (RNS-OC-09).
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2413,7 +2421,7 @@ export interface paths {
         put?: never;
         /**
          * Reactivar un proveedor
-         * @description Vuelve a activar un proveedor dado de baja lógica. Si ya está activo, no cambia nada.
+         * @description Vuelve a activar un proveedor dado de baja lógica. Si el proveedor ya está activo, no cambia nada.
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -3494,7 +3502,7 @@ export interface paths {
         post?: never;
         /**
          * Eliminar un producto
-         * @description Baja física, con sus variantes, precios, costos y stock, si ninguna venta, compra ni movimiento de stock lo referencia; baja lógica en caso contrario (modelo de dominio, PRODUCTO).
+         * @description Baja física, con sus variantes, precios, costos y stock, si ninguna venta, compra ni movimiento de stock lo referencia; baja lógica en caso contrario (decisiones de implementación, PRODUCTO).
          *
          *     Permiso requerido: `productos:editar`.
          */
@@ -5308,7 +5316,7 @@ export interface components {
             email: string;
             telefono: string;
             plazoEntregaDias: number;
-            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
+            metodosPago: string;
             /** @enum {string} */
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
@@ -5319,7 +5327,7 @@ export interface components {
             email: string;
             telefono: string;
             plazoEntregaDias: number;
-            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
+            metodosPago: string;
             /** @enum {string} */
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
@@ -5495,9 +5503,7 @@ export interface components {
             activo: boolean;
             email: string;
             telefono: string;
-            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
-            /** Format: date-time */
-            fechaCreacion: string;
+            metodosPago: string;
         };
         ProductoHistorial: {
             precios: {

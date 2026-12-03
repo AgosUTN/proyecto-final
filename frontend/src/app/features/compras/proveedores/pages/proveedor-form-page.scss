@@ -2,36 +2,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--esp-5);
-  min-width: 0;
+  max-width: var(--ancho-formulario);
 }
 
 .formulario__campos {
   display: flex;
   flex-direction: column;
   gap: var(--esp-5);
-}
-
-.formulario__alta {
-  margin: 0;
-}
-
-.metodos {
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-2);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.metodos__titulo {
-  padding: 0;
-  margin-bottom: var(--esp-1);
-}
-
-.metodos__lista {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-3) var(--esp-6);
 }

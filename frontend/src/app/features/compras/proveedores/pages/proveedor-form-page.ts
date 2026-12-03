@@ -10,16 +10,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { CuitPipe } from '@core/formatters/cuit.pipe';
-import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
 import { applyServerErrors } from '@shared/forms/server-errors';
-import { validadorCuit } from '@shared/forms/validators/cuit.validator';
+import { maxDecimales } from '@shared/forms/validators/decimales';
 import {
   Alerta,
   BarraAcciones,
@@ -27,26 +26,15 @@ import {
   Cabecera,
   Campo,
   EstadoVacio,
-  IndiceSecciones,
   InputCampo,
   Panel,
-  SeccionIndice,
   Sello,
   Skeleton,
   ToastService,
 } from '@shared/ui';
-import { CondicionTributaria } from '../data-access/models/proveedor-fila.dto';
-import {
-  MetodoPagoProveedor,
-  ProveedorDetalleDto,
-} from '../data-access/models/proveedor-detalle.dto';
+import { ProveedorDetalleDto } from '../data-access/models/proveedor-detalle.dto';
 import { ProveedoresApi } from '../data-access/proveedores.api';
-import {
-  CONDICIONES,
-  METODOS_PAGO,
-  TEXTOS_CONDICION,
-  TEXTOS_METODO_PAGO,
-} from '../data-access/textos';
+import { CondicionTributaria, OPCIONES_CONDICION_TRIBUTARIA } from '../data-access/textos';
 
 type CampoProveedor =
   | 'razonSocial'
@@ -58,41 +46,40 @@ type CampoProveedor =
   | 'montoMinimoCompra'
   | 'metodosPago';
 
-/** Secciones del formulario, en orden, con los campos de cada una (para el índice y el aviso de la barra). */
-const SECCIONES: (SeccionIndice & { campos: CampoProveedor[] })[] = [
+/** Secciones del formulario, para indicar dónde están los campos a corregir. */
+const SECCIONES: { titulo: string; campos: CampoProveedor[] }[] = [
+  { titulo: 'Datos fiscales', campos: ['razonSocial', 'cuit', 'condicionTributaria'] },
+  { titulo: 'Contacto', campos: ['email', 'telefono'] },
   {
-    id: 'datos-fiscales',
-    etiqueta: 'Datos fiscales',
-    campos: ['razonSocial', 'cuit', 'condicionTributaria'],
-  },
-  { id: 'contacto', etiqueta: 'Contacto', campos: ['email', 'telefono'] },
-  {
-    id: 'condiciones-comerciales',
-    etiqueta: 'Condiciones comerciales',
+    titulo: 'Condiciones comerciales',
     campos: ['plazoEntregaDias', 'montoMinimoCompra', 'metodosPago'],
   },
 ];
 
-/** Hasta dos decimales, igual que acepta el backend. */
-const DOS_DECIMALES = /^\d+(\.\d{1,2})?$/;
-
-const formatoCuit = new CuitPipe();
+// Mismos límites que los esquemas del backend (decisiones de implementación, PROVEEDOR)
+/** CUIT con o sin guiones: 2, 8 y 1 dígitos. El dígito verificador y el duplicado los informa el backend. */
+const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
+const DIAS_MAXIMOS = 365;
+/** Mayor importe que admite una columna DECIMAL(12,2). */
+const MONTO_MAXIMO = 9_999_999_999.99;
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
 }
 
-/**
- * Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03, con índice de secciones). Con
- * `:id` en la ruta carga el proveedor y guarda cambios; sin él, crea uno nuevo.
- */
+function enumerar(elementos: string[]): string {
+  return elementos.length > 1
+    ? `${elementos.slice(0, -1).join(', ')} y ${elementos[elementos.length - 1]}`
+    : elementos.join('');
+}
+
+/** Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03). */
 @Component({
   selector: 'app-proveedor-form-page',
   imports: [
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    IndiceSecciones,
     Panel,
     Campo,
     InputCampo,
@@ -102,7 +89,6 @@ function codigoDe(error: unknown): string {
     EstadoVacio,
     Skeleton,
     Sello,
-    FechaPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proveedor-form-page.html',
@@ -118,14 +104,10 @@ export default class ProveedorFormPage {
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
 
-  protected readonly secciones: SeccionIndice[] = SECCIONES;
-  protected readonly condiciones = CONDICIONES;
-  protected readonly textosCondicion = TEXTOS_CONDICION;
-  protected readonly metodos = METODOS_PAGO;
-  protected readonly textosMetodo = TEXTOS_METODO_PAGO;
+  protected readonly condiciones = OPCIONES_CONDICION_TRIBUTARIA;
+  protected readonly diasMaximos = DIAS_MAXIMOS;
 
   protected readonly edicion = computed(() => this.id() !== undefined);
-  /** Id válido del proveedor a editar; `null` si la ruta trae un id que no es un número. */
   protected readonly idProveedor = computed(() => {
     const id = Number(this.id());
     return Number.isInteger(id) && id > 0 ? id : null;
@@ -152,43 +134,37 @@ export default class ProveedorFormPage {
 
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
-    cuit: ['', [Validators.required, validadorCuit]],
+    cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT)]],
     condicionTributaria: this.fb.control<CondicionTributaria | null>(null, Validators.required),
     email: ['', [Validators.required, Validators.maxLength(254), Validators.email]],
-    telefono: ['', [Validators.required, Validators.maxLength(30)]],
+    telefono: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(30)]],
     plazoEntregaDias: this.fb.control<number | null>(null, [
       Validators.required,
       Validators.min(0),
-      Validators.max(365),
+      Validators.max(DIAS_MAXIMOS),
       Validators.pattern(/^\d+$/),
     ]),
     montoMinimoCompra: this.fb.control<number | null>(null, [
       Validators.required,
       Validators.min(0),
-      Validators.pattern(DOS_DECIMALES),
+      Validators.max(MONTO_MAXIMO),
+      maxDecimales(2),
     ]),
-    metodosPago: this.fb.control<MetodoPagoProveedor[]>([], Validators.required),
+    metodosPago: ['', [Validators.required, Validators.maxLength(255)]],
   });
-
-  /** Métodos de pago marcados, como signal para la plantilla. */
-  private readonly seleccionMetodos = toSignal(this.form.controls.metodosPago.valueChanges, {
-    initialValue: this.form.controls.metodosPago.value,
-  });
-  protected readonly metodosMarcados = computed(() => new Set(this.seleccionMetodos()));
 
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
 
   constructor() {
-    // Al cargar el proveedor a editar, completa el formulario
     effect(() => {
       const proveedor = this.proveedor();
       if (proveedor) {
         untracked(() =>
           this.form.reset({
             razonSocial: proveedor.razonSocial,
-            cuit: formatoCuit.transform(proveedor.cuit),
+            cuit: formatearCuit(proveedor.cuit),
             condicionTributaria: proveedor.condicionTributaria,
             email: proveedor.email,
             telefono: proveedor.telefono,
@@ -209,45 +185,32 @@ export default class ProveedorFormPage {
     const proveedor = this.proveedor();
     return proveedor
       ? `Datos de «${proveedor.razonSocial}». Los campos con * son obligatorios.`
-      : 'Abastecedor de mercadería que recibe las órdenes de compra. Los campos con * son obligatorios.';
+      : 'Datos fiscales, contacto y condiciones comerciales del proveedor. Los campos con * son obligatorios.';
   }
 
   protected errorDe(campo: CampoProveedor): string | null {
     const control = this.form.controls[campo];
     if (!(control.touched || this.enviado())) return null;
-    if (campo === 'metodosPago' && control.errors?.['required'])
-      return 'Seleccionar al menos un método de pago.';
-    if (campo === 'plazoEntregaDias' && control.errors?.['pattern'])
+    const errores = control.errors;
+    if (campo === 'cuit' && errores?.['pattern'])
+      return 'Ingresar los 11 dígitos del CUIT, con o sin guiones.';
+    if (campo === 'plazoEntregaDias' && errores?.['pattern'] && !errores['min'])
       return 'Ingresar una cantidad entera de días.';
-    if (campo === 'montoMinimoCompra' && control.errors?.['pattern']) return 'Hasta dos decimales.';
-    return textoDeValidacion(control.errors);
+    return textoDeValidacion(errores);
   }
 
-  /** Aviso de la barra de acciones: cuántos campos requieren corrección y en qué secciones. */
   protected aviso(): string | null {
     if (!this.enviado()) return null;
-    const conErrores = SECCIONES.map((s) => ({
-      etiqueta: s.etiqueta,
-      invalidos: s.campos.filter((c) => this.form.controls[c].invalid).length,
-    })).filter((s) => s.invalidos > 0);
-    const total = conErrores.reduce((suma, s) => suma + s.invalidos, 0);
+    const invalidos = SECCIONES.map((s) => ({
+      titulo: s.titulo,
+      cantidad: s.campos.filter((c) => this.form.controls[c].invalid).length,
+    })).filter((s) => s.cantidad > 0);
+    const total = invalidos.reduce((suma, s) => suma + s.cantidad, 0);
     if (total === 0) return null;
-    const nombres = conErrores.map((s) => s.etiqueta);
-    const donde =
-      nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`;
+    const secciones = enumerar(invalidos.map((s) => s.titulo));
     return total === 1
-      ? `1 campo requiere corrección en ${donde}.`
-      : `${total} campos requieren corrección en ${donde}.`;
-  }
-
-  protected alternarMetodo(metodo: MetodoPagoProveedor, marcado: boolean): void {
-    const actuales = new Set(this.seleccionMetodos());
-    if (marcado) actuales.add(metodo);
-    else actuales.delete(metodo);
-    const control = this.form.controls.metodosPago;
-    control.setValue(METODOS_PAGO.filter((m) => actuales.has(m)));
-    control.markAsTouched();
-    control.markAsDirty();
+      ? `1 campo requiere corrección en ${secciones}.`
+      : `${total} campos requieren corrección en ${secciones}.`;
   }
 
   protected guardar(): void {
@@ -259,15 +222,16 @@ export default class ProveedorFormPage {
 
     this.guardando.set(true);
     this.errorAccion.set(null);
-    const valor = this.form.getRawValue();
-    const dto = {
-      ...valor,
-      condicionTributaria: valor.condicionTributaria as CondicionTributaria,
-      plazoEntregaDias: Number(valor.plazoEntregaDias),
-      montoMinimoCompra: Number(valor.montoMinimoCompra),
+    const valores = this.form.getRawValue();
+    // Los validadores garantizan los campos obligatorios
+    const datos = {
+      ...valores,
+      condicionTributaria: valores.condicionTributaria as CondicionTributaria,
+      plazoEntregaDias: valores.plazoEntregaDias as number,
+      montoMinimoCompra: valores.montoMinimoCompra as number,
     };
     const id = this.idProveedor();
-    const solicitud = id ? this.api.actualizar(id, dto) : this.api.crear(dto);
+    const solicitud = id ? this.api.actualizar(id, datos) : this.api.crear(datos);
 
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {

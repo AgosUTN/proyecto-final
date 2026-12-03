@@ -1,5 +1,5 @@
 /**
- * Entidades auditadas (convenciones, sección 7.4; modelo de dominio, OBJETO_AUDITORIA). El nombre es el que se guarda
+ * Entidades auditadas (convenciones, sección 7.4; decisiones de implementación, OBJETO_AUDITORIA). El nombre es el que se guarda
  * en `OBJETO_AUDITORIA.entidad` y el que acepta el filtro del listado de auditoría. Cada maestro nuevo suma aquí su
  * nombre y se marca con `@Auditada` en su entidad.
  */
