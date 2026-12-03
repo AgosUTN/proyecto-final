@@ -159,15 +159,25 @@
                 formControlName="montoMinimoCompra"
               />
             </app-campo>
-            <app-campo
-              class="ocupa-2"
-              etiqueta="Métodos de pago"
-              obligatorio
-              ayuda="Por ejemplo: transferencia, cheque."
-              [error]="errorDe('metodosPago')"
-            >
-              <input appInput formControlName="metodosPago" maxlength="255" autocomplete="off" />
-            </app-campo>
+            <fieldset class="formulario__grupo ocupa-2">
+              <legend>Métodos de pago <span class="campo__req" aria-hidden="true">*</span></legend>
+              <div class="formulario__checks">
+                @for (opcion of metodos; track opcion[0]) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      [checked]="metodosMarcados().has(opcion[0])"
+                      [attr.aria-invalid]="errorDe('metodosPago') ? 'true' : null"
+                      (change)="alternarMetodo(opcion[0], $any($event.target).checked)"
+                    />
+                    <span>{{ opcion[1] }}</span>
+                  </label>
+                }
+              </div>
+              @if (errorDe('metodosPago'); as mensaje) {
+                <span class="campo__error" role="alert">{{ mensaje }}</span>
+              }
+            </fieldset>
           </div>
         }
       </app-seccion-formulario>

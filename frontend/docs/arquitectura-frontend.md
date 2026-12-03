@@ -240,7 +240,7 @@ frontend/src/
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
    │  │                        menu-acciones · barra-acciones
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  └─ forms/                server-errors.ts · validators/ (decimales)
+   │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
    └─ features/
       ├─ auth/                 login de empleados y de clientes
@@ -587,7 +587,7 @@ export class ProductosApi {
   una (`SeccionCampos`); `estadoSecciones` y `avisoDeErrores` (`shared/forms/secciones.ts`) calculan los
   indicadores de las pestañas y el aviso de la barra. Al guardar con errores, propios o del servidor, la página llama a
   `enfocarPrimerError()` de la ficha.
-- Validadores propios en `shared/forms/validators/` (por ejemplo, `maxDecimales`).
+- Validadores propios en `shared/forms/validators/` (por ejemplo, `maxDecimales` y `validadorCuit`).
 - Signal Forms queda para evaluar más adelante; no se usa en esta entrega.
 
 ### 5.10 Tipos compartidos con el backend

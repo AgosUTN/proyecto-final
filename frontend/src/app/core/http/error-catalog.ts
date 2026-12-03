@@ -52,7 +52,6 @@ const TEXTOS: Record<string, string> = {
   // Proveedores
   PROVEEDOR_CUIT_DUPLICADO:
     'Ya existe un proveedor con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
-  PROVEEDOR_CUIT_INVALIDO: 'El CUIT no es válido. Revisar el número.',
 
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:
@@ -76,7 +75,8 @@ const TEXTOS: Record<string, string> = {
   PRODUCTO_FOTOS_LIMITE: 'La variante alcanzó el máximo de 10 fotos.',
   PRODUCTO_ORDEN_FOTOS: 'El orden de las fotos cambió. Actualizar la página e intentar nuevamente.',
   STOCK_NEGATIVO: 'La operación dejaría el stock disponible de la variante en un valor negativo.',
-  STOCK_SIN_DIFERENCIA: 'La cantidad contada coincide con el stock disponible y no genera un ajuste.',
+  STOCK_SIN_DIFERENCIA:
+    'La cantidad contada coincide con el stock disponible y no genera un ajuste.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
@@ -123,5 +123,6 @@ export function textoDeValidacion(errores: ValidationErrors | null): string | nu
   if (errores['max']) return `El valor máximo es ${FORMATO_LIMITE.format(errores['max'].max)}.`;
   if (errores['email']) return 'El correo electrónico no tiene un formato válido.';
   if (errores['pattern']) return 'El valor no tiene un formato válido.';
+  if (errores['cuit']) return 'El dígito verificador del CUIT no es válido. Revisar el número.';
   return 'El valor no es válido.';
 }

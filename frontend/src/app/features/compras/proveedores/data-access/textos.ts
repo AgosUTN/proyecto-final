@@ -1,3 +1,4 @@
+import { MetodoPagoProveedor } from './models/proveedor-detalle.dto';
 import { ProveedorFilaDto } from './models/proveedor-fila.dto';
 
 export type CondicionTributaria = ProveedorFilaDto['condicionTributaria'];
@@ -11,6 +12,21 @@ export const TEXTOS_CONDICION_TRIBUTARIA: Record<CondicionTributaria, string> = 
 
 export const OPCIONES_CONDICION_TRIBUTARIA = Object.entries(TEXTOS_CONDICION_TRIBUTARIA) as [
   CondicionTributaria,
+  string,
+][];
+
+/**
+ * Textos de los métodos de pago, en el orden en que se guardan y se ofrecen. Tipados con el contrato: un método nuevo
+ * del backend no compila hasta tener su texto.
+ */
+export const TEXTOS_METODO_PAGO: Record<MetodoPagoProveedor, string> = {
+  TRANSFERENCIA: 'Transferencia',
+  CHEQUE: 'Cheque',
+  EFECTIVO: 'Efectivo',
+};
+
+export const OPCIONES_METODO_PAGO = Object.entries(TEXTOS_METODO_PAGO) as [
+  MetodoPagoProveedor,
   string,
 ][];
 

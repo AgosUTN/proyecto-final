@@ -58,6 +58,19 @@ describe('Formulario de proveedor', () => {
     expect(f.texto()).toContain('Nuevo proveedor');
   });
 
+  it('informa un dígito verificador incorrecto del CUIT sin enviar el formulario', async () => {
+    const f = await crear();
+    f.escribir('cuit', '20-12345678-7');
+    const cuit = f.raiz.querySelector('[formControlName="cuit"]') as HTMLInputElement;
+    cuit.dispatchEvent(new Event('blur'));
+    await f.harness.fixture.whenStable();
+    expect(f.texto()).toContain('El dígito verificador del CUIT no es válido. Revisar el número.');
+
+    f.escribir('cuit', '20-12345678-6');
+    await f.harness.fixture.whenStable();
+    expect(f.texto()).not.toContain('El dígito verificador del CUIT no es válido.');
+  });
+
   it('sin completar no envía, indica los errores de cada pestaña y enfoca la razón social', async () => {
     const f = await crear();
     f.pestana('Condiciones comerciales').click();
@@ -93,7 +106,9 @@ describe('Formulario de proveedor', () => {
 
     f.escribir('plazoEntregaDias', '7');
     f.escribir('montoMinimoCompra', '0');
-    f.escribir('metodosPago', 'Transferencia');
+    (
+      f.raiz.querySelector('.formulario__checks input[type="checkbox"]') as HTMLInputElement
+    ).click();
     await f.enviar();
     await esperar();
 
@@ -103,7 +118,7 @@ describe('Formulario de proveedor', () => {
       condicionTributaria: 'IVA',
       plazoEntregaDias: 7,
       montoMinimoCompra: 0,
-      metodosPago: 'Transferencia',
+      metodosPago: ['TRANSFERENCIA'],
     });
     pedido.flush({ datos: {} });
     await esperar();

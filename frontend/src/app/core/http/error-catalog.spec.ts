@@ -17,7 +17,6 @@ describe('Catálogo de errores', () => {
       'USUARIO_PROPIO',
       'USUARIO_ULTIMO_ADMINISTRADOR',
       'PROVEEDOR_CUIT_DUPLICADO',
-      'PROVEEDOR_CUIT_INVALIDO',
     ]) {
       expect(textoDeError(code)).not.toBe(generico);
     }
@@ -45,6 +44,12 @@ describe('Catálogo de errores', () => {
     );
     expect(textoDeValidacion({ required: true, servidor: 'CATEGORIA_CICLO' })).toBe(
       textoDeError('CATEGORIA_CICLO'),
+    );
+  });
+
+  it('traduce el error del dígito verificador del CUIT', () => {
+    expect(textoDeValidacion({ cuit: true })).toBe(
+      'El dígito verificador del CUIT no es válido. Revisar el número.',
     );
   });
 

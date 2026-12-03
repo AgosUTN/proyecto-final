@@ -1970,7 +1970,7 @@ export interface paths {
         };
         /**
          * Listar proveedores
-         * @description Búsqueda por razón social o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
+         * @description Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
          *
          *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`.
          */
@@ -2046,7 +2046,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un proveedor
-         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no repetirse entre los proveedores, activos o inactivos. El monto mínimo de compra viaja con hasta dos decimales.
+         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Un formato o un dígito verificador incorrectos responden `VALIDACION`; el CUIT no se repite entre los proveedores, activos o inactivos. Los métodos de pago son uno o más códigos, sin repetir. El monto mínimo de compra viaja con hasta dos decimales.
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2105,11 +2105,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /**
-                 * @description `PROVEEDOR_CUIT_INVALIDO`: El dígito verificador del CUIT no es válido.
-                 *
-                 *     `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT.
-                 */
+                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2296,11 +2292,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /**
-                 * @description `PROVEEDOR_CUIT_INVALIDO`: El dígito verificador del CUIT no es válido.
-                 *
-                 *     `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT.
-                 */
+                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5316,7 +5308,7 @@ export interface components {
             email: string;
             telefono: string;
             plazoEntregaDias: number;
-            metodosPago: string;
+            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
             /** @enum {string} */
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
@@ -5327,7 +5319,7 @@ export interface components {
             email: string;
             telefono: string;
             plazoEntregaDias: number;
-            metodosPago: string;
+            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
             /** @enum {string} */
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
@@ -5503,7 +5495,7 @@ export interface components {
             activo: boolean;
             email: string;
             telefono: string;
-            metodosPago: string;
+            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
         };
         ProductoHistorial: {
             precios: {
