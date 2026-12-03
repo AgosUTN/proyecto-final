@@ -72,7 +72,7 @@ describe('Productos', () => {
       email: `${cuit}@proveedor.test`,
       telefono: '011 4000-1234',
       plazoEntregaDias: 5,
-      metodosPago: 'Transferencia',
+      metodosPago: 'TRANSFERENCIA',
       condicionTributaria: 'IVA',
       montoMinimoCompra: 0,
       activo,

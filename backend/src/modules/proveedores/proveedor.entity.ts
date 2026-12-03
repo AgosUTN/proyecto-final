@@ -11,6 +11,16 @@ export enum CondicionTributaria {
   EXENTO = 'EXENTO',
 }
 
+/**
+ * Métodos con los que se paga a un proveedor: los valores de `PAGO_PROVEEDOR.metodo_pago` (modelo de dominio), en el
+ * orden en que se guardan y se muestran.
+ */
+export enum MetodoPagoProveedor {
+  TRANSFERENCIA = 'TRANSFERENCIA',
+  CHEQUE = 'CHEQUE',
+  EFECTIVO = 'EFECTIVO',
+}
+
 /** Abastecedor de mercadería (modelo de dominio, PROVEEDOR). Se audita (RNS-AUD-02). */
 @Entity()
 @Auditada('PROVEEDOR')
@@ -33,7 +43,11 @@ export class Proveedor extends BaseEntity {
   @Property({ type: 'integer' })
   plazoEntregaDias!: number;
 
-  /** Medios de pago que acepta el proveedor, en texto libre (transferencia, cheque, efectivo). */
+  /**
+   * Métodos de pago que acepta el proveedor: códigos de `MetodoPagoProveedor` separados por comas, sin repetir y en el
+   * orden del enum (`TRANSFERENCIA,CHEQUE`). El modelo de dominio lo define como texto (decisiones de implementación,
+   * PROVEEDOR).
+   */
   @Property({ length: 255 })
   metodosPago!: string;
 

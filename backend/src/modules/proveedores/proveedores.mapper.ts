@@ -1,6 +1,14 @@
 import { centavosAMonto } from '../../shared/dinero';
-import type { Proveedor } from './proveedor.entity';
+import { MetodoPagoProveedor, type Proveedor } from './proveedor.entity';
 import type { ProveedorDetalleDto, ProveedorFilaDto } from './proveedores.dto';
+
+const METODOS = Object.values(MetodoPagoProveedor);
+
+/** Métodos de pago guardados como códigos separados por comas. Un texto que no es un código se omite. */
+function metodosDe(texto: string): MetodoPagoProveedor[] {
+  const guardados = new Set(texto.split(',').map((metodo) => metodo.trim()));
+  return METODOS.filter((metodo) => guardados.has(metodo));
+}
 
 export const ProveedorMapper = {
   fila: (p: Proveedor): ProveedorFilaDto => ({
@@ -16,6 +24,6 @@ export const ProveedorMapper = {
     ...ProveedorMapper.fila(p),
     email: p.email,
     telefono: p.telefono,
-    metodosPago: p.metodosPago,
+    metodosPago: metodosDe(p.metodosPago),
   }),
 };

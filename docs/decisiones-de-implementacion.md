@@ -133,11 +133,13 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   todos los proveedores, activos o inactivos: un proveedor dado de baja lógica se reactiva en lugar de crearse de nuevo.
 - Dígito verificador del `cuit`: pesos 5, 4, 3, 2, 7, 6, 5, 4, 3, 2 sobre los diez primeros dígitos; resto de la suma
   dividida por 11; verificador igual a 11 menos el resto. Un resultado de 11 equivale a 0 y uno de 10 hace inválido
-  al CUIT.
+  al CUIT. Es una validación de formato: se controla también en el formulario, antes de enviar.
 - `razon_social`: de 1 a 150 caracteres. No es única.
 - `email`: formato de correo electrónico válido, hasta 254 caracteres. Se guarda en minúsculas y no es único.
 - `telefono`: texto libre de 6 a 30 caracteres.
-- `metodos_pago`: texto libre de 1 a 255 caracteres.
+- `metodos_pago`: uno o más de TRANSFERENCIA, CHEQUE y EFECTIVO, los valores de `PAGO_PROVEEDOR.metodo_pago`. Se
+  guardan en el texto del atributo como códigos separados por comas, sin repetir y en ese orden
+  (`TRANSFERENCIA,CHEQUE`); el modelo de dominio no cambia.
 - `plazo_entrega_dias`: entero de 0 a 365. Cero indica entrega inmediata.
 - `monto_minimo_compra`: mayor o igual a 0, con hasta dos decimales. Cero indica que no hay mínimo (RNS-OC-09).
 - No se crea `CUENTA_CORRIENTE_PROVEEDOR`: sus atributos se calculan a partir de los compromisos de pago y los pagos
