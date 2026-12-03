@@ -46,7 +46,7 @@ function instanteDesde(fecha: string): string {
     <app-drawer [titulo]="datos.tipo === 'precio' ? 'Registrar precio' : 'Registrar costo'">
       <form
         id="form-vigencia"
-        class="vigencia"
+        class="formulario vigencia"
         [formGroup]="form"
         (ngSubmit)="confirmar()"
         novalidate

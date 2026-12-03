@@ -30,41 +30,43 @@
         }}</app-alerta>
       }
 
-      <app-panel
-        titulo="Plazo de devolución"
-        variante="seccion"
-        descripcion="Días posteriores a la compra en los que se acepta una devolución sin indicar motivo. Rige para las solicitudes nuevas."
-      >
-        @if (detalle.isLoading() && !politica()) {
-          <app-skeleton [anchos]="['40%', '70%']" />
-        } @else {
-          <div class="formulario__campos">
-            <app-campo
-              class="formulario__dias"
-              etiqueta="Días para devolver sin motivo"
-              sufijo="días"
-              obligatorio
-              [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, toda devolución requiere un motivo.'"
-              [error]="errorDias()"
-            >
-              <input
-                appInput="num"
-                type="number"
-                inputmode="numeric"
-                min="0"
-                [max]="diasMaximos"
-                step="1"
-                formControlName="diasHastaSinMotivo"
-              />
-            </app-campo>
-            @if (politica(); as p) {
-              <p class="t-peq t-sec formulario__meta">
-                Última modificación: {{ p.fechaUltimaModificacion | fecha: 'hora' }}
-              </p>
-            }
-          </div>
-        }
-      </app-panel>
+      <section class="ficha" aria-labelledby="politica-plazo">
+        <div class="ficha__cuerpo formulario__campos">
+          <h2 id="politica-plazo" class="t-panel">Plazo de devolución</h2>
+          <p class="formulario__intro">
+            Días posteriores a la compra en los que se acepta una devolución sin indicar motivo.
+            Rige para las solicitudes nuevas.
+          </p>
+          @if (detalle.isLoading() && !politica()) {
+            <app-skeleton [anchos]="['40%', '70%']" />
+          } @else {
+            <div class="grilla-campos">
+              <app-campo
+                etiqueta="Días para devolver sin motivo"
+                sufijo="días"
+                obligatorio
+                [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, toda devolución requiere un motivo.'"
+                [error]="errorDias()"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  [max]="diasMaximos"
+                  step="1"
+                  formControlName="diasHastaSinMotivo"
+                />
+              </app-campo>
+              @if (politica(); as p) {
+                <p class="formulario__nota ocupa-todo">
+                  Última modificación: {{ p.fechaUltimaModificacion | fecha: 'hora' }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      </section>
 
       <app-barra-acciones [aviso]="aviso()">
         <button appBoton="primario" type="submit" [cargando]="guardando()">Guardar cambios</button>

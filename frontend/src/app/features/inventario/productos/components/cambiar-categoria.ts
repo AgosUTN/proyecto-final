@@ -20,7 +20,7 @@ interface DatosCambioCategoria {
     <app-drawer titulo="Cambiar categoría">
       <form
         id="form-cambiar-categoria"
-        class="cambio"
+        class="formulario cambio"
         [formGroup]="form"
         (ngSubmit)="confirmar()"
         novalidate

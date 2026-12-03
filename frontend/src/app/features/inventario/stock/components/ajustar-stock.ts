@@ -44,7 +44,7 @@ function unidades(cantidad: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer titulo="Ajustar stock">
-      <form id="form-ajuste" class="ajuste" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
+      <form id="form-ajuste" class="formulario ajuste" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
         <p class="t-sec ajuste__contexto">
           {{ datos.producto }}, SKU {{ datos.codigoSku }}. Disponible: {{ disponibleTexto }}.
         </p>
@@ -99,7 +99,7 @@ function unidades(cantidad: number): string {
         </app-campo>
       </form>
       <ng-container drawer-pie>
-        <button appBoton="secundario" type="button" (click)="ref.close()">Cancelar</button>
+        <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
         <button appBoton="primario" type="submit" form="form-ajuste" [disabled]="bloqueado()">
           Registrar ajuste
         </button>

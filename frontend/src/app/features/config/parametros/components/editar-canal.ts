@@ -15,7 +15,7 @@ import { VALIDADORES_COMISION, textoDeComision } from './comision';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer [titulo]="'Editar canal ' + nombre">
-      <form id="form-canal" class="editar" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
+      <form id="form-canal" class="formulario editar" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
         <p class="t-sec">
           El nombre del canal es fijo. La comisión es informativa y no se descuenta del importe de
           las ventas.
