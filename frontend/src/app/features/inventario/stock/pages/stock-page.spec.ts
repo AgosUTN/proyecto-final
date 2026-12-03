@@ -1,6 +1,10 @@
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -53,6 +57,7 @@ const FILAS: StockFilaDto[] = [
 
 const DETALLE: StockDetalleDto = {
   ...fila(),
+  precioVigente: 4500.5,
   ultimosMovimientos: [
     {
       id: 10,
@@ -68,7 +73,10 @@ const DETALLE: StockDetalleDto = {
   ],
 };
 
-async function crear(permisos: Permiso[] = ['stock:leer', 'stock:ajustar'], url = '/inventario/stock') {
+async function crear(
+  permisos: Permiso[] = ['stock:leer', 'stock:ajustar'],
+  url = '/inventario/stock',
+) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -92,10 +100,17 @@ async function crear(permisos: Permiso[] = ['stock:leer', 'stock:ajustar'], url 
     await esperar();
   };
   const responderInicio = async () => {
-    backend.expectOne('stock/resumen').flush({ datos: { variantes: 2, productos: 2, sinStock: 1, bajoMinimo: 1 } });
+    backend
+      .expectOne('stock/resumen')
+      .flush({ datos: { variantes: 2, productos: 2, sinStock: 1, bajoMinimo: 1 } });
     backend
       .expectOne((r) => r.url === 'categorias')
-      .flush({ datos: [{ id: 2, nombre: 'Cristalería', padre: null }], total: 1, pagina: 1, tamanio: 100 });
+      .flush({
+        datos: [{ id: 2, nombre: 'Cristalería', padre: null }],
+        total: 1,
+        pagina: 1,
+        tamanio: 100,
+      });
     await responderListado();
   };
   const filas = () => [...raiz.querySelectorAll('tbody tr')] as HTMLElement[];
@@ -136,8 +151,11 @@ describe('Stock por variante', () => {
     const panel = p.raiz.querySelector('app-panel-detalle') as HTMLElement;
     expect(panel.textContent).toContain('SKU CRI-077-AMB-350');
     expect(panel.textContent).toContain('El producto suma 9 unidades; su mínimo es 12.');
+    expect(panel.textContent).toContain('Precio vigente$4.500,50');
     expect(panel.textContent).toContain('Rotura durante la reposición.');
-    expect(panel.querySelector('a')?.getAttribute('href')).toBe('/inventario/stock/movimientos?varianteId=3');
+    expect(panel.querySelector('a')?.getAttribute('href')).toBe(
+      '/inventario/stock/movimientos?varianteId=3',
+    );
     expect(p.filas()[0]!.classList).toContain('tabla__fila--activa');
   });
 
@@ -184,15 +202,24 @@ describe('Stock por variante', () => {
 
   it('ante un error al cargar ofrece reintentar', async () => {
     const p = await crear();
-    p.backend.expectOne('stock/resumen').flush({ datos: { variantes: 0, productos: 0, sinStock: 0, bajoMinimo: 0 } });
-    p.backend.expectOne((r) => r.url === 'categorias').flush({ datos: [], total: 0, pagina: 1, tamanio: 100 });
+    p.backend
+      .expectOne('stock/resumen')
+      .flush({ datos: { variantes: 0, productos: 0, sinStock: 0, bajoMinimo: 0 } });
+    p.backend
+      .expectOne((r) => r.url === 'categorias')
+      .flush({ datos: [], total: 0, pagina: 1, tamanio: 100 });
     for (const req of p.listados()) {
-      req.flush({ status: 500, code: 'ERROR_INTERNO', mensaje: 'x' }, { status: 500, statusText: 'Error' });
+      req.flush(
+        { status: 500, code: 'ERROR_INTERNO', mensaje: 'x' },
+        { status: 500, statusText: 'Error' },
+      );
     }
     await p.harness.fixture.whenStable();
     expect(p.texto()).toContain('No fue posible cargar el stock');
 
-    const reintentar = [...p.raiz.querySelectorAll('button')].find((b) => b.textContent?.includes('Reintentar'));
+    const reintentar = [...p.raiz.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Reintentar'),
+    );
     reintentar!.click();
     await esperar();
     await p.responderListado();

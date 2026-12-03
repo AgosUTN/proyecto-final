@@ -11,6 +11,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
+import { ArsPipe } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
@@ -98,6 +99,7 @@ function cantidad(n: number, singular: string, plural: string): string {
     InputCampo,
     Sello,
     Skeleton,
+    ArsPipe,
     FechaPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -298,7 +300,9 @@ export default class StockPage {
   }
 
   /** Ajuste manual de la variante: abre el drawer, registra el ajuste y actualiza el detalle y el listado. */
-  protected ajustar(fila: Pick<StockFilaDto, 'varianteId' | 'producto' | 'codigoSku' | 'disponible'>): void {
+  protected ajustar(
+    fila: Pick<StockFilaDto, 'varianteId' | 'producto' | 'codigoSku' | 'disponible'>,
+  ): void {
     this.errorAccion.set(null);
     abrirAjustarStock(this.dialogo, {
       producto: fila.producto,

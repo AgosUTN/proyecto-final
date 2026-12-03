@@ -4,6 +4,7 @@ import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
+import { ProductoPrecio } from '../productos/producto-precio.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 import { MovimientoStock, TipoMovimientoStock } from './movimiento-stock.entity';
@@ -30,6 +31,8 @@ export interface VarianteConTotal {
 }
 
 export interface DetalleStock extends VarianteConTotal {
+  /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
+  precioVigente: number | null;
   ultimosMovimientos: MovimientoStock[];
 }
 
@@ -201,17 +204,28 @@ export const stockService = {
     };
   },
 
-  /** Stock de una variante con sus últimos 10 movimientos. */
+  /** Stock de una variante con el precio vigente de su producto (CUU1.1) y sus últimos 10 movimientos. */
   async obtener(varianteId: number): Promise<DetalleStock> {
     // refresh: el ajuste pudo cambiar el stock en la transacción, fuera del EntityManager de la request
     const variante = await buscarOFallar(ProductoVariante, varianteId, { populate: [...POBLAR_VARIANTE], refresh: true });
     const totales = await totalesPorProducto([variante.producto.id]);
+    // RNS-STK-18: el precio vigente es el más reciente que no sea posterior al momento de la consulta
+    const precio = await em().findOne(
+      ProductoPrecio,
+      { producto: variante.producto.id, precioDesde: { $lte: new Date() } },
+      { orderBy: [{ precioDesde: 'desc' }, { id: 'desc' }] },
+    );
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
       { populate: [...POBLAR_MOVIMIENTO], orderBy: [{ fechaMovimiento: 'desc' }, { id: 'desc' }], limit: 10 },
     );
-    return { variante, totalProducto: totales.get(variante.producto.id) ?? 0, ultimosMovimientos };
+    return {
+      variante,
+      totalProducto: totales.get(variante.producto.id) ?? 0,
+      precioVigente: precio?.valor ?? null,
+      ultimosMovimientos,
+    };
   },
 
   movimientos(query: MovimientoPaginaDto) {

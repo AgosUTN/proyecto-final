@@ -305,6 +305,16 @@ describe('Stock', () => {
       expect(body.datos.ultimosMovimientos).toHaveLength(10);
       expect(body.datos.ultimosMovimientos[0]).toMatchObject({ motivo: 'Ingreso 11', usuario: 'prueba' });
     });
+
+    it('CUU1.1: informa el precio vigente del producto, sin contar un precio programado (RNS-STK-18)', async () => {
+      const producto = await crearProducto();
+      const futuro = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      await con(request(contexto.app).post(`/api/productos/${producto.id}/precios`))
+        .send({ valor: 5200.5, desde: futuro })
+        .expect(200);
+      const { body } = await con(request(contexto.app).get(`${RUTA}/${producto.variantes[0]!.id}`)).expect(200);
+      expect(body.datos.precioVigente).toBe(4500);
+    });
   });
 
   describe('GET /api/stock/movimientos', () => {

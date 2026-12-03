@@ -4272,7 +4272,7 @@ export interface paths {
         };
         /**
          * Obtener el stock de una variante
-         * @description `id` es el de la variante. Incluye sus últimos 10 movimientos.
+         * @description `id` es el de la variante. Incluye el precio de venta vigente del producto (CUU1.1) y sus últimos 10 movimientos.
          *
          *     Permiso requerido: `stock:leer`.
          */
@@ -5644,6 +5644,7 @@ export interface components {
             nivel: ("BAJO" | "SIN_STOCK") | null;
             /** Format: date-time */
             ultimaActualizacion: string;
+            precioVigente: number | null;
             ultimosMovimientos: components["schemas"]["MovimientoStockFila"][];
         };
         ObjetoAuditoriaFila: {

@@ -47,6 +47,8 @@ export const stockFilaDto = z
 
 export const stockDetalleDto = stockFilaDto
   .extend({
+    /** Precio de venta vigente del producto (CUU1.1, RNS-STK-18); nulo si todavía no rige ninguno. */
+    precioVigente: z.number().nullable(),
     /** Los últimos 10 movimientos de la variante, del más reciente al más antiguo. */
     ultimosMovimientos: z.array(movimientoStockFilaDto),
   })

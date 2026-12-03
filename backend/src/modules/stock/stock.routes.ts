@@ -69,7 +69,8 @@ export const stockOpenApi: DocRuta[] = [
     metodo: 'get',
     ruta: '/:id',
     resumen: 'Obtener el stock de una variante',
-    descripcion: '`id` es el de la variante. Incluye sus últimos 10 movimientos.',
+    descripcion:
+      '`id` es el de la variante. Incluye el precio de venta vigente del producto (CUU1.1) y sus últimos 10 movimientos.',
     permiso: 'stock:leer',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Stock de la variante.', esquema: respuestaDatos(stockDetalleDto) },

@@ -1,9 +1,13 @@
+import { centavosAMonto } from '../../shared/dinero';
 import type { MovimientoStock } from './movimiento-stock.entity';
 import type { MovimientoStockFilaDto, StockDetalleDto, StockFilaDto } from './stock.dto';
 import type { NivelStockVariante } from './stock.schemas';
 import type { DetalleStock, VarianteConTotal } from './stock.service';
 
-/** Sin unidades, `SIN_STOCK`; con unidades y el total del producto bajo su mínimo, `BAJO` (modelo, STOCK_DISPONIBLE). */
+/**
+ * Sin unidades, `SIN_STOCK`; con unidades y el total del producto bajo su mínimo, `BAJO` (decisiones de implementación,
+ * STOCK_DISPONIBLE).
+ */
 function nivel(disponible: number, totalProducto: number, stockMinimo: number): NivelStockVariante | null {
   if (disponible === 0) return 'SIN_STOCK';
   return totalProducto < stockMinimo ? 'BAJO' : null;
@@ -50,6 +54,7 @@ export const StockMapper = {
 
   detalle: (d: DetalleStock): StockDetalleDto => ({
     ...StockMapper.fila(d),
+    precioVigente: d.precioVigente === null ? null : centavosAMonto(d.precioVigente),
     ultimosMovimientos: d.ultimosMovimientos.map(MovimientoStockMapper.fila),
   }),
 };

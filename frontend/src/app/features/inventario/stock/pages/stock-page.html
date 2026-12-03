@@ -138,7 +138,9 @@
         titulo="Registrar productos para controlar su stock"
         texto="Cada variante de producto tiene su stock, que comienza en 0 y se actualiza con los ajustes y los movimientos."
       >
-        <a vacio-acciones appBoton="secundario" routerLink="/inventario/productos">Ir a productos</a>
+        <a vacio-acciones appBoton="secundario" routerLink="/inventario/productos"
+          >Ir a productos</a
+        >
       </app-estado-vacio>
     }
 
@@ -184,6 +186,12 @@
 
         <div class="panel-detalle__seccion">
           <dl class="datos-par">
+            <dt>Precio vigente</dt>
+            @if (v.precioVigente === null) {
+              <dd>Sin precio vigente</dd>
+            } @else {
+              <dd class="num">{{ v.precioVigente | ars }}</dd>
+            }
             <dt>Reservado para pedidos</dt>
             <dd class="num">{{ v.reservada }}</dd>
             <dt>Pendiente de recepción</dt>
@@ -220,9 +228,11 @@
               @for (m of v.ultimosMovimientos; track m.id) {
                 <li>
                   <span class="stock__mov-tipo">{{ textosTipo[m.tipo] }}</span>
-                  <span class="stock__mov-cantidad num" [class.stock__mov-cantidad--salida]="m.cantidad < 0">{{
-                    cantidadConSigno(m.cantidad)
-                  }}</span>
+                  <span
+                    class="stock__mov-cantidad num"
+                    [class.stock__mov-cantidad--salida]="m.cantidad < 0"
+                    >{{ cantidadConSigno(m.cantidad) }}</span
+                  >
                   <span class="stock__mov-meta"
                     >{{ m.fecha | fecha: 'hora' }}{{ m.motivo ? ' · ' + m.motivo : ''
                     }}{{ m.usuario ? ' · ' + m.usuario : '' }}</span
