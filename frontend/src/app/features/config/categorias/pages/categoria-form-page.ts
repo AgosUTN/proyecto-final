@@ -28,7 +28,6 @@ import {
   EstadoVacio,
   InputCampo,
   OpcionAutocompletar,
-  Panel,
   Skeleton,
   ToastService,
 } from '@shared/ui';
@@ -53,7 +52,6 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
     Campo,
     InputCampo,
     Autocompletar,
@@ -65,7 +63,6 @@ function codigoDe(error: unknown): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './categoria-form-page.html',
-  styleUrl: './categoria-form-page.scss',
 })
 export default class CategoriaFormPage {
   private readonly api = inject(CategoriasApi);

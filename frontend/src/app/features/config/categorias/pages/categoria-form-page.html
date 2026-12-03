@@ -1,4 +1,4 @@
-<app-cabecera [titulo]="titulo()" [bajada]="noEncontrada() ? null : bajada()" />
+<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrada() ? null : bajada()" />
 
 @if (noEncontrada()) {
   <div class="panel">
@@ -20,49 +20,49 @@
   </div>
 } @else {
   <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-    <app-panel
-      titulo="Datos generales"
-      variante="seccion"
-      descripcion="Cómo se identifica la categoría en el catálogo y en la tienda."
-    >
-      @if (edicion() && detalle.isLoading()) {
-        <app-skeleton [anchos]="['70%', '45%', '90%']" />
-      } @else {
-        <div class="formulario__campos">
-          @if (errorAccion(); as mensaje) {
-            <app-alerta tono="error" rol="alert" titulo="La categoría no se guardó.">{{
-              mensaje
-            }}</app-alerta>
-          }
+    @if (errorAccion(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="La categoría no se guardó.">{{
+        mensaje
+      }}</app-alerta>
+    }
 
-          <app-campo etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
-            <input appInput formControlName="nombre" maxlength="80" autocomplete="off" />
-          </app-campo>
-
-          <app-campo
-            etiqueta="Categoría padre"
-            ayuda="Sin categoría padre, la categoría queda en el primer nivel del catálogo."
-            [error]="errorDe('padreId')"
-          >
-            <app-autocompletar
-              formControlName="padreId"
-              placeholder="Buscar categoría"
-              [opciones]="opcionesPadre()"
-              (busqueda)="buscarPadre($event)"
-            />
-          </app-campo>
-
-          <app-campo
-            etiqueta="Descripción"
-            obligatorio
-            ayuda="Hasta 255 caracteres."
-            [error]="errorDe('descripcion')"
-          >
-            <textarea appInput formControlName="descripcion" rows="4" maxlength="255"></textarea>
-          </app-campo>
-        </div>
-      }
-    </app-panel>
+    <section class="ficha" aria-labelledby="categoria-datos-generales">
+      <div class="ficha__cuerpo formulario__campos">
+        <h2 id="categoria-datos-generales" class="t-panel">Datos generales</h2>
+        <p class="formulario__intro">Cómo se identifica la categoría en el catálogo y en la tienda.</p>
+        @if (edicion() && detalle.isLoading()) {
+          <app-skeleton [anchos]="['70%', '45%', '90%']" />
+        } @else {
+          <div class="grilla-campos">
+            <app-campo class="ocupa-2" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
+              <input appInput formControlName="nombre" maxlength="80" autocomplete="off" />
+            </app-campo>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Categoría padre"
+              ayuda="Sin categoría padre, la categoría queda en el primer nivel del catálogo."
+              [error]="errorDe('padreId')"
+            >
+              <app-autocompletar
+                formControlName="padreId"
+                placeholder="Buscar categoría"
+                [opciones]="opcionesPadre()"
+                (busqueda)="buscarPadre($event)"
+              />
+            </app-campo>
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Descripción"
+              obligatorio
+              ayuda="Hasta 255 caracteres."
+              [error]="errorDe('descripcion')"
+            >
+              <textarea appInput formControlName="descripcion" rows="3" maxlength="255"></textarea>
+            </app-campo>
+          </div>
+        }
+      </div>
+    </section>
 
     <app-barra-acciones [aviso]="aviso()">
       <a appBoton="terciario" routerLink="/config/categorias">Cancelar</a>
