@@ -149,6 +149,55 @@ describe('Formulario de producto', () => {
     expect(f.texto()).toContain('Campo obligatorio.');
   });
 
+  it('organiza el formulario en pestañas con la cantidad de variantes', async () => {
+    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+    const pestanas = [...f.raiz.querySelectorAll('[role="tab"]')].map((p) =>
+      p.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(pestanas).toEqual([
+      'Datos generales',
+      'Precio y costo',
+      'Variantes 2',
+      'Fotos 0',
+      'Dimensiones y envío',
+    ]);
+    expect(f.texto()).toContain('Copa de vino cristal · código CRI-0142');
+  });
+
+  it('al guardar el alta incompleta vuelve a Datos generales y enfoca el primer campo con error', async () => {
+    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar'], '/inventario/productos/nuevo');
+    const pestana = (texto: string) =>
+      [...f.raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((p) =>
+        p.textContent?.includes(texto),
+      )!;
+    pestana('Fotos').click();
+    await f.harness.fixture.whenStable();
+    expect(pestana('Fotos').getAttribute('aria-selected')).toBe('true');
+
+    (f.raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await f.harness.fixture.whenStable();
+    expect(pestana('Datos generales').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(f.raiz.querySelector('input[formControlName="nombre"]'));
+    expect(pestana('Datos generales').textContent).toContain('campos con error');
+    expect(pestana('Precio y costo').textContent).toContain('campos con error');
+  });
+
+  it('un error en las medidas de una variante lleva a Dimensiones y envío sin enviar el formulario', async () => {
+    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+    const alto = f.raiz.querySelector('input[formControlName="altoCm"]') as HTMLInputElement;
+    alto.value = '0';
+    alto.dispatchEvent(new Event('input'));
+    (f.raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await f.harness.fixture.whenStable();
+
+    expect(f.backend.match((r) => r.method === 'PUT')).toHaveLength(0);
+    const activa = f.raiz.querySelector('[role="tab"][aria-selected="true"]')!;
+    expect(activa.textContent).toContain('Dimensiones y envío');
+    expect(activa.textContent).toContain('1 campo con error');
+    expect(document.activeElement).toBe(alto);
+    expect(f.texto()).toContain('1 campo requiere corrección en Dimensiones y envío.');
+  });
+
   it('al guardar cambios envía el formulario completo con los ids de las variantes', async () => {
     const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
     const nombre = f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement;
