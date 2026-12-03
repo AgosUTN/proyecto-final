@@ -116,6 +116,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Registra el usuario que lo generó (RNS-MOV-04): cada movimiento se asocia con 0..1 `USUARIO`, relación que el
   diagrama no dibuja. Los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario.
 - Es inmutable: no se modifica ni se elimina. Como evento de negocio, no se audita (RNS-AUD-05).
+- RNS-ENV-13 indica que el ajuste manual previo al despacho queda «sujeto a auditoría», y RNS-AUD-05 excluye los
+  movimientos manuales de la auditoría. Prevalece RNS-AUD-05: el registro del ajuste es el propio movimiento, inmutable,
+  con usuario, fecha y motivo, consultable en el historial de movimientos. No genera `OBJETO_AUDITORIA`.
 
 ## CANAL_VENTA y MEDIO_PAGO
 
