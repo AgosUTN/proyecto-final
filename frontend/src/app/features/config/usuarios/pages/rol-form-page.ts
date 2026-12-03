@@ -4,6 +4,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  viewChild,
   effect,
   inject,
   input,
@@ -17,6 +18,7 @@ import { Permiso } from '@core/auth/permisos';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
@@ -26,7 +28,8 @@ import {
   Campo,
   EstadoVacio,
   InputCampo,
-  Panel,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
   Sello,
   Skeleton,
   ToastService,
@@ -58,7 +61,8 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
+    SeccionesFormulario,
+    SeccionFormularioPanel,
     Campo,
     InputCampo,
     BarraAcciones,
@@ -125,6 +129,18 @@ export default class RolFormPage {
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
 
+  /** Pestañas del formulario con sus campos; Permisos muestra cuántos están seleccionados. */
+  protected readonly estado = estadoSecciones(
+    this.form,
+    [
+      { id: 'datos-generales', etiqueta: 'Datos generales', campos: ['nombre', 'descripcion'] },
+      { id: 'permisos', etiqueta: 'Permisos', campos: ['permisos'] },
+    ] satisfies SeccionCampos<'nombre' | 'descripcion' | 'permisos'>[],
+    this.enviado,
+    () => ({ permisos: this.seleccion().length }),
+  );
+  private readonly ficha = viewChild(SeccionesFormulario);
+
   constructor() {
     effect(() => {
       const rol = this.rol();
@@ -185,21 +201,14 @@ export default class RolFormPage {
   }
 
   protected aviso(): string | null {
-    if (!this.enviado()) return null;
-    const { nombre, descripcion, permisos } = this.form.controls;
-    const secciones = [
-      nombre.invalid || descripcion.invalid ? 'Datos generales' : null,
-      permisos.invalid ? 'Permisos' : null,
-    ]
-      .filter(Boolean)
-      .join(' y ');
-    return secciones ? `Revisar los campos marcados en ${secciones}.` : null;
+    return avisoDeErrores(this.estado());
   }
 
   protected guardar(): void {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
+      this.ficha()?.enfocarPrimerError();
       return;
     }
 
@@ -216,8 +225,8 @@ export default class RolFormPage {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (!applyServerErrors(this.form, error))
-          this.errorAccion.set(textoDeError(codigoDe(error)));
+        if (applyServerErrors(this.form, error)) this.ficha()?.enfocarPrimerError();
+        else this.errorAccion.set(textoDeError(codigoDe(error)));
       },
     });
   }

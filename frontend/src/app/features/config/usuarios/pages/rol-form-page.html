@@ -1,4 +1,4 @@
-<app-cabecera [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
   @if (rol(); as r) {
     @if (r.activo) {
       <app-sello cabecera-junto tono="exito">Activo</app-sello>
@@ -28,94 +28,94 @@
   </div>
 } @else {
   <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-    <app-panel
-      titulo="Datos generales"
-      variante="seccion"
-      descripcion="Cómo se identifica el rol al asignarlo a un usuario."
-    >
-      @if (edicion() && detalle.isLoading()) {
-        <app-skeleton [anchos]="['60%', '90%']" />
-      } @else {
-        <div class="formulario__campos">
-          @if (errorAccion(); as mensaje) {
-            <app-alerta tono="error" rol="alert" titulo="El rol no se guardó.">{{
-              mensaje
-            }}</app-alerta>
-          }
-          <app-campo etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
-            <input appInput formControlName="nombre" maxlength="80" autocomplete="off" />
-          </app-campo>
-          <app-campo
-            etiqueta="Descripción"
-            obligatorio
-            ayuda="Responsabilidades del rol. Hasta 255 caracteres."
-            [error]="errorDe('descripcion')"
-          >
-            <textarea appInput formControlName="descripcion" rows="3" maxlength="255"></textarea>
-          </app-campo>
-        </div>
-      }
-    </app-panel>
+    @if (errorAccion(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="El rol no se guardó.">{{ mensaje }}</app-alerta>
+    }
 
-    <app-panel
-      titulo="Permisos"
-      variante="seccion"
-      descripcion="Acciones que el rol habilita. Los usuarios del rol obtienen exactamente estos permisos."
-    >
-      @if (edicion() && detalle.isLoading()) {
-        <app-skeleton [anchos]="['40%', '80%', '75%', '85%']" />
-      } @else {
-        <div class="permisos">
+    <app-secciones-formulario #ficha etiqueta="Secciones del rol" [secciones]="estado()">
+      <app-seccion-formulario
+        seccion="datos-generales"
+        descripcion="Cómo se identifica el rol al asignarlo a un usuario."
+      >
+        @if (edicion() && detalle.isLoading()) {
+          <app-skeleton [anchos]="['60%', '90%']" />
+        } @else {
+          <div class="grilla-campos">
+            <app-campo class="ocupa-2" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
+              <input appInput formControlName="nombre" maxlength="80" autocomplete="off" />
+            </app-campo>
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Descripción"
+              obligatorio
+              ayuda="Responsabilidades del rol. Hasta 255 caracteres."
+              [error]="errorDe('descripcion')"
+            >
+              <textarea appInput formControlName="descripcion" rows="3" maxlength="255"></textarea>
+            </app-campo>
+          </div>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario
+        seccion="permisos"
+        descripcion="Acciones que el rol habilita. Los usuarios del rol obtienen exactamente estos permisos."
+      >
+        @if (edicion() && detalle.isLoading()) {
+          <app-skeleton [anchos]="['40%', '80%', '75%', '85%']" />
+        } @else {
           @if (errorDe('permisos'); as mensaje) {
             <app-alerta tono="error" rol="alert">{{ mensaje }}</app-alerta>
           }
-          <p class="t-sec permisos__resumen" aria-live="polite">
+          <p class="formulario__nota" aria-live="polite">
             {{ seleccion().length }} de {{ totalPermisos }} permisos seleccionados.
           </p>
 
-          @for (grupo of grupos; track grupo.grupo) {
-            <fieldset class="permisos__grupo">
-              <legend class="permisos__titulo">
-                {{ grupo.grupo }}
-                <span class="t-peq t-sec"
-                  >{{ cantidadEnGrupo(grupo) }} de {{ grupo.permisos.length }}</span
-                >
-              </legend>
-              @if (grupo.permisos.length > 1) {
-                <label class="check permisos__todos">
-                  <input
-                    type="checkbox"
-                    [checked]="cantidadEnGrupo(grupo) === grupo.permisos.length"
-                    [indeterminate]="
-                      cantidadEnGrupo(grupo) > 0 && cantidadEnGrupo(grupo) < grupo.permisos.length
-                    "
-                    (change)="alternarGrupo(grupo, $any($event.target).checked)"
-                  />
-                  <span>Seleccionar todos</span>
-                </label>
-              }
-              <div class="permisos__lista">
-                @for (p of grupo.permisos; track p.permiso) {
-                  <label class="check">
+          <div class="permisos">
+            @for (grupo of grupos; track grupo.grupo) {
+              <fieldset class="permisos__grupo">
+                <legend class="permisos__titulo">
+                  {{ grupo.grupo }}
+                  <span class="t-peq t-sec"
+                    >{{ cantidadEnGrupo(grupo) }} de {{ grupo.permisos.length }}</span
+                  >
+                </legend>
+                @if (grupo.permisos.length > 1) {
+                  <label class="check permisos__todos">
                     <input
                       type="checkbox"
-                      [checked]="seleccionados().has(p.permiso)"
-                      (change)="alternar(p.permiso, $any($event.target).checked)"
+                      [checked]="cantidadEnGrupo(grupo) === grupo.permisos.length"
+                      [indeterminate]="
+                        cantidadEnGrupo(grupo) > 0 && cantidadEnGrupo(grupo) < grupo.permisos.length
+                      "
+                      (change)="alternarGrupo(grupo, $any($event.target).checked)"
                     />
-                    <span>
-                      {{ p.etiqueta }}
-                      <span class="check__detalle">{{ p.descripcion }}</span>
-                    </span>
+                    <span>Seleccionar todos</span>
                   </label>
                 }
-              </div>
-            </fieldset>
-          }
-        </div>
-      }
-    </app-panel>
+                <div class="permisos__lista">
+                  @for (p of grupo.permisos; track p.permiso) {
+                    <label class="check">
+                      <input
+                        type="checkbox"
+                        [checked]="seleccionados().has(p.permiso)"
+                        (change)="alternar(p.permiso, $any($event.target).checked)"
+                      />
+                      <span>
+                        {{ p.etiqueta }}
+                        <span class="check__detalle">{{ p.descripcion }}</span>
+                      </span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+            }
+          </div>
+        }
+      </app-seccion-formulario>
+    </app-secciones-formulario>
 
-    <app-barra-acciones [aviso]="aviso()">
+    <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
       <a appBoton="terciario" routerLink="/config/usuarios/roles">Cancelar</a>
       <button appBoton="primario" type="submit" [cargando]="guardando()">
         {{ edicion() ? 'Guardar cambios' : 'Crear rol' }}

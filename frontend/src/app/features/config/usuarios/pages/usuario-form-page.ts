@@ -30,7 +30,6 @@ import {
   EstadoVacio,
   InputCampo,
   OpcionAutocompletar,
-  Panel,
   Sello,
   Skeleton,
   ToastService,
@@ -63,7 +62,6 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
     Campo,
     InputCampo,
     Autocompletar,
@@ -77,7 +75,6 @@ function codigoDe(error: unknown): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './usuario-form-page.html',
-  styleUrl: './usuario-form-page.scss',
 })
 export default class UsuarioFormPage {
   private readonly api = inject(UsuariosApi);
