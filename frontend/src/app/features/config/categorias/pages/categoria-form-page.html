@@ -29,7 +29,9 @@
     <section class="ficha" aria-labelledby="categoria-datos-generales">
       <div class="ficha__cuerpo formulario__campos">
         <h2 id="categoria-datos-generales" class="t-panel">Datos generales</h2>
-        <p class="formulario__intro">Cómo se identifica la categoría en el catálogo y en la tienda.</p>
+        <p class="formulario__intro">
+          Cómo se identifica la categoría en el catálogo y en la tienda.
+        </p>
         @if (edicion() && detalle.isLoading()) {
           <app-skeleton [anchos]="['70%', '45%', '90%']" />
         } @else {

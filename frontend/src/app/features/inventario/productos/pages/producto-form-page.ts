@@ -324,7 +324,14 @@ export default class ProductoFormPage {
     {
       id: 'datos-generales',
       etiqueta: 'Datos generales',
-      campos: ['nombre', 'codigoInterno', 'categoriaId', 'stockMinimo', 'proveedorIds', 'descripcion'],
+      campos: [
+        'nombre',
+        'codigoInterno',
+        'categoriaId',
+        'stockMinimo',
+        'proveedorIds',
+        'descripcion',
+      ],
     },
     { id: 'precio', etiqueta: 'Precio y costo', campos: ['precio', 'costo'] },
     {

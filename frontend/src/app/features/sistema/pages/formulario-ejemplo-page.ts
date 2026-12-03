@@ -18,7 +18,11 @@ import {
 type CampoEjemplo = 'nombre' | 'codigo' | 'cantidad' | 'descripcion' | 'importe' | 'plazo';
 
 const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
-  { id: 'datos', etiqueta: 'Datos generales', campos: ['nombre', 'codigo', 'cantidad', 'descripcion'] },
+  {
+    id: 'datos',
+    etiqueta: 'Datos generales',
+    campos: ['nombre', 'codigo', 'cantidad', 'descripcion'],
+  },
   { id: 'condiciones', etiqueta: 'Condiciones', campos: ['importe', 'plazo'] },
   { id: 'detalle', etiqueta: 'Detalle', campos: [] },
 ];
@@ -54,7 +58,10 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
 
     <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <app-secciones-formulario #ficha etiqueta="Secciones del ejemplo" [secciones]="estado()">
-        <app-seccion-formulario seccion="datos" descripcion="Descripción breve de la sección, en una línea.">
+        <app-seccion-formulario
+          seccion="datos"
+          descripcion="Descripción breve de la sección, en una línea."
+        >
           <div class="grilla-campos">
             <app-campo class="ocupa-2" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
               <input appInput formControlName="nombre" maxlength="80" />
@@ -77,7 +84,10 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
           </div>
         </app-seccion-formulario>
 
-        <app-seccion-formulario seccion="condiciones" descripcion="Valores numéricos de la sección.">
+        <app-seccion-formulario
+          seccion="condiciones"
+          descripcion="Valores numéricos de la sección."
+        >
           <div class="grilla-campos">
             <app-campo etiqueta="Importe" prefijo="$" obligatorio [error]="errorDe('importe')">
               <input appInput="num" type="number" formControlName="importe" min="0" />

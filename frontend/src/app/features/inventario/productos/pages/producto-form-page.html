@@ -257,7 +257,10 @@
                 />
               }
             </app-campo>
-            <app-campo etiqueta="Margen sobre el precio" ayuda="Se calcula a partir del precio y el costo.">
+            <app-campo
+              etiqueta="Margen sobre el precio"
+              ayuda="Se calcula a partir del precio y el costo."
+            >
               <input
                 appInput="num"
                 readonly
@@ -441,7 +444,9 @@
               >
                 <div class="medidas__variante">
                   <span class="campo__etiqueta">Variante</span>
-                  <span class="num variantes__codigo">{{ skus()[i] ?? 'Variante ' + (i + 1) }}</span>
+                  <span class="num variantes__codigo">{{
+                    skus()[i] ?? 'Variante ' + (i + 1)
+                  }}</span>
                 </div>
                 <div class="grilla-campos grilla-campos--compacta">
                   <app-campo etiqueta="Alto" sufijo="cm" [error]="errorVariante(i, 'altoCm')">

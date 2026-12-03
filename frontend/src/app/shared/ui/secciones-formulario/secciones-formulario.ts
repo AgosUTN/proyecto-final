@@ -54,7 +54,12 @@ const SELECTOR_ERROR = [
   host: { class: 'ficha' },
   template: `
     <div class="ficha__pestanas">
-      <div class="pestanas" role="tablist" [attr.aria-label]="etiqueta()" (keydown)="teclado($event)">
+      <div
+        class="pestanas"
+        role="tablist"
+        [attr.aria-label]="etiqueta()"
+        (keydown)="teclado($event)"
+      >
         @for (s of secciones(); track s.id) {
           <button
             #pestana
