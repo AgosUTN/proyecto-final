@@ -9,6 +9,8 @@ export interface SeccionCampos<K extends string = string> {
   id: string;
   etiqueta: string;
   campos: readonly K[];
+  /** Errores que no corresponden a un control del grupo (por ejemplo, filas de un `FormArray` repartidas entre secciones). */
+  contar?: () => number;
 }
 
 /** Controles habilitados e inválidos de una sección. Un `FormArray` cuenta como uno. */
@@ -41,12 +43,12 @@ export function estadoSecciones<F extends { [K in keyof F]: AbstractControl }>(
     const intentado = enviado();
     const cantidades = cuentas();
     return secciones.map((s) => {
-      const errores = intentado ? erroresDeSeccion(form, s.campos) : 0;
+      const errores = intentado ? erroresDeSeccion(form, s.campos) + (s.contar?.() ?? 0) : 0;
       return {
         id: s.id,
         etiqueta: s.etiqueta,
         errores,
-        completa: intentado && errores === 0 && s.campos.length > 0,
+        completa: intentado && errores === 0 && (s.campos.length > 0 || s.contar !== undefined),
         cuenta: cantidades[s.id] ?? null,
       };
     });

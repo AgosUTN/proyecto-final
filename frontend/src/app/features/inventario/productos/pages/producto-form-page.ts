@@ -5,6 +5,7 @@ import {
   DestroyRef,
   computed,
   effect,
+  viewChild,
   inject,
   input,
   signal,
@@ -28,6 +29,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
@@ -39,11 +41,10 @@ import {
   DialogoService,
   EstadoVacio,
   Icono,
-  IndiceSecciones,
   InputCampo,
   OpcionAutocompletar,
-  Panel,
-  SeccionIndice,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
   Sello,
   Skeleton,
   ToastService,
@@ -91,20 +92,6 @@ type CampoProducto =
 
 type CampoVariante = 'color' | 'material' | 'tamanio' | 'altoCm' | 'anchoCm' | 'largoCm';
 
-/** Secciones del formulario, en orden, con los campos de cada una (para el índice y el aviso de la barra). */
-const SECCIONES: (SeccionIndice & { campos: CampoProducto[] })[] = [
-  {
-    id: 'datos-generales',
-    etiqueta: 'Datos generales',
-    campos: ['nombre', 'codigoInterno', 'categoriaId', 'descripcion', 'stockMinimo'],
-  },
-  { id: 'proveedores', etiqueta: 'Proveedores', campos: ['proveedorIds'] },
-  { id: 'precio', etiqueta: 'Precio y costo', campos: ['precio', 'costo'] },
-  { id: 'variantes', etiqueta: 'Variantes', campos: ['variantes'] },
-  { id: 'fotos', etiqueta: 'Fotos', campos: [] },
-  { id: 'dimensiones', etiqueta: 'Dimensiones y envío', campos: ['pesoUnitario'] },
-];
-
 const formatoFecha = new FechaPipe();
 
 const MAXIMO_VARIANTES = 50;
@@ -145,8 +132,8 @@ function numeroONulo(valor: number | null): number | null {
     Can,
     FotosVariante,
     Cabecera,
-    IndiceSecciones,
-    Panel,
+    SeccionesFormulario,
+    SeccionFormularioPanel,
     Campo,
     InputCampo,
     Autocompletar,
@@ -176,7 +163,6 @@ export default class ProductoFormPage {
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
 
-  protected readonly secciones: SeccionIndice[] = SECCIONES;
   protected readonly maximoVariantes = MAXIMO_VARIANTES;
 
   protected readonly edicion = computed(() => this.id() !== undefined);
@@ -330,6 +316,45 @@ export default class ProductoFormPage {
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
 
+  /**
+   * Pestañas del formulario, en orden, con los campos de cada una. Los campos de cada variante se reparten entre
+   * Variantes (color, material, tamaño y el error de la fila) y Dimensiones y envío (medidas).
+   */
+  private readonly secciones: SeccionCampos<CampoProducto>[] = [
+    {
+      id: 'datos-generales',
+      etiqueta: 'Datos generales',
+      campos: ['nombre', 'codigoInterno', 'categoriaId', 'stockMinimo', 'proveedorIds', 'descripcion'],
+    },
+    { id: 'precio', etiqueta: 'Precio y costo', campos: ['precio', 'costo'] },
+    {
+      id: 'variantes',
+      etiqueta: 'Variantes',
+      campos: [],
+      contar: () =>
+        this.erroresEnVariantes(['color', 'material', 'tamanio']) +
+        this.variantes.controls.filter((g) => g.errors?.['servidor']).length,
+    },
+    { id: 'fotos', etiqueta: 'Fotos', campos: [] },
+    {
+      id: 'dimensiones',
+      etiqueta: 'Dimensiones y envío',
+      campos: ['pesoUnitario'],
+      contar: () => this.erroresEnVariantes(['altoCm', 'anchoCm', 'largoCm']),
+    },
+  ];
+
+  /** Estado de cada pestaña: errores después del primer intento de guardar y cantidad de variantes y fotos. */
+  protected readonly estado = estadoSecciones(this.form, this.secciones, this.enviado, () => {
+    const producto = this.producto();
+    return {
+      variantes: this.valor().variantes?.length ?? 0,
+      fotos: producto ? producto.variantes.reduce((suma, v) => suma + v.fotos.length, 0) : null,
+    };
+  });
+
+  private readonly ficha = viewChild(SeccionesFormulario);
+
   constructor() {
     this.agregarVariante();
 
@@ -369,9 +394,11 @@ export default class ProductoFormPage {
   protected bajada(): string {
     const producto = this.producto();
     if (producto) {
-      return this.soloLectura()
-        ? `Datos de «${producto.nombre}».`
-        : `Datos de «${producto.nombre}». Los campos con * son obligatorios.`;
+      const precio = producto.precioVigente
+        ? `precio vigente ${formatearArs(producto.precioVigente.valor)}`
+        : 'sin precio vigente';
+      const stock = producto.variantes.reduce((suma, v) => suma + v.stockDisponible, 0);
+      return `${producto.nombre} · código ${producto.codigoInterno} · ${precio} · stock total ${stock}`;
     }
     return 'Datos generales, precio, costo y al menos una variante. El producto queda inactivo hasta su activación. Los campos con * son obligatorios.';
   }
@@ -405,21 +432,16 @@ export default class ProductoFormPage {
 
   /** Aviso de la barra de acciones: cuántos campos requieren corrección y en qué secciones. */
   protected aviso(): string | null {
-    if (!this.enviado()) return null;
-    const conErrores = SECCIONES.map((s) => ({
-      etiqueta: s.etiqueta,
-      invalidos: s.campos.filter(
-        (c) => this.form.controls[c].enabled && this.form.controls[c].invalid,
-      ).length,
-    })).filter((s) => s.invalidos > 0);
-    const total = conErrores.reduce((suma, s) => suma + s.invalidos, 0);
-    if (total === 0) return null;
-    const nombres = conErrores.map((s) => s.etiqueta);
-    const donde =
-      nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`;
-    return total === 1
-      ? `1 campo requiere corrección en ${donde}.`
-      : `${total} campos requieren corrección en ${donde}.`;
+    return avisoDeErrores(this.estado());
+  }
+
+  /** Campos inválidos y habilitados de las variantes, entre los indicados. */
+  private erroresEnVariantes(campos: CampoVariante[]): number {
+    return this.variantes.controls.reduce(
+      (suma, grupo) =>
+        suma + campos.filter((c) => grupo.controls[c].enabled && grupo.controls[c].invalid).length,
+      0,
+    );
   }
 
   protected agregarVariante(): void {
@@ -640,6 +662,7 @@ export default class ProductoFormPage {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
+      this.ficha()?.enfocarPrimerError();
       return;
     }
 
@@ -693,8 +716,8 @@ export default class ProductoFormPage {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (!applyServerErrors(this.form, error))
-          this.errorAccion.set(textoDeError(codigoDe(error)));
+        if (applyServerErrors(this.form, error)) this.ficha()?.enfocarPrimerError();
+        else this.errorAccion.set(textoDeError(codigoDe(error)));
       },
     });
   }
