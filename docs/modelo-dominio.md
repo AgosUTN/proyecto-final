@@ -178,7 +178,7 @@ Registro de cada cambio de stock (entrada, venta, devolución). Auditoría compl
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `tipo_movimiento` | Enum | sí | ENTRADA_COMPRA \| VENTA_MOSTRADOR \| VENTA_ML \| VENTA_ECOMMERCE \| DEVOLUCIÓN \| AJUSTE_INVENTARIO \| PÉRDIDA \| REVERSION_VENTA (RNS-MOV-06) |
+| `tipo_movimiento` | Enum | sí | ENTRADA_COMPRA \| VENTA_MOSTRADOR \| VENTA_ML \| VENTA_ECOMMERCE \| DEVOLUCIÓN \| AJUSTE \| PÉRDIDA |
 | `cantidad` | Integer | sí | Positiva o negativa |
 | `fecha_movimiento` | Timestamp | sí |  |
 | `motivo` | String | no |  |
@@ -186,7 +186,6 @@ Registro de cada cambio de stock (entrada, venta, devolución). Auditoría compl
 **Relaciones**
 
 - `PRODUCTO_VARIANTE`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..N `MOVIMIENTO_STOCK`.
-- `USUARIO`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `USUARIO`, el que lo registró; cada `USUARIO` se asocia con 0..N `MOVIMIENTO_STOCK` (RNS-MOV-04).
 - `LINEA_VENTA`: cada `MOVIMIENTO_STOCK` se asocia con 0..1 `LINEA_VENTA`; cada `LINEA_VENTA` se asocia con 0..2 `MOVIMIENTO_STOCK`.
 - `LINEA_RECEPCIÓN`: cada `MOVIMIENTO_STOCK` se asocia con una cantidad sin definir de `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 0..1 `MOVIMIENTO_STOCK`.
 

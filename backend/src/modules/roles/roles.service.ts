@@ -27,7 +27,7 @@ async function validarNombreUnico(nombre: string, exceptoId?: number): Promise<v
 }
 
 /**
- * Modelo de dominio, ROL («Baja»): el último rol activo con `usuarios:administrar` que tenga usuarios activos no
+ * Decisiones de implementación, ROL («Baja»): el último rol activo con `usuarios:administrar` que tenga usuarios activos no
  * pierde ese permiso, para que el sistema no quede sin administrador.
  */
 async function validarConservaAdministracion(rol: Rol, permisosNuevos: Permiso[]): Promise<void> {

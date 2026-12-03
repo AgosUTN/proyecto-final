@@ -423,8 +423,8 @@ utiliza.
 - Toda entidad extiende `BaseEntity`: `id` autoincremental, `fechaCreacion` y `fechaUltimaModificacion`
   automáticos, como en el modelo de dominio.
 - Los maestros agregan `activo: boolean` (por defecto `true`) para la baja lógica.
-- Las relaciones se declaran según el modelo de dominio. Los atributos derivados del modelo no se almacenan: se
-  calculan en el servicio o en la consulta.
+- Las relaciones se declaran según el modelo de dominio y las decisiones de implementación. Los atributos derivados
+  del modelo no se almacenan: se calculan en el servicio o en la consulta.
 - Montos: `DECIMAL(12,2)` en la base. En la entidad y en el servicio se opera en centavos (enteros) con
   `shared/dinero.ts`, nunca con `number` decimal. En JSON viajan como número con dos decimales.
 - Fechas: se guardan en UTC y viajan en ISO 8601. La zona de Argentina se aplica solo al mostrar.

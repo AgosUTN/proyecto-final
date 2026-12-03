@@ -97,19 +97,24 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   entidades se implementen, valen 0.
 - Una variante se informa «sin stock» con `cantidad_disponible` en 0, y «stock bajo» cuando la suma de las variantes
   de su producto es menor que `PRODUCTO.stock_minimo`.
+- No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
+  ni en el modelo de dominio.
 
 ## MOVIMIENTO_STOCK
 
 **Reglas**
 
+- `tipo_movimiento` usa los valores de RNS-MOV-06: ENTRADA_COMPRA, VENTA_MOSTRADOR, VENTA_ML, VENTA_ECOMMERCE,
+  DEVOLUCIÓN, AJUSTE_INVENTARIO, PÉRDIDA y REVERSION_VENTA. El diagrama nombra AJUSTE al ajuste de inventario y no
+  incluye la reversión de una venta.
 - El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
   negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
   los movimientos de una venta cancelada.
 - `motivo` es obligatorio en AJUSTE_INVENTARIO y PÉRDIDA (RNS-MOV-03).
 - El ajuste manual (CUU9.5) registra un AJUSTE_INVENTARIO o una PÉRDIDA. La cantidad se ingresa como diferencia o como
   cantidad contada; en ese caso, el sistema calcula la diferencia con el stock registrado.
-- Registra el usuario que lo generó; los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario
-  (RNS-MOV-04).
+- Registra el usuario que lo generó (RNS-MOV-04): cada movimiento se asocia con 0..1 `USUARIO`, relación que el
+  diagrama no dibuja. Los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario.
 - Es inmutable: no se modifica ni se elimina. Como evento de negocio, no se audita (RNS-AUD-05).
 
 ## CANAL_VENTA y MEDIO_PAGO
