@@ -100,6 +100,46 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   permiso, para que el sistema no quede sin administrador.
 - Un rol inactivo no se asigna a usuarios y no otorga permisos. Puede reactivarse.
 
+## CLIENTE_MAYORISTA
+
+**Reglas**
+
+- `estado` se reemplaza por `activo` (observación abierta 1 del modelo de dominio). La suspensión por pagos atrasados no
+  se guarda: se calculará a partir de las cuotas vencidas cuando existan.
+- La relación con `USUARIO` es opcional mientras no esté definida la sesión de cliente: el gerente da de alta clientes
+  sin cuenta de acceso. Si se indica un usuario, debe existir, estar activo y no estar asociado con otro cliente
+  mayorista.
+- `cuit` sigue el mismo formato y la misma validación del dígito verificador que en `PROVEEDOR`. Es único entre todos
+  los clientes mayoristas, activos o inactivos: un cliente dado de baja lógica se reactiva en lugar de crearse de nuevo.
+- `razon_social`: de 1 a 150 caracteres. No es única.
+- `email_facturacion`: formato de correo electrónico válido, hasta 254 caracteres. Se guarda en minúsculas y no es
+  único.
+- `telefono`: texto libre de 6 a 30 caracteres.
+- `limite_credito`: mayor o igual a 0, con hasta dos decimales. Cero indica que el cliente no opera a crédito.
+- `plazo_pago_default`: entero de 0 a 365 días. Cero indica pago de contado.
+- `direccion_fiscal` y `direccion_entrega` usan el tipo `Direccion` del modelo, con sus campos separados. Ambas son
+  obligatorias y pueden coincidir.
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
+
+**Baja**
+
+- Cliente utilizado: con al menos una venta, en cualquier estado. Baja lógica (`activo` en falso). Las cuotas dependen
+  de las ventas, por lo que quedan cubiertas.
+- Cliente sin utilizar: baja física.
+- Un cliente inactivo puede reactivarse sin condiciones.
+
+## Direccion
+
+**Reglas**
+
+- `calle`: de 1 a 100 caracteres.
+- `numero`: de 1 a 10 caracteres, para admitir valores como «S/N».
+- `piso` y `departamento`: opcionales, hasta 10 caracteres cada uno.
+- `codigo_postal`: código de 4 dígitos o código postal argentino (CPA) de 8 caracteres, como `X5000ABC`. Se guarda en
+  mayúsculas.
+- `localidad`: de 1 a 100 caracteres.
+- `provincia`: una de las 24 jurisdicciones de la República Argentina (enum `Provincia`).
+
 ## OBJETO_AUDITORIA
 
 **Reglas**
