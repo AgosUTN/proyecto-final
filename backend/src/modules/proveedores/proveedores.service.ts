@@ -1,4 +1,5 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
+import { cuitValido, normalizarBusquedaCuit } from '../../shared/cuit';
 import { em } from '../../shared/db/orm';
 import { montoACentavos } from '../../shared/dinero';
 import { ApiError } from '../../shared/http/api-error';
@@ -10,18 +11,9 @@ import type { ProveedorAltaDto, ProveedorEdicionDto, ProveedorPaginaDto } from '
 
 export type TipoBaja = 'fisica' | 'logica';
 
-/** Pesos del dígito verificador del CUIT, sobre sus diez primeros dígitos. */
-const PESOS_CUIT = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-
-/**
- * Decisiones de implementación, PROVEEDOR: verificador igual a 11 menos el resto de dividir la suma ponderada por 11.
- * Un resultado de 11 equivale a 0 y uno de 10 hace inválido al CUIT. Recibe el CUIT ya normalizado a 11 dígitos.
- */
+/** Decisiones de implementación, PROVEEDOR: el dígito verificador del CUIT tiene que ser válido. */
 function validarCuit(cuit: string): void {
-  const suma = PESOS_CUIT.reduce((total, peso, i) => total + peso * Number(cuit[i]), 0);
-  const verificador = 11 - (suma % 11);
-  const esperado = verificador === 11 ? 0 : verificador;
-  if (esperado === 10 || esperado !== Number(cuit[10])) throw new ApiError(ERRORES.CUIT_INVALIDO, { campo: 'cuit' });
+  if (!cuitValido(cuit)) throw new ApiError(ERRORES.CUIT_INVALIDO, { campo: 'cuit' });
 }
 
 /** Decisiones de implementación, PROVEEDOR: el CUIT es único entre todos los proveedores, activos o inactivos. */
@@ -29,11 +21,6 @@ async function validarCuitUnico(cuit: string, exceptoId?: number): Promise<void>
   const where: FilterQuery<Proveedor> = { cuit };
   if (exceptoId !== undefined) where.id = { $ne: exceptoId };
   if ((await em().count(Proveedor, where)) > 0) throw new ApiError(ERRORES.CUIT_DUPLICADO, { campo: 'cuit' });
-}
-
-/** La búsqueda por CUIT admite guiones, igual que el alta: «20-1234» busca «201234». */
-function normalizarBusqueda(q: string | undefined): string | undefined {
-  return q && /^[\d-]+$/.test(q) ? q.replace(/-/g, '') : q;
 }
 
 /** Datos del formulario, con el monto mínimo en centavos. */
@@ -59,7 +46,7 @@ export const proveedoresService = {
   listar(query: ProveedorPaginaDto) {
     const where: FilterQuery<Proveedor> = {};
     if (query.condicionTributaria) where.condicionTributaria = query.condicionTributaria;
-    const consulta = { ...query, q: normalizarBusqueda(query.q) };
+    const consulta = { ...query, q: normalizarBusquedaCuit(query.q) };
     return paginar(em(), Proveedor, consulta, { buscarEn: ['razonSocial', 'cuit'], where });
   },
 

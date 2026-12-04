@@ -1,19 +1,13 @@
 import { z } from 'zod';
+import { cuitSchema } from '../../shared/cuit';
 import { montoSchema } from '../../shared/dinero';
 import { esquemaPagina, filtroInactivos } from '../../shared/http/paginacion';
 import { CondicionTributaria } from './proveedor.entity';
 
-/** CUIT con o sin guiones: `20-12345678-6` o `20123456786`. */
-const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
-
 const campos = {
   razonSocial: z.string().trim().min(1).max(150),
   /** Con o sin guiones; se guarda con 11 dígitos. El dígito verificador lo controla el servicio. */
-  cuit: z
-    .string()
-    .trim()
-    .regex(FORMATO_CUIT)
-    .overwrite((cuit) => cuit.replace(/-/g, '')),
+  cuit: cuitSchema,
   /** Se guarda en minúsculas. */
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   telefono: z.string().trim().min(6).max(30),
