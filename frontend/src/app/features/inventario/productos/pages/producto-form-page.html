@@ -155,9 +155,24 @@
           <div class="bloque-formulario__cabecera">
             <h2 class="bloque-formulario__titulo" id="titulo-precio">Precio y costo</h2>
             @if (producto()) {
-              <button appBoton="terciario" tamanio="sm" type="button" (click)="verHistorial()">
-                Ver historial
-              </button>
+              <div *can="'precios:editar'" class="formulario__acciones">
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  (click)="registrar('precio')"
+                >
+                  Registrar precio
+                </button>
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  (click)="registrar('costo')"
+                >
+                  Registrar costo
+                </button>
+              </div>
             }
           </div>
           @if (cargando()) {
@@ -192,22 +207,16 @@
                 <dd class="formulario__valor-nota">Sobre el precio</dd>
               </div>
             </dl>
-            @if (p.precioProximo; as proximo) {
+            <div class="precio__pie">
               <p class="formulario__nota">
-                Desde el {{ proximo.desde | fecha }} regirá {{ proximo.valor | ars }}.
+                @if (p.precioProximo; as proximo) {
+                  Desde el {{ proximo.desde | fecha }} regirá {{ proximo.valor | ars }}.
+                } @else {
+                  Cada cambio se registra con su fecha de vigencia.
+                }
               </p>
-            }
-            <div *can="'precios:editar'" class="formulario__acciones">
-              <button
-                appBoton="secundario"
-                tamanio="sm"
-                type="button"
-                (click)="registrar('precio')"
-              >
-                Registrar precio
-              </button>
-              <button appBoton="secundario" tamanio="sm" type="button" (click)="registrar('costo')">
-                Registrar costo
+              <button appBoton="terciario" tamanio="sm" type="button" (click)="verHistorial()">
+                Ver historial
               </button>
             </div>
           } @else {
@@ -260,7 +269,7 @@
             }}</span>
           </div>
           @if (!soloLectura()) {
-            <app-campo etiqueta="Buscar proveedor" [error]="errorDe('proveedorIds')">
+            <app-campo etiqueta="Buscar proveedor" etiquetaOculta [error]="errorDe('proveedorIds')">
               <app-autocompletar
                 placeholder="Razón social o CUIT"
                 [formControl]="proveedorBuscado"

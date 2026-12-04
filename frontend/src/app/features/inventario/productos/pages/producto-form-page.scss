@@ -2,6 +2,18 @@
   text-transform: uppercase;
 }
 
+.precio__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-1) var(--esp-3);
+
+  .formulario__nota {
+    flex: 1 1 180px;
+  }
+}
+
 .asignados {
   display: flex;
   flex-wrap: wrap;
@@ -32,7 +44,7 @@
 .variantes__fila {
   display: grid;
   grid-template-columns:
-    minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 0.9fr)
+    minmax(0, 2.5fr) minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 0.9fr)
     repeat(3, minmax(0, 0.65fr)) minmax(0, 1.25fr) minmax(0, 0.55fr) var(--alto-control-sm);
   gap: var(--esp-2);
   align-items: center;
