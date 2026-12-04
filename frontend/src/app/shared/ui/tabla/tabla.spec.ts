@@ -40,7 +40,8 @@ class Anfitrion {
 async function crear() {
   const fixture = TestBed.createComponent(Anfitrion);
   await fixture.whenStable();
-  const filas = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')] as HTMLElement[];
+  const filas = () =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')] as HTMLElement[];
   return { fixture, filas };
 }
 

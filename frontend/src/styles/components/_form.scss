@@ -221,6 +221,76 @@
   }
 }
 
+// Bloque con título dentro de una sección (dirección fiscal, dirección de entrega)
+.bloque-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+}
+
+.bloque-formulario__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--esp-4);
+  row-gap: var(--esp-1);
+
+  > :first-child {
+    flex: 1 1 auto;
+  }
+
+  .formulario__intro {
+    flex-basis: 100%;
+  }
+}
+
+.bloque-formulario__titulo {
+  margin: 0;
+  font: var(--t-panel);
+  color: var(--carbon-900);
+}
+
+// Bloques sucesivos dentro de una misma pestaña
+.seccion-formulario > .bloque-formulario + .bloque-formulario {
+  padding-top: var(--esp-5);
+  border-top: 1px solid var(--borde);
+}
+
+// Ficha sin pestañas (pestanas="telefono" en escritorio y tablet): todas las secciones a la vez, como bloques
+// separados por filetes; dos columnas desde 960 px. Una sección sin título solo agrupa sus bloques.
+.ficha--bloques {
+  overflow: hidden;
+
+  .ficha__cuerpo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    padding: 0;
+    background: var(--borde);
+  }
+
+  .seccion-formulario--grupo {
+    display: contents;
+  }
+
+  .ficha__cuerpo > .seccion-formulario:not(.seccion-formulario--grupo),
+  .seccion-formulario--grupo > .bloque-formulario {
+    padding: var(--esp-5);
+    background: var(--superficie);
+  }
+
+  .seccion-formulario--grupo > .bloque-formulario + .bloque-formulario {
+    border-top: 0;
+  }
+
+  @include m.hasta(md) {
+    .ficha__cuerpo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
 .contador--error {
   background: var(--error-bg);
   color: var(--error);

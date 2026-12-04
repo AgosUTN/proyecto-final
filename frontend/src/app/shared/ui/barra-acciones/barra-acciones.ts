@@ -28,7 +28,7 @@ import { SeccionesFormulario } from '../secciones-formulario/secciones-formulari
           <span>{{ texto }}</span>
         }
       </div>
-      @if (secciones(); as ficha) {
+      @if (secciones()?.conPestanas() && secciones(); as ficha) {
         <div class="barra-acciones__navegacion">
           @if (!ficha.esPrimera()) {
             <button appBoton="terciario" type="button" (click)="ficha.anterior()">
@@ -49,6 +49,9 @@ import { SeccionesFormulario } from '../secciones-formulario/secciones-formulari
 export class BarraAcciones {
   /** «1 campo requiere corrección en Datos generales.» Sin aviso, la barra solo muestra los botones. */
   readonly aviso = input<string | null>(null);
-  /** Formulario por pestañas cuyas secciones se recorren con «Sección anterior» y «Sección siguiente». */
+  /**
+   * Formulario por pestañas cuyas secciones se recorren con «Sección anterior» y «Sección siguiente». Si la ficha
+   * muestra todas sus secciones a la vez (`pestanas="telefono"` en escritorio y tablet), no hay navegación.
+   */
   readonly secciones = input<SeccionesFormulario | null>(null);
 }

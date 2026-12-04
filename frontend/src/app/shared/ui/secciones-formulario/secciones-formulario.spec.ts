@@ -1,5 +1,7 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject } from 'rxjs';
 import { BarraAcciones } from '../barra-acciones/barra-acciones';
 import {
   SeccionFormulario,
@@ -162,5 +164,94 @@ describe('Barra de acciones', () => {
     boton('Sección anterior')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activa()).toBe('condiciones');
+  });
+});
+
+@Component({
+  imports: [SeccionesFormulario, SeccionFormularioPanel, BarraAcciones],
+  template: `
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del cliente"
+      pestanas="telefono"
+      [secciones]="secciones()"
+    >
+      <app-seccion-formulario
+        seccion="identificacion"
+        titulo="Identificación y contacto"
+        descripcion="Datos del cliente."
+      >
+        <input id="razon-social" />
+      </app-seccion-formulario>
+      <app-seccion-formulario seccion="direcciones">
+        <div class="bloque-formulario">
+          <h2>Dirección fiscal</h2>
+          <input id="calle" [attr.aria-invalid]="calleInvalida() ? 'true' : null" />
+        </div>
+      </app-seccion-formulario>
+    </app-secciones-formulario>
+    <app-barra-acciones [secciones]="ficha">
+      <button type="submit">Guardar cambios</button>
+    </app-barra-acciones>
+  `,
+})
+class AnfitrionSoloTelefono {
+  readonly secciones = signal<SeccionFormulario[]>([
+    { id: 'identificacion', etiqueta: 'Identificación' },
+    { id: 'direcciones', etiqueta: 'Direcciones' },
+  ]);
+  readonly calleInvalida = signal(false);
+}
+
+describe('Secciones del formulario con pestañas solo en teléfono', () => {
+  async function crearSoloTelefono(telefono: boolean) {
+    const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
+    TestBed.configureTestingModule({
+      providers: [{ provide: BreakpointObserver, useValue: { observe: () => pantalla } }],
+    });
+    const fixture = TestBed.createComponent(AnfitrionSoloTelefono);
+    await fixture.whenStable();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const ficha = fixture.debugElement.children[0]!.componentInstance as SeccionesFormulario;
+    const paneles = () => [...raiz.querySelectorAll('app-seccion-formulario')] as HTMLElement[];
+    const boton = (texto: string) =>
+      [...raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto);
+    return { fixture, raiz, ficha, paneles, boton, pantalla };
+  }
+
+  it('en escritorio y tablet muestra todas las secciones con su título, sin pestañas ni navegación', async () => {
+    const { raiz, paneles, boton } = await crearSoloTelefono(false);
+    expect(raiz.querySelector('[role="tablist"]')).toBeNull();
+    expect(raiz.querySelector('.ficha--bloques')).not.toBeNull();
+    expect(paneles().map((p) => p.hidden)).toEqual([false, false]);
+    expect(paneles().map((p) => p.getAttribute('role'))).toEqual([null, null]);
+    expect(raiz.querySelector('h2.bloque-formulario__titulo')!.textContent).toBe(
+      'Identificación y contacto',
+    );
+    expect(paneles()[1]!.classList).toContain('seccion-formulario--grupo');
+    expect(boton('Sección siguiente')).toBeUndefined();
+  });
+
+  it('en teléfono recorre las secciones por pestañas', async () => {
+    const { fixture, raiz, paneles, boton, pantalla } = await crearSoloTelefono(false);
+    pantalla.next({ matches: true, breakpoints: {} });
+    await fixture.whenStable();
+    expect(raiz.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(paneles().map((p) => p.hidden)).toEqual([false, true]);
+    expect(raiz.querySelector('.bloque-formulario__titulo')).toBeNull();
+    expect(raiz.querySelector('.formulario__intro')!.textContent).toBe('Datos del cliente.');
+    expect(boton('Sección siguiente')).toBeDefined();
+  });
+
+  it('sin pestañas enfoca el primer campo con error sin cambiar de sección', async () => {
+    const { fixture, raiz, ficha } = await crearSoloTelefono(false);
+    fixture.componentInstance.calleInvalida.set(true);
+    fixture.componentInstance.secciones.update((s) =>
+      s.map((x) => (x.id === 'direcciones' ? { ...x, errores: 1 } : x)),
+    );
+    await fixture.whenStable();
+    ficha.enfocarPrimerError();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(raiz.querySelector('#calle'));
   });
 });

@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,6 +11,8 @@ import {
   model,
   viewChildren,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { Icono } from '../icono/icono';
 
 /** Sección de un formulario por pestañas, con su estado para el indicador de la pestaña. */
@@ -23,6 +26,15 @@ export interface SeccionFormulario {
   /** Cantidad neutra de elementos de la sección (variantes, fotos, permisos). */
   cuenta?: number | null;
 }
+
+/**
+ * Cuándo se muestran las pestañas: `siempre`, o solo en teléfono (`telefono`), para los formularios que entran completos
+ * en escritorio y tablet.
+ */
+export type ModoPestanas = 'siempre' | 'telefono';
+
+/** Teléfono: debajo del breakpoint sm (640 px) de `styles/_mixins.scss`. */
+const TELEFONO = '(max-width: 639px)';
 
 let siguienteId = 0;
 
@@ -41,6 +53,10 @@ const SELECTOR_ERROR = [
  * Cada pestaña indica sus campos con error o, después del primer intento de guardar, que está completa. Las secciones
  * ocultas siguen en el DOM, así que sus controles permanecen en el formulario. Con una sola sección no se usa.
  *
+ * Con `pestanas="telefono"` (mockups 18 a 20), en escritorio y tablet no hay pestañas: las secciones se muestran todas,
+ * como bloques con su título, en dos columnas desde 960 px y apiladas debajo. Una sección sin `titulo` solo agrupa: en
+ * ese modo, cada uno de sus `.bloque-formulario` es un bloque propio.
+ *
  * <app-secciones-formulario #ficha etiqueta="Secciones del producto" [secciones]="secciones()">
  *   <app-seccion-formulario seccion="datos-generales" descripcion="Cómo se identifica el producto.">…</app-seccion-formulario>
  *   <app-seccion-formulario seccion="precio">…</app-seccion-formulario>
@@ -51,48 +67,50 @@ const SELECTOR_ERROR = [
   selector: 'app-secciones-formulario',
   imports: [Icono],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ficha' },
+  host: { class: 'ficha', '[class.ficha--bloques]': '!conPestanas()' },
   template: `
-    <div class="ficha__pestanas">
-      <div
-        class="pestanas"
-        role="tablist"
-        [attr.aria-label]="etiqueta()"
-        (keydown)="teclado($event)"
-      >
-        @for (s of secciones(); track s.id) {
-          <button
-            #pestana
-            class="pestana"
-            type="button"
-            role="tab"
-            [id]="idPestana(s.id)"
-            [attr.aria-selected]="s.id === actual()"
-            [attr.aria-controls]="idPanel(s.id)"
-            [tabIndex]="s.id === actual() ? 0 : -1"
-            (click)="irA(s.id)"
-          >
-            {{ s.etiqueta }}
-            @if (s.errores) {
-              <span class="contador contador--error">
-                <span aria-hidden="true">{{ s.errores }}</span>
-                <span class="sr-only">{{
-                  s.errores === 1 ? '1 campo con error' : s.errores + ' campos con error'
-                }}</span>
-              </span>
-            } @else if (s.completa) {
-              <span class="pestana__completa">
-                <app-icono nombre="check" [tamanio]="14" />
-                <span class="sr-only">Sección completa</span>
-              </span>
-            }
-            @if (s.cuenta !== undefined && s.cuenta !== null) {
-              <span class="contador">{{ s.cuenta }}</span>
-            }
-          </button>
-        }
+    @if (conPestanas()) {
+      <div class="ficha__pestanas">
+        <div
+          class="pestanas"
+          role="tablist"
+          [attr.aria-label]="etiqueta()"
+          (keydown)="teclado($event)"
+        >
+          @for (s of secciones(); track s.id) {
+            <button
+              #pestana
+              class="pestana"
+              type="button"
+              role="tab"
+              [id]="idPestana(s.id)"
+              [attr.aria-selected]="s.id === actual()"
+              [attr.aria-controls]="idPanel(s.id)"
+              [tabIndex]="s.id === actual() ? 0 : -1"
+              (click)="irA(s.id)"
+            >
+              {{ s.etiqueta }}
+              @if (s.errores) {
+                <span class="contador contador--error">
+                  <span aria-hidden="true">{{ s.errores }}</span>
+                  <span class="sr-only">{{
+                    s.errores === 1 ? '1 campo con error' : s.errores + ' campos con error'
+                  }}</span>
+                </span>
+              } @else if (s.completa) {
+                <span class="pestana__completa">
+                  <app-icono nombre="check" [tamanio]="14" />
+                  <span class="sr-only">Sección completa</span>
+                </span>
+              }
+              @if (s.cuenta !== undefined && s.cuenta !== null) {
+                <span class="contador">{{ s.cuenta }}</span>
+              }
+            </button>
+          }
+        </div>
       </div>
-    </div>
+    }
     <div class="ficha__cuerpo"><ng-content /></div>
   `,
 })
@@ -102,11 +120,22 @@ export class SeccionesFormulario {
   readonly etiqueta = input.required<string>();
   /** Sección visible. Sin valor, o con uno que no existe, la primera. */
   readonly activa = model<string | null>(null);
+  /** Con `telefono`, las pestañas solo aparecen debajo de 640 px. */
+  readonly pestanas = input<ModoPestanas>('siempre');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly botones = viewChildren<ElementRef<HTMLButtonElement>>('pestana');
   private readonly prefijo = `seccion-formulario-${++siguienteId}`;
+  private readonly esTelefono = toSignal(
+    inject(BreakpointObserver)
+      .observe(TELEFONO)
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+
+  /** Si las secciones se recorren por pestañas; si no, se muestran todas a la vez. */
+  readonly conPestanas = computed(() => this.pestanas() === 'siempre' || this.esTelefono());
 
   /** Sección visible efectiva. */
   readonly actual = computed(() => {
@@ -130,6 +159,11 @@ export class SeccionesFormulario {
 
   esActiva(id: string): boolean {
     return this.actual() === id;
+  }
+
+  /** Sección oculta: solo con pestañas, cuando no es la activa. */
+  estaOculta(id: string): boolean {
+    return this.conPestanas() && !this.esActiva(id);
   }
 
   /** Muestra la sección. Si la ficha quedó arriba de la pantalla, la vuelve a mostrar desde su inicio. */
@@ -167,7 +201,7 @@ export class SeccionesFormulario {
       () => {
         const seccion = this.secciones().find((s) => (s.errores ?? 0) > 0);
         if (!seccion) return;
-        if (seccion.id === this.actual()) {
+        if (!this.conPestanas() || seccion.id === this.actual()) {
           this.enfocarEn(seccion.id);
           return;
         }
@@ -210,20 +244,28 @@ export class SeccionesFormulario {
 
 /**
  * Contenido de una sección de `app-secciones-formulario`. Se oculta cuando su pestaña no está activa, sin salir del
- * DOM. La descripción breve encabeza la sección.
+ * DOM. La descripción breve encabeza la sección; sin pestañas, debajo de su `titulo`.
  */
 @Component({
   selector: 'app-seccion-formulario',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'seccion-formulario',
-    role: 'tabpanel',
+    '[class.seccion-formulario--grupo]': '!ficha.conPestanas() && !titulo()',
+    '[attr.role]': 'ficha.conPestanas() ? "tabpanel" : null',
     '[id]': 'ficha.idPanel(seccion())',
-    '[attr.aria-labelledby]': 'ficha.idPestana(seccion())',
-    '[hidden]': '!ficha.esActiva(seccion())',
+    '[attr.aria-labelledby]': 'ficha.conPestanas() ? ficha.idPestana(seccion()) : null',
+    '[hidden]': 'ficha.estaOculta(seccion())',
   },
   template: `
-    @if (descripcion()) {
+    @if (!ficha.conPestanas() && titulo()) {
+      <div class="bloque-formulario__cabecera">
+        <h2 class="bloque-formulario__titulo">{{ titulo() }}</h2>
+        @if (descripcion()) {
+          <p class="formulario__intro">{{ descripcion() }}</p>
+        }
+      </div>
+    } @else if (descripcion()) {
       <p class="formulario__intro">{{ descripcion() }}</p>
     }
     <ng-content />
@@ -233,6 +275,11 @@ export class SeccionFormularioPanel {
   /** Id de la sección, el mismo que en `secciones` de la ficha. */
   readonly seccion = input.required<string>();
   readonly descripcion = input<string | null>(null);
+  /**
+   * Título de la sección cuando se muestra sin pestañas («Identificación y contacto»). Sin título, la sección solo
+   * agrupa bloques que llevan el suyo.
+   */
+  readonly titulo = input<string | null>(null);
 
   protected readonly ficha = inject(SeccionesFormulario);
 }
