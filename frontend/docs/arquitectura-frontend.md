@@ -665,9 +665,11 @@ mantiene.
 Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
 venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
-`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria` y
+`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa). El resto muestra `PaginaPendiente` hasta que se implementa.
+incorporan en otra etapa) y `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la ficha
+con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|

@@ -54,6 +54,13 @@ const TEXTOS: Record<string, string> = {
     'Ya existe un proveedor con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
   PROVEEDOR_CUIT_INVALIDO: 'El CUIT no es válido. Revisar el número.',
 
+  // Clientes mayoristas
+  CLIENTE_MAYORISTA_CUIT_DUPLICADO:
+    'Ya existe un cliente mayorista con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
+  CLIENTE_MAYORISTA_CUIT_INVALIDO: 'El CUIT no es válido. Revisar el número.',
+  CLIENTE_MAYORISTA_USUARIO_NO_DISPONIBLE:
+    'El usuario no existe, está inactivo o ya está asociado con otro cliente mayorista.',
+
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
   FORMATO_INVALIDO: 'El valor no tiene un formato válido.',

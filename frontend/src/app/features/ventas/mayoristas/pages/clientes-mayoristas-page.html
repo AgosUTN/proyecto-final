@@ -1,0 +1,125 @@
+<app-cabecera titulo="Clientes mayoristas" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="primario" routerLink="nuevo">
+    <app-icono nombre="mas" />Nuevo cliente mayorista
+  </a>
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Clientes mayoristas"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-mayoristas"
+      >Buscar clientes mayoristas por razón social o CUIT</label
+    >
+    <input
+      id="buscar-mayoristas"
+      class="mayoristas__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por razón social o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-provincia">Filtrar por provincia de entrega</label>
+    <select
+      id="filtro-provincia"
+      class="mayoristas__provincia"
+      appInput
+      [value]="provincia()"
+      (change)="filtrarProvincia($event)"
+    >
+      <option value="">Todas las provincias</option>
+      @for (opcion of provincias; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="provincia() === opcion[0]">{{ opcion[1] }}</option>
+      }
+    </select>
+    <label class="check mayoristas__inactivos">
+      <input type="checkbox" [checked]="incluirInactivos()" (change)="alternarInactivos($event)" />
+      <span>Incluir inactivos</span>
+    </label>
+  </div>
+
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="mayoristas__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="cuit" let-p>
+    <span class="num">{{ p.cuit | cuit }}</span>
+  </ng-template>
+
+  <ng-template appCelda="limiteCredito" let-p>
+    @if (p.limiteCredito === 0) {
+      <span class="t-sec">Sin crédito</span>
+    } @else {
+      {{ p.limiteCredito | ars }}
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-p>
+    @if (p.activo) {
+      <app-sello tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-p>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + p.razonSocial"
+      [acciones]="acciones().get(p.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los clientes mayoristas"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún cliente mayorista coincide con los filtros"
+      texto="Ajustar la búsqueda o la provincia, o quitar los filtros para ver todos los clientes mayoristas."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Dar de alta el primer cliente mayorista"
+      texto="Cada cliente mayorista registra sus datos fiscales, sus direcciones y sus condiciones de crédito y de pago."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="nuevo">
+        <app-icono nombre="mas" />Nuevo cliente mayorista
+      </a>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>
