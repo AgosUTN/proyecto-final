@@ -1,12 +1,19 @@
-<app-cabecera titulo="Stock y variantes" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Stock y variantes" [bajada]="bajada()" />
 
-<app-pestanas
-  class="stock__secciones"
-  etiqueta="Secciones de stock"
-  [opciones]="secciones"
-  seleccion="stock"
-  (seleccionChange)="irA($event)"
-/>
+<div class="stock__linea">
+  <app-pestanas
+    etiqueta="Secciones de stock"
+    [opciones]="secciones"
+    seleccion="stock"
+    (seleccionChange)="irA($event)"
+  />
+  <app-segmentado
+    etiqueta="Nivel de stock"
+    [opciones]="opcionesNivel()"
+    [valor]="nivel()"
+    (valorChange)="filtrar('nivel', $event)"
+  />
+</div>
 
 @if (errorAccion(); as mensaje) {
   <app-alerta class="stock__aviso" tono="error" rol="alert" titulo="El ajuste no se registró.">{{
@@ -21,6 +28,8 @@
     [filas]="filas()"
     [claveFila]="claveFila"
     [descripcionFila]="descripcionFila"
+    densidad="compacta"
+    [grupoFila]="grupoFila()"
     [cargando]="lista.isLoading() && !lista.hasValue()"
     [orden]="orden()"
     (ordenChange)="ordenar($event)"
@@ -57,19 +66,6 @@
           </option>
         }
       </select>
-      <label class="sr-only" for="filtro-nivel">Filtrar por nivel de stock</label>
-      <select
-        id="filtro-nivel"
-        class="stock__filtro"
-        appInput
-        [value]="nivel()"
-        (change)="filtrar('nivel', $event)"
-      >
-        <option value="">Todo el stock</option>
-        @for (n of niveles; track n.valor) {
-          <option [value]="n.valor" [selected]="nivel() === n.valor">{{ n.etiqueta }}</option>
-        }
-      </select>
       <label class="sr-only" for="filtro-estado">Filtrar por estado de la variante</label>
       <select
         id="filtro-estado"
@@ -84,24 +80,64 @@
       </select>
     </div>
 
+    <ng-template appCeldaGrupo="producto" let-f>
+      <span class="celda-principal">{{ f.producto }}</span>
+      <span class="celda-secundaria">{{ f.categoria }}</span>
+    </ng-template>
+    <ng-template appCeldaGrupo="disponible" let-f>
+      <span class="num stock__total">{{ f.totalProducto }}</span>
+    </ng-template>
+    <ng-template appCeldaGrupo="minimo" let-f>
+      <span class="num">{{ f.stockMinimoProducto }}</span>
+    </ng-template>
+    <ng-template appCeldaGrupo="estado" let-f>
+      <app-sello [tono]="selloDeProducto(f).tono">{{ selloDeProducto(f).texto }}</app-sello>
+    </ng-template>
+
     <ng-template appCelda="producto" let-f>
-      <span class="celda-principal"
-        >{{ f.producto }}
-        @if (!f.activo) {
-          <app-sello class="stock__inactiva" tono="neutro">Inactiva</app-sello>
-        }
-      </span>
-      <span class="celda-secundaria num"
-        >{{ f.codigoSku }}{{ atributosDe(f) ? ' · ' + atributosDe(f) : '' }}</span
-      >
+      @if (agrupada()) {
+        <span class="stock__variante"
+          ><span class="num stock__sku">{{ f.codigoSku }}</span>
+          <span class="t-sec">{{ atributosDe(f) }}</span>
+          @if (!f.activo) {
+            <app-sello tono="neutro">Inactiva</app-sello>
+          }
+        </span>
+      } @else {
+        <span class="celda-principal"
+          >{{ f.producto }}
+          @if (!f.activo) {
+            <app-sello class="stock__inactiva" tono="neutro">Inactiva</app-sello>
+          }
+        </span>
+        <span class="celda-secundaria num"
+          >{{ f.codigoSku }}{{ atributosDe(f) ? ' · ' + atributosDe(f) : '' }}</span
+        >
+      }
     </ng-template>
 
     <ng-template appCelda="disponible" let-f>
       <span class="num">{{ f.disponible }}</span>
     </ng-template>
 
+    <ng-template appCelda="minimo" let-f>
+      @if (!agrupada()) {
+        <span class="num t-sec">{{ f.stockMinimoProducto }}</span>
+      }
+    </ng-template>
+
+    <ng-template appCelda="reservada" let-f>
+      <span class="num" [class.t-sec]="f.reservada === 0">{{ f.reservada }}</span>
+    </ng-template>
+
+    <ng-template appCelda="pendiente" let-f>
+      <span class="num" [class.t-sec]="f.pendiente === 0">{{ f.pendiente }}</span>
+    </ng-template>
+
     <ng-template appCelda="estado" let-f>
-      <app-sello [tono]="selloDeNivel(f.nivel).tono">{{ selloDeNivel(f.nivel).texto }}</app-sello>
+      @if (!agrupada() || f.nivel === 'SIN_STOCK') {
+        <app-sello [tono]="selloDeNivel(f.nivel).tono">{{ selloDeNivel(f.nivel).texto }}</app-sello>
+      }
     </ng-template>
 
     <ng-template appAccionesFila let-f>
@@ -162,25 +198,33 @@
     >
       @if (variante(); as v) {
         <div class="panel-detalle__seccion">
-          <div class="stock__existencias">
-            <div class="stock__cifra">
-              <span class="cifras__etiqueta">Disponible</span>
-              <span class="t-cifra">{{ v.disponible }}</span>
-              @if (v.nivel === 'BAJO') {
-                <span class="stock__nota stock__nota--adv"
-                  >El producto suma {{ v.totalProducto }}
-                  {{ v.totalProducto === 1 ? 'unidad' : 'unidades' }}; su mínimo es
-                  {{ v.stockMinimoProducto }}.</span
-                >
-              } @else if (v.nivel === 'SIN_STOCK') {
-                <span class="stock__nota stock__nota--error"
-                  >La variante no tiene unidades disponibles.</span
-                >
-              }
+          <dl class="stock__cifras">
+            <div>
+              <dt>Disponible</dt>
+              <dd class="stock__cifra">{{ v.disponible }}</dd>
             </div>
+            <div>
+              <dt>Reservado</dt>
+              <dd class="stock__cifra">{{ v.reservada }}</dd>
+            </div>
+            <div>
+              <dt>Por recibir</dt>
+              <dd class="stock__cifra">{{ v.pendiente }}</dd>
+            </div>
+          </dl>
+          <div class="stock__nivel">
             <app-sello [tono]="selloDeNivel(v.nivel).tono">{{
               selloDeNivel(v.nivel).texto
             }}</app-sello>
+            @if (v.nivel === 'BAJO') {
+              <span class="stock__nota"
+                >El producto suma {{ v.totalProducto }}
+                {{ v.totalProducto === 1 ? 'unidad' : 'unidades' }}; su mínimo es
+                {{ v.stockMinimoProducto }}.</span
+              >
+            } @else if (v.nivel === 'SIN_STOCK') {
+              <span class="stock__nota">La variante no tiene unidades disponibles.</span>
+            }
           </div>
         </div>
 
@@ -192,10 +236,6 @@
             } @else {
               <dd class="num">{{ v.precioVigente | ars }}</dd>
             }
-            <dt>Reservado para pedidos</dt>
-            <dd class="num">{{ v.reservada }}</dd>
-            <dt>Pendiente de recepción</dt>
-            <dd class="num">{{ v.pendiente }}</dd>
             <dt>Categoría</dt>
             <dd>{{ v.categoria }}</dd>
             @if (atributosDe(v)) {

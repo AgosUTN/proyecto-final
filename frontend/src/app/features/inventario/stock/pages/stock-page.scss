@@ -1,10 +1,19 @@
-.stock__secciones {
-  display: block;
-  margin-bottom: var(--esp-4);
+// Pestañas de la feature y, a la derecha, el filtro de nivel
+.stock__linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  margin-bottom: var(--esp-3);
+
+  app-segmentado {
+    margin-bottom: var(--esp-1);
+  }
 }
 
 .stock__aviso {
-  margin-bottom: var(--esp-4);
+  margin-bottom: var(--esp-3);
 }
 
 .stock__buscar {
@@ -20,34 +29,64 @@
   flex: 0 1 170px;
 }
 
+.stock__variante {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--esp-3);
+}
+
+.stock__sku {
+  font: var(--t-cuerpo-medio);
+}
+
+.stock__total {
+  font: var(--t-cuerpo-medio);
+}
+
 .stock__inactiva {
   margin-left: var(--esp-2);
   vertical-align: middle;
 }
 
-.stock__existencias {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+.stock__cifras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--esp-3);
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  dt {
+    font: var(--t-peq);
+    color: var(--carbon-600);
+  }
+
+  dd {
+    margin: 0;
+  }
 }
 
 .stock__cifra {
+  font: var(--t-seccion);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock__nivel {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
+  margin-top: var(--esp-3);
 }
 
 .stock__nota {
   font: var(--t-peq);
-}
-
-.stock__nota--adv {
-  color: var(--adv);
-}
-
-.stock__nota--error {
-  color: var(--error);
+  color: var(--carbon-700);
 }
 
 .stock__ajustar {
@@ -62,7 +101,7 @@
 .stock__movimientos {
   display: flex;
   flex-direction: column;
-  margin: 0 0 var(--esp-4);
+  margin: 0 0 var(--esp-3);
   padding: 0;
   list-style: none;
 
@@ -70,7 +109,7 @@
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 2px var(--esp-3);
-    padding: 10px 0;
+    padding: var(--esp-2) 0;
     border-bottom: 1px solid var(--borde);
 
     &:first-child {

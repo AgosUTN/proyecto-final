@@ -1,9 +1,11 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -23,6 +25,7 @@ import {
   Alerta,
   Boton,
   Cabecera,
+  CeldaGrupo,
   CeldaTabla,
   ClaveFila,
   ColumnaTabla,
@@ -33,7 +36,9 @@ import {
   OrdenTabla,
   Paginador,
   PanelDetalle,
+  OpcionSegmentado,
   Pestanas,
+  Segmentado,
   Sello,
   Skeleton,
   Tabla,
@@ -63,10 +68,8 @@ const FILTROS = ['categoriaId', 'nivel', 'activo'] as const;
 /** Parámetro de la URL con la variante cuyo detalle se muestra; no es un filtro de la API. */
 const PARAM_VARIANTE = 'variante';
 
-export const NIVELES: { valor: string; etiqueta: string }[] = [
-  { valor: 'BAJO', etiqueta: 'Stock bajo' },
-  { valor: 'SIN_STOCK', etiqueta: 'Sin stock' },
-];
+/** Escritorio: desde el breakpoint md (960 px), donde el detalle se muestra junto a la tabla. */
+const ESCRITORIO = '(min-width: 960px)';
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -76,10 +79,17 @@ function cantidad(n: number, singular: string, plural: string): string {
   return n === 1 ? `1 ${singular}` : `${n.toLocaleString('es-AR')} ${plural}`;
 }
 
+/** Sello del producto con el total de sus variantes, con el mismo criterio que el nivel de cada variante. */
+export function selloDeProducto(fila: Pick<StockFilaDto, 'totalProducto' | 'stockMinimoProducto'>) {
+  if (fila.totalProducto === 0) return selloDeNivel('SIN_STOCK');
+  return selloDeNivel(fila.totalProducto < fila.stockMinimoProducto ? 'BAJO' : null);
+}
+
 /**
- * Stock por variante (patrón Listado con detalle, mockups 12 a 15): tabla con filtros y, al elegir una variante, su
- * detalle al lado con los últimos movimientos y el ajuste manual (CUU9.5). La búsqueda, los filtros, el orden, la
- * página y la variante elegida viven en la URL.
+ * Stock por variante (patrón Listado con detalle, mockups 26 a 28): tabla con filtros y, al elegir una variante, su
+ * detalle al lado con los últimos movimientos y el ajuste manual (CUU9.5). Ordenadas por producto, las variantes se
+ * agrupan bajo su producto, con el total y el mínimo. La búsqueda, los filtros, el orden, la página y la variante
+ * elegida viven en la URL. En escritorio, al abrir la pantalla se muestra el detalle de la primera variante.
  */
 @Component({
   selector: 'app-stock-page',
@@ -87,8 +97,10 @@ function cantidad(n: number, singular: string, plural: string): string {
     RouterLink,
     Cabecera,
     Pestanas,
+    Segmentado,
     Tabla,
     CeldaTabla,
+    CeldaGrupo,
     AccionesFila,
     Paginador,
     PanelDetalle,
@@ -116,11 +128,11 @@ export default class StockPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly secciones = SECCIONES_STOCK;
-  protected readonly niveles = NIVELES;
   protected readonly textosTipo = TEXTOS_TIPO_MOVIMIENTO;
   protected readonly cantidadConSigno = cantidadConSigno;
   protected readonly atributosDe = atributosDe;
   protected readonly selloDeNivel = selloDeNivel;
+  protected readonly selloDeProducto = selloDeProducto;
   protected readonly puedeAjustar = computed(() => this.auth.puede('stock:ajustar'));
 
   protected readonly query = pageQueryDesdeUrl({ orden: 'producto' });
@@ -193,11 +205,28 @@ export default class StockPage {
   private temporizador?: ReturnType<typeof setTimeout>;
 
   protected readonly columnas: ColumnaTabla<StockFilaDto>[] = [
-    { clave: 'producto', encabezado: 'Variante', ordenable: true, principal: true },
-    { clave: 'categoria', encabezado: 'Categoría', valor: (f) => f.categoria },
+    { clave: 'producto', encabezado: 'Producto y variante', ordenable: true, principal: true },
     { clave: 'disponible', encabezado: 'Disponible', alinear: 'fin', ordenable: true },
+    { clave: 'minimo', encabezado: 'Mínimo', alinear: 'fin', secundaria: true },
+    { clave: 'reservada', encabezado: 'Reservado', alinear: 'fin', secundaria: true },
+    { clave: 'pendiente', encabezado: 'Por recibir', alinear: 'fin', secundaria: true },
     { clave: 'estado', encabezado: 'Estado' },
   ];
+  /** Ordenadas por producto, las variantes se agrupan bajo su producto; con otro orden, cada fila lleva su producto. */
+  protected readonly agrupada = computed(() => (this.query().orden ?? 'producto') === 'producto');
+  protected readonly grupoFila = computed(() =>
+    this.agrupada() ? (f: StockFilaDto) => f.productoId : null,
+  );
+
+  /** Filtro de nivel con la cantidad de variantes de cada uno, según el resumen. */
+  protected readonly opcionesNivel = computed<OpcionSegmentado[]>(() => {
+    const r = this.resumen.hasValue() ? this.resumen.value().datos : null;
+    return [
+      { valor: '', etiqueta: 'Todo', cuenta: r?.variantes ?? null },
+      { valor: 'SIN_STOCK', etiqueta: 'Sin stock', cuenta: r?.sinStock ?? null, tono: 'error' },
+      { valor: 'BAJO', etiqueta: 'Stock bajo', cuenta: r?.bajoMinimo ?? null, tono: 'adv' },
+    ];
+  });
   protected readonly claveFila = (f: StockFilaDto) => f.varianteId;
   protected readonly descripcionFila = (f: StockFilaDto) => `${f.producto}, SKU ${f.codigoSku}`;
   protected readonly orden = computed<OrdenTabla>(() => ({
@@ -253,8 +282,34 @@ export default class StockPage {
     );
   });
 
+  private readonly escritorio = toSignal(
+    inject(BreakpointObserver)
+      .observe(ESCRITORIO)
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+  /** El detalle de la primera variante se muestra una sola vez: si se cierra, no vuelve a abrirse solo. */
+  private detalleInicial = false;
+
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.temporizador));
+
+    effect(() => {
+      if (this.detalleInicial || !this.lista.hasValue()) return;
+      if (this.activa() !== null) {
+        this.detalleInicial = true;
+        return;
+      }
+      const primera = this.filas()[0];
+      if (!primera || !this.escritorio()) return;
+      this.detalleInicial = true;
+      void this.router.navigate([], {
+        relativeTo: this.ruta,
+        queryParams: { [PARAM_VARIANTE]: primera.varianteId },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
   }
 
   protected irA(seccion: string): void {
@@ -281,10 +336,9 @@ export default class StockPage {
     this.temporizador = setTimeout(() => this.query.actualizar({ q: valor }), ESPERA_BUSQUEDA_MS);
   }
 
-  protected filtrar(clave: (typeof FILTROS)[number], evento: Event): void {
-    this.query.actualizar({
-      filtros: { ...this.query().filtros, [clave]: (evento.target as HTMLSelectElement).value },
-    });
+  protected filtrar(clave: (typeof FILTROS)[number], evento: Event | string): void {
+    const valor = typeof evento === 'string' ? evento : (evento.target as HTMLSelectElement).value;
+    this.query.actualizar({ filtros: { ...this.query().filtros, [clave]: valor } });
   }
 
   protected quitarFiltros(): void {

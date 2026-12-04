@@ -1,3 +1,4 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -8,6 +9,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { BehaviorSubject } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { StockDetalleDto, StockFilaDto } from '../data-access/models/stock.dto';
@@ -45,11 +47,14 @@ const FILAS: StockFilaDto[] = [
   fila(),
   fila({
     varianteId: 4,
+    productoId: 2,
     codigoSku: 'TEX-012-AZU',
     producto: 'Repasador de algodón',
     color: 'Azul',
     tamanio: null,
     disponible: 0,
+    totalProducto: 0,
+    stockMinimoProducto: 20,
     nivel: 'SIN_STOCK',
     activo: false,
   }),
@@ -76,7 +81,9 @@ const DETALLE: StockDetalleDto = {
 async function crear(
   permisos: Permiso[] = ['stock:leer', 'stock:ajustar'],
   url = '/inventario/stock',
+  escritorio = false,
 ) {
+  const pantalla = new BehaviorSubject<BreakpointState>({ matches: escritorio, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -87,6 +94,7 @@ async function crear(
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } },
+      { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -113,27 +121,76 @@ async function crear(
       });
     await responderListado();
   };
-  const filas = () => [...raiz.querySelectorAll('tbody tr')] as HTMLElement[];
+  /** Filas de variantes, sin las de producto que las agrupan. */
+  const filas = () => [...raiz.querySelectorAll('tbody tr:not(.tabla__grupo)')] as HTMLElement[];
+  const grupos = () => [...raiz.querySelectorAll('tbody tr.tabla__grupo')] as HTMLElement[];
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
 
-  return { harness, backend, raiz, listados, responderListado, responderInicio, filas, texto };
+  return {
+    harness,
+    backend,
+    raiz,
+    listados,
+    responderListado,
+    responderInicio,
+    filas,
+    grupos,
+    texto,
+  };
 }
 
 describe('Stock por variante', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('muestra la bajada con el resumen y una fila por variante con su sello de nivel', async () => {
+  it('muestra la bajada con el resumen y agrupa las variantes bajo su producto con el total y el mínimo', async () => {
     const p = await crear();
     await p.responderInicio();
     await p.harness.fixture.whenStable();
     expect(p.texto()).toContain(
       '2 variantes en 2 productos. 1 variante no tiene unidades disponibles y 1 pertenece a un producto por debajo de su stock mínimo.',
     );
+    expect(p.grupos()).toHaveLength(2);
+    const grupo = p.grupos()[0]!.textContent?.replace(/\s+/g, ' ');
+    expect(grupo).toContain('Copa de vino Rigolleau');
+    expect(grupo).toContain('9');
+    expect(grupo).toContain('12');
+    expect(grupo).toContain('Stock bajo');
+    expect(p.grupos()[1]!.textContent).toContain('Sin stock');
+
     expect(p.filas()).toHaveLength(2);
-    expect(p.filas()[0]!.textContent).toContain('CRI-077-AMB-350 · Ámbar · 350 ml');
-    expect(p.filas()[0]!.textContent).toContain('Stock bajo');
+    expect(p.filas()[0]!.querySelector('.stock__sku')?.textContent).toBe('CRI-077-AMB-350');
+    expect(p.filas()[0]!.textContent).toContain('Ámbar · 350 ml');
+    expect(p.filas()[0]!.querySelector('app-sello')).toBeNull();
     expect(p.filas()[1]!.textContent).toContain('Sin stock');
     expect(p.filas()[1]!.textContent).toContain('Inactiva');
+  });
+
+  it('con otro orden no agrupa: cada fila lleva su producto y su sello de nivel', async () => {
+    const p = await crear(undefined, '/inventario/stock?orden=disponible');
+    await p.responderInicio();
+    await p.harness.fixture.whenStable();
+    expect(p.grupos()).toHaveLength(0);
+    expect(p.filas()).toHaveLength(2);
+    expect(p.filas()[0]!.textContent).toContain('Copa de vino Rigolleau');
+    expect(p.filas()[0]!.textContent).toContain('CRI-077-AMB-350 · Ámbar · 350 ml');
+    expect(p.filas()[0]!.textContent).toContain('Stock bajo');
+  });
+
+  it('en escritorio muestra el detalle de la primera variante una sola vez', async () => {
+    const p = await crear(undefined, '/inventario/stock', true);
+    await p.responderInicio();
+    await esperar();
+    expect(TestBed.inject(Router).url).toBe('/inventario/stock?variante=3');
+    p.harness.fixture.detectChanges();
+    await esperar();
+    p.backend.expectOne('stock/3').flush({ datos: DETALLE });
+    await p.harness.fixture.whenStable();
+
+    (p.raiz.querySelector('.panel-detalle__cerrar') as HTMLButtonElement).click();
+    await p.harness.fixture.whenStable();
+    await esperar();
+    expect(TestBed.inject(Router).url).toBe('/inventario/stock');
+    expect(p.raiz.querySelector('app-panel-detalle')).toBeNull();
   });
 
   it('al elegir una variante la lleva a la URL, carga su detalle y no vuelve a pedir el listado', async () => {
@@ -186,9 +243,11 @@ describe('Stock por variante', () => {
     p.backend.expectOne('stock/3').flush({ datos: DETALLE });
     await p.harness.fixture.whenStable();
 
-    const selector = p.raiz.querySelector('#filtro-nivel') as HTMLSelectElement;
-    selector.value = 'SIN_STOCK';
-    selector.dispatchEvent(new Event('change'));
+    const sinStock = [...p.raiz.querySelectorAll<HTMLButtonElement>('.segmentado__opcion')].find(
+      (b) => b.textContent?.includes('Sin stock'),
+    )!;
+    expect(sinStock.textContent?.replace(/\s+/g, ' ').trim()).toBe('Sin stock 1');
+    sinStock.click();
     await esperar();
 
     expect(TestBed.inject(Router).url).toContain('nivel=SIN_STOCK');
