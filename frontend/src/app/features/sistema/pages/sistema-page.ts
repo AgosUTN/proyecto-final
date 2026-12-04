@@ -9,6 +9,7 @@ import {
   Cabecera,
   Campo,
   ChipFiltro,
+  CeldaGrupo,
   ColumnaTabla,
   DialogoService,
   Drawer,
@@ -46,6 +47,7 @@ class DrawerEjemplo {}
 
 interface FilaEjemplo {
   id: number;
+  grupo?: string;
   nombre?: string;
   estado?: string;
   importe?: number;
@@ -79,6 +81,7 @@ interface FilaEjemplo {
     Sello,
     Skeleton,
     Tabla,
+    CeldaGrupo,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -117,6 +120,12 @@ export default class SistemaPage {
     { valor: 'anio', etiqueta: 'Año' },
   ];
   protected readonly periodo = signal('semana');
+  protected readonly niveles = [
+    { valor: '', etiqueta: 'Todo', cuenta: 1086 },
+    { valor: 'error', etiqueta: 'Con problema', cuenta: 14, tono: 'error' as const },
+    { valor: 'adv', etiqueta: 'Con atención', cuenta: 23, tono: 'adv' as const },
+  ];
+  protected readonly nivel = signal('');
 
   protected readonly accionesMenu: AccionMenu[] = [
     { etiqueta: 'Editar', alHacer: () => this.toasts.info('Acción «Editar» seleccionada.') },
@@ -140,9 +149,14 @@ export default class SistemaPage {
   protected readonly cargando = signal(false);
   protected readonly orden = signal<OrdenTabla | null>({ clave: 'nombre', direccion: 'asc' });
   protected readonly filasDetalle: FilaEjemplo[] = [
-    { id: 1, nombre: 'Primer registro', estado: 'Con stock', importe: 25 },
-    { id: 2, nombre: 'Segundo registro', estado: 'Stock bajo', importe: 4 },
+    { id: 1, grupo: 'Primer grupo', nombre: 'Primer registro', estado: 'Con stock', importe: 25 },
+    { id: 2, grupo: 'Primer grupo', nombre: 'Segundo registro', estado: 'Stock bajo', importe: 4 },
+    { id: 3, grupo: 'Segundo grupo', nombre: 'Tercer registro', estado: 'Con stock', importe: 12 },
   ];
+  /** Filas consecutivas del mismo grupo bajo una fila de grupo, con su total. */
+  protected readonly grupoDetalle = (f: FilaEjemplo) => f.grupo ?? '';
+  protected readonly totalGrupo = (filas: FilaEjemplo[]) =>
+    filas.reduce((suma, f) => suma + (f.importe ?? 0), 0);
   protected readonly activa = signal<number | string | null>(2);
   protected readonly registroActivo = computed(
     () => this.filasDetalle.find((f) => f.id === this.activa()) ?? null,
@@ -150,6 +164,7 @@ export default class SistemaPage {
   protected readonly columnasDetalle: ColumnaTabla<FilaEjemplo>[] = [
     { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (f) => f.nombre },
     { clave: 'importe', encabezado: 'Cantidad', alinear: 'fin', valor: (f) => f.importe },
+    { clave: 'estado', encabezado: 'Estado', secundaria: true, valor: (f) => f.estado },
   ];
   protected readonly pagina = signal(1);
   protected readonly tamanio = signal(25);

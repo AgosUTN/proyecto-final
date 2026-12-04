@@ -255,3 +255,69 @@ describe('Secciones del formulario con pestañas solo en teléfono', () => {
     expect(document.activeElement).toBe(raiz.querySelector('#calle'));
   });
 });
+
+@Component({
+  imports: [SeccionesFormulario, SeccionFormularioPanel],
+  template: `
+    <app-secciones-formulario
+      etiqueta="Secciones del producto"
+      pestanas="telefono"
+      distribucion="principal"
+      [secciones]="secciones"
+    >
+      <app-seccion-formulario seccion="datos" titulo="Datos generales">
+        <input id="nombre" />
+      </app-seccion-formulario>
+      <app-seccion-formulario seccion="precio" columna>
+        <section class="bloque-formulario"><h2>Precio y costo</h2></section>
+        <section class="bloque-formulario"><h2>Proveedores</h2></section>
+      </app-seccion-formulario>
+      <app-seccion-formulario seccion="variantes" titulo="Variantes y stock" ancha>
+        <span seccion-cabecera class="resumen">9 unidades disponibles</span>
+        <input id="color" />
+      </app-seccion-formulario>
+    </app-secciones-formulario>
+  `,
+})
+class AnfitrionPrincipal {
+  readonly secciones: SeccionFormulario[] = [
+    { id: 'datos', etiqueta: 'Datos generales' },
+    { id: 'precio', etiqueta: 'Precio y proveedores' },
+    { id: 'variantes', etiqueta: 'Variantes' },
+  ];
+}
+
+describe('Secciones del formulario con columna principal', () => {
+  async function crearPrincipal(telefono: boolean) {
+    const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
+    TestBed.configureTestingModule({
+      providers: [{ provide: BreakpointObserver, useValue: { observe: () => pantalla } }],
+    });
+    const fixture = TestBed.createComponent(AnfitrionPrincipal);
+    await fixture.whenStable();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const paneles = () => [...raiz.querySelectorAll('app-seccion-formulario')] as HTMLElement[];
+    return { fixture, raiz, paneles };
+  }
+
+  it('en escritorio apila los bloques de la columna y lleva el resumen a la cabecera, junto al título', async () => {
+    const { raiz, paneles } = await crearPrincipal(false);
+    expect(raiz.querySelector('.ficha--principal')).not.toBeNull();
+    expect(paneles()[1]!.classList).toContain('seccion-formulario--columna');
+    expect(paneles()[1]!.classList).not.toContain('seccion-formulario--grupo');
+    expect(paneles()[2]!.classList).toContain('seccion-formulario--ancha');
+    const cabecera = paneles()[2]!.querySelector('.bloque-formulario__cabecera')!;
+    expect(cabecera.querySelector('h2')!.textContent).toBe('Variantes y stock');
+    expect(cabecera.querySelector('.resumen')!.textContent).toBe('9 unidades disponibles');
+  });
+
+  it('en teléfono la columna es una pestaña más y conserva el resumen sin el título', async () => {
+    const { raiz, paneles } = await crearPrincipal(true);
+    expect(raiz.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(paneles()[1]!.classList).not.toContain('seccion-formulario--columna');
+    expect(paneles().map((p) => p.hidden)).toEqual([false, true, true]);
+    const cabecera = paneles()[2]!.querySelector('.bloque-formulario__cabecera')!;
+    expect(cabecera.querySelector('h2')).toBeNull();
+    expect(cabecera.querySelector('.resumen')).not.toBeNull();
+  });
+});

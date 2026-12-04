@@ -103,6 +103,43 @@
   }
 }
 
+// Valores vigentes de solo lectura, como cifras (precio, costo y margen del producto)
+.formulario__valores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-3);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  dt {
+    font: var(--t-etiqueta);
+    color: var(--carbon-700);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+// Cifra destacada en la tipografía editorial, de menor tamaño que .t-cifra
+.formulario__valor {
+  font: var(--t-seccion);
+  font-variant-numeric: tabular-nums;
+  color: var(--carbon-900);
+}
+
+.formulario__valor-nota {
+  font: var(--t-micro);
+  font-weight: 400;
+  color: var(--carbon-600);
+}
+
 // Grupo de casillas con leyenda (métodos de pago, permisos)
 .formulario__grupo {
   display: flex;
@@ -231,8 +268,8 @@
 
 .bloque-formulario__cabecera {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  align-items: flex-start;
   column-gap: var(--esp-4);
   row-gap: var(--esp-1);
 
@@ -243,6 +280,30 @@
   .formulario__intro {
     flex-basis: 100%;
   }
+
+  // Sin título, resumen ni descripción, la cabecera no ocupa lugar
+  &:empty {
+    display: none;
+  }
+}
+
+// Resumen junto al título del bloque (un sello, una cantidad): el título no ocupa el ancho restante
+.bloque-formulario__titulo:has(+ .bloque-formulario__resumen) {
+  flex: 0 1 auto;
+}
+
+.bloque-formulario__resumen {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
+  min-width: 0;
+}
+
+.bloque-formulario__meta {
+  font: var(--t-peq);
+  color: var(--carbon-600);
 }
 
 .bloque-formulario__titulo {
@@ -258,7 +319,8 @@
 }
 
 // Ficha sin pestañas (pestanas="telefono" en escritorio y tablet): todas las secciones a la vez, como bloques
-// separados por filetes; dos columnas desde 960 px. Una sección sin título solo agrupa sus bloques.
+// separados por filetes; dos columnas desde 960 px. Una sección sin título solo agrupa sus bloques; con `columna`, los
+// apila en una celda.
 .ficha--bloques {
   overflow: hidden;
 
@@ -278,13 +340,26 @@
     grid-column: 1 / -1;
   }
 
-  .ficha__cuerpo > .seccion-formulario:not(.seccion-formulario--grupo),
-  .seccion-formulario--grupo > .bloque-formulario {
-    padding: var(--esp-5);
+  .seccion-formulario--columna {
+    gap: 1px;
+    background: var(--borde);
+
+    > .bloque-formulario:last-child {
+      flex: 1 1 auto;
+    }
+  }
+
+  .ficha__cuerpo
+    > .seccion-formulario:not(.seccion-formulario--grupo, .seccion-formulario--columna),
+  .seccion-formulario--grupo > .bloque-formulario,
+  .seccion-formulario--columna > .bloque-formulario {
+    padding: var(--esp-4) var(--esp-5);
     background: var(--superficie);
   }
 
-  .seccion-formulario--grupo > .bloque-formulario + .bloque-formulario {
+  .seccion-formulario--grupo > .bloque-formulario + .bloque-formulario,
+  .seccion-formulario--columna > .bloque-formulario + .bloque-formulario {
+    padding-top: var(--esp-4);
     border-top: 0;
   }
 
@@ -292,6 +367,13 @@
     .ficha__cuerpo {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+}
+
+// Columna principal más ancha que la segunda (formulario de producto)
+@include m.desde(md) {
+  .ficha--bloques.ficha--principal .ficha__cuerpo {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 }
 

@@ -46,7 +46,7 @@
   }
 }
 
-// --- Control segmentado (períodos, densidad) -------------------------------------
+// --- Control segmentado (períodos, densidad, filtros por estado con su cantidad) -------
 .segmentado {
   display: inline-flex;
   padding: 2px;
@@ -56,6 +56,9 @@
 }
 
 .segmentado__opcion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 28px;
   padding: 0 var(--esp-3);
   border: 0;
@@ -63,6 +66,7 @@
   background: transparent;
   font: var(--t-etiqueta);
   color: var(--carbon-600);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--t-rapida) var(--ease),
@@ -77,6 +81,20 @@
     color: var(--carbon-900);
     box-shadow: var(--sombra-segmento);
   }
+}
+
+.segmentado__cuenta {
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--carbon-600);
+}
+
+.segmentado__cuenta--error {
+  color: var(--error);
+}
+
+.segmentado__cuenta--adv {
+  color: var(--adv);
 }
 
 // --- Botón de filtro: "Categoría  Todas ▾" ------------------------------------------

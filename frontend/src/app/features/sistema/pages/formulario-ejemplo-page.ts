@@ -25,6 +25,16 @@ const MODOS: OpcionSegmentado<ModoPestanas>[] = [
   { valor: 'telefono', etiqueta: 'Pestañas solo en teléfono' },
 ];
 
+const DISTRIBUCIONES: OpcionSegmentado<'mitades' | 'principal'>[] = [
+  { valor: 'mitades', etiqueta: 'Columnas iguales' },
+  { valor: 'principal', etiqueta: 'Columna principal' },
+];
+
+const AGRUPACIONES: OpcionSegmentado<'celdas' | 'columna'>[] = [
+  { valor: 'celdas', etiqueta: 'Bloques en celdas propias' },
+  { valor: 'columna', etiqueta: 'Bloques en una columna' },
+];
+
 const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
   {
     id: 'datos',
@@ -38,7 +48,9 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
 /**
  * Ejemplo del patrón Formulario para la guía: cabecera compacta, pestañas por sección con indicadores, grilla de
  * cuatro columnas y barra de acciones fija al pie. Con «Pestañas solo en teléfono», las secciones se muestran todas
- * como bloques en escritorio y tablet (mockups 18 a 20). Textos genéricos, sin datos del negocio.
+ * como bloques en escritorio y tablet (mockups 18 a 20); la distribución elige columnas iguales o una principal más
+ * ancha, y una sección sin título reparte sus bloques en celdas o los apila en una columna (mockups 21 a 24). Textos
+ * genéricos, sin datos del negocio.
  */
 @Component({
   selector: 'app-formulario-ejemplo',
@@ -56,6 +68,13 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
     Sello,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .opciones-ejemplo {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--esp-2) var(--esp-4);
+    }
+  `,
   template: `
     <app-cabecera
       compacta
@@ -67,11 +86,24 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
     </app-cabecera>
 
     <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-      <app-segmentado etiqueta="Modo de las pestañas" [opciones]="modos" [(valor)]="modo" />
+      <div class="opciones-ejemplo">
+        <app-segmentado etiqueta="Modo de las pestañas" [opciones]="modos" [(valor)]="modo" />
+        <app-segmentado
+          etiqueta="Distribución sin pestañas"
+          [opciones]="distribuciones"
+          [(valor)]="distribucion"
+        />
+        <app-segmentado
+          etiqueta="Bloques de una sección sin título"
+          [opciones]="agrupaciones"
+          [(valor)]="agrupacion"
+        />
+      </div>
       <app-secciones-formulario
         #ficha
         etiqueta="Secciones del ejemplo"
         [pestanas]="modo()"
+        [distribucion]="distribucion()"
         [secciones]="estado()"
       >
         <app-seccion-formulario
@@ -106,6 +138,10 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
           titulo="Condiciones"
           descripcion="Valores numéricos de la sección."
         >
+          <div seccion-cabecera class="bloque-formulario__resumen">
+            <app-sello tono="adv">Requiere atención</app-sello>
+            <span class="bloque-formulario__meta">Resumen junto al título.</span>
+          </div>
           <div class="grilla-campos">
             <app-campo etiqueta="Importe" prefijo="$" obligatorio [error]="errorDe('importe')">
               <input appInput="num" type="number" formControlName="importe" min="0" />
@@ -116,7 +152,7 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
           </div>
         </app-seccion-formulario>
 
-        <app-seccion-formulario seccion="detalle">
+        <app-seccion-formulario seccion="detalle" [columna]="agrupacion() === 'columna'">
           <div class="bloque-formulario">
             <div class="bloque-formulario__cabecera">
               <h2 class="bloque-formulario__titulo">Primer bloque</h2>
@@ -159,6 +195,10 @@ export default class FormularioEjemploPage {
 
   protected readonly modos = MODOS;
   protected readonly modo = signal<ModoPestanas>('siempre');
+  protected readonly distribuciones = DISTRIBUCIONES;
+  protected readonly distribucion = signal<'mitades' | 'principal'>('mitades');
+  protected readonly agrupaciones = AGRUPACIONES;
+  protected readonly agrupacion = signal<'celdas' | 'columna'>('celdas');
   protected readonly enviado = signal(false);
   protected readonly estado = estadoSecciones(this.form, SECCIONES, this.enviado);
 

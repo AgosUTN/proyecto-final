@@ -88,6 +88,7 @@
       <app-pestanas etiqueta="Ejemplo de pestañas" [opciones]="pestanas" [(seleccion)]="pestana" />
       <div class="fila">
         <app-segmentado etiqueta="Período" [opciones]="periodos" [(valor)]="periodo" />
+        <app-segmentado etiqueta="Nivel con cantidades" [opciones]="niveles" [(valor)]="nivel" />
         <button class="filtro" type="button">
           <span class="filtro__nombre">Filtro</span>Todos<app-icono nombre="chevron-abajo" />
         </button>
@@ -172,12 +173,21 @@
       [columnas]="columnasDetalle"
       [filas]="filasDetalle"
       [claveFila]="claveFila"
+      densidad="compacta"
+      [grupoFila]="grupoDetalle"
       activable
       [(activa)]="activa"
     >
       <div tabla-herramientas class="tabla-herramientas">
-        <span class="t-panel">Listado con detalle</span>
+        <span class="t-panel">Listado con detalle, compacto y agrupado</span>
       </div>
+      <ng-template appCeldaGrupo="nombre" let-f let-filas="filas">
+        <span class="celda-principal">{{ f.grupo }}</span>
+        <span class="celda-secundaria">{{ filas.length }} registros</span>
+      </ng-template>
+      <ng-template appCeldaGrupo="importe" let-filas="filas">
+        <span class="num">{{ totalGrupo(filas) }}</span>
+      </ng-template>
     </app-tabla>
     @if (registroActivo(); as r) {
       <app-panel-detalle

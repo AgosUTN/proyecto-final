@@ -187,11 +187,11 @@
 // --- Listado con detalle (mockup 12): tabla con fila activa y panel lateral ----------
 .listado-detalle {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--esp-5);
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--esp-3);
   align-items: start;
 
-  @include m.hasta(lg) {
+  @include m.hasta(xl) {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
 
@@ -224,7 +224,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--esp-3);
-  padding: var(--esp-4) var(--esp-4) var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
   border-bottom: 1px solid var(--borde);
 
   @include m.hasta(md) {
@@ -264,7 +264,7 @@
 }
 
 .panel-detalle__seccion {
-  padding: var(--esp-4);
+  padding: var(--esp-3) var(--esp-4);
   border-bottom: 1px solid var(--borde);
 
   &:last-child {
@@ -279,7 +279,7 @@
 }
 
 .panel-detalle__seccion-titulo {
-  margin: 0 0 var(--esp-3);
+  margin: 0 0 var(--esp-2);
   font: var(--t-etiqueta);
   color: var(--carbon-600);
 }
@@ -290,7 +290,7 @@
   grid-template-columns: auto 1fr;
   gap: 6px var(--esp-4);
   margin: 0;
-  font: var(--t-cuerpo);
+  font: var(--t-peq);
 
   dt {
     color: var(--carbon-600);

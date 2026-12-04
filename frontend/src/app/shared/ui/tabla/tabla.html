@@ -48,6 +48,7 @@
           <th
             scope="col"
             [class.tabla__fin]="col.alinear === 'fin'"
+            [class.tabla__secundaria]="col.secundaria"
             [style.width]="col.ancho ?? null"
             [attr.aria-sort]="ariaOrden(col.clave)"
           >
@@ -80,8 +81,33 @@
           </tr>
         }
       } @else {
-        @for (fila of filas(); track claveFila()(fila)) {
+        @for (item of items(); track item.clave) {
+          @let fila = item.fila;
+          @if (item.grupo; as filasGrupo) {
+            <tr class="tabla__grupo">
+              @if (seleccionable()) {
+                <td class="tabla__check"></td>
+              }
+              @for (col of columnas(); track col.clave) {
+                <td
+                  [class.tabla__fin]="col.alinear === 'fin'"
+                  [class.tabla__principal]="col.principal"
+                  [class.tabla__secundaria]="col.secundaria"
+                >
+                  @if (templateGrupoDe(col.clave); as tpl) {
+                    <ng-container
+                      *ngTemplateOutlet="tpl; context: { $implicit: fila, filas: filasGrupo }"
+                    />
+                  }
+                </td>
+              }
+              @if (accionesFila()) {
+                <td class="tabla__acciones"></td>
+              }
+            </tr>
+          }
           <tr
+            [class.tabla__fila--en-grupo]="grupoFila() !== null"
             [class.tabla__fila--sel]="estaSeleccionada(fila)"
             [class.tabla__fila--activable]="activable()"
             [class.tabla__fila--activa]="esActiva(fila)"
@@ -107,6 +133,7 @@
               <td
                 [class.tabla__fin]="col.alinear === 'fin'"
                 [class.tabla__principal]="col.principal"
+                [class.tabla__secundaria]="col.secundaria"
                 [attr.data-etiqueta]="col.encabezado"
               >
                 @if (templateDe(col.clave); as tpl) {

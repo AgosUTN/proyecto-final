@@ -56,7 +56,9 @@ const SELECTOR_ERROR = [
  *
  * Con `pestanas="telefono"` (mockups 18 a 20), en escritorio y tablet no hay pestañas: las secciones se muestran todas,
  * como bloques con su título, en dos columnas desde 960 px y apiladas debajo. Una sección sin `titulo` solo agrupa: en
- * ese modo, cada uno de sus `.bloque-formulario` es un bloque propio. Una sección `ancha` ocupa las dos columnas.
+ * ese modo, cada uno de sus `.bloque-formulario` es un bloque propio; con `columna`, sus bloques se apilan en una sola
+ * celda. Una sección `ancha` ocupa las dos columnas. Con `distribucion="principal"`, la primera columna es más ancha que
+ * la segunda (7 a 5), para un bloque de datos junto a una columna de bloques breves (formulario de producto).
  *
  * <app-secciones-formulario #ficha etiqueta="Secciones del producto" [secciones]="secciones()">
  *   <app-seccion-formulario seccion="datos-generales" descripcion="Cómo se identifica el producto.">…</app-seccion-formulario>
@@ -68,7 +70,11 @@ const SELECTOR_ERROR = [
   selector: 'app-secciones-formulario',
   imports: [Icono],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ficha', '[class.ficha--bloques]': '!conPestanas()' },
+  host: {
+    class: 'ficha',
+    '[class.ficha--bloques]': '!conPestanas()',
+    '[class.ficha--principal]': 'distribucion() === "principal"',
+  },
   template: `
     @if (conPestanas()) {
       <div class="ficha__pestanas">
@@ -123,6 +129,8 @@ export class SeccionesFormulario {
   readonly activa = model<string | null>(null);
   /** Con `telefono`, las pestañas solo aparecen debajo de 640 px. */
   readonly pestanas = input<ModoPestanas>('siempre');
+  /** Sin pestañas: dos columnas iguales o una principal más ancha que la segunda. */
+  readonly distribucion = input<'mitades' | 'principal'>('mitades');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -245,14 +253,16 @@ export class SeccionesFormulario {
 
 /**
  * Contenido de una sección de `app-secciones-formulario`. Se oculta cuando su pestaña no está activa, sin salir del
- * DOM. La descripción breve encabeza la sección; sin pestañas, debajo de su `titulo`.
+ * DOM. La descripción breve encabeza la sección; sin pestañas, debajo de su `titulo`. Lo marcado con `seccion-cabecera`
+ * (un resumen, una opción de la sección) va en la cabecera, junto al título.
  */
 @Component({
   selector: 'app-seccion-formulario',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'seccion-formulario',
-    '[class.seccion-formulario--grupo]': '!ficha.conPestanas() && !titulo()',
+    '[class.seccion-formulario--grupo]': '!ficha.conPestanas() && !titulo() && !columna()',
+    '[class.seccion-formulario--columna]': '!ficha.conPestanas() && columna()',
     '[class.seccion-formulario--ancha]': 'ancha()',
     '[attr.role]': 'ficha.conPestanas() ? "tabpanel" : null',
     '[id]': 'ficha.idPanel(seccion())',
@@ -260,16 +270,15 @@ export class SeccionesFormulario {
     '[hidden]': 'ficha.estaOculta(seccion())',
   },
   template: `
-    @if (!ficha.conPestanas() && titulo()) {
-      <div class="bloque-formulario__cabecera">
+    <div class="bloque-formulario__cabecera">
+      @if (!ficha.conPestanas() && titulo()) {
         <h2 class="bloque-formulario__titulo">{{ titulo() }}</h2>
-        @if (descripcion()) {
-          <p class="formulario__intro">{{ descripcion() }}</p>
-        }
-      </div>
-    } @else if (descripcion()) {
-      <p class="formulario__intro">{{ descripcion() }}</p>
-    }
+      }
+      <ng-content select="[seccion-cabecera]" />
+      @if (descripcion()) {
+        <p class="formulario__intro">{{ descripcion() }}</p>
+      }
+    </div>
     <ng-content />
   `,
 })
@@ -284,6 +293,8 @@ export class SeccionFormularioPanel {
   readonly titulo = input<string | null>(null);
   /** Sin pestañas, la sección ocupa las dos columnas de la ficha (por ejemplo, una lista larga de opciones). */
   readonly ancha = input(false, { transform: booleanAttribute });
+  /** Sin pestañas y sin `titulo`, apila sus `.bloque-formulario` en una sola celda de la ficha. */
+  readonly columna = input(false, { transform: booleanAttribute });
 
   protected readonly ficha = inject(SeccionesFormulario);
 }
