@@ -5,12 +5,15 @@ import { ObjetoAuditoria } from './auditoria/objeto-auditoria.entity';
 import { authOpenApi, authRouter } from './auth/auth.routes';
 import { CanalVenta } from './canales-venta/canal-venta.entity';
 import { canalesVentaOpenApi, canalesVentaRouter } from './canales-venta/canales-venta.routes';
+import { ClienteMayorista } from './clientes-mayoristas/cliente-mayorista.entity';
+import { clientesMayoristasOpenApi, clientesMayoristasRouter } from './clientes-mayoristas/clientes-mayoristas.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { MedioPago } from './medios-pago/medio-pago.entity';
 import { mediosPagoOpenApi, mediosPagoRouter } from './medios-pago/medios-pago.routes';
 import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.entity';
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
+import { Direccion } from '../shared/direccion';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
 import { Rol } from './roles/rol.entity';
@@ -29,6 +32,7 @@ export const MODULOS: Modulo[] = [
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
   { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
   { ruta: '/proveedores', router: proveedoresRouter, openapi: proveedoresOpenApi },
+  { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -41,4 +45,6 @@ export const ENTIDADES: EntityClass<object>[] = [
   MedioPago,
   PoliticaDevolucion,
   Proveedor,
+  Direccion,
+  ClienteMayorista,
 ];
