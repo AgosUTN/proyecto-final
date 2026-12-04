@@ -49,7 +49,8 @@ import {
   Skeleton,
   ToastService,
 } from '@shared/ui';
-import { FOTO_TAMANIO_MAXIMO, FotosVariante, TIPOS_FOTO } from '../components/fotos-variante';
+import { abrirFotosVariante } from '../components/fotos-drawer';
+import { FOTO_TAMANIO_MAXIMO, TIPOS_FOTO } from '../components/fotos-variante';
 import { abrirHistorialVigencias } from '../components/historial-vigencias';
 import { abrirRegistrarVigencia, TipoVigencia } from '../components/registrar-vigencia';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
@@ -92,8 +93,6 @@ type CampoProducto =
 
 type CampoVariante = 'color' | 'material' | 'tamanio' | 'altoCm' | 'anchoCm' | 'largoCm';
 
-const formatoFecha = new FechaPipe();
-
 const MAXIMO_VARIANTES = 50;
 const MAXIMO_PROVEEDORES = 20;
 const ESPERA_BUSQUEDA_MS = 300;
@@ -120,7 +119,7 @@ function numeroONulo(valor: number | null): number | null {
 }
 
 /**
- * Formulario único de alta y edición de un producto con sus variantes (patrón Formulario, mockup 03). El alta
+ * Formulario único de alta y edición de un producto con sus variantes (patrón Formulario, mockups 21 a 25). El alta
  * registra el precio y el costo iniciales; en la edición se cambian con su fecha de vigencia, para conservar el
  * historial. Sin `productos:editar`, la pantalla muestra los datos sin permitir cambios.
  */
@@ -130,7 +129,6 @@ function numeroONulo(valor: number | null): number | null {
     ReactiveFormsModule,
     RouterLink,
     Can,
-    FotosVariante,
     Cabecera,
     SeccionesFormulario,
     SeccionFormularioPanel,
@@ -169,10 +167,10 @@ export default class ProductoFormPage {
   protected readonly soloLectura = computed(() => !this.auth.puede('productos:editar'));
   protected readonly puedeVerStock = computed(() => this.auth.puede('stock:leer'));
 
-  /** Stock disponible de una variante guardada, para mostrarlo junto a su SKU. */
-  protected stockDe(varianteId: number | null): number | null {
+  /** Variante guardada que corresponde a una fila del formulario, con su stock y sus fotos. */
+  protected varianteGuardada(varianteId: number | null): VarianteDto | null {
     if (varianteId === null) return null;
-    return this.producto()?.variantes.find((v) => v.id === varianteId)?.stockDisponible ?? null;
+    return this.producto()?.variantes.find((v) => v.id === varianteId) ?? null;
   }
   protected readonly idProducto = computed(() => {
     const id = Number(this.id());
@@ -274,6 +272,33 @@ export default class ProductoFormPage {
     const costo = producto ? producto.costoVigente?.valor : Number(valor.costo);
     return precio && costo && precio > 0 ? (precio - costo) / precio : null;
   });
+  protected readonly textoMargen = computed(() => {
+    const margen = this.margen();
+    return margen === null
+      ? null
+      : (margen * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' %';
+  });
+
+  /** Unidades disponibles del producto, sumando sus variantes guardadas. */
+  private readonly stockTotal = computed(
+    () => this.producto()?.variantes.reduce((suma, v) => suma + v.stockDisponible, 0) ?? null,
+  );
+  /** Nivel del producto con el mismo criterio que la consulta de stock: sin unidades o bajo su mínimo. */
+  protected readonly nivelProducto = computed(() => {
+    const producto = this.producto();
+    const total = this.stockTotal();
+    if (!producto || total === null) return null;
+    if (total === 0) return { tono: 'error' as const, texto: 'Sin stock' };
+    if (total < producto.stockMinimo) return { tono: 'adv' as const, texto: 'Stock bajo' };
+    return null;
+  });
+  protected readonly resumenStock = computed(() => {
+    const producto = this.producto();
+    const total = this.stockTotal();
+    if (!producto || total === null) return null;
+    const unidades = total === 1 ? '1 unidad disponible' : `${total} unidades disponibles`;
+    return `${unidades}; el mínimo del producto es ${producto.stockMinimo}.`;
+  });
 
   protected readonly proveedores = toSignal(
     this.form.controls.proveedorIds.valueChanges.pipe(
@@ -304,10 +329,6 @@ export default class ProductoFormPage {
   protected readonly principalConFoto = computed(
     () => !!this.producto()?.variantes.some((v) => v.esPrincipal && v.fotos.length > 0),
   );
-  /** Hay variantes agregadas en el formulario que todavía no se guardaron. */
-  protected readonly variantesSinGuardar = computed(() =>
-    (this.valor().variantes ?? []).some((v) => v.id === null || v.id === undefined),
-  );
   /** Variante con una operación de fotos en curso. */
   protected readonly varianteOcupada = signal<number | null>(null);
   protected readonly cambiandoEstado = signal(false);
@@ -317,8 +338,8 @@ export default class ProductoFormPage {
   protected readonly errorAccion = signal<string | null>(null);
 
   /**
-   * Pestañas del formulario, en orden, con los campos de cada una. Los campos de cada variante se reparten entre
-   * Variantes (color, material, tamaño y el error de la fila) y Dimensiones y envío (medidas).
+   * Secciones del formulario, en orden, con los campos de cada una. En escritorio y tablet se ven todas a la vez; en
+   * teléfono, una por pestaña.
    */
   private readonly secciones: SeccionCampos<CampoProducto>[] = [
     {
@@ -329,36 +350,25 @@ export default class ProductoFormPage {
         'codigoInterno',
         'categoriaId',
         'stockMinimo',
-        'proveedorIds',
+        'pesoUnitario',
         'descripcion',
       ],
     },
-    { id: 'precio', etiqueta: 'Precio y costo', campos: ['precio', 'costo'] },
+    { id: 'precio', etiqueta: 'Precio y proveedores', campos: ['precio', 'costo', 'proveedorIds'] },
     {
       id: 'variantes',
       etiqueta: 'Variantes',
       campos: [],
       contar: () =>
-        this.erroresEnVariantes(['color', 'material', 'tamanio']) +
+        this.erroresEnVariantes(['color', 'material', 'tamanio', 'altoCm', 'anchoCm', 'largoCm']) +
         this.variantes.controls.filter((g) => g.errors?.['servidor']).length,
-    },
-    { id: 'fotos', etiqueta: 'Fotos', campos: [] },
-    {
-      id: 'dimensiones',
-      etiqueta: 'Dimensiones y envío',
-      campos: ['pesoUnitario'],
-      contar: () => this.erroresEnVariantes(['altoCm', 'anchoCm', 'largoCm']),
     },
   ];
 
-  /** Estado de cada pestaña: errores después del primer intento de guardar y cantidad de variantes y fotos. */
-  protected readonly estado = estadoSecciones(this.form, this.secciones, this.enviado, () => {
-    const producto = this.producto();
-    return {
-      variantes: this.valor().variantes?.length ?? 0,
-      fotos: producto ? producto.variantes.reduce((suma, v) => suma + v.fotos.length, 0) : null,
-    };
-  });
+  /** Estado de cada sección: errores después del primer intento de guardar y cantidad de variantes. */
+  protected readonly estado = estadoSecciones(this.form, this.secciones, this.enviado, () => ({
+    variantes: this.valor().variantes?.length ?? 0,
+  }));
 
   private readonly ficha = viewChild(SeccionesFormulario);
 
@@ -380,17 +390,6 @@ export default class ProductoFormPage {
       untracked(() => (bloqueado ? this.form.disable() : this.form.enable()));
       untracked(() => this.ajustarModoEdicion());
     });
-  }
-
-  /** Desde cuándo rige el precio vigente y, si hay uno programado, cuál sigue. */
-  protected ayudaPrecio(): string | null {
-    const producto = this.producto();
-    if (!producto?.precioVigente) return null;
-    const vigente = `Vigente desde el ${formatoFecha.transform(producto.precioVigente.desde)}.`;
-    const proximo = producto.precioProximo;
-    return proximo
-      ? `${vigente} Desde el ${formatoFecha.transform(proximo.desde)} regirá ${formatearArs(proximo.valor)}.`
-      : vigente;
   }
 
   protected titulo(): string {
@@ -629,6 +628,27 @@ export default class ProductoFormPage {
           desactiva ? 'Foto eliminada. El producto quedó inactivo.' : 'Foto eliminada.',
         ),
       );
+  }
+
+  /** Nombre accesible del acceso a las fotos de una variante. */
+  protected etiquetaFotos(variante: VarianteDto): string {
+    const cantidad = variante.fotos.length;
+    const fotos = cantidad === 0 ? 'sin fotos' : cantidad === 1 ? '1 foto' : `${cantidad} fotos`;
+    return `Fotos de ${variante.codigoSku}, ${fotos}`;
+  }
+
+  protected abrirFotos(varianteId: number): void {
+    this.errorAccion.set(null);
+    abrirFotosVariante(this.dialogo, {
+      producto: this.producto,
+      varianteId,
+      editable: !this.soloLectura(),
+      ocupada: this.varianteOcupada,
+      error: this.errorAccion,
+      subir: (id, archivo) => this.subirFoto(id, archivo),
+      ordenar: (id, ids) => this.ordenarFotos(id, ids),
+      eliminar: (variante, foto) => this.eliminarFoto(variante, foto),
+    });
   }
 
   protected verHistorial(): void {

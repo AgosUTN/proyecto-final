@@ -1,9 +1,11 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { BehaviorSubject } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { ProductoDetalleDto } from '../data-access/models/producto-detalle.dto';
@@ -67,7 +69,9 @@ const PRODUCTO: ProductoDetalleDto = {
   fechaCreacion: '2026-11-30T12:00:00.000Z',
 };
 
-async function crear(permisos: Permiso[], url = '/inventario/productos/1') {
+/** Crea la página; en teléfono (debajo de 640 px) las secciones van en pestañas y en escritorio se ven todas. */
+async function crear(permisos: Permiso[], url = '/inventario/productos/1', telefono = false) {
+  const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
@@ -82,6 +86,7 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1') {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } },
+      { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -92,19 +97,34 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1') {
 
   backend
     .expectOne((r) => r.url === 'categorias')
-    .flush({ datos: [{ id: 2, nombre: 'Copas', padre: 'Cristalería', activo: true }], total: 1, pagina: 1, tamanio: 100 });
+    .flush({
+      datos: [{ id: 2, nombre: 'Copas', padre: 'Cristalería', activo: true }],
+      total: 1,
+      pagina: 1,
+      tamanio: 100,
+    });
   if (url.endsWith('/1')) backend.expectOne('productos/1').flush({ datos: PRODUCTO });
   await harness.fixture.whenStable();
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
   const enlacesMovimientos = () =>
-    [...raiz.querySelectorAll('a')]
-      .filter((a) => a.textContent?.trim() === 'Ver movimientos')
-      .map((a) => a.getAttribute('href'));
+    [...raiz.querySelectorAll('a[aria-label^="Ver los movimientos"]')].map((a) =>
+      a.getAttribute('href'),
+    );
+  const stocks = () =>
+    [...raiz.querySelectorAll('.variantes__stock .num')].map((e) => e.textContent?.trim());
+  const pestana = (textoPestana: string) =>
+    [...raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((p) =>
+      p.textContent?.includes(textoPestana),
+    )!;
+  const enviar = async () => {
+    (raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await harness.fixture.whenStable();
+  };
   const boton = (textoBoton: string) =>
     [...raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === textoBoton);
 
-  return { harness, backend, raiz, texto, enlacesMovimientos, boton };
+  return { harness, backend, raiz, texto, enlacesMovimientos, stocks, pestana, enviar, boton };
 }
 
 describe('Formulario de producto', () => {
@@ -113,11 +133,10 @@ describe('Formulario de producto', () => {
   it('en la edición carga el producto y muestra el stock de cada variante con el enlace a sus movimientos', async () => {
     const f = await crear(['productos:leer', 'productos:editar', 'precios:editar', 'stock:leer']);
     expect(f.texto()).toContain('Editar producto');
-    expect((f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).value).toBe(
-      'Copa de vino cristal',
-    );
-    expect(f.texto()).toContain('Stock disponible: 0');
-    expect(f.texto()).toContain('Stock disponible: 12');
+    expect(
+      (f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).value,
+    ).toBe('Copa de vino cristal');
+    expect(f.stocks()).toEqual(['0', '12']);
     expect(f.enlacesMovimientos()).toEqual([
       '/inventario/stock/movimientos?varianteId=1',
       '/inventario/stock/movimientos?varianteId=3',
@@ -126,22 +145,29 @@ describe('Formulario de producto', () => {
 
   it('sin stock:leer muestra el stock pero no el enlace a los movimientos', async () => {
     const f = await crear(['productos:leer', 'productos:editar']);
-    expect(f.texto()).toContain('Stock disponible: 12');
+    expect(f.stocks()).toEqual(['0', '12']);
     expect(f.enlacesMovimientos()).toEqual([]);
   });
 
   it('sin productos:editar es de solo lectura: campos deshabilitados y sin guardar', async () => {
     const f = await crear(['productos:leer']);
     expect(f.texto()).toContain('Detalle del producto');
-    expect((f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).disabled).toBe(true);
+    expect(
+      (f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).disabled,
+    ).toBe(true);
     expect(f.boton('Guardar cambios')).toBeUndefined();
     expect(f.raiz.querySelector('[aria-label^="Quitar la variante"]')).toBeNull();
   });
 
   it('en el alta no envía un formulario incompleto y marca los campos obligatorios', async () => {
-    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar'], '/inventario/productos/nuevo');
+    const f = await crear(
+      ['productos:leer', 'productos:editar', 'precios:editar'],
+      '/inventario/productos/nuevo',
+    );
     expect(f.texto()).toContain('Nuevo producto');
-    expect(f.texto()).not.toContain('Stock disponible');
+    expect(f.stocks()).toEqual(['0']);
+    expect(f.enlacesMovimientos()).toEqual([]);
+    expect(f.raiz.querySelector('.variantes__fotos')?.textContent).toContain('Al guardar');
 
     (f.raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await f.harness.fixture.whenStable();
@@ -149,53 +175,97 @@ describe('Formulario de producto', () => {
     expect(f.texto()).toContain('Campo obligatorio.');
   });
 
-  it('organiza el formulario en pestañas con la cantidad de variantes', async () => {
+  it('en escritorio muestra todas las secciones a la vez, sin pestañas, con el resumen del stock', async () => {
     const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+    expect(f.raiz.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    const titulos = [...f.raiz.querySelectorAll('.bloque-formulario__titulo')].map((t) =>
+      t.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(titulos).toEqual([
+      'Datos generales',
+      'Precio y costo',
+      'Proveedores *',
+      'Variantes y stock',
+    ]);
+    expect(f.texto()).toContain('12 unidades disponibles; el mínimo del producto es 5.');
+    expect(f.texto()).toContain('1 asignado');
+    expect(f.texto()).toContain('49,7 %');
+  });
+
+  it('en teléfono organiza el formulario en pestañas con la cantidad de variantes', async () => {
+    const f = await crear(
+      ['productos:leer', 'productos:editar', 'precios:editar'],
+      undefined,
+      true,
+    );
     const pestanas = [...f.raiz.querySelectorAll('[role="tab"]')].map((p) =>
       p.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(pestanas).toEqual([
-      'Datos generales',
-      'Precio y costo',
-      'Variantes 2',
-      'Fotos 0',
-      'Dimensiones y envío',
-    ]);
+    expect(pestanas).toEqual(['Datos generales', 'Precio y proveedores', 'Variantes 2']);
     expect(f.texto()).toContain('Copa de vino cristal · código CRI-0142');
   });
 
   it('al guardar el alta incompleta vuelve a Datos generales y enfoca el primer campo con error', async () => {
-    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar'], '/inventario/productos/nuevo');
-    const pestana = (texto: string) =>
-      [...f.raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((p) =>
-        p.textContent?.includes(texto),
-      )!;
-    pestana('Fotos').click();
+    const f = await crear(
+      ['productos:leer', 'productos:editar', 'precios:editar'],
+      '/inventario/productos/nuevo',
+      true,
+    );
+    f.pestana('Variantes').click();
     await f.harness.fixture.whenStable();
-    expect(pestana('Fotos').getAttribute('aria-selected')).toBe('true');
+    expect(f.pestana('Variantes').getAttribute('aria-selected')).toBe('true');
 
-    (f.raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await f.harness.fixture.whenStable();
-    expect(pestana('Datos generales').getAttribute('aria-selected')).toBe('true');
+    await f.enviar();
+    expect(f.pestana('Datos generales').getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(f.raiz.querySelector('input[formControlName="nombre"]'));
-    expect(pestana('Datos generales').textContent).toContain('campos con error');
-    expect(pestana('Precio y costo').textContent).toContain('campos con error');
+    expect(f.pestana('Datos generales').textContent).toContain('campos con error');
+    expect(f.pestana('Precio y proveedores').textContent).toContain('campos con error');
   });
 
-  it('un error en las medidas de una variante lleva a Dimensiones y envío sin enviar el formulario', async () => {
-    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+  it('un error en las medidas de una variante lleva a Variantes sin enviar el formulario', async () => {
+    const f = await crear(
+      ['productos:leer', 'productos:editar', 'precios:editar'],
+      undefined,
+      true,
+    );
     const alto = f.raiz.querySelector('input[formControlName="altoCm"]') as HTMLInputElement;
     alto.value = '0';
     alto.dispatchEvent(new Event('input'));
-    (f.raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await f.harness.fixture.whenStable();
+    await f.enviar();
 
     expect(f.backend.match((r) => r.method === 'PUT')).toHaveLength(0);
     const activa = f.raiz.querySelector('[role="tab"][aria-selected="true"]')!;
-    expect(activa.textContent).toContain('Dimensiones y envío');
+    expect(activa.textContent).toContain('Variantes');
     expect(activa.textContent).toContain('1 campo con error');
     expect(document.activeElement).toBe(alto);
-    expect(f.texto()).toContain('1 campo requiere corrección en Dimensiones y envío.');
+    expect(f.texto()).toContain('1 campo requiere corrección en Variantes.');
+  });
+
+  it('en escritorio enfoca el campo con error sin cambiar de sección', async () => {
+    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+    const largo = f.raiz.querySelectorAll<HTMLInputElement>('input[formControlName="largoCm"]')[1];
+    largo.value = '1.234';
+    largo.dispatchEvent(new Event('input'));
+    await f.enviar();
+
+    expect(f.backend.match((r) => r.method === 'PUT')).toHaveLength(0);
+    expect(document.activeElement).toBe(largo);
+    expect(f.texto()).toContain('Hasta dos decimales.');
+  });
+
+  it('abre las fotos de una variante en un drawer', async () => {
+    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+    const fotos = f.raiz.querySelector<HTMLButtonElement>('button.miniaturas')!;
+    expect(fotos.getAttribute('aria-label')).toBe('Fotos de CRI-0142-TRA-180, sin fotos');
+    fotos.click();
+    await f.harness.fixture.whenStable();
+
+    const drawer = document.querySelector('app-fotos-drawer') as HTMLElement;
+    expect(drawer.textContent).toContain('Fotos de la variante');
+    expect(drawer.textContent).toContain('Transparente · 180 ml · Variante principal');
+    expect(drawer.textContent).toContain('La variante principal necesita al menos una');
+    [...drawer.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cerrar')!.click();
+    await f.harness.fixture.whenStable();
   });
 
   it('al guardar cambios envía el formulario completo con los ids de las variantes', async () => {
