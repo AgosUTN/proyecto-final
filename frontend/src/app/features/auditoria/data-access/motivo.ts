@@ -16,6 +16,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   PROVEEDOR: 'Proveedor',
   ROL: 'Rol',
   USUARIO: 'Usuario',
+  CLIENTE_MAYORISTA: 'Cliente mayorista',
 };
 
 export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
@@ -24,6 +25,25 @@ export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
   BAJA_LOGICA: 'Baja lógica',
   BAJA_FISICA: 'Baja física',
 };
+
+/** Columnas de una dirección guardada con prefijo (`direccion_fiscal_calle`): «Dirección fiscal, calle». */
+function camposDeDireccion(prefijo: string, nombre: string): Record<string, string> {
+  const campos: Record<string, string> = {
+    calle: 'calle',
+    numero: 'número',
+    piso: 'piso',
+    departamento: 'departamento',
+    codigo_postal: 'código postal',
+    localidad: 'localidad',
+    provincia: 'provincia',
+  };
+  return Object.fromEntries(
+    Object.entries(campos).map(([columna, texto]) => [
+      `${prefijo}_${columna}`,
+      `${nombre}, ${texto}`,
+    ]),
+  );
+}
 
 /** Nombres legibles de las columnas auditadas. Una columna sin texto se muestra con su nombre técnico. */
 const TEXTOS_CAMPO: Record<string, string> = {
@@ -57,6 +77,12 @@ const TEXTOS_CAMPO: Record<string, string> = {
   alto_cm: 'Alto en cm',
   ancho_cm: 'Ancho en cm',
   largo_cm: 'Largo en cm',
+  email_facturacion: 'Correo electrónico de facturación',
+  limite_credito: 'Límite de crédito',
+  plazo_pago_default: 'Plazo de pago en días',
+  usuario_id: 'Usuario',
+  ...camposDeDireccion('direccion_fiscal', 'Dirección fiscal'),
+  ...camposDeDireccion('direccion_entrega', 'Dirección de entrega'),
 };
 
 const SEPARADOR_ANTERIOR = '_FROM_';

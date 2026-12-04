@@ -1,5 +1,6 @@
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import type { FilterQuery } from '@mikro-orm/mysql';
+import { normalizarBusquedaCuit } from '../../shared/cuit';
 import { em } from '../../shared/db/orm';
 import { estaEnUso } from '../../shared/db/uso';
 import { montoACentavos } from '../../shared/dinero';
@@ -32,11 +33,6 @@ async function guardar(): Promise<void> {
     }
     throw error;
   }
-}
-
-/** La búsqueda por CUIT admite guiones y espacios, igual que el alta: «20-1234 5» busca «2012345». */
-function normalizarBusqueda(q: string | undefined): string | undefined {
-  return q && /^[\d\s-]+$/.test(q) ? q.replace(/[\s-]/g, '') : q;
 }
 
 /**
@@ -82,7 +78,7 @@ export const proveedoresService = {
   listar(query: ProveedorPaginaDto) {
     const where: FilterQuery<Proveedor> = {};
     if (query.condicionTributaria) where.condicionTributaria = query.condicionTributaria;
-    const consulta = { ...query, q: normalizarBusqueda(query.q) };
+    const consulta = { ...query, q: normalizarBusquedaCuit(query.q) };
     return paginar(em(), Proveedor, consulta, { buscarEn: ['razonSocial', 'cuit', 'email'], where });
   },
 

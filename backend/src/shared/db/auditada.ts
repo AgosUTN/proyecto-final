@@ -3,7 +3,15 @@
  * en `OBJETO_AUDITORIA.entidad` y el que acepta el filtro del listado de auditoría. Cada maestro nuevo suma aquí su
  * nombre y se marca con `@Auditada` en su entidad.
  */
-export const ENTIDADES_AUDITADAS = ['CATEGORIA', 'PRODUCTO', 'PRODUCTO_VARIANTE', 'PROVEEDOR', 'ROL', 'USUARIO'] as const;
+export const ENTIDADES_AUDITADAS = [
+  'CATEGORIA',
+  'CLIENTE_MAYORISTA',
+  'PRODUCTO',
+  'PRODUCTO_VARIANTE',
+  'PROVEEDOR',
+  'ROL',
+  'USUARIO',
+] as const;
 export type EntidadAuditada = (typeof ENTIDADES_AUDITADAS)[number];
 
 export interface OpcionesAuditoria {

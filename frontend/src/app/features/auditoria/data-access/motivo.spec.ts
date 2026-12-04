@@ -56,6 +56,19 @@ describe('Lectura del motivo de auditoría', () => {
     });
   });
 
+  it('nombra los campos de una dirección con la dirección a la que pertenecen', () => {
+    expect(
+      leerMotivo('MODIFICACION', 'MODIFICACION_direccion_entrega_localidad_FROM_Rosario_TO_Funes'),
+    ).toEqual({ campo: 'Dirección de entrega, localidad', anterior: 'Rosario', nuevo: 'Funes' });
+    expect(leerMotivo('ALTA', 'ALTA_direccion_fiscal_codigo_postal_FROM_NULL_TO_S2000ABC')).toEqual(
+      {
+        campo: 'Dirección fiscal, código postal',
+        anterior: 'Sin valor',
+        nuevo: 'S2000ABC',
+      },
+    );
+  });
+
   it('admite un cambio registrado sin valores, como una contraseña', () => {
     expect(leerMotivo('MODIFICACION', 'MODIFICACION_hash_contrasena')).toEqual({
       campo: 'Contraseña',

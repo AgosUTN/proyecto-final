@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+/**
+ * CUIT de proveedores y clientes mayoristas (decisiones de implementación, PROVEEDOR y CLIENTE_MAYORISTA). Se acepta
+ * con o sin guiones y se guarda con 11 dígitos.
+ */
+
 /** CUIT con o sin guiones: `20-12345678-6` o `20123456786`. */
 const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
 
@@ -7,8 +12,8 @@ const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
 const PESOS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
 
 /**
- * Si el dígito verificador de un CUIT de 11 dígitos es correcto (decisiones de implementación, PROVEEDOR): 11 menos el
- * resto de dividir la suma ponderada por 11. Un resultado de 11 equivale a 0 y uno de 10 hace inválido al CUIT.
+ * Si el dígito verificador de un CUIT de 11 dígitos es correcto: 11 menos el resto de dividir la suma ponderada por 11.
+ * Un resultado de 11 equivale a 0 y uno de 10 hace inválido al CUIT.
  */
 export function verificadorCuitValido(cuit: string): boolean {
   if (!/^\d{11}$/.test(cuit)) return false;
@@ -28,3 +33,8 @@ export const cuitSchema = z
   .regex(FORMATO_CUIT)
   .overwrite((cuit) => cuit.replace(/-/g, ''))
   .refine(verificadorCuitValido, { abort: true });
+
+/** La búsqueda por CUIT admite guiones y espacios, igual que el alta: «20-1234 5» busca «2012345». */
+export function normalizarBusquedaCuit(q: string | undefined): string | undefined {
+  return q && /^[\d\s-]+$/.test(q) ? q.replace(/[\s-]/g, '') : q;
+}

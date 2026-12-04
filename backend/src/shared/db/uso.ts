@@ -6,7 +6,7 @@
  */
 
 /** Maestros cuya baja depende de que otros módulos los usen. */
-export type RecursoVerificable = 'producto' | 'variante' | 'proveedor' | 'categoria';
+export type RecursoVerificable = 'producto' | 'variante' | 'proveedor' | 'categoria' | 'cliente-mayorista';
 
 export interface VerificadorUso {
   recurso: RecursoVerificable;

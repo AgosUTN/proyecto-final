@@ -673,9 +673,11 @@ venta, Medios de pago y Política de devolución: `/config/parametros`, `/config
 `/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
-precio y costo con vigencia, fotos por variante, activación e historial de precios y costos) e `inventario/stock`
+precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
-variante y ajuste manual). El resto muestra `PaginaPendiente` hasta que se implementa.
+variante y ajuste manual) y `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
+ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|

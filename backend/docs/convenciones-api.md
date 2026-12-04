@@ -429,6 +429,9 @@ utiliza.
   `shared/dinero.ts`, nunca con `number` decimal. En JSON viajan como número con dos decimales.
 - Fechas: se guardan en UTC y viajan en ISO 8601. La zona de Argentina se aplica solo al mostrar.
 - Estados: enums de TypeScript con los valores del modelo.
+- Direcciones: el tipo `Direccion` del modelo es un `@Embeddable` de `shared/direccion.ts`, con su esquema de entrada
+  (`direccionSchema`), su DTO de salida (`direccionDto`) y `mapearDireccion`. Se guarda en la tabla de la entidad, con
+  el nombre de la propiedad como prefijo de cada columna (`direccion_fiscal_calle`), y se registra en `ENTIDADES`.
 
 **Declaración de un importe.** `shared/dinero.ts` reúne el tipo de columna, el esquema de entrada y las
 conversiones. Ejemplo con `monto_minimo_compra` de `PROVEEDOR`:
@@ -486,8 +489,9 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   los registra al arrancar.
 - El servicio dueño consulta `estaEnUso(recurso, id)` (`shared/db/uso.ts`) en `eliminar()`. No importa a los módulos que
   lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
-- Recursos verificables: `producto`, `variante`, `proveedor` y `categoria`. Un recurso nuevo se agrega al tipo
-  `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor) y `stock` (variante con movimientos).
+- Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
+  agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor) y `stock` (variante con
+  movimientos); el cliente mayorista lo utilizarán las ventas mayoristas.
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -518,8 +522,8 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol` y `Usuario`; cada maestro nuevo se marca desde su
-  creación.
+  `Categoria`, `ClienteMayorista`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol` y `Usuario`; cada maestro nuevo se
+  marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
   una modificación, solo los campos que cambiaron; en la baja física, cada campo con su último valor; y el paso de

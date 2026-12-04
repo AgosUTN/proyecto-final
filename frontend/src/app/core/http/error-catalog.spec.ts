@@ -5,7 +5,7 @@ describe('Catálogo de errores', () => {
     expect(textoDeError('CATEGORIA_CON_SUBCATEGORIAS')).toContain('tiene subcategorías');
   });
 
-  it('tiene texto para los errores de negocio de roles, usuarios y proveedores', () => {
+  it('tiene texto para los errores de negocio de roles, usuarios, proveedores y clientes mayoristas', () => {
     const generico = textoDeError('CODIGO_NUEVO');
     for (const code of [
       'ROL_NOMBRE_DUPLICADO',
@@ -17,6 +17,8 @@ describe('Catálogo de errores', () => {
       'USUARIO_PROPIO',
       'USUARIO_ULTIMO_ADMINISTRADOR',
       'PROVEEDOR_CUIT_DUPLICADO',
+      'CLIENTE_MAYORISTA_CUIT_DUPLICADO',
+      'CLIENTE_MAYORISTA_USUARIO_NO_DISPONIBLE',
     ]) {
       expect(textoDeError(code)).not.toBe(generico);
     }
