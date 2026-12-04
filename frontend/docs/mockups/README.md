@@ -23,6 +23,9 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `15-stock-telefono.png` | Listado con detalle en teléfono | Listado apilado y detalle a pantalla completa |
 | `16-formulario-telefono.png` | Formulario por pestañas en teléfono | Controles táctiles de 44 px y barra de acciones a todo el ancho |
 | `17-formulario-pantalla-baja.png` | Formulario en una ventana baja | Barra fija superpuesta al formulario y espacio reservado para el último campo |
+| `18-cliente-escritorio.png` | Formulario con pestañas solo en teléfono | Cliente mayorista: todas las secciones a la vista, en dos columnas de bloques |
+| `19-cliente-tablet.png` | Formulario con pestañas solo en teléfono | Cliente mayorista en tablet: bloques apilados, sin pestañas |
+| `20-cliente-telefono.png` | Formulario con pestañas solo en teléfono | Cliente mayorista en teléfono: tres pestañas, con errores y una sección con dos bloques |
 
 ## Advertencias
 

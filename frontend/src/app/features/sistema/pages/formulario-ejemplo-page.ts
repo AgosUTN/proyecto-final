@@ -9,13 +9,21 @@ import {
   Cabecera,
   Campo,
   InputCampo,
+  ModoPestanas,
+  OpcionSegmentado,
   SeccionFormularioPanel,
   SeccionesFormulario,
+  Segmentado,
   Sello,
   ToastService,
 } from '@shared/ui';
 
 type CampoEjemplo = 'nombre' | 'codigo' | 'cantidad' | 'descripcion' | 'importe' | 'plazo';
+
+const MODOS: OpcionSegmentado<ModoPestanas>[] = [
+  { valor: 'siempre', etiqueta: 'Pestañas siempre' },
+  { valor: 'telefono', etiqueta: 'Pestañas solo en teléfono' },
+];
 
 const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
   {
@@ -29,7 +37,8 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
 
 /**
  * Ejemplo del patrón Formulario para la guía: cabecera compacta, pestañas por sección con indicadores, grilla de
- * cuatro columnas y barra de acciones fija al pie. Textos genéricos, sin datos del negocio.
+ * cuatro columnas y barra de acciones fija al pie. Con «Pestañas solo en teléfono», las secciones se muestran todas
+ * como bloques en escritorio y tablet (mockups 18 a 20). Textos genéricos, sin datos del negocio.
  */
 @Component({
   selector: 'app-formulario-ejemplo',
@@ -43,6 +52,7 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
     InputCampo,
     SeccionFormularioPanel,
     SeccionesFormulario,
+    Segmentado,
     Sello,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,9 +67,16 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
     </app-cabecera>
 
     <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-      <app-secciones-formulario #ficha etiqueta="Secciones del ejemplo" [secciones]="estado()">
+      <app-segmentado etiqueta="Modo de las pestañas" [opciones]="modos" [(valor)]="modo" />
+      <app-secciones-formulario
+        #ficha
+        etiqueta="Secciones del ejemplo"
+        [pestanas]="modo()"
+        [secciones]="estado()"
+      >
         <app-seccion-formulario
           seccion="datos"
+          titulo="Datos generales"
           descripcion="Descripción breve de la sección, en una línea."
         >
           <div class="grilla-campos">
@@ -86,6 +103,7 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
 
         <app-seccion-formulario
           seccion="condiciones"
+          titulo="Condiciones"
           descripcion="Valores numéricos de la sección."
         >
           <div class="grilla-campos">
@@ -99,8 +117,22 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
         </app-seccion-formulario>
 
         <app-seccion-formulario seccion="detalle">
-          <p class="formulario__nota">Sección sin campos obligatorios: no muestra indicador.</p>
-          <a appBoton="terciario" routerLink="/sistema">Volver a la guía</a>
+          <div class="bloque-formulario">
+            <div class="bloque-formulario__cabecera">
+              <h2 class="bloque-formulario__titulo">Primer bloque</h2>
+              <p class="formulario__intro">
+                Sección sin título que agrupa dos bloques con el suyo.
+              </p>
+            </div>
+            <p class="formulario__nota">Sin campos obligatorios: no muestra indicador.</p>
+          </div>
+          <div class="bloque-formulario">
+            <div class="bloque-formulario__cabecera">
+              <h2 class="bloque-formulario__titulo">Segundo bloque</h2>
+              <a appBoton="terciario" tamanio="sm" routerLink="/sistema">Volver a la guía</a>
+              <p class="formulario__intro">La acción del bloque se ubica junto a su título.</p>
+            </div>
+          </div>
         </app-seccion-formulario>
       </app-secciones-formulario>
 
@@ -125,6 +157,8 @@ export default class FormularioEjemploPage {
     plazo: this.fb.control<number | null>(null, Validators.required),
   });
 
+  protected readonly modos = MODOS;
+  protected readonly modo = signal<ModoPestanas>('siempre');
   protected readonly enviado = signal(false);
   protected readonly estado = estadoSecciones(this.form, SECCIONES, this.enviado);
 
