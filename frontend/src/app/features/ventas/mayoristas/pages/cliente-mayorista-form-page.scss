@@ -1,74 +1,24 @@
-@use 'mixins' as m;
-
-.formulario {
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-5);
-  max-width: var(--ancho-formulario);
-}
-
-.formulario__campos {
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-5);
-}
-
-.formulario__subtitulo {
-  margin: 0;
-}
-
-.formulario__encabezado {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--esp-2);
-}
-
-.formulario__usuario {
+// Usuario del cliente con la acción para quitarlo al costado del campo
+.cliente__usuario {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--esp-3);
+  column-gap: var(--esp-3);
 
   app-campo {
-    flex: 1 1 320px;
-    max-width: 420px;
+    flex: 1 1 240px;
+    min-width: 0;
   }
 
   button {
-    margin-top: var(--esp-6);
+    margin-top: var(--esp-5);
   }
 }
 
-.formulario__dato {
+.cliente__dato {
   margin: 0 0 var(--esp-2);
 
   dd {
     margin: var(--esp-1) 0 0;
-  }
-}
-
-.direccion {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--esp-5);
-
-  @include m.hasta(md) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @include m.hasta(sm) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.direccion__calle,
-.direccion__localidad,
-.direccion__provincia {
-  grid-column: span 2;
-
-  @include m.hasta(sm) {
-    grid-column: auto;
   }
 }

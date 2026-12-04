@@ -10,6 +10,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -26,7 +27,9 @@ import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
+import { validadorCuit } from '@shared/forms/validators/cuit';
 import { maxDecimales } from '@shared/forms/validators/decimales';
 import {
   Alerta,
@@ -38,7 +41,8 @@ import {
   EstadoVacio,
   InputCampo,
   OpcionAutocompletar,
-  Panel,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
   Sello,
   Skeleton,
   ToastService,
@@ -71,16 +75,8 @@ interface DireccionForm {
   provincia: FormControl<Provincia | null>;
 }
 
-/** Secciones del formulario, para indicar dónde están los campos a corregir. */
-const SECCIONES: { titulo: string; campos: (CampoCliente | NombreDireccion)[] }[] = [
-  { titulo: 'Datos fiscales', campos: ['razonSocial', 'cuit', 'direccionFiscal'] },
-  { titulo: 'Contacto y entrega', campos: ['emailFacturacion', 'telefono', 'direccionEntrega'] },
-  { titulo: 'Condiciones comerciales', campos: ['limiteCredito', 'plazoPagoDefault'] },
-  { titulo: 'Acceso', campos: ['usuarioId'] },
-];
-
 // Mismos límites que los esquemas del backend (decisiones de implementación, CLIENTE_MAYORISTA y Direccion)
-/** CUIT con o sin guiones: 2, 8 y 1 dígitos. El dígito verificador y el duplicado los informa el backend. */
+/** CUIT con o sin guiones: 2, 8 y 1 dígitos. El duplicado lo informa el backend. */
 const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
 /** Código postal de 4 dígitos o CPA (letra, 4 dígitos y 3 letras), sin distinguir mayúsculas. */
 const FORMATO_CODIGO_POSTAL = /^(\d{4}|[A-Za-z]\d{4}[A-Za-z]{3})$/;
@@ -93,13 +89,10 @@ function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
 }
 
-function enumerar(elementos: string[]): string {
-  return elementos.length > 1
-    ? `${elementos.slice(0, -1).join(', ')} y ${elementos[elementos.length - 1]}`
-    : elementos.join('');
-}
-
-/** Formulario único de alta y edición de un cliente mayorista (patrón Formulario, mockup 03). */
+/**
+ * Formulario único de alta y edición de un cliente mayorista (patrón Formulario, mockups 18 a 20). Entra completo en
+ * escritorio y tablet, así que solo usa pestañas en teléfono.
+ */
 @Component({
   selector: 'app-cliente-mayorista-form-page',
   imports: [
@@ -107,7 +100,8 @@ function enumerar(elementos: string[]): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
+    SeccionesFormulario,
+    SeccionFormularioPanel,
     Campo,
     InputCampo,
     Autocompletar,
@@ -165,7 +159,7 @@ export default class ClienteMayoristaFormPage {
 
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
-    cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT)]],
+    cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT), validadorCuit]],
     direccionFiscal: this.direccion(),
     emailFacturacion: ['', [Validators.required, Validators.maxLength(254), Validators.email]],
     telefono: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(30)]],
@@ -209,6 +203,8 @@ export default class ClienteMayoristaFormPage {
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
+  protected readonly estado = estadoSecciones(this.form, this.secciones(), this.enviado);
+  private readonly ficha = viewChild(SeccionesFormulario);
 
   constructor() {
     effect(() => {
@@ -238,8 +234,8 @@ export default class ClienteMayoristaFormPage {
   protected bajada(): string {
     const cliente = this.cliente();
     return cliente
-      ? `Datos de «${cliente.razonSocial}». Los campos con * son obligatorios.`
-      : 'Datos fiscales, direcciones y condiciones de crédito y de pago del cliente. Los campos con * son obligatorios.';
+      ? `${cliente.razonSocial} · CUIT ${formatearCuit(cliente.cuit)}. Los campos con * son obligatorios.`
+      : 'Datos fiscales, condiciones comerciales y direcciones del cliente. Los campos con * son obligatorios.';
   }
 
   protected errorDe(campo: CampoCliente): string | null {
@@ -281,24 +277,16 @@ export default class ClienteMayoristaFormPage {
     this.form.controls.usuarioId.markAsDirty();
   }
 
+  /** Aviso de la barra de acciones: cuántos campos requieren corrección y en qué secciones. */
   protected aviso(): string | null {
-    if (!this.enviado()) return null;
-    const invalidos = SECCIONES.map((s) => ({
-      titulo: s.titulo,
-      cantidad: s.campos.reduce((suma, c) => suma + this.invalidos(c), 0),
-    })).filter((s) => s.cantidad > 0);
-    const total = invalidos.reduce((suma, s) => suma + s.cantidad, 0);
-    if (total === 0) return null;
-    const secciones = enumerar(invalidos.map((s) => s.titulo));
-    return total === 1
-      ? `1 campo requiere corrección en ${secciones}.`
-      : `${total} campos requieren corrección en ${secciones}.`;
+    return avisoDeErrores(this.estado());
   }
 
   protected guardar(): void {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
+      this.ficha()?.enfocarPrimerError();
       return;
     }
 
@@ -323,8 +311,8 @@ export default class ClienteMayoristaFormPage {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (!applyServerErrors(this.form, error))
-          this.errorAccion.set(textoDeError(codigoDe(error)));
+        if (applyServerErrors(this.form, error)) this.ficha()?.enfocarPrimerError();
+        else this.errorAccion.set(textoDeError(codigoDe(error)));
       },
     });
   }
@@ -354,9 +342,30 @@ export default class ClienteMayoristaFormPage {
     };
   }
 
-  private invalidos(campo: CampoCliente | NombreDireccion): number {
-    const control = this.form.controls[campo];
-    if (!(control instanceof FormGroup)) return control.invalid ? 1 : 0;
-    return Object.values(control.controls).filter((c) => c.invalid).length;
+  /**
+   * Pestañas del formulario en teléfono, con los campos de cada una (para sus indicadores y el aviso de la barra). Las
+   * direcciones cuentan cada campo inválido, no el grupo.
+   */
+  private secciones(): SeccionCampos<CampoCliente>[] {
+    const invalidosDe = (nombre: NombreDireccion) =>
+      Object.values(this.form.controls[nombre].controls).filter((c) => c.invalid).length;
+    return [
+      {
+        id: 'identificacion',
+        etiqueta: 'Identificación',
+        campos: ['razonSocial', 'cuit', 'telefono', 'emailFacturacion'],
+      },
+      {
+        id: 'condiciones',
+        etiqueta: 'Condiciones',
+        campos: ['limiteCredito', 'plazoPagoDefault', 'usuarioId'],
+      },
+      {
+        id: 'direcciones',
+        etiqueta: 'Direcciones',
+        campos: [],
+        contar: () => invalidosDe('direccionFiscal') + invalidosDe('direccionEntrega'),
+      },
+    ];
   }
 }

@@ -1,4 +1,4 @@
-<app-cabecera [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
   @if (cliente(); as c) {
     @if (c.activo) {
       <app-sello cabecera-junto tono="exito">Activo</app-sello>
@@ -34,33 +34,42 @@
   </div>
 } @else {
   <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-    <app-panel
-      titulo="Datos fiscales"
-      variante="seccion"
-      descripcion="Identifican al cliente en las ventas mayoristas y en los comprobantes."
-    >
-      @if (cargando()) {
-        <app-skeleton [anchos]="['70%', '55%', '80%', '60%']" />
-      } @else {
-        <div class="formulario__campos">
-          @if (cliente(); as c) {
-            @if (!c.activo) {
-              <app-alerta tono="adv" titulo="El cliente mayorista está inactivo.">
-                No registra nuevas ventas hasta que se reactive desde el listado.
-              </app-alerta>
-            }
-          }
-          @if (errorAccion(); as mensaje) {
-            <app-alerta tono="error" rol="alert" titulo="El cliente mayorista no se guardó.">{{
-              mensaje
-            }}</app-alerta>
-          }
+    @if (errorAccion(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="El cliente mayorista no se guardó.">{{
+        mensaje
+      }}</app-alerta>
+    }
+    @if (cliente(); as c) {
+      @if (!c.activo) {
+        <app-alerta tono="adv" titulo="El cliente mayorista está inactivo.">
+          No registra nuevas ventas hasta que se reactive desde el listado.
+        </app-alerta>
+      }
+    }
 
-          <div class="form-grilla">
-            <app-campo etiqueta="Razón social" obligatorio [error]="errorDe('razonSocial')">
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del cliente mayorista"
+      pestanas="telefono"
+      [secciones]="estado()"
+    >
+      <app-seccion-formulario
+        seccion="identificacion"
+        titulo="Identificación y contacto"
+        descripcion="Identifican al cliente en las ventas mayoristas y en los comprobantes."
+      >
+        @if (cargando()) {
+          <app-skeleton [anchos]="['80%', '50%', '70%']" />
+        } @else {
+          <div class="grilla-campos grilla-campos--2">
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Razón social"
+              obligatorio
+              [error]="errorDe('razonSocial')"
+            >
               <input appInput formControlName="razonSocial" maxlength="150" autocomplete="off" />
             </app-campo>
-
             <app-campo
               etiqueta="CUIT"
               obligatorio
@@ -76,41 +85,6 @@
                 spellcheck="false"
               />
             </app-campo>
-          </div>
-
-          <h3 class="t-etiqueta formulario__subtitulo">Dirección fiscal</h3>
-          <ng-container
-            [ngTemplateOutlet]="camposDireccion"
-            [ngTemplateOutletContext]="{ $implicit: 'direccionFiscal' }"
-          />
-        </div>
-      }
-    </app-panel>
-
-    <app-panel
-      titulo="Contacto y entrega"
-      variante="seccion"
-      descripcion="Destino de los comprobantes y domicilio donde se entregan los pedidos."
-    >
-      @if (cargando()) {
-        <app-skeleton [anchos]="['60%', '40%', '80%', '60%']" />
-      } @else {
-        <div class="formulario__campos">
-          <div class="form-grilla">
-            <app-campo
-              etiqueta="Correo electrónico de facturación"
-              obligatorio
-              [error]="errorDe('emailFacturacion')"
-            >
-              <input
-                appInput
-                type="email"
-                formControlName="emailFacturacion"
-                maxlength="254"
-                autocomplete="off"
-              />
-            </app-campo>
-
             <app-campo
               etiqueta="Teléfono"
               obligatorio
@@ -125,113 +99,143 @@
                 autocomplete="off"
               />
             </app-campo>
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Correo electrónico de facturación"
+              obligatorio
+              [error]="errorDe('emailFacturacion')"
+            >
+              <input
+                appInput
+                type="email"
+                formControlName="emailFacturacion"
+                maxlength="254"
+                autocomplete="off"
+              />
+            </app-campo>
           </div>
+        }
+      </app-seccion-formulario>
 
-          <div class="formulario__encabezado">
-            <h3 class="t-etiqueta formulario__subtitulo">Dirección de entrega</h3>
+      <app-seccion-formulario
+        seccion="condiciones"
+        titulo="Condiciones comerciales y acceso"
+        descripcion="Crédito y plazo que se proponen en cada venta mayorista, y cuenta de acceso del cliente."
+      >
+        @if (cargando()) {
+          <app-skeleton [anchos]="['50%', '50%', '70%']" />
+        } @else {
+          <div class="grilla-campos grilla-campos--2">
+            <app-campo
+              etiqueta="Límite de crédito"
+              prefijo="$"
+              obligatorio
+              ayuda="Con 0, el cliente no opera a crédito."
+              [error]="errorDe('limiteCredito')"
+            >
+              <input
+                appInput="num"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                formControlName="limiteCredito"
+              />
+            </app-campo>
+            <app-campo
+              etiqueta="Plazo de pago"
+              sufijo="días"
+              obligatorio
+              [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, el pago es de contado.'"
+              [error]="errorDe('plazoPagoDefault')"
+            >
+              <input
+                appInput="num"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                [max]="diasMaximos"
+                step="1"
+                formControlName="plazoPagoDefault"
+              />
+            </app-campo>
+            @if (eligeUsuario()) {
+              <div class="cliente__usuario ocupa-todo">
+                <app-campo
+                  etiqueta="Usuario"
+                  ayuda="Opcional. Usuario activo, no asociado con otro cliente mayorista."
+                  [error]="errorDe('usuarioId')"
+                >
+                  <app-autocompletar
+                    formControlName="usuarioId"
+                    placeholder="Buscar usuario"
+                    [opciones]="opcionesUsuario()"
+                    (busqueda)="buscarUsuario($event)"
+                  />
+                </app-campo>
+                @if (form.controls.usuarioId.value !== null) {
+                  <button appBoton="terciario" type="button" (click)="quitarUsuario()">
+                    Quitar usuario
+                  </button>
+                }
+              </div>
+            } @else {
+              <div class="ocupa-todo">
+                <dl class="cliente__dato">
+                  <dt class="t-etiqueta">Usuario</dt>
+                  <dd>{{ cliente()?.usuario?.nombreUsuario ?? 'Sin usuario asociado' }}</dd>
+                </dl>
+                <p class="formulario__nota">
+                  La asociación de un usuario requiere el permiso para administrar usuarios.
+                </p>
+              </div>
+            }
+          </div>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="direcciones">
+        <div class="bloque-formulario">
+          <div class="bloque-formulario__cabecera">
+            <h2 class="bloque-formulario__titulo">Dirección fiscal</h2>
+            <p class="formulario__intro">Domicilio que figura en los comprobantes.</p>
+          </div>
+          @if (cargando()) {
+            <app-skeleton [anchos]="['80%', '60%', '70%']" />
+          } @else {
+            <ng-container
+              [ngTemplateOutlet]="camposDireccion"
+              [ngTemplateOutletContext]="{ $implicit: 'direccionFiscal' }"
+            />
+          }
+        </div>
+        <div class="bloque-formulario">
+          <div class="bloque-formulario__cabecera">
+            <h2 class="bloque-formulario__titulo">Dirección de entrega</h2>
             <button
               appBoton="terciario"
               tamanio="sm"
               type="button"
+              [disabled]="cargando()"
               (click)="copiarDireccionFiscal()"
             >
               Copiar la dirección fiscal
             </button>
+            <p class="formulario__intro">Domicilio donde se entregan los pedidos.</p>
           </div>
-          <ng-container
-            [ngTemplateOutlet]="camposDireccion"
-            [ngTemplateOutletContext]="{ $implicit: 'direccionEntrega' }"
-          />
-        </div>
-      }
-    </app-panel>
-
-    <app-panel
-      titulo="Condiciones comerciales"
-      variante="seccion"
-      descripcion="Condiciones de crédito y de pago que se proponen en cada venta mayorista."
-    >
-      @if (cargando()) {
-        <app-skeleton [anchos]="['50%', '50%']" />
-      } @else {
-        <div class="form-grilla">
-          <app-campo
-            etiqueta="Límite de crédito"
-            prefijo="$"
-            obligatorio
-            ayuda="Deuda máxima admitida. Con 0, el cliente no opera a crédito."
-            [error]="errorDe('limiteCredito')"
-          >
-            <input
-              appInput="num"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              step="0.01"
-              formControlName="limiteCredito"
+          @if (cargando()) {
+            <app-skeleton [anchos]="['80%', '60%', '70%']" />
+          } @else {
+            <ng-container
+              [ngTemplateOutlet]="camposDireccion"
+              [ngTemplateOutletContext]="{ $implicit: 'direccionEntrega' }"
             />
-          </app-campo>
-
-          <app-campo
-            etiqueta="Plazo de pago"
-            sufijo="días"
-            obligatorio
-            [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, el pago es de contado.'"
-            [error]="errorDe('plazoPagoDefault')"
-          >
-            <input
-              appInput="num"
-              type="number"
-              inputmode="numeric"
-              min="0"
-              [max]="diasMaximos"
-              step="1"
-              formControlName="plazoPagoDefault"
-            />
-          </app-campo>
-        </div>
-      }
-    </app-panel>
-
-    <app-panel
-      titulo="Acceso"
-      variante="seccion"
-      descripcion="Cuenta de usuario del cliente. Es opcional mientras no esté habilitado el acceso de clientes."
-    >
-      @if (cargando()) {
-        <app-skeleton [anchos]="['50%']" />
-      } @else if (eligeUsuario()) {
-        <div class="formulario__usuario">
-          <app-campo
-            etiqueta="Usuario"
-            ayuda="Usuario activo, no asociado con otro cliente mayorista."
-            [error]="errorDe('usuarioId')"
-          >
-            <app-autocompletar
-              formControlName="usuarioId"
-              placeholder="Buscar usuario"
-              [opciones]="opcionesUsuario()"
-              (busqueda)="buscarUsuario($event)"
-            />
-          </app-campo>
-          @if (form.controls.usuarioId.value !== null) {
-            <button appBoton="terciario" type="button" (click)="quitarUsuario()">
-              Quitar usuario
-            </button>
           }
         </div>
-      } @else {
-        <dl class="formulario__dato">
-          <dt class="t-etiqueta">Usuario</dt>
-          <dd>{{ cliente()?.usuario?.nombreUsuario ?? 'Sin usuario asociado' }}</dd>
-        </dl>
-        <p class="t-peq t-sec">
-          La asociación de un usuario requiere el permiso para administrar usuarios.
-        </p>
-      }
-    </app-panel>
+      </app-seccion-formulario>
+    </app-secciones-formulario>
 
-    <app-barra-acciones [aviso]="aviso()">
+    <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
       <a appBoton="terciario" routerLink="/ventas/mayoristas">Cancelar</a>
       <button appBoton="primario" type="submit" [cargando]="guardando()">
         {{ edicion() ? 'Guardar cambios' : 'Crear cliente mayorista' }}
@@ -241,9 +245,9 @@
 }
 
 <ng-template #camposDireccion let-nombre>
-  <div class="direccion" [formGroup]="grupoDireccion(nombre)">
+  <div class="grilla-campos" [formGroup]="grupoDireccion(nombre)">
     <app-campo
-      class="direccion__calle"
+      class="ocupa-3"
       etiqueta="Calle"
       obligatorio
       [error]="errorDireccion(nombre, 'calle')"
@@ -260,6 +264,7 @@
       <input appInput formControlName="departamento" maxlength="10" autocomplete="off" />
     </app-campo>
     <app-campo
+      class="ocupa-2"
       etiqueta="Código postal"
       obligatorio
       ayuda="4 dígitos o CPA."
@@ -274,7 +279,7 @@
       />
     </app-campo>
     <app-campo
-      class="direccion__localidad"
+      class="ocupa-2"
       etiqueta="Localidad"
       obligatorio
       [error]="errorDireccion(nombre, 'localidad')"
@@ -282,7 +287,7 @@
       <input appInput formControlName="localidad" maxlength="100" autocomplete="off" />
     </app-campo>
     <app-campo
-      class="direccion__provincia"
+      class="ocupa-2"
       etiqueta="Provincia"
       obligatorio
       [error]="errorDireccion(nombre, 'provincia')"
