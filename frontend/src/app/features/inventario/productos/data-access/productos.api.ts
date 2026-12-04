@@ -1,0 +1,137 @@
+import { HttpClient, HttpResourceRequest } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
+import { crudApi } from '@shared/data-access/crud-api';
+import { paramsDeConsulta } from '@shared/data-access/page-query';
+import {
+  AccionMasivaDto,
+  ProductoAltaDto,
+  ProductoEdicionDto,
+  RegistroVigenciaDto,
+} from './models/producto-alta.dto';
+import { HistorialDto, ProductoDetalleDto } from './models/producto-detalle.dto';
+import { ProductoFilaDto } from './models/producto-fila.dto';
+import { CategoriaOpcionDto, ProveedorOpcionDto } from './models/opciones.dto';
+
+/** Mayor tamaño de página que acepta la API: alcanza para las listas de selección. */
+const TAMANIO_OPCIONES = 100;
+
+/** Llamadas HTTP de productos (`/api/productos`) y de las listas que usa su formulario. Sin lógica de pantalla. */
+@Injectable({ providedIn: 'root' })
+export class ProductosApi {
+  private readonly http = inject(HttpClient);
+  private readonly crud = crudApi<
+    ProductoAltaDto,
+    ProductoDetalleDto,
+    ProductoEdicionDto,
+    ProductoFilaDto
+  >('productos');
+
+  readonly listarUrl = this.crud.listarUrl;
+  readonly obtenerUrl = this.crud.obtenerUrl;
+  readonly obtener = this.crud.obtener;
+  readonly crear = this.crud.crear;
+  readonly actualizar = this.crud.actualizar;
+  readonly eliminar = this.crud.eliminar;
+
+  /** Registra un precio de venta con su fecha de vigencia (CUU9.2). */
+  registrarPrecio(id: number, dto: RegistroVigenciaDto): Observable<ProductoDetalleDto> {
+    return this.http
+      .post<Respuesta<ProductoDetalleDto>>(`productos/${id}/precios`, dto)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Registra un costo con su fecha de vigencia. */
+  registrarCosto(id: number, dto: RegistroVigenciaDto): Observable<ProductoDetalleDto> {
+    return this.http
+      .post<Respuesta<ProductoDetalleDto>>(`productos/${id}/costos`, dto)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Activa el producto con sus variantes; la variante principal debe tener al menos una foto. */
+  activar(id: number): Observable<ProductoDetalleDto> {
+    return this.http
+      .post<Respuesta<ProductoDetalleDto>>(`productos/${id}/activar`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Sube una foto a la variante: el archivo viaja tal cual, con su tipo como `Content-Type`. */
+  subirFoto(id: number, varianteId: number, archivo: File): Observable<ProductoDetalleDto> {
+    return this.http
+      .post<Respuesta<ProductoDetalleDto>>(
+        `productos/${id}/variantes/${varianteId}/fotos`,
+        archivo,
+        {
+          headers: { 'Content-Type': archivo.type },
+        },
+      )
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Nuevo orden de las fotos de la variante: todas sus fotos, la primera con orden 1. */
+  ordenarFotos(id: number, varianteId: number, ids: number[]): Observable<ProductoDetalleDto> {
+    return this.http
+      .put<Respuesta<ProductoDetalleDto>>(`productos/${id}/variantes/${varianteId}/fotos/orden`, {
+        ids,
+      })
+      .pipe(map((r) => r.datos));
+  }
+
+  eliminarFoto(id: number, fotoId: number): Observable<ProductoDetalleDto> {
+    return this.http
+      .delete<Respuesta<ProductoDetalleDto>>(`productos/${id}/fotos/${fotoId}`)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Historial de precios y costos, del más reciente al más antiguo. */
+  historial(id: number): Observable<HistorialDto> {
+    return this.http
+      .get<Respuesta<HistorialDto>>(`productos/${id}/historial`)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Asigna la misma categoría a varios productos. */
+  cambiarCategoria(ids: number[], categoriaId: number): Observable<AccionMasivaDto> {
+    return this.http
+      .post<Respuesta<AccionMasivaDto>>('productos/cambiar-categoria', { ids, categoriaId })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Desactiva varios productos. */
+  desactivar(ids: number[]): Observable<AccionMasivaDto> {
+    return this.http
+      .post<Respuesta<AccionMasivaDto>>('productos/desactivar', { ids })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Proveedores activos, para el filtro del listado. Para `httpResource<Paginado<ProveedorOpcionDto>>`. */
+  proveedoresUrl(): HttpResourceRequest {
+    return {
+      url: 'proveedores',
+      params: paramsDeConsulta({ pagina: 1, tamanio: TAMANIO_OPCIONES, orden: 'razonSocial' }),
+    };
+  }
+
+  /** Categorías activas sin subcategorías, las únicas que admiten productos. Para `httpResource<Paginado<CategoriaOpcionDto>>`. */
+  categoriasHojaUrl(): HttpResourceRequest {
+    return {
+      url: 'categorias',
+      params: paramsDeConsulta({
+        pagina: 1,
+        tamanio: TAMANIO_OPCIONES,
+        orden: 'nombre',
+        filtros: { hoja: 'true' },
+      }),
+    };
+  }
+
+  /** Proveedores activos que coinciden con la búsqueda, para el autocompletar. */
+  buscarProveedores(q: string): Observable<ProveedorOpcionDto[]> {
+    return this.http
+      .get<Paginado<ProveedorOpcionDto>>('proveedores', {
+        params: paramsDeConsulta({ pagina: 1, tamanio: 20, orden: 'razonSocial', q }),
+      })
+      .pipe(map((r) => r.datos));
+  }
+}

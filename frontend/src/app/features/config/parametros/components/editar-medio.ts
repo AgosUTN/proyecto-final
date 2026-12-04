@@ -15,7 +15,7 @@ import { VALIDADORES_COMISION } from './comision';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer [titulo]="'Editar medio ' + nombre">
-      <form id="form-medio" class="editar" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
+      <form id="form-medio" class="formulario editar" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
         <p class="t-sec">
           El nombre del medio de pago es fijo. La comisión es informativa y no se descuenta del
           importe de las ventas.

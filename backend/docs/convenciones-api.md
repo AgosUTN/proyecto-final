@@ -242,8 +242,8 @@ ORM las encuentre igual al compilar con `tsc` y al ejecutar los tests con Vitest
 - Las reglas de negocio viven en los servicios. Los controladores no acceden al ORM y los servicios no conocen
   Express.
 - Un módulo que necesita a otro llama a su **servicio**. Nunca escribe sobre entidades de otro módulo: por
-  ejemplo, ventas descuenta stock a través del servicio de stock, para que las reglas de stock estén en un solo
-  lugar.
+  ejemplo, ventas descuenta stock con `stockService.registrarMovimiento`, para que las reglas de stock (RNS-MOV) estén
+  en un solo lugar.
 - Leer relaciones entre entidades de distintos módulos a través del ORM está permitido.
 
 ---
@@ -403,6 +403,9 @@ utiliza.
   `SESION_INVALIDA`. Se aplica una sola vez a todos los módulos no públicos y, además, en `/auth/me`.
 - `requirePermission('stock:ajustar')` se declara en cada ruta y responde 403 si el usuario no tiene el permiso.
   La autorización verifica permisos, nunca el nombre del rol.
+- Con varios permisos, `requirePermission('parametros:editar', 'productos:leer')` deja pasar a quien tenga al menos
+  uno. Se usa en las consultas de un maestro que otra pantalla necesita para elegir valores (por ejemplo, las
+  categorías y los proveedores en el formulario de productos); la escritura conserva un único permiso.
 - Los roles son un maestro más: el administrador los crea con un nombre y los permisos que elige (`ROL.permisos`
   en el modelo de dominio). No existen roles fijos en el código. Un rol inactivo no otorga permisos: la sesión sigue
   siendo válida, pero `requirePermission` responde 403 y `/auth/me` devuelve la lista de permisos vacía.
@@ -420,12 +423,15 @@ utiliza.
 - Toda entidad extiende `BaseEntity`: `id` autoincremental, `fechaCreacion` y `fechaUltimaModificacion`
   automáticos, como en el modelo de dominio.
 - Los maestros agregan `activo: boolean` (por defecto `true`) para la baja lógica.
-- Las relaciones se declaran según el modelo de dominio. Los atributos derivados del modelo no se almacenan: se
-  calculan en el servicio o en la consulta.
+- Las relaciones se declaran según el modelo de dominio y las decisiones de implementación. Los atributos derivados
+  del modelo no se almacenan: se calculan en el servicio o en la consulta.
 - Montos: `DECIMAL(12,2)` en la base. En la entidad y en el servicio se opera en centavos (enteros) con
   `shared/dinero.ts`, nunca con `number` decimal. En JSON viajan como número con dos decimales.
 - Fechas: se guardan en UTC y viajan en ISO 8601. La zona de Argentina se aplica solo al mostrar.
 - Estados: enums de TypeScript con los valores del modelo.
+- Direcciones: el tipo `Direccion` del modelo es un `@Embeddable` de `shared/direccion.ts`, con su esquema de entrada
+  (`direccionSchema`), su DTO de salida (`direccionDto`) y `mapearDireccion`. Se guarda en la tabla de la entidad, con
+  el nombre de la propiedad como prefijo de cada columna (`direccion_fiscal_calle`), y se registra en `ENTIDADES`.
 
 **Declaración de un importe.** `shared/dinero.ts` reúne el tipo de columna, el esquema de entrada y las
 conversiones. Ejemplo con `monto_minimo_compra` de `PROVEEDOR`:
@@ -476,6 +482,18 @@ El servicio decide en `eliminar()`. Todos los maestros siguen el mismo criterio:
 
 La respuesta informa qué baja se aplicó, para que el frontend muestre «eliminado» o «desactivado».
 
+**Verificadores de uso.** Que un maestro esté utilizado lo informan los módulos que lo referencian, no el módulo dueño:
+
+- Cada módulo declara sus usos en un archivo `<modulo>.uso.ts` (por ejemplo, `productos.uso.ts`: una categoría o un
+  proveedor asignados a un producto) y los agrega en su línea de `modules/index.ts` (`verificadoresUso`). `crearApp`
+  los registra al arrancar.
+- El servicio dueño consulta `estaEnUso(recurso, id)` (`shared/db/uso.ts`) en `eliminar()`. No importa a los módulos que
+  lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
+- Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
+  agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor) y `stock` (variante con
+  movimientos); el cliente mayorista lo utilizarán las ventas mayoristas.
+- Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
+
 ### 7.3 Transacciones y concurrencia
 
 - Cada request usa su propio `EntityManager` (`RequestContext`). Los servicios lo obtienen con `em()`.
@@ -483,7 +501,8 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   `em()` devuelve el EntityManager de la transacción, de modo que los servicios de otros módulos que se llamen ahí
   participan de ella.
 - Las operaciones sobre stock bloquean la fila (`LockMode.PESSIMISTIC_WRITE`) para evitar ventas simultáneas de
-  la misma unidad.
+  la misma unidad. Lo hace `stockService.registrarMovimiento`, dentro de su propia transacción o de la de quien lo
+  llama; el ajuste manual convierte la cantidad contada en diferencia con la fila ya bloqueada.
 
 ### 7.4 Auditoría
 
@@ -503,7 +522,8 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `Rol`, `Usuario` y `Proveedor`; cada maestro nuevo se marca desde su creación.
+  `Categoria`, `ClienteMayorista`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol` y `Usuario`; cada maestro nuevo se
+  marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
   una modificación, solo los campos que cambiaron; en la baja física, cada campo con su último valor; y el paso de
@@ -529,6 +549,24 @@ servicio no escribe la auditoría a mano.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago y la
   política de devolución que falten, con valores iniciales que el administrador ajusta desde Parámetros. Las filas
   existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se consultan y se editan.
+
+### 7.6 Archivos
+
+Los archivos que guardan los módulos (por ahora, las fotos de productos) pasan por `archivosService`
+(`modules/archivos`), que expone una interfaz única: `guardar`, `obtener` y `eliminar`. Dónde quedan los bytes lo
+decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
+
+| Valor           | Almacenamiento                                                                 |
+| --------------- | ------------------------------------------------------------------------------ |
+| `base-de-datos` | Por defecto. Cada archivo es una fila de la tabla `archivo` (`MEDIUMBLOB`) |
+
+- Para guardar los archivos en otro lugar (disco, nube) se agrega una implementación de `Almacen` en
+  `modules/archivos` y su valor en `ALMACENAMIENTO_ARCHIVOS`. Los módulos que guardan archivos no cambian.
+- Quien guarda un archivo conserva su clave. Si el almacenamiento no publica una dirección, el módulo sirve el archivo
+  a través de su propia ruta, con su permiso (por ejemplo, `GET /api/productos/fotos/:fotoId/archivo`).
+- `modules/archivos` no tiene rutas ni DTOs: solo registra su entidad en `ENTIDADES`.
+- Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
+  subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
 
 ---
 
@@ -569,7 +607,9 @@ servicio no escribe la auditoría a mano.
 ## 11. Tests
 
 - Vitest para tests unitarios y Supertest para endpoints, contra la base de prueba `<DB_NAME>_test` del mismo
-  servidor MySQL. Al iniciar, los tests regeneran su esquema y cada archivo limpia las tablas antes de cada caso.
+  servidor MySQL. Al iniciar, los tests regeneran su esquema y cada archivo vacía las tablas antes de cada caso con
+  `vaciarTablas` (`test/apoyo/contexto.ts`): DELETE sin controlar claves foráneas, porque TRUNCATE recrea cada tabla y
+  multiplica la duración de la suite. Los tests no dependen de los valores de los ids.
 - Los tests viven en `backend/test/` y se ejecutan dentro del contenedor: `docker compose exec backend npm test`.
   La base de prueba la crea el script de inicialización de MySQL (`mysql/init/`) al crear el volumen.
 - Cada regla de negocio tiene al menos un test que la cita en su nombre

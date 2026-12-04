@@ -28,7 +28,6 @@ import {
   EstadoVacio,
   InputCampo,
   OpcionAutocompletar,
-  Panel,
   Skeleton,
   ToastService,
 } from '@shared/ui';
@@ -53,7 +52,6 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
     Campo,
     InputCampo,
     Autocompletar,
@@ -65,7 +63,6 @@ function codigoDe(error: unknown): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './categoria-form-page.html',
-  styleUrl: './categoria-form-page.scss',
 })
 export default class CategoriaFormPage {
   private readonly api = inject(CategoriasApi);
@@ -88,12 +85,18 @@ export default class CategoriaFormPage {
     const id = this.idCategoria();
     return id ? this.api.obtenerUrl(id) : undefined;
   });
-  protected readonly categoria = computed(() => (this.detalle.hasValue() ? this.detalle.value().datos : null));
+  protected readonly categoria = computed(() =>
+    this.detalle.hasValue() ? this.detalle.value().datos : null,
+  );
   protected readonly noEncontrada = computed(
-    () => this.edicion() && (this.idCategoria() === null || codigoDe(this.detalle.error()) === 'NO_ENCONTRADO'),
+    () =>
+      this.edicion() &&
+      (this.idCategoria() === null || codigoDe(this.detalle.error()) === 'NO_ENCONTRADO'),
   );
   protected readonly errorCarga = computed(() =>
-    this.detalle.error() && !this.noEncontrada() ? textoDeError(codigoDe(this.detalle.error())) : null,
+    this.detalle.error() && !this.noEncontrada()
+      ? textoDeError(codigoDe(this.detalle.error()))
+      : null,
   );
 
   protected readonly form = this.fb.group({
@@ -106,7 +109,8 @@ export default class CategoriaFormPage {
   private readonly busquedaPadre = signal('');
   private readonly resultadosPadre = rxResource({
     params: () => this.busquedaPadre(),
-    stream: ({ params }) => timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.api.buscar(params))),
+    stream: ({ params }) =>
+      timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.api.buscar(params))),
   });
   protected readonly opcionesPadre = computed<OpcionAutocompletar<number>[]>(() => {
     const propia = this.idCategoria();
@@ -191,7 +195,8 @@ export default class CategoriaFormPage {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (!applyServerErrors(this.form, error)) this.errorAccion.set(textoDeError(codigoDe(error)));
+        if (!applyServerErrors(this.form, error))
+          this.errorAccion.set(textoDeError(codigoDe(error)));
       },
     });
   }

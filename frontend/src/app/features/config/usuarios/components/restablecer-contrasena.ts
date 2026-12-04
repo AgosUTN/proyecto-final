@@ -40,7 +40,7 @@ function coincide(grupo: AbstractControl): ValidationErrors | null {
     <app-drawer titulo="Restablecer contraseña">
       <form
         id="form-restablecer"
-        class="restablecer"
+        class="formulario restablecer"
         [formGroup]="form"
         (ngSubmit)="confirmar()"
         novalidate

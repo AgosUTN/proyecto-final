@@ -1,28 +1,17 @@
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import type { FilterQuery } from '@mikro-orm/mysql';
+import { normalizarBusquedaCuit } from '../../shared/cuit';
 import { em } from '../../shared/db/orm';
+import { estaEnUso } from '../../shared/db/uso';
 import { montoACentavos } from '../../shared/dinero';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
-import { Proveedor } from './proveedor.entity';
+import { MetodoPagoProveedor, Proveedor } from './proveedor.entity';
 import { ERRORES } from './proveedores.errors';
 import type { ProveedorAltaDto, ProveedorEdicionDto, ProveedorPaginaDto } from './proveedores.schemas';
 
 export type TipoBaja = 'fisica' | 'logica';
-
-/** Pesos del dígito verificador del CUIT, sobre sus diez primeros dígitos. */
-const PESOS_CUIT = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-
-/**
- * Decisiones de implementación, PROVEEDOR: verificador igual a 11 menos el resto de dividir la suma ponderada por 11.
- * Un resultado de 11 equivale a 0 y uno de 10 hace inválido al CUIT. Recibe el CUIT ya normalizado a 11 dígitos.
- */
-function validarCuit(cuit: string): void {
-  const suma = PESOS_CUIT.reduce((total, peso, i) => total + peso * Number(cuit[i]), 0);
-  const verificador = 11 - (suma % 11);
-  const esperado = verificador === 11 ? 0 : verificador;
-  if (esperado === 10 || esperado !== Number(cuit[10])) throw new ApiError(ERRORES.CUIT_INVALIDO, { campo: 'cuit' });
-}
 
 /** Decisiones de implementación, PROVEEDOR: el CUIT es único entre todos los proveedores, activos o inactivos. */
 async function validarCuitUnico(cuit: string, exceptoId?: number): Promise<void> {
@@ -31,12 +20,32 @@ async function validarCuitUnico(cuit: string, exceptoId?: number): Promise<void>
   if ((await em().count(Proveedor, where)) > 0) throw new ApiError(ERRORES.CUIT_DUPLICADO, { campo: 'cuit' });
 }
 
-/** La búsqueda por CUIT admite guiones, igual que el alta: «20-1234» busca «201234». */
-function normalizarBusqueda(q: string | undefined): string | undefined {
-  return q && /^[\d-]+$/.test(q) ? q.replace(/-/g, '') : q;
+/**
+ * Guarda los cambios. Si dos solicitudes con el mismo CUIT pasan juntas la validación, la clave única de la base
+ * rechaza la segunda: se informa como el CUIT duplicado, sobre su campo, igual que el control previo.
+ */
+async function guardar(): Promise<void> {
+  try {
+    await em().flush();
+  } catch (error) {
+    if (error instanceof UniqueConstraintViolationException) {
+      throw new ApiError(ERRORES.CUIT_DUPLICADO, { campo: 'cuit' });
+    }
+    throw error;
+  }
 }
 
-/** Datos del formulario, con el monto mínimo en centavos. */
+/**
+ * Decisiones de implementación, PROVEEDOR: los métodos de pago se guardan como sus códigos separados por comas, sin
+ * repetir y en el orden de `MetodoPagoProveedor`.
+ */
+function textoDeMetodos(metodos: MetodoPagoProveedor[]): string {
+  return Object.values(MetodoPagoProveedor)
+    .filter((metodo) => metodos.includes(metodo))
+    .join(',');
+}
+
+/** Datos del formulario, con los métodos de pago como texto y el monto mínimo en centavos. */
 function datosDelFormulario(dto: ProveedorAltaDto | ProveedorEdicionDto) {
   return {
     razonSocial: dto.razonSocial,
@@ -44,23 +53,33 @@ function datosDelFormulario(dto: ProveedorAltaDto | ProveedorEdicionDto) {
     email: dto.email,
     telefono: dto.telefono,
     plazoEntregaDias: dto.plazoEntregaDias,
-    metodosPago: dto.metodosPago,
+    metodosPago: textoDeMetodos(dto.metodosPago),
     condicionTributaria: dto.condicionTributaria,
     montoMinimoCompra: montoACentavos(dto.montoMinimoCompra),
   };
 }
 
 /**
- * CRUD de proveedores. RNS-OC-09 (monto mínimo y proveedor inactivo) y RNS-OC-10 (proveedores de cada producto) los
- * aplican los módulos de órdenes de compra y de productos con `activo` y `montoMinimoCompra`. RNS-CCP-01: la cuenta
- * corriente no se guarda; se calculará a partir de los compromisos de pago y los pagos.
+ * Decisiones de implementación, PROVEEDOR («Baja»): un proveedor es utilizado si tiene al menos una orden de compra,
+ * en cualquier estado, o suministra al menos un producto (RNS-OC-10). Lo informan los verificadores de uso de esos
+ * módulos (convenciones, sección 7.2): hoy, el de productos.
+ */
+function estaUtilizado(proveedor: Proveedor): Promise<boolean> {
+  return estaEnUso('proveedor', proveedor.id);
+}
+
+/**
+ * CRUD de proveedores. El formato y el dígito verificador del CUIT los valida el esquema. RNS-OC-09 (monto mínimo y
+ * proveedor inactivo) y RNS-OC-10 (proveedores de cada producto) los aplican los módulos de órdenes de compra y de
+ * productos con `activo` y `montoMinimoCompra`. RNS-CCP-01: la cuenta corriente no se guarda; se calculará a partir de
+ * los compromisos de pago y los pagos.
  */
 export const proveedoresService = {
   listar(query: ProveedorPaginaDto) {
     const where: FilterQuery<Proveedor> = {};
     if (query.condicionTributaria) where.condicionTributaria = query.condicionTributaria;
-    const consulta = { ...query, q: normalizarBusqueda(query.q) };
-    return paginar(em(), Proveedor, consulta, { buscarEn: ['razonSocial', 'cuit'], where });
+    const consulta = { ...query, q: normalizarBusquedaCuit(query.q) };
+    return paginar(em(), Proveedor, consulta, { buscarEn: ['razonSocial', 'cuit', 'email'], where });
   },
 
   obtener(id: number): Promise<Proveedor> {
@@ -68,35 +87,24 @@ export const proveedoresService = {
   },
 
   async crear(dto: ProveedorAltaDto): Promise<Proveedor> {
-    validarCuit(dto.cuit);
     await validarCuitUnico(dto.cuit);
     const proveedor = em().create(Proveedor, datosDelFormulario(dto));
-    await em().flush();
+    await guardar();
     return proveedor;
   },
 
   async actualizar(id: number, dto: ProveedorEdicionDto): Promise<Proveedor> {
     const proveedor = await this.obtener(id);
-    validarCuit(dto.cuit);
     await validarCuitUnico(dto.cuit, proveedor.id);
     Object.assign(proveedor, datosDelFormulario(dto));
-    await em().flush();
+    await guardar();
     return proveedor;
-  },
-
-  /**
-   * Decisiones de implementación, PROVEEDOR («Baja»): un proveedor es utilizado si tiene al menos una orden de compra,
-   * en cualquier estado, o suministra al menos un producto (RNS-OC-10). Punto de control: cuando existan los módulos
-   * de órdenes de compra y de productos, consultar a sus servicios. Hasta entonces ningún proveedor está utilizado.
-   */
-  async estaUtilizado(_proveedor: Proveedor): Promise<boolean> {
-    return false;
   },
 
   /** Baja según la sección 7.2 de las convenciones: lógica si el proveedor está utilizado, física si no. */
   async eliminar(id: number): Promise<TipoBaja> {
     const proveedor = await this.obtener(id);
-    if (await proveedoresService.estaUtilizado(proveedor)) {
+    if (await estaUtilizado(proveedor)) {
       proveedor.activo = false;
       await em().flush();
       return 'logica';

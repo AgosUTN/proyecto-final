@@ -25,7 +25,6 @@ import {
   Campo,
   EstadoVacio,
   InputCampo,
-  Panel,
   Pestanas,
   Skeleton,
   ToastService,
@@ -51,7 +50,6 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     Cabecera,
     Pestanas,
-    Panel,
     Campo,
     InputCampo,
     BarraAcciones,
@@ -131,7 +129,7 @@ export default class PoliticaPage {
 
   protected aviso(): string | null {
     return this.enviado() && this.form.invalid
-      ? 'Revisar los campos marcados en Plazo de devolución.'
+      ? '1 campo requiere corrección en Plazo de devolución.'
       : null;
   }
 

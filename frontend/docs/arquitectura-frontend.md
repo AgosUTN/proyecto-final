@@ -240,7 +240,7 @@ frontend/src/
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
    │  │                        menu-acciones · barra-acciones
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  └─ forms/                server-errors.ts · validators/ (decimales)
+   │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
    └─ features/
       ├─ auth/                 login de empleados y de clientes
@@ -582,7 +582,14 @@ export class ProductosApi {
   título y la acción («Crear producto» / «Guardar cambios»).
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
-- Validadores propios en `shared/forms/validators/` (por ejemplo, CUIT).
+- **Disposición** según el patrón Formulario de `design-system.md`: pestañas por sección (`app-secciones-formulario`),
+  grilla de cuatro columnas y barra de acciones fija al pie. Cada página declara sus secciones con los campos de cada
+  una (`SeccionCampos`); `estadoSecciones` y `avisoDeErrores` (`shared/forms/secciones.ts`) calculan los
+  indicadores de las pestañas y el aviso de la barra. Al guardar con errores, propios o del servidor, la página llama a
+  `enfocarPrimerError()` de la ficha. Todo formulario con secciones usa `pestanas="telefono"`: las pestañas solo
+  aparecen en teléfono y en notebook (1366 × 768) y tablet el formulario completo queda a la vista (proveedor, rol,
+  cliente mayorista, producto). El de producto usa además `distribucion="principal"` y una fila editable por variante.
+- Validadores propios en `shared/forms/validators/` (por ejemplo, `maxDecimales` y `validadorCuit`).
 - Signal Forms queda para evaluar más adelante; no se usa en esta entrega.
 
 ### 5.10 Tipos compartidos con el backend
@@ -665,9 +672,14 @@ mantiene.
 Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
 venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
-`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria` y
+`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa). El resto muestra `PaginaPendiente` hasta que se implementa.
+incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
+precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
+(pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
+variante y ajuste manual) y `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
+ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
@@ -681,7 +693,7 @@ incorporan en otra etapa). El resto muestra `PaginaPendiente` hasta que se imple
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes electrónicos emitidos con ARCA y su estado de autorización | — | `ventas:leer` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
-| `inventario/stock` | `/inventario/stock` | Tabla con variantes y panel de detalle, ajuste manual | CUU1.1, CUU9.5 | `stock:leer` |
+| `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
 | `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
 | `compras/ordenes` | `/compras/ordenes` | Sugerencias, borrador, emisión en PDF, seguimiento | CUU5.1, 5.2 | `compras:gestionar` |
@@ -707,17 +719,17 @@ Ejemplo completo: `inventario/stock`.
 features/inventario/stock/
 ├─ stock.feature.ts
 ├─ stock.routes.ts
+├─ stock.secciones.ts         pestañas Stock y Movimientos, cada una con su ruta
 ├─ data-access/
 │  ├─ stock.api.ts
+│  ├─ movimientos.ts           textos de los tipos, sellos de nivel y cálculo del ajuste (con su spec)
 │  └─ models/
-│     ├─ stock-fila.dto.ts
-│     ├─ variante-detalle.dto.ts
-│     └─ ajuste-alta.dto.ts
+│     └─ stock.dto.ts          alias del contrato: StockFila, StockDetalle, MovimientoStockFila, AjusteStock
 ├─ pages/
-│  └─ stock-page.ts            tabla + filtros + panel de detalle, PageQuery en la URL
+│  ├─ stock-page.ts            tabla + filtros + app-panel-detalle de la variante activa, PageQuery en la URL
+│  └─ movimientos-page.ts      historial con filtros por tipo, fechas y variante
 └─ components/
-   ├─ stock-detalle.ts         panel derecho (input: variante seleccionada)
-   └─ ajuste-dialog.ts         formulario de ajuste manual (output: ajuste confirmado)
+   └─ ajustar-stock.ts         drawer del ajuste manual (cierra con el ajuste confirmado)
 ```
 
 **Checklist para crear una feature nueva:**
@@ -762,6 +774,7 @@ features/inventario/stock/
 |---|---|---|
 | Stores, pipes, guards, mapeo de errores, `PageQuery` | Vitest | Obligatorio para todo lo nuevo en `core` y `shared/data-access` |
 | Componentes de `shared/ui` críticos (`tabla`, `sello`, `campo`, `autocompletar`) | Vitest con `TestBed` | Comportamiento visible, no detalles internos |
+| Pantallas y drawers con lógica propia (filtros en la URL, reglas de un formulario, permisos) | Vitest con `TestBed`, `RouterTestingHarness` y `HttpTestingController` | Lo que la persona ve y lo que se envía a la API; ejemplos en `inventario/stock` y en el formulario de producto |
 
 No se escriben tests end to end. Los archivos `.spec.ts` vacíos no se commitean.
 
@@ -775,9 +788,9 @@ implementar las features afectadas.
 | # | Inconsistencia | Fuentes | Afecta a |
 |---|---|---|---|
 | 10.3 | RN13 (una promoción no puede superponerse con otra) contradice RNS-DESC-07 (se aplica la de mayor beneficio) | CURS9 · Etapa 3 | Promociones (futuro) y mostrador |
-| 10.4 | CUU9.1 pide «SKU» y «marca» al producto; las reglas definen `codigo_interno` en el producto, SKU por variante, y no existe la entidad Marca | CUU9.1 · RNS-STK-10/11 | Productos |
-| 10.5 | El flujo de CUU9.5 (ajuste de stock) está copiado de CUU9.3 y describe una promoción | CUU9.5 | Stock |
-| 10.6 | CUU1.1 devuelve «ubicación en depósito», que no figura en las reglas ni en el modelo de stock | CUU1.1 | Stock y mostrador |
+| 10.4 | CUU9.1 pide «SKU» y «marca» al producto; las reglas definen `codigo_interno` en el producto, SKU por variante, y no existe la entidad Marca. Resuelta en las decisiones de implementación (`PRODUCTO`): código interno en el producto, SKU por variante y sin marca | CUU9.1 · RNS-STK-10/11 | Productos |
+| 10.5 | El flujo de CUU9.5 (ajuste de stock) está copiado de CUU9.3 y describe una promoción. Resuelta en las decisiones de implementación (`MOVIMIENTO_STOCK`): cantidad a sumar o restar y motivo obligatorio | CUU9.5 | Stock |
+| 10.6 | CUU1.1 devuelve «ubicación en depósito», que no figura en las reglas ni en el modelo de stock. Resuelta en las decisiones de implementación (`STOCK_DISPONIBLE`): la ubicación no se registra | CUU1.1 | Stock y mostrador |
 | 10.7 | «Pendiente de facturación» (CURS01, camino 3.a) no es un estado de venta en RNS-VENTA-05 | CURS01 · RNS-VENTA-05 | Mostrador e historial |
 | 10.8 | El riesgo R08 menciona PostgreSQL; `docker-compose.yml` usa MySQL 8.4 | Etapa 3 · Repositorio | Backend |
 

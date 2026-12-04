@@ -153,7 +153,7 @@ export default class RolesPage {
                 }),
             },
             r.activo
-              ? { etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(r) }
+              ? { etiqueta: 'Desactivar', peligro: true, alHacer: () => this.desactivar(r) }
               : { etiqueta: 'Reactivar', alHacer: () => this.reactivar(r) },
           ],
         ]),
@@ -190,15 +190,15 @@ export default class RolesPage {
     if (orden) this.query.actualizar({ orden: orden.clave, direccion: orden.direccion });
   }
 
-  private eliminar(rol: RolFilaDto): void {
+  private desactivar(rol: RolFilaDto): void {
     this.errorAccion.set(null);
     this.dialogo
       .confirmar({
-        titulo: 'Eliminar rol',
+        titulo: 'Desactivar rol',
         mensaje:
-          `El rol «${rol.nombre}» se eliminará. Si tiene usuarios inactivos, quedará desactivado y podrá ` +
-          'reactivarse. Un rol con usuarios activos no puede eliminarse.',
-        accion: 'Eliminar rol',
+          `El rol «${rol.nombre}» dejará de otorgar permisos y podrá reactivarse más adelante. Si no tiene ` +
+          'usuarios asignados, se eliminará de forma definitiva. Un rol con usuarios activos no puede desactivarse.',
+        accion: 'Desactivar rol',
         peligro: true,
       })
       .pipe(

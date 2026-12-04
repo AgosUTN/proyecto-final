@@ -51,6 +51,16 @@ export const montoSchema = z
   .max(MONTO_MAXIMO)
   .refine((valor) => centavosDeMonto(valor) !== null, { abort: true });
 
+/**
+ * Importe mayor que 0, como un precio o un costo. Mismos códigos que `montoSchema`; un valor de 0 o negativo responde
+ * `FUERA_DE_RANGO`.
+ */
+export const montoPositivoSchema = z
+  .number()
+  .positive()
+  .max(MONTO_MAXIMO)
+  .refine((valor) => centavosDeMonto(valor) !== null, { abort: true });
+
 /** Convierte un monto validado (número con hasta dos decimales) a centavos enteros, sin redondeo: 19.99 da 1999. */
 export function montoACentavos(monto: number): number {
   const centavos = centavosDeMonto(monto);

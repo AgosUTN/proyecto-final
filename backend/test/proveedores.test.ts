@@ -1,7 +1,7 @@
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
-import { proveedoresService } from '../src/modules/proveedores/proveedores.service';
+import { registrarVerificadorDeUso } from '../src/shared/db/uso';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 
@@ -14,7 +14,7 @@ const FORMULARIO = {
   email: 'Ventas@Cristaleria.test',
   telefono: '011 4555-1234',
   plazoEntregaDias: 5,
-  metodosPago: 'Transferencia y cheque',
+  metodosPago: ['TRANSFERENCIA', 'CHEQUE'],
   condicionTributaria: 'IVA',
   montoMinimoCompra: 150000.5,
 };
@@ -26,8 +26,10 @@ describe('Proveedores', () => {
   beforeEach(async () => {
     cookie = await sesionCon(contexto.orm, contexto.app, ['proveedores:gestionar', 'auditoria:leer']);
   });
+  let quitarVerificador: (() => void) | undefined;
   afterEach(() => {
-    vi.restoreAllMocks();
+    quitarVerificador?.();
+    quitarVerificador = undefined;
   });
 
   const crear = (body: Record<string, unknown>) => request(contexto.app).post(RUTA).set('Cookie', cookie).send(body);
@@ -41,12 +43,22 @@ describe('Proveedores', () => {
     return respuesta.body.datos as { id: number };
   };
   const desactivar = (id: number) => contexto.orm.em.fork().nativeUpdate(Proveedor, { id }, { activo: false });
-  /** Simula un proveedor con órdenes de compra o productos, que hoy no existen en el sistema. */
-  const marcarUtilizado = () => vi.spyOn(proveedoresService, 'estaUtilizado').mockResolvedValue(true);
+  /** Simula un módulo que utiliza al proveedor, como las órdenes de compra (convenciones, sección 7.2). */
+  const marcarUtilizado = (id: number) => {
+    quitarVerificador = registrarVerificadorDeUso({
+      recurso: 'proveedor',
+      modulo: 'ordenes-de-compra',
+      enUso: async (idProveedor) => idProveedor === id,
+    });
+  };
 
   describe('POST /api/proveedores', () => {
     it('crea un proveedor con el CUIT en 11 dígitos, el email en minúsculas y el monto mínimo con dos decimales', async () => {
-      const { body } = await crear({ ...FORMULARIO, razonSocial: '  Cristalería del Sur S.A. ' }).expect(201);
+      const { body } = await crear({
+        ...FORMULARIO,
+        razonSocial: '  Cristalería del Sur S.A. ',
+        metodosPago: ['CHEQUE', 'TRANSFERENCIA', 'CHEQUE'],
+      }).expect(201);
       expect(body).toEqual({
         datos: {
           id: expect.any(Number),
@@ -58,9 +70,24 @@ describe('Proveedores', () => {
           activo: true,
           email: 'ventas@cristaleria.test',
           telefono: '011 4555-1234',
-          metodosPago: 'Transferencia y cheque',
+          metodosPago: ['TRANSFERENCIA', 'CHEQUE'],
         },
       });
+    });
+
+    it('Decisión PROVEEDOR: guarda los métodos de pago como códigos sin repetir, en el orden del modelo', async () => {
+      const { id } = await crearProveedor({ metodosPago: ['EFECTIVO', 'TRANSFERENCIA', 'EFECTIVO'] });
+      const [fila] = await contexto.orm.em
+        .fork()
+        .getConnection()
+        .execute('select metodos_pago as metodos from proveedor where id = ?', [id]);
+      expect(fila.metodos).toBe('TRANSFERENCIA,EFECTIVO');
+    });
+
+    it('omite en el detalle un método de pago guardado que no es un código', async () => {
+      const { id } = await crearProveedor();
+      await contexto.orm.em.fork().nativeUpdate(Proveedor, { id }, { metodosPago: 'CHEQUE, transferencia y efectivo' });
+      expect((await obtener(id).expect(200)).body.datos.metodosPago).toEqual(['CHEQUE']);
     });
 
     it('guarda el monto mínimo como DECIMAL(12,2) y lo lee en centavos', async () => {
@@ -82,20 +109,15 @@ describe('Proveedores', () => {
       }
     });
 
-    it('Decisión PROVEEDOR: rechaza un CUIT con el dígito verificador incorrecto', async () => {
-      const { body } = await crear({ ...FORMULARIO, cuit: '20-12345678-7' }).expect(409);
-      expect(body).toEqual({
-        status: 409,
-        code: 'PROVEEDOR_CUIT_INVALIDO',
-        mensaje: 'El dígito verificador del CUIT no es válido.',
-        campos: { cuit: 'PROVEEDOR_CUIT_INVALIDO' },
-      });
+    it('Decisión PROVEEDOR: rechaza un CUIT con el dígito verificador incorrecto como error de formato', async () => {
+      const { body } = await crear({ ...FORMULARIO, cuit: '20-12345678-7' }).expect(400);
+      expect(body).toMatchObject({ status: 400, code: 'VALIDACION', campos: { cuit: 'FORMATO_INVALIDO' } });
     });
 
     it('Decisión PROVEEDOR: rechaza un CUIT cuyo verificador calculado es 10 (resto 1), con cualquier último dígito', async () => {
       for (let digito = 0; digito <= 9; digito++) {
-        const { body } = await crear({ ...FORMULARIO, cuit: `20-20000009-${digito}` }).expect(409);
-        expect(body.code).toBe('PROVEEDOR_CUIT_INVALIDO');
+        const { body } = await crear({ ...FORMULARIO, cuit: `20-20000009-${digito}` }).expect(400);
+        expect(body.campos).toEqual({ cuit: 'FORMATO_INVALIDO' });
       }
     });
 
@@ -119,6 +141,17 @@ describe('Proveedores', () => {
       }
     });
 
+    it('Decisión PROVEEDOR: dos altas simultáneas con el mismo CUIT crean un solo proveedor', async () => {
+      const respuestas = await Promise.all([crear(FORMULARIO), crear(FORMULARIO), crear(FORMULARIO)]);
+      expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+      for (const rechazada of respuestas.filter((r) => r.status === 409)) {
+        expect(rechazada.body).toMatchObject({
+          code: 'PROVEEDOR_CUIT_DUPLICADO',
+          campos: { cuit: 'PROVEEDOR_CUIT_DUPLICADO' },
+        });
+      }
+    });
+
     it('Decisión PROVEEDOR: el CUIT de un proveedor inactivo tampoco se repite', async () => {
       const { id } = await crearProveedor();
       await desactivar(id);
@@ -133,7 +166,7 @@ describe('Proveedores', () => {
         email: 'ventas',
         telefono: '12345',
         plazoEntregaDias: 366,
-        metodosPago: '',
+        metodosPago: [],
         condicionTributaria: 'RESPONSABLE_INSCRIPTO',
         montoMinimoCompra: 10.555,
       }).expect(400);
@@ -151,23 +184,30 @@ describe('Proveedores', () => {
         ...FORMULARIO,
         razonSocial: 'x'.repeat(151),
         telefono: '1'.repeat(31),
-        metodosPago: 'x'.repeat(256),
+        metodosPago: ['TRANSFERENCIA', 'TARJETA'],
         plazoEntregaDias: -1,
         montoMinimoCompra: -0.01,
       }).expect(400);
       expect(limites.body.campos).toEqual({
         razonSocial: 'DEMASIADO_LARGO',
         telefono: 'DEMASIADO_LARGO',
-        metodosPago: 'DEMASIADO_LARGO',
+        'metodosPago.1': 'VALOR_NO_PERMITIDO',
         plazoEntregaDias: 'FUERA_DE_RANGO',
         montoMinimoCompra: 'FUERA_DE_RANGO',
       });
 
-      const sinCampos = await crear({ ...FORMULARIO, plazoEntregaDias: 2.5, activo: false, montoMinimoCompra: undefined });
+      const sinCampos = await crear({
+        ...FORMULARIO,
+        plazoEntregaDias: 2.5,
+        activo: false,
+        montoMinimoCompra: undefined,
+        metodosPago: 'Transferencia',
+      });
       expect(sinCampos.status).toBe(400);
       expect(sinCampos.body.campos).toEqual({
         plazoEntregaDias: 'FORMATO_INVALIDO',
         montoMinimoCompra: 'REQUERIDO',
+        metodosPago: 'FORMATO_INVALIDO',
         activo: 'CAMPO_NO_PERMITIDO',
       });
     });
@@ -222,8 +262,8 @@ describe('Proveedores', () => {
       await crearProveedor();
       const { id } = await crearProveedor({ cuit: '33-69345023-9' });
       expect((await editar(id, FORMULARIO).expect(409)).body.campos).toEqual({ cuit: 'PROVEEDOR_CUIT_DUPLICADO' });
-      expect((await editar(id, { ...FORMULARIO, cuit: '33693450238' }).expect(409)).body.campos).toEqual({
-        cuit: 'PROVEEDOR_CUIT_INVALIDO',
+      expect((await editar(id, { ...FORMULARIO, cuit: '33693450238' }).expect(400)).body.campos).toEqual({
+        cuit: 'FORMATO_INVALIDO',
       });
     });
 
@@ -234,7 +274,12 @@ describe('Proveedores', () => {
 
   describe('GET /api/proveedores', () => {
     beforeEach(async () => {
-      await crearProveedor({ razonSocial: 'Vidrios Norte', cuit: '20123456786', condicionTributaria: 'IVA' });
+      await crearProveedor({
+        razonSocial: 'Vidrios Norte',
+        cuit: '20123456786',
+        condicionTributaria: 'IVA',
+        email: 'compras@vidriosnorte.test',
+      });
       await crearProveedor({ razonSocial: 'Bazar Central', cuit: '33693450239', condicionTributaria: 'MONOTRIBUTO' });
       await crearProveedor({ razonSocial: 'Mantelería Oeste', cuit: '20200000030', condicionTributaria: 'EXENTO' });
       const inactivo = await crearProveedor({ razonSocial: 'Aceros Discontinuados', cuit: '30500010912' });
@@ -269,7 +314,9 @@ describe('Proveedores', () => {
       ]);
     });
 
-    it('busca por razón social o por CUIT, con o sin guiones', async () => {
+    it('busca por razón social, por correo electrónico y por CUIT con guiones o espacios', async () => {
+      expect(await razones('?q=vidriosnorte')).toEqual(['Vidrios Norte']);
+      expect(await razones('?q=33%2069345023%209')).toEqual(['Bazar Central']);
       expect(await razones('?q=vidrio')).toEqual(['Vidrios Norte']);
       expect(await razones('?q=336934')).toEqual(['Bazar Central']);
       expect(await razones('?q=33-6934')).toEqual(['Bazar Central']);
@@ -299,7 +346,7 @@ describe('Proveedores', () => {
 
     it('Decisión PROVEEDOR: aplica baja lógica a un proveedor utilizado', async () => {
       const { id } = await crearProveedor();
-      marcarUtilizado();
+      marcarUtilizado(id);
       const { body } = await eliminar(id).expect(200);
       expect(body).toEqual({ datos: { baja: 'logica' } });
       expect((await obtener(id).expect(200)).body.datos.activo).toBe(false);
@@ -313,7 +360,7 @@ describe('Proveedores', () => {
   describe('POST /api/proveedores/:id/reactivar', () => {
     it('Decisión PROVEEDOR: reactiva un proveedor dado de baja lógica, sin condiciones', async () => {
       const { id } = await crearProveedor();
-      marcarUtilizado();
+      marcarUtilizado(id);
       await eliminar(id).expect(200);
       const { body } = await request(contexto.app).post(`${RUTA}/${id}/reactivar`).set('Cookie', cookie).expect(200);
       expect(body.datos).toMatchObject({ id, activo: true });
@@ -341,7 +388,7 @@ describe('Proveedores', () => {
         'ALTA_condicion_tributaria_FROM_NULL_TO_IVA',
         'ALTA_cuit_FROM_NULL_TO_20123456786',
         'ALTA_email_FROM_NULL_TO_ventas@cristaleria.test',
-        'ALTA_metodos_pago_FROM_NULL_TO_Transferencia y cheque',
+        'ALTA_metodos_pago_FROM_NULL_TO_TRANSFERENCIA,CHEQUE',
         'ALTA_monto_minimo_compra_FROM_NULL_TO_150000.50',
         'ALTA_plazo_entrega_dias_FROM_NULL_TO_5',
         'ALTA_razon_social_FROM_NULL_TO_Cristalería del Sur S.A.',
@@ -372,7 +419,7 @@ describe('Proveedores', () => {
 
     it('RNS-AUD-02: registra la baja lógica y la reactivación', async () => {
       const { id } = await crearProveedor();
-      marcarUtilizado();
+      marcarUtilizado(id);
       await eliminar(id).expect(200);
       await request(contexto.app).post(`${RUTA}/${id}/reactivar`).set('Cookie', cookie).expect(200);
       expect(await motivos({ accion: 'BAJA_LOGICA' })).toEqual(['BAJA_LOGICA_activo_FROM_true_TO_false']);

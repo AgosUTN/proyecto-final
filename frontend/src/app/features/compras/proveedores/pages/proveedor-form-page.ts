@@ -9,15 +9,18 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
+import { validadorCuit } from '@shared/forms/validators/cuit';
 import { maxDecimales } from '@shared/forms/validators/decimales';
 import {
   Alerta,
@@ -27,14 +30,22 @@ import {
   Campo,
   EstadoVacio,
   InputCampo,
-  Panel,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
   Sello,
   Skeleton,
   ToastService,
 } from '@shared/ui';
-import { ProveedorDetalleDto } from '../data-access/models/proveedor-detalle.dto';
+import {
+  MetodoPagoProveedor,
+  ProveedorDetalleDto,
+} from '../data-access/models/proveedor-detalle.dto';
 import { ProveedoresApi } from '../data-access/proveedores.api';
-import { CondicionTributaria, OPCIONES_CONDICION_TRIBUTARIA } from '../data-access/textos';
+import {
+  CondicionTributaria,
+  OPCIONES_CONDICION_TRIBUTARIA,
+  OPCIONES_METODO_PAGO,
+} from '../data-access/textos';
 
 type CampoProveedor =
   | 'razonSocial'
@@ -46,18 +57,22 @@ type CampoProveedor =
   | 'montoMinimoCompra'
   | 'metodosPago';
 
-/** Secciones del formulario, para indicar dónde están los campos a corregir. */
-const SECCIONES: { titulo: string; campos: CampoProveedor[] }[] = [
-  { titulo: 'Datos fiscales', campos: ['razonSocial', 'cuit', 'condicionTributaria'] },
-  { titulo: 'Contacto', campos: ['email', 'telefono'] },
+/** Pestañas del formulario, en orden, con los campos de cada una (para sus indicadores y el aviso de la barra). */
+const SECCIONES: SeccionCampos<CampoProveedor>[] = [
   {
-    titulo: 'Condiciones comerciales',
+    id: 'identificacion',
+    etiqueta: 'Identificación y contacto',
+    campos: ['razonSocial', 'cuit', 'condicionTributaria', 'email', 'telefono'],
+  },
+  {
+    id: 'condiciones-comerciales',
+    etiqueta: 'Condiciones comerciales',
     campos: ['plazoEntregaDias', 'montoMinimoCompra', 'metodosPago'],
   },
 ];
 
 // Mismos límites que los esquemas del backend (decisiones de implementación, PROVEEDOR)
-/** CUIT con o sin guiones: 2, 8 y 1 dígitos. El dígito verificador y el duplicado los informa el backend. */
+/** CUIT con o sin guiones: 2, 8 y 1 dígitos. El duplicado lo informa el backend. */
 const FORMATO_CUIT = /^\d{2}-?\d{8}-?\d$/;
 const DIAS_MAXIMOS = 365;
 /** Mayor importe que admite una columna DECIMAL(12,2). */
@@ -67,20 +82,15 @@ function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
 }
 
-function enumerar(elementos: string[]): string {
-  return elementos.length > 1
-    ? `${elementos.slice(0, -1).join(', ')} y ${elementos[elementos.length - 1]}`
-    : elementos.join('');
-}
-
-/** Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03). */
+/** Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03, con pestañas por sección). */
 @Component({
   selector: 'app-proveedor-form-page',
   imports: [
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
+    SeccionesFormulario,
+    SeccionFormularioPanel,
     Campo,
     InputCampo,
     BarraAcciones,
@@ -92,7 +102,6 @@ function enumerar(elementos: string[]): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proveedor-form-page.html',
-  styleUrl: './proveedor-form-page.scss',
 })
 export default class ProveedorFormPage {
   private readonly api = inject(ProveedoresApi);
@@ -105,6 +114,7 @@ export default class ProveedorFormPage {
   readonly id = input<string>();
 
   protected readonly condiciones = OPCIONES_CONDICION_TRIBUTARIA;
+  protected readonly metodos = OPCIONES_METODO_PAGO;
   protected readonly diasMaximos = DIAS_MAXIMOS;
 
   protected readonly edicion = computed(() => this.id() !== undefined);
@@ -134,7 +144,7 @@ export default class ProveedorFormPage {
 
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
-    cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT)]],
+    cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT), validadorCuit]],
     condicionTributaria: this.fb.control<CondicionTributaria | null>(null, Validators.required),
     email: ['', [Validators.required, Validators.maxLength(254), Validators.email]],
     telefono: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(30)]],
@@ -150,12 +160,20 @@ export default class ProveedorFormPage {
       Validators.max(MONTO_MAXIMO),
       maxDecimales(2),
     ]),
-    metodosPago: ['', [Validators.required, Validators.maxLength(255)]],
+    metodosPago: this.fb.control<MetodoPagoProveedor[]>([], Validators.required),
   });
+
+  /** Métodos de pago marcados, como signal para la plantilla. */
+  private readonly seleccionMetodos = toSignal(this.form.controls.metodosPago.valueChanges, {
+    initialValue: this.form.controls.metodosPago.value,
+  });
+  protected readonly metodosMarcados = computed(() => new Set(this.seleccionMetodos()));
 
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
+  protected readonly estado = estadoSecciones(this.form, SECCIONES, this.enviado);
+  private readonly ficha = viewChild(SeccionesFormulario);
 
   constructor() {
     effect(() => {
@@ -184,7 +202,7 @@ export default class ProveedorFormPage {
   protected bajada(): string {
     const proveedor = this.proveedor();
     return proveedor
-      ? `Datos de «${proveedor.razonSocial}». Los campos con * son obligatorios.`
+      ? `${proveedor.razonSocial} · CUIT ${formatearCuit(proveedor.cuit)}. Los campos con * son obligatorios.`
       : 'Datos fiscales, contacto y condiciones comerciales del proveedor. Los campos con * son obligatorios.';
   }
 
@@ -194,29 +212,34 @@ export default class ProveedorFormPage {
     const errores = control.errors;
     if (campo === 'cuit' && errores?.['pattern'])
       return 'Ingresar los 11 dígitos del CUIT, con o sin guiones.';
+    if (campo === 'metodosPago' && errores?.['required'])
+      return 'Seleccionar al menos un método de pago.';
     if (campo === 'plazoEntregaDias' && errores?.['pattern'] && !errores['min'])
       return 'Ingresar una cantidad entera de días.';
     return textoDeValidacion(errores);
   }
 
+  /** Marca o desmarca un método de pago, conservando el orden de la lista. */
+  protected alternarMetodo(metodo: MetodoPagoProveedor, marcado: boolean): void {
+    const actuales = new Set(this.seleccionMetodos());
+    if (marcado) actuales.add(metodo);
+    else actuales.delete(metodo);
+    const control = this.form.controls.metodosPago;
+    control.setValue(OPCIONES_METODO_PAGO.map(([m]) => m).filter((m) => actuales.has(m)));
+    control.markAsTouched();
+    control.markAsDirty();
+  }
+
+  /** Aviso de la barra de acciones: cuántos campos requieren corrección y en qué secciones. */
   protected aviso(): string | null {
-    if (!this.enviado()) return null;
-    const invalidos = SECCIONES.map((s) => ({
-      titulo: s.titulo,
-      cantidad: s.campos.filter((c) => this.form.controls[c].invalid).length,
-    })).filter((s) => s.cantidad > 0);
-    const total = invalidos.reduce((suma, s) => suma + s.cantidad, 0);
-    if (total === 0) return null;
-    const secciones = enumerar(invalidos.map((s) => s.titulo));
-    return total === 1
-      ? `1 campo requiere corrección en ${secciones}.`
-      : `${total} campos requieren corrección en ${secciones}.`;
+    return avisoDeErrores(this.estado());
   }
 
   protected guardar(): void {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
+      this.ficha()?.enfocarPrimerError();
       return;
     }
 
@@ -240,8 +263,8 @@ export default class ProveedorFormPage {
       },
       error: (error: unknown) => {
         this.guardando.set(false);
-        if (!applyServerErrors(this.form, error))
-          this.errorAccion.set(textoDeError(codigoDe(error)));
+        if (applyServerErrors(this.form, error)) this.ficha()?.enfocarPrimerError();
+        else this.errorAccion.set(textoDeError(codigoDe(error)));
       },
     });
   }

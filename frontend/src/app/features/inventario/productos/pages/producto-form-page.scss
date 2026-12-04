@@ -1,0 +1,243 @@
+.formulario__codigo {
+  text-transform: uppercase;
+}
+
+.precio__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-1) var(--esp-3);
+
+  .formulario__nota {
+    flex: 1 1 180px;
+  }
+}
+
+.asignados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.variantes__capacidad {
+  align-items: center;
+  font: var(--t-peq);
+  color: var(--carbon-700);
+}
+
+// Variantes (mockups 21 a 24): una fila por variante con atributos, medidas, fotos y stock. La disposición depende del
+// ancho de la sección, que varía con el menú lateral: filas en una grilla o, si no entran, tarjetas.
+.variantes__contenedor {
+  container: variantes / inline-size;
+}
+
+.variantes {
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+}
+
+.variantes__encabezado,
+.variantes__fila {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2.5fr) minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 0.9fr)
+    repeat(3, minmax(0, 0.65fr)) minmax(0, 1.25fr) minmax(0, 0.55fr) var(--alto-control-sm);
+  gap: var(--esp-2);
+  align-items: center;
+  padding: 6px var(--esp-2);
+}
+
+.variantes__encabezado {
+  min-height: 30px;
+  padding-block: 0;
+  font: var(--t-micro);
+  color: var(--carbon-600);
+  background: var(--arena);
+  border-bottom: 1px solid var(--borde-fuerte);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+.variantes__fila + .variantes__fila {
+  border-top: 1px solid var(--borde);
+}
+
+.variantes__fila ::ng-deep .campo__etiqueta,
+.variantes__etiqueta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.variantes__sku {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
+  min-width: 0;
+}
+
+.variantes__codigo {
+  font: var(--t-cuerpo-medio);
+  overflow-wrap: anywhere;
+}
+
+.miniaturas {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+  padding: 2px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  cursor: pointer;
+
+  &:hover .miniatura--mas {
+    border-color: var(--botella-700);
+  }
+}
+
+.miniatura {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-xs);
+  background: var(--arena);
+}
+
+.miniatura--mas {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: var(--t-micro);
+  color: var(--botella-700);
+  background: var(--superficie);
+  border-style: dashed;
+  border-color: var(--borde-control);
+
+  .miniaturas--falta & {
+    color: var(--adv);
+    border-color: var(--adv);
+  }
+}
+
+.variantes__stock {
+  font: var(--t-cuerpo-medio);
+  text-align: right;
+
+  a {
+    color: var(--botella-700);
+    text-underline-offset: 3px;
+  }
+}
+
+.variantes__quitar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.variantes__error {
+  grid-column: 1 / -1;
+}
+
+.variantes__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+}
+
+// Tarjetas, en tantas columnas de al menos 300 px como entren
+@container variantes (max-width: 760px) {
+  .variantes__encabezado {
+    display: none;
+  }
+
+  .variantes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--esp-3);
+    border: 0;
+  }
+
+  .variantes__fila {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'sku sku quitar'
+      'color material tamanio'
+      'alto ancho largo'
+      'fotos fotos stock'
+      'error error error';
+    align-items: start;
+    padding: var(--esp-3);
+    border: 1px solid var(--borde);
+    border-radius: var(--r-md);
+
+    & + & {
+      border-top: 1px solid var(--borde);
+    }
+  }
+
+  .variantes__fila ::ng-deep .campo__etiqueta,
+  .variantes__etiqueta {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font: var(--t-micro);
+    color: var(--carbon-700);
+  }
+
+  .variantes__sku {
+    grid-area: sku;
+  }
+  .variantes__color {
+    grid-area: color;
+  }
+  .variantes__material {
+    grid-area: material;
+  }
+  .variantes__tamanio {
+    grid-area: tamanio;
+  }
+  .variantes__alto {
+    grid-area: alto;
+  }
+  .variantes__ancho {
+    grid-area: ancho;
+  }
+  .variantes__largo {
+    grid-area: largo;
+  }
+  .variantes__quitar {
+    grid-area: quitar;
+  }
+  .variantes__error {
+    grid-area: error;
+  }
+
+  .variantes__fotos,
+  .variantes__stock {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-1);
+    padding-top: var(--esp-2);
+    border-top: 1px solid var(--borde);
+  }
+
+  .variantes__fotos {
+    grid-area: fotos;
+  }
+
+  .variantes__stock {
+    grid-area: stock;
+    align-items: flex-end;
+  }
+}

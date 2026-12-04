@@ -23,6 +23,8 @@ export const categoriaPaginaSchema = esquemaPagina({
     padreId: z.coerce.number().int().positive().optional(),
     /** `true`: solo las categorías raíz. */
     raiz: z.stringbool().optional(),
+    /** `true`: solo las categorías sin subcategorías, las que pueden asignarse a un producto (RNS-CAT-06). */
+    hoja: z.stringbool().optional(),
   },
 });
 export type CategoriaPaginaDto = z.infer<typeof categoriaPaginaSchema>;

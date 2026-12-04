@@ -111,7 +111,13 @@ export default class ProveedoresPage {
   private temporizador?: ReturnType<typeof setTimeout>;
 
   protected readonly columnas: ColumnaTabla<ProveedorFilaDto>[] = [
-    { clave: 'razonSocial', encabezado: 'Razón social', ordenable: true, principal: true },
+    {
+      clave: 'razonSocial',
+      encabezado: 'Razón social',
+      ordenable: true,
+      principal: true,
+      valor: (p) => p.razonSocial,
+    },
     { clave: 'cuit', encabezado: 'CUIT', ordenable: true },
     {
       clave: 'condicionTributaria',

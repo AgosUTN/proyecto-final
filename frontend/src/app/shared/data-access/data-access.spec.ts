@@ -6,7 +6,13 @@ import { Router, convertToParamMap, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
 import { crudApi } from './crud-api';
-import { PageQuerySignal, consultaDesdeParams, pageQueryDesdeUrl, paramsDeConsulta } from './page-query';
+import {
+  PageQuerySignal,
+  consultaDesdeParams,
+  mismaConsulta,
+  pageQueryDesdeUrl,
+  paramsDeConsulta,
+} from './page-query';
 
 @Component({ template: '' })
 class Listado {
@@ -61,6 +67,27 @@ describe('PageQuery', () => {
     listado.query.actualizar({ pagina: 1 });
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/lista?tamanio=50');
+  });
+
+  it('no cambia la consulta si la URL no cambia sus valores, aunque cambie el orden de los filtros', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'lista', component: Listado }])] });
+    const harness = await RouterTestingHarness.create();
+    const listado = await harness.navigateByUrl('/lista?estado=activo&padreId=4', Listado);
+    const antes = listado.query();
+
+    await harness.navigateByUrl('/lista?padreId=4&estado=activo');
+    expect(listado.query()).toBe(antes);
+
+    await harness.navigateByUrl('/lista?padreId=5&estado=activo');
+    expect(listado.query()).not.toBe(antes);
+    expect(listado.query().filtros).toEqual({ padreId: '5', estado: 'activo' });
+  });
+
+  it('compara consultas por valor', () => {
+    const base = { pagina: 1, tamanio: 25, orden: 'nombre', filtros: { a: '1', b: '2' } };
+    expect(mismaConsulta(base, { ...base, filtros: { b: '2', a: '1' } })).toBe(true);
+    expect(mismaConsulta(base, { ...base, pagina: 2 })).toBe(false);
+    expect(mismaConsulta(base, { ...base, filtros: { a: '1' } })).toBe(false);
   });
 });
 

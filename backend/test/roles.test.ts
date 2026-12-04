@@ -199,7 +199,7 @@ describe('Roles', () => {
       expect(body).toEqual({
         status: 409,
         code: 'ROL_CON_USUARIOS_ACTIVOS',
-        mensaje: 'El rol tiene usuarios activos y no puede eliminarse. Primero deben asignarse esos usuarios a otro rol.',
+        mensaje: 'El rol tiene usuarios activos y no puede desactivarse. Primero deben asignarse esos usuarios a otro rol.',
       });
     });
 

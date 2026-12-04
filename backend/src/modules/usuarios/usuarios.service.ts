@@ -37,7 +37,7 @@ async function validarUnicidad(dto: { nombreUsuario: string; email: string }, ex
   }
 }
 
-/** Modelo de dominio, ROL y USUARIO: solo se asignan roles activos. Un rol inexistente responde 404. */
+/** Decisiones de implementación, ROL y USUARIO: solo se asignan roles activos. Un rol inexistente responde 404. */
 async function rolAsignable(rolId: number): Promise<Rol> {
   const rol = await rolesService.obtener(rolId);
   if (!rol.activo) throw new ApiError(ERRORES.ROL_INACTIVO, { campo: 'rolId' });

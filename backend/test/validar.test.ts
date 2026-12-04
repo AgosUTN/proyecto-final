@@ -73,6 +73,17 @@ describe('validar', () => {
     expect(body.campos).toEqual({ nombre: 'DEMASIADO_LARGO', cantidad: 'REQUERIDO' });
   });
 
+  it('informa REQUERIDO si falta un valor de una lista y VALOR_NO_PERMITIDO si no está en ella', async () => {
+    const { tipo: _tipo, ...sinTipo } = valido;
+    expect((await request(app).post('/recursos/1').send(sinTipo).expect(400)).body.campos).toEqual({ tipo: 'REQUERIDO' });
+    expect((await request(app).post('/recursos/1').send({ ...valido, tipo: null }).expect(400)).body.campos).toEqual({
+      tipo: 'REQUERIDO',
+    });
+    expect((await request(app).post('/recursos/1').send({ ...valido, tipo: 'C' }).expect(400)).body.campos).toEqual({
+      tipo: 'VALOR_NO_PERMITIDO',
+    });
+  });
+
   it('informa FORMATO_INVALIDO si el tipo no coincide', async () => {
     const { body } = await request(app).post('/recursos/1').send({ ...valido, cantidad: 'dos' }).expect(400);
     expect(body.campos).toEqual({ cantidad: 'FORMATO_INVALIDO' });

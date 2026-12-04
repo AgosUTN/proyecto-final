@@ -162,10 +162,10 @@ export default class UsuariosPage {
           { etiqueta: 'Restablecer contraseña', alHacer: () => this.restablecer(u) },
           u.activo
             ? {
-                etiqueta: 'Eliminar',
+                etiqueta: 'Desactivar',
                 peligro: true,
                 deshabilitada: u.id === propio,
-                alHacer: () => this.eliminar(u),
+                alHacer: () => this.desactivar(u),
               }
             : { etiqueta: 'Reactivar', alHacer: () => this.reactivar(u) },
         ],
@@ -227,15 +227,15 @@ export default class UsuariosPage {
       });
   }
 
-  private eliminar(usuario: UsuarioFilaDto): void {
+  private desactivar(usuario: UsuarioFilaDto): void {
     this.errorAccion.set(null);
     this.dialogo
       .confirmar({
-        titulo: 'Eliminar usuario',
+        titulo: 'Desactivar usuario',
         mensaje:
-          `El usuario «${usuario.nombreUsuario}» perderá el acceso al sistema de inmediato. Si ya inició sesión ` +
-          'alguna vez, quedará desactivado y podrá reactivarse.',
-        accion: 'Eliminar usuario',
+          `El usuario «${usuario.nombreUsuario}» perderá el acceso al sistema de inmediato y podrá reactivarse más ` +
+          'adelante. Si nunca inició sesión, se eliminará de forma definitiva.',
+        accion: 'Desactivar usuario',
         peligro: true,
       })
       .pipe(

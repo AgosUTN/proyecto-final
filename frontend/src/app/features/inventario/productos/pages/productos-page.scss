@@ -1,0 +1,50 @@
+.productos__vistas {
+  display: block;
+  margin-bottom: var(--esp-4);
+}
+
+.productos__buscar {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.productos__categoria,
+.productos__proveedor {
+  flex: 0 1 220px;
+}
+
+.productos__stock {
+  flex: 0 1 180px;
+}
+
+.productos__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.productos__stock-bajo {
+  color: var(--adv);
+  font-weight: 600;
+}
+
+.productos__producto {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.productos__textos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.productos__miniatura {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+  background: var(--arena);
+}

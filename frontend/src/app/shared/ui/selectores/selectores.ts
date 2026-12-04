@@ -75,10 +75,15 @@ export class Pestanas {
 export interface OpcionSegmentado<T extends string = string> {
   valor: T;
   etiqueta: string;
+  /** Cantidad de registros de la opción, junto a la etiqueta («Sin stock 14»). */
+  cuenta?: number | null;
+  /** Tono de la cantidad, con la familia de estado de la opción. */
+  tono?: 'error' | 'adv';
 }
 
 /**
- * Control segmentado para alternar vistas de un mismo dato (período, densidad).
+ * Control segmentado para alternar vistas de un mismo dato (período, densidad) o filtrar por estado, con la cantidad
+ * de cada opción.
  * <app-segmentado etiqueta="Período" [opciones]="periodos" [(valor)]="periodo" />
  */
 @Component({
@@ -94,6 +99,14 @@ export interface OpcionSegmentado<T extends string = string> {
           (click)="valor.set(op.valor)"
         >
           {{ op.etiqueta }}
+          @if (op.cuenta !== undefined && op.cuenta !== null) {
+            <span
+              class="segmentado__cuenta"
+              [class.segmentado__cuenta--error]="op.tono === 'error'"
+              [class.segmentado__cuenta--adv]="op.tono === 'adv'"
+              >{{ op.cuenta.toLocaleString('es-AR') }}</span
+            >
+          }
         </button>
       }
     </div>

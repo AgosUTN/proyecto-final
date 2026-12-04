@@ -13,7 +13,7 @@ export const proveedoresRouter = Router();
 
 proveedoresRouter.get(
   '/',
-  requirePermission('proveedores:gestionar'),
+  requirePermission('proveedores:gestionar', 'productos:leer'),
   validar({ query: proveedorPaginaSchema }),
   controller.listar,
 );
@@ -54,9 +54,10 @@ export const proveedoresOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Listar proveedores',
     descripcion:
-      'Búsqueda por razón social o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores ' +
-      'inactivos se omiten salvo con `incluirInactivos=true`.',
-    permiso: 'proveedores:gestionar',
+      'Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición ' +
+      'tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos ' +
+      'y asignarles proveedores.',
+    permiso: ['proveedores:gestionar', 'productos:leer'],
     query: proveedorPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de proveedores.', esquema: respuestaPagina(proveedorFilaDto) },
   },
@@ -73,12 +74,13 @@ export const proveedoresOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Crear un proveedor',
     descripcion:
-      'El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no ' +
-      'repetirse entre los proveedores, activos o inactivos. El monto mínimo de compra viaja con hasta dos decimales.',
+      'El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Un formato o un dígito verificador incorrectos ' +
+      'responden `VALIDACION`; el CUIT no se repite entre los proveedores, activos o inactivos. Los métodos de pago ' +
+      'son uno o más códigos, sin repetir. El monto mínimo de compra viaja con hasta dos decimales.',
     permiso: 'proveedores:gestionar',
     body: proveedorAltaSchema,
     respuesta: { status: 201, descripcion: 'Proveedor creado.', esquema: respuestaDatos(proveedorDetalleDto) },
-    errores: [ERRORES.CUIT_INVALIDO, ERRORES.CUIT_DUPLICADO],
+    errores: [ERRORES.CUIT_DUPLICADO],
   },
   {
     metodo: 'put',
@@ -90,7 +92,7 @@ export const proveedoresOpenApi: DocRuta[] = [
     params: idParamsSchema,
     body: proveedorEdicionSchema,
     respuesta: { status: 200, descripcion: 'Proveedor actualizado.', esquema: respuestaDatos(proveedorDetalleDto) },
-    errores: [ERRORES.CUIT_INVALIDO, ERRORES.CUIT_DUPLICADO],
+    errores: [ERRORES.CUIT_DUPLICADO],
   },
   {
     metodo: 'delete',

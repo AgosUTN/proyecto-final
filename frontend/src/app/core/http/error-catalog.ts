@@ -36,7 +36,7 @@ const TEXTOS: Record<string, string> = {
   // Roles
   ROL_NOMBRE_DUPLICADO: 'Ya existe un rol con ese nombre.',
   ROL_CON_USUARIOS_ACTIVOS:
-    'El rol tiene usuarios activos y no puede eliminarse. Primero deben asignarse esos usuarios a otro rol.',
+    'El rol tiene usuarios activos y no puede desactivarse. Primero deben asignarse esos usuarios a otro rol.',
   ROL_ULTIMO_ADMINISTRADOR:
     'El rol no puede perder el permiso para administrar usuarios porque es el último rol activo que lo otorga a usuarios activos.',
 
@@ -45,14 +45,44 @@ const TEXTOS: Record<string, string> = {
   USUARIO_EMAIL_DUPLICADO: 'Ya existe un usuario con ese correo electrónico.',
   USUARIO_ROL_INACTIVO:
     'El rol está inactivo y no puede asignarse. Debe reactivarse el rol o asignarse otro.',
-  USUARIO_PROPIO: 'Un usuario no puede eliminar ni desactivar su propia cuenta.',
+  USUARIO_PROPIO: 'Un usuario no puede desactivar su propia cuenta.',
   USUARIO_ULTIMO_ADMINISTRADOR:
     'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
   // Proveedores
   PROVEEDOR_CUIT_DUPLICADO:
     'Ya existe un proveedor con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
-  PROVEEDOR_CUIT_INVALIDO: 'El CUIT no es válido. Revisar el número.',
+
+  // Productos
+  CATEGORIA_PADRE_CON_PRODUCTOS:
+    'La categoría superior tiene productos asignados y no admite subcategorías.',
+  PRODUCTO_CODIGO_DUPLICADO: 'Ya existe un producto con ese código interno.',
+  PRODUCTO_CATEGORIA_NO_HOJA:
+    'La categoría tiene subcategorías. Debe seleccionarse una categoría sin subcategorías.',
+  PRODUCTO_CATEGORIA_INACTIVA: 'La categoría está inactiva y no puede asignarse.',
+  PRODUCTO_PROVEEDOR_INACTIVO: 'Uno de los proveedores está inactivo y no puede asignarse.',
+  PRODUCTO_VARIANTE_DUPLICADA:
+    'Otra variante tiene la misma combinación de color, material y tamaño.',
+  PRODUCTO_SKU_DUPLICADO:
+    'El SKU generado ya existe. Deben diferenciarse el color, el material o el tamaño.',
+  PRODUCTO_TAMANIO_SIN_CAPACIDAD:
+    'El tamaño debe indicar la capacidad con un número, por ejemplo 250 ml.',
+  PRODUCTO_VARIANTE_PRINCIPAL: 'La variante principal no puede eliminarse.',
+  PRODUCTO_VIGENCIA_DUPLICADA: 'Ya existe un registro con esa fecha de vigencia.',
+  PRODUCTO_SIN_FOTO_PRINCIPAL:
+    'El producto no puede activarse: la variante principal debe tener al menos una foto.',
+  PRODUCTO_FOTO_FORMATO: 'La foto debe ser una imagen JPG, PNG o WebP.',
+  PRODUCTO_FOTOS_LIMITE: 'La variante alcanzó el máximo de 10 fotos.',
+  PRODUCTO_ORDEN_FOTOS: 'El orden de las fotos cambió. Actualizar la página e intentar nuevamente.',
+  STOCK_NEGATIVO: 'La operación dejaría el stock disponible de la variante en un valor negativo.',
+  STOCK_SIN_DIFERENCIA:
+    'La cantidad contada coincide con el stock disponible y no genera un ajuste.',
+
+  // Clientes mayoristas
+  CLIENTE_MAYORISTA_CUIT_DUPLICADO:
+    'Ya existe un cliente mayorista con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
+  CLIENTE_MAYORISTA_USUARIO_NO_DISPONIBLE:
+    'El usuario no existe, está inactivo o ya está asociado con otro cliente mayorista.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
@@ -99,5 +129,6 @@ export function textoDeValidacion(errores: ValidationErrors | null): string | nu
   if (errores['max']) return `El valor máximo es ${FORMATO_LIMITE.format(errores['max'].max)}.`;
   if (errores['email']) return 'El correo electrónico no tiene un formato válido.';
   if (errores['pattern']) return 'El valor no tiene un formato válido.';
+  if (errores['cuit']) return 'El dígito verificador del CUIT no es válido. Revisar el número.';
   return 'El valor no es válido.';
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CondicionTributaria } from './proveedor.entity';
+import { CondicionTributaria, MetodoPagoProveedor } from './proveedor.entity';
 
 export const proveedorFilaDto = z
   .object({
@@ -20,7 +20,8 @@ export const proveedorDetalleDto = proveedorFilaDto
   .extend({
     email: z.string(),
     telefono: z.string(),
-    metodosPago: z.string(),
+    /** Sin repetir, en el orden de los métodos de pago del modelo. */
+    metodosPago: z.array(z.enum(MetodoPagoProveedor)),
   })
   .meta({ id: 'ProveedorDetalle' });
 export type ProveedorDetalleDto = z.infer<typeof proveedorDetalleDto>;

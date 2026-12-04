@@ -8,9 +8,32 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `00-sistema-visual.png` | Fundamentos y componentes | Colores, tipografía, botones, campos, sellos, tablas y mensajes |
 | `01-panel.png` | Tablero | Panel del día |
 | `02-productos-listado.png` | Listado | Productos, stock, historial de ventas, órdenes de compra, proveedores, mayoristas |
-| `03-producto-nuevo.png` | Formulario por secciones | Alta y edición de cualquier entidad (`form-page`) |
+| `03-producto-nuevo.png` | Formulario por pestañas | Pestañas por sección, campos compactos y barra de acciones fija al pie. El formulario de producto pasó a 21 a 25 |
 | `04-venta-detalle.png` | Detalle con columna lateral | Venta, orden de compra, pedido, cliente mayorista |
 | `05-productos-movil.png` | Listado en teléfono | Comportamiento responsive de los listados |
+| `06-auditoria-escritorio.png` | Listado con filtros | Auditoría: filtros por entidad, usuario, acción y fechas |
+| `07-auditoria-telefono.png` | Listado en teléfono | Auditoría apilada como lista |
+| `08-parametros-canales-escritorio.png` | Listado con pestañas de ruta | Parámetros: canales de venta |
+| `09-parametros-medio-drawer-escritorio.png` | Drawer de edición | Edición de un medio de pago |
+| `10-parametros-medios-telefono.png` | Listado en teléfono | Parámetros: medios de pago |
+| `11-parametros-politica-escritorio.png` | Formulario de un registro | Parámetros: política de devolución |
+| `12-stock-escritorio.png` | Listado con panel de detalle | Primera versión del stock por variante; la reemplazan 26 a 28 |
+| `13-stock-ajuste.png` | Drawer de acción | Ajuste manual de stock por cantidad contada (CUU9.5) |
+| `14-stock-perdida.png` | Drawer de acción con error | Pérdida que dejaría el stock negativo (RNS-MOV-02) |
+| `15-stock-telefono.png` | Listado con detalle en teléfono | Primera versión del stock en teléfono; la reemplaza 28 |
+| `16-formulario-telefono.png` | Formulario por pestañas en teléfono | Controles táctiles de 44 px y barra de acciones a todo el ancho |
+| `17-formulario-pantalla-baja.png` | Formulario en una ventana baja | Barra fija superpuesta al formulario y espacio reservado para el último campo |
+| `18-cliente-escritorio.png` | Formulario con pestañas solo en teléfono | Cliente mayorista: todas las secciones a la vista, en dos columnas de bloques |
+| `19-cliente-tablet.png` | Formulario con pestañas solo en teléfono | Cliente mayorista en tablet: bloques apilados, sin pestañas |
+| `20-cliente-telefono.png` | Formulario con pestañas solo en teléfono | Cliente mayorista en teléfono: tres pestañas, con errores y una sección con dos bloques |
+| `21-producto-escritorio.png` | Formulario con columna principal | Producto en escritorio: datos generales, columna de precio y proveedores, y variantes con medidas, fotos y stock en una fila cada una |
+| `22-producto-notebook.png` | Formulario con columna principal | Producto en una notebook de 1366 × 768: el formulario completo a la vista |
+| `23-producto-tablet.png` | Formulario con columna principal | Producto en tablet: bloques apilados y variantes como tarjetas |
+| `24-producto-telefono.png` | Formulario con pestañas solo en teléfono | Producto en teléfono: tres pestañas y variantes como tarjetas |
+| `25-producto-fotos.png` | Drawer de acción | Fotos de una variante: agregar, ordenar y eliminar |
+| `26-stock-escritorio.png` | Listado agrupado con detalle | Stock: filtro de nivel con cantidades, variantes agrupadas por producto y detalle compacto |
+| `27-stock-notebook.png` | Listado agrupado con detalle | Stock en una notebook de 1366 × 768 |
+| `28-stock-telefono.png` | Listado agrupado en teléfono | Stock apilado por producto, sin las columnas secundarias |
 
 ## Advertencias
 

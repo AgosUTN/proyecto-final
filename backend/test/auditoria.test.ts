@@ -140,7 +140,7 @@ describe('Auditoría', () => {
         hasta: '2026-11-29T03:00:00.000Z',
       }).expect(400);
       expect(body.campos).toEqual({ hasta: 'FORMATO_INVALIDO' });
-      expect((await listar({ entidad: 'PRODUCTO' }).expect(400)).body.campos).toEqual({ entidad: 'VALOR_NO_PERMITIDO' });
+      expect((await listar({ entidad: 'VENTA' }).expect(400)).body.campos).toEqual({ entidad: 'VALOR_NO_PERMITIDO' });
     });
 
     it('responde 403 SIN_PERMISO sin auditoria:leer', async () => {

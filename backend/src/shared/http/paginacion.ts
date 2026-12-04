@@ -50,10 +50,15 @@ export interface OpcionesPaginar<T extends object, P extends string> {
   /** Condiciones propias del módulo (por ejemplo, sus filtros). */
   where?: FilterQuery<T>;
   populate?: FindOptions<T, P>['populate'];
+  /**
+   * Orden de las claves que no son columnas propias de la entidad: cada clave de `ordenables` se traduce a su `orderBy`
+   * (por ejemplo, `producto` → `{ producto: { nombre: 'asc' } }`). Las claves sin traducción se ordenan por su columna.
+   */
+  ordenes?: Record<string, (direccion: 'asc' | 'desc') => Record<string, unknown>>;
 }
 
 /** Escapa los comodines de LIKE para que `q` se busque como texto literal. */
-function escaparLike(texto: string): string {
+export function escaparLike(texto: string): string {
   return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
 }
 
@@ -72,7 +77,8 @@ export async function paginar<T extends object, P extends string = never>(
     condiciones.push({ $or: opciones.buscarEn.map((columna) => ({ [columna]: { $like: patron } })) });
   }
 
-  const orden: Record<string, 'asc' | 'desc'>[] = [{ [query.orden]: query.direccion }];
+  const traducir = opciones.ordenes?.[query.orden];
+  const orden: Record<string, unknown>[] = [traducir ? traducir(query.direccion) : { [query.orden]: query.direccion }];
   // Desempate por id en la misma dirección: en un orden descendente, lo más reciente primero también entre empates
   if (query.orden !== 'id') orden.push({ id: query.direccion });
 

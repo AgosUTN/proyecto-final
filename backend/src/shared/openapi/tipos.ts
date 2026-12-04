@@ -11,13 +11,24 @@ export interface DocRuta {
   ruta: string;
   resumen: string;
   descripcion?: string;
-  /** Permiso que exige la ruta. Sin permiso, la ruta solo exige sesión, salvo que sea `publica`. */
-  permiso?: Permiso;
+  /**
+   * Permiso que exige la ruta o, con una lista, permisos de los que alcanza uno. Sin permiso, la ruta solo exige sesión,
+   * salvo que sea `publica`.
+   */
+  permiso?: Permiso | [Permiso, ...Permiso[]];
   publica?: boolean;
   params?: ZodObject;
   query?: ZodObject;
   body?: ZodType;
-  respuesta: { status: number; descripcion: string; esquema?: ZodType };
+  /** Cuerpo binario (por ejemplo, una imagen) con los tipos MIME que acepta, en lugar de `body` JSON. */
+  cuerpoBinario?: string[];
+  respuesta: {
+    status: number;
+    descripcion: string;
+    esquema?: ZodType;
+    /** Respuesta binaria con estos tipos MIME (por ejemplo, el archivo de una foto), en lugar de `esquema` JSON. */
+    binaria?: string[];
+  };
   /** Errores de negocio que puede devolver la ruta. Los comunes (400, 401, 403, 404, 500) se agregan solos. */
   errores?: DefinicionError[];
 }

@@ -28,55 +28,64 @@
   <app-panel
     titulo="Campos"
     variante="seccion"
-    descripcion="Etiqueta siempre visible, ayuda y error."
+    descripcion="Etiqueta visible, ayuda y error; la etiqueta se oculta solo cuando el título del bloque ya nombra el campo (etiquetaOculta). Dentro de .formulario, controles de 32 px (44 px en teléfono) y grilla de cuatro columnas."
   >
-    <div class="form-grilla">
-      <app-campo etiqueta="Obligatorio" obligatorio ayuda="Texto de ayuda.">
-        <input appInput placeholder="Placeholder" />
-      </app-campo>
-      <app-campo
-        etiqueta="Con error"
-        obligatorio
-        error="Descripción del error y del paso siguiente."
-      >
-        <input appInput value="Valor inválido" />
-      </app-campo>
-      <app-campo etiqueta="Importe" prefijo="$">
-        <input appInput="num" inputmode="decimal" value="0" />
-      </app-campo>
-      <app-campo etiqueta="Deshabilitado">
-        <input appInput value="Sin edición" disabled />
-      </app-campo>
-      <app-campo etiqueta="Solo lectura" ayuda="Se calcula solo.">
-        <input appInput="num" value="0" readonly />
-      </app-campo>
-      <app-campo etiqueta="Lista">
-        <select appInput>
-          <option>Primera opción</option>
-          <option>Segunda opción</option>
-        </select>
-      </app-campo>
-      <app-campo
-        etiqueta="Autocompletar"
-        ayuda="Las opciones provienen del componente que lo utiliza."
-      >
-        <app-autocompletar
-          [formControl]="controlAuto"
-          [opciones]="opcionesAuto()"
-          (busqueda)="filtrar($event)"
-          permitirCrear
-        />
-      </app-campo>
-      <app-campo etiqueta="Texto largo">
-        <textarea appInput placeholder="Hasta 2.000 caracteres."></textarea>
-      </app-campo>
-      <div class="columna">
-        <span class="t-etiqueta">Casillas</span>
-        <label class="check"><input type="checkbox" checked /><span>Activa</span></label>
-        <label class="check">
-          <input type="checkbox" disabled />
-          <span>Deshabilitada<span class="check__detalle">Con detalle debajo.</span></span>
-        </label>
+    <div class="formulario">
+      <div class="grilla-campos">
+        <app-campo etiqueta="Obligatorio" obligatorio ayuda="Texto de ayuda.">
+          <input appInput placeholder="Placeholder" />
+        </app-campo>
+        <app-campo
+          etiqueta="Con error"
+          obligatorio
+          error="Descripción del error y del paso siguiente."
+        >
+          <input appInput value="Valor inválido" />
+        </app-campo>
+        <app-campo etiqueta="Importe" prefijo="$">
+          <input appInput="num" inputmode="decimal" value="0" />
+        </app-campo>
+        <app-campo etiqueta="Deshabilitado">
+          <input appInput value="Sin edición" disabled />
+        </app-campo>
+        <app-campo etiqueta="Solo lectura" ayuda="Se calcula solo.">
+          <input appInput="num" value="0" readonly />
+        </app-campo>
+        <app-campo
+          etiqueta="Buscar proveedor"
+          etiquetaOculta
+          ayuda="Etiqueta oculta: la nombra el título del bloque."
+        >
+          <input appInput placeholder="Razón social o CUIT" />
+        </app-campo>
+        <app-campo etiqueta="Lista">
+          <select appInput>
+            <option>Primera opción</option>
+            <option>Segunda opción</option>
+          </select>
+        </app-campo>
+        <app-campo
+          etiqueta="Autocompletar"
+          ayuda="Las opciones provienen del componente que lo utiliza."
+        >
+          <app-autocompletar
+            [formControl]="controlAuto"
+            [opciones]="opcionesAuto()"
+            (busqueda)="filtrar($event)"
+            permitirCrear
+          />
+        </app-campo>
+        <app-campo etiqueta="Texto largo">
+          <textarea appInput placeholder="Hasta 2.000 caracteres."></textarea>
+        </app-campo>
+        <div class="columna">
+          <span class="t-etiqueta">Casillas</span>
+          <label class="check"><input type="checkbox" checked /><span>Activa</span></label>
+          <label class="check">
+            <input type="checkbox" disabled />
+            <span>Deshabilitada<span class="check__detalle">Con detalle debajo.</span></span>
+          </label>
+        </div>
       </div>
     </div>
   </app-panel>
@@ -86,6 +95,7 @@
       <app-pestanas etiqueta="Ejemplo de pestañas" [opciones]="pestanas" [(seleccion)]="pestana" />
       <div class="fila">
         <app-segmentado etiqueta="Período" [opciones]="periodos" [(valor)]="periodo" />
+        <app-segmentado etiqueta="Nivel con cantidades" [opciones]="niveles" [(valor)]="nivel" />
         <button class="filtro" type="button">
           <span class="filtro__nombre">Filtro</span>Todos<app-icono nombre="chevron-abajo" />
         </button>
@@ -124,18 +134,16 @@
   <app-panel
     titulo="Acciones de fila y de formulario"
     variante="seccion"
-    descripcion="Menú de acciones por fila y barra fija al pie del formulario."
+    descripcion="Menú de acciones por fila. El formulario completo, con cabecera compacta, pestañas por sección y barra de acciones fija al pie, tiene su propia página."
   >
     <div class="columna">
       <div class="fila">
         <span class="t-sec">Menú de acciones por fila</span>
         <app-menu-acciones etiqueta="Acciones del registro de ejemplo" [acciones]="accionesMenu" />
       </div>
-      <app-barra-acciones aviso="1 campo requiere corrección en Datos generales.">
-        <button appBoton="terciario" type="button">Cancelar</button>
-        <button appBoton="secundario" type="button">Acción secundaria</button>
-        <button appBoton="primario" type="button">Guardar cambios</button>
-      </app-barra-acciones>
+      <div class="fila">
+        <a appBoton="secundario" routerLink="/sistema/formulario">Ver el formulario de ejemplo</a>
+      </div>
     </div>
   </app-panel>
 
@@ -165,6 +173,46 @@
     </app-estado-vacio>
     <app-paginador tabla-pie [total]="0" [(pagina)]="pagina" [(tamanio)]="tamanio" />
   </app-tabla>
+
+  <div class="listado-detalle">
+    <app-tabla
+      etiqueta="Listado con detalle"
+      [columnas]="columnasDetalle"
+      [filas]="filasDetalle"
+      [claveFila]="claveFila"
+      densidad="compacta"
+      [grupoFila]="grupoDetalle"
+      activable
+      [(activa)]="activa"
+    >
+      <div tabla-herramientas class="tabla-herramientas">
+        <span class="t-panel">Listado con detalle, compacto y agrupado</span>
+      </div>
+      <ng-template appCeldaGrupo="nombre" let-f let-filas="filas">
+        <span class="celda-principal">{{ f.grupo }}</span>
+        <span class="celda-secundaria">{{ filas.length }} registros</span>
+      </ng-template>
+      <ng-template appCeldaGrupo="importe" let-filas="filas">
+        <span class="num">{{ totalGrupo(filas) }}</span>
+      </ng-template>
+    </app-tabla>
+    @if (registroActivo(); as r) {
+      <app-panel-detalle
+        [titulo]="r.nombre ?? ''"
+        subtitulo="Registro de ejemplo"
+        (cerrar)="activa.set(null)"
+      >
+        <div class="panel-detalle__seccion">
+          <dl class="datos-par">
+            <dt>Estado</dt>
+            <dd>{{ r.estado }}</dd>
+            <dt>Cantidad</dt>
+            <dd class="num">{{ r.importe }}</dd>
+          </dl>
+        </div>
+      </app-panel-detalle>
+    }
+  </div>
 
   <app-panel titulo="Skeleton"><app-skeleton /></app-panel>
 </div>

@@ -1,0 +1,513 @@
+<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+  <ng-container cabecera-junto>
+    @if (producto(); as p) {
+      @if (p.activo) {
+        <app-sello tono="exito">Activo</app-sello>
+      } @else {
+        <app-sello tono="neutro">Inactivo</app-sello>
+      }
+    }
+  </ng-container>
+  <ng-container cabecera-acciones>
+    @if (producto(); as p) {
+      @if (!soloLectura()) {
+        @if (p.activo) {
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="cambiandoEstado()"
+            (click)="desactivar()"
+          >
+            Desactivar producto
+          </button>
+        } @else {
+          <button
+            appBoton="secundario"
+            type="button"
+            [disabled]="!principalConFoto()"
+            [cargando]="cambiandoEstado()"
+            (click)="activar()"
+          >
+            Activar producto
+          </button>
+        }
+      }
+    }
+  </ng-container>
+</app-cabecera>
+
+@if (noEncontrado()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="El producto solicitado no existe"
+      texto="Es posible que se haya eliminado. Volver al listado para seleccionar otro."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/inventario/productos">Ir a productos</a>
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio icono="alerta" titulo="No fue posible cargar el producto" [texto]="mensaje">
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    @if (errorAccion(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="La operación no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    }
+    @if (producto(); as p) {
+      @if (!p.activo) {
+        <app-alerta tono="info" titulo="El producto está inactivo.">
+          @if (principalConFoto()) {
+            No se vende ni se publica. Puede activarse con «Activar producto».
+          } @else {
+            No se vende ni se publica. Para activarlo, la variante principal debe tener al menos una
+            foto.
+          }
+        </app-alerta>
+      }
+    }
+
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del producto"
+      pestanas="telefono"
+      distribucion="principal"
+      [secciones]="estado()"
+    >
+      <app-seccion-formulario seccion="datos-generales" titulo="Datos generales">
+        @if (cargando()) {
+          <app-skeleton [anchos]="['80%', '60%', '70%']" />
+        } @else {
+          <div class="grilla-campos">
+            <app-campo class="ocupa-3" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
+              <input appInput formControlName="nombre" maxlength="150" autocomplete="off" />
+            </app-campo>
+            <app-campo
+              etiqueta="Código interno"
+              obligatorio
+              [ayuda]="edicion() ? null : 'No se modifica después del alta.'"
+              [error]="errorDe('codigoInterno')"
+            >
+              <input
+                appInput
+                class="formulario__codigo"
+                formControlName="codigoInterno"
+                maxlength="20"
+                autocomplete="off"
+              />
+            </app-campo>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Categoría"
+              obligatorio
+              [error]="errorDe('categoriaId')"
+            >
+              <select appInput formControlName="categoriaId">
+                <option [ngValue]="null" disabled>Seleccionar categoría</option>
+                @for (c of opcionesCategoria(); track c.id) {
+                  <option [ngValue]="c.id">
+                    {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
+                  </option>
+                }
+              </select>
+            </app-campo>
+            <app-campo etiqueta="Stock mínimo" obligatorio [error]="errorDe('stockMinimo')">
+              <input
+                appInput="num"
+                type="number"
+                formControlName="stockMinimo"
+                inputmode="numeric"
+                min="0"
+                step="1"
+              />
+            </app-campo>
+            <app-campo etiqueta="Peso embalado" sufijo="kg" [error]="errorDe('pesoUnitario')">
+              <input
+                appInput="num"
+                type="number"
+                formControlName="pesoUnitario"
+                inputmode="decimal"
+                min="0.001"
+                step="0.001"
+              />
+            </app-campo>
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Descripción"
+              obligatorio
+              [error]="errorDe('descripcion')"
+            >
+              <textarea appInput formControlName="descripcion" rows="2" maxlength="2000"></textarea>
+            </app-campo>
+          </div>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="precio" columna>
+        <section class="bloque-formulario" aria-labelledby="titulo-precio">
+          <div class="bloque-formulario__cabecera">
+            <h2 class="bloque-formulario__titulo" id="titulo-precio">Precio y costo</h2>
+            @if (producto()) {
+              <div *can="'precios:editar'" class="formulario__acciones">
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  (click)="registrar('precio')"
+                >
+                  Registrar precio
+                </button>
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  (click)="registrar('costo')"
+                >
+                  Registrar costo
+                </button>
+              </div>
+            }
+          </div>
+          @if (cargando()) {
+            <app-skeleton [anchos]="['70%', '40%']" />
+          } @else if (producto(); as p) {
+            <dl class="formulario__valores">
+              <div>
+                <dt>Precio de venta</dt>
+                <dd class="formulario__valor">
+                  {{ p.precioVigente ? (p.precioVigente.valor | ars) : 'Sin precio' }}
+                </dd>
+                @if (p.precioVigente) {
+                  <dd class="formulario__valor-nota">
+                    Desde el {{ p.precioVigente.desde | fecha }}
+                  </dd>
+                }
+              </div>
+              <div>
+                <dt>Costo</dt>
+                <dd class="formulario__valor">
+                  {{ p.costoVigente ? (p.costoVigente.valor | ars) : 'Sin costo' }}
+                </dd>
+                @if (p.costoVigente) {
+                  <dd class="formulario__valor-nota">
+                    Desde el {{ p.costoVigente.desde | fecha }}
+                  </dd>
+                }
+              </div>
+              <div>
+                <dt>Margen</dt>
+                <dd class="formulario__valor">{{ textoMargen() ?? '—' }}</dd>
+                <dd class="formulario__valor-nota">Sobre el precio</dd>
+              </div>
+            </dl>
+            <div class="precio__pie">
+              <p class="formulario__nota">
+                @if (p.precioProximo; as proximo) {
+                  Desde el {{ proximo.desde | fecha }} regirá {{ proximo.valor | ars }}.
+                } @else {
+                  Cada cambio se registra con su fecha de vigencia.
+                }
+              </p>
+              <button appBoton="terciario" tamanio="sm" type="button" (click)="verHistorial()">
+                Ver historial
+              </button>
+            </div>
+          } @else {
+            <div class="grilla-campos grilla-campos--3">
+              <app-campo
+                etiqueta="Precio de venta"
+                obligatorio
+                prefijo="$"
+                [error]="errorDe('precio')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  formControlName="precio"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                />
+              </app-campo>
+              <app-campo etiqueta="Costo" obligatorio prefijo="$" [error]="errorDe('costo')">
+                <input
+                  appInput="num"
+                  type="number"
+                  formControlName="costo"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                />
+              </app-campo>
+              <app-campo etiqueta="Margen">
+                <input appInput="num" readonly tabindex="-1" [value]="textoMargen() ?? ''" />
+              </app-campo>
+            </div>
+            <p class="formulario__nota">
+              Vigentes desde el alta. Los cambios posteriores se registran con su fecha de vigencia.
+            </p>
+          }
+        </section>
+
+        <section class="bloque-formulario" aria-labelledby="titulo-proveedores">
+          <div class="bloque-formulario__cabecera">
+            <h2 class="bloque-formulario__titulo" id="titulo-proveedores">
+              Proveedores
+              @if (!soloLectura()) {
+                <span class="campo__req" aria-hidden="true">*</span>
+              }
+            </h2>
+            <span class="bloque-formulario__meta">{{
+              proveedores().length === 1 ? '1 asignado' : proveedores().length + ' asignados'
+            }}</span>
+          </div>
+          @if (!soloLectura()) {
+            <app-campo etiqueta="Buscar proveedor" etiquetaOculta [error]="errorDe('proveedorIds')">
+              <app-autocompletar
+                placeholder="Razón social o CUIT"
+                [formControl]="proveedorBuscado"
+                [opciones]="opcionesProveedor()"
+                (busqueda)="buscarProveedor($event)"
+                (seleccion)="asignarProveedor($event)"
+              />
+            </app-campo>
+          }
+          @if (proveedores().length) {
+            <ul class="asignados" aria-label="Proveedores asignados">
+              @for (p of proveedores(); track p.id) {
+                <li class="chip">
+                  <span>{{ p.razonSocial }}</span>
+                  @if (!soloLectura()) {
+                    <button
+                      class="chip__quitar"
+                      type="button"
+                      [attr.aria-label]="'Quitar ' + p.razonSocial"
+                      (click)="quitarProveedor(p.id)"
+                    >
+                      <app-icono nombre="cerrar" [tamanio]="14" />
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else if (soloLectura()) {
+            <p class="formulario__nota">El producto no tiene proveedores asignados.</p>
+          }
+        </section>
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="variantes" titulo="Variantes y stock" ancha>
+        <div seccion-cabecera class="bloque-formulario__resumen">
+          @if (nivelProducto(); as nivel) {
+            <app-sello [tono]="nivel.tono">{{ nivel.texto }}</app-sello>
+          }
+          @if (resumenStock(); as resumen) {
+            <span class="bloque-formulario__meta">{{ resumen }}</span>
+          }
+        </div>
+        <label seccion-cabecera class="check variantes__capacidad">
+          <input type="checkbox" formControlName="tamanioPorCapacidad" />
+          <span>El tamaño indica una capacidad (el SKU usa 250 para 250 ml)</span>
+        </label>
+
+        @if (cargando()) {
+          <app-skeleton [anchos]="['90%', '90%']" />
+        } @else {
+          <div class="variantes__contenedor">
+            <div class="variantes" formArrayName="variantes">
+              <div class="variantes__encabezado" aria-hidden="true">
+                <span>SKU</span>
+                <span>Color</span>
+                <span>Material</span>
+                <span>Tamaño</span>
+                <span class="num">Alto cm</span>
+                <span class="num">Ancho cm</span>
+                <span class="num">Largo cm</span>
+                <span>Fotos</span>
+                <span class="num">Stock</span>
+                <span></span>
+              </div>
+              @for (grupo of variantes.controls; track grupo; let i = $index) {
+                @let guardada = varianteGuardada(grupo.controls.id.value);
+                @let sku = skus()[i];
+                <div
+                  class="variantes__fila"
+                  role="group"
+                  [attr.aria-label]="'Variante ' + (i + 1)"
+                  [formGroupName]="i"
+                >
+                  <div class="variantes__sku">
+                    <span class="num variantes__codigo" [class.t-sec]="!sku">{{
+                      sku ?? 'Sin código'
+                    }}</span>
+                    @if (grupo.controls.esPrincipal.value) {
+                      <app-sello tono="info">Principal</app-sello>
+                    }
+                  </div>
+                  <app-campo
+                    class="variantes__color"
+                    etiqueta="Color"
+                    [error]="errorVariante(i, 'color')"
+                  >
+                    <input appInput formControlName="color" maxlength="50" autocomplete="off" />
+                  </app-campo>
+                  <app-campo
+                    class="variantes__material"
+                    etiqueta="Material"
+                    [error]="errorVariante(i, 'material')"
+                  >
+                    <input appInput formControlName="material" maxlength="50" autocomplete="off" />
+                  </app-campo>
+                  <app-campo
+                    class="variantes__tamanio"
+                    etiqueta="Tamaño"
+                    [error]="errorVariante(i, 'tamanio')"
+                  >
+                    <input appInput formControlName="tamanio" maxlength="50" autocomplete="off" />
+                  </app-campo>
+                  <app-campo
+                    class="variantes__alto"
+                    etiqueta="Alto (cm)"
+                    [error]="errorVariante(i, 'altoCm')"
+                  >
+                    <input
+                      appInput="num"
+                      type="number"
+                      formControlName="altoCm"
+                      inputmode="decimal"
+                      min="0.01"
+                      step="0.01"
+                    />
+                  </app-campo>
+                  <app-campo
+                    class="variantes__ancho"
+                    etiqueta="Ancho (cm)"
+                    [error]="errorVariante(i, 'anchoCm')"
+                  >
+                    <input
+                      appInput="num"
+                      type="number"
+                      formControlName="anchoCm"
+                      inputmode="decimal"
+                      min="0.01"
+                      step="0.01"
+                    />
+                  </app-campo>
+                  <app-campo
+                    class="variantes__largo"
+                    etiqueta="Largo (cm)"
+                    [error]="errorVariante(i, 'largoCm')"
+                  >
+                    <input
+                      appInput="num"
+                      type="number"
+                      formControlName="largoCm"
+                      inputmode="decimal"
+                      min="0.01"
+                      step="0.01"
+                    />
+                  </app-campo>
+                  <div class="variantes__fotos">
+                    <span class="variantes__etiqueta">Fotos</span>
+                    @if (guardada) {
+                      <button
+                        class="miniaturas"
+                        type="button"
+                        [class.miniaturas--falta]="guardada.esPrincipal && !guardada.fotos.length"
+                        [attr.aria-label]="etiquetaFotos(guardada)"
+                        (click)="abrirFotos(guardada.id)"
+                      >
+                        @for (foto of guardada.fotos.slice(0, 3); track foto.id) {
+                          <img class="miniatura" [src]="foto.url" alt="" loading="lazy" />
+                        }
+                        @if (guardada.fotos.length > 3) {
+                          <span class="miniatura miniatura--mas"
+                            >+{{ guardada.fotos.length - 3 }}</span
+                          >
+                        } @else if (!soloLectura()) {
+                          <span class="miniatura miniatura--mas"
+                            ><app-icono nombre="mas" [tamanio]="14"
+                          /></span>
+                        } @else if (!guardada.fotos.length) {
+                          <span class="t-peq t-sec">Sin fotos</span>
+                        }
+                      </button>
+                    } @else {
+                      <span class="t-peq t-sec">Al guardar</span>
+                    }
+                  </div>
+                  <div class="variantes__stock">
+                    <span class="variantes__etiqueta">Stock</span>
+                    @if (guardada && puedeVerStock()) {
+                      <a
+                        class="num"
+                        routerLink="/inventario/stock/movimientos"
+                        [queryParams]="{ varianteId: guardada.id }"
+                        [attr.aria-label]="'Ver los movimientos de ' + guardada.codigoSku"
+                        >{{ guardada.stockDisponible }}</a
+                      >
+                    } @else {
+                      <span class="num" [class.t-sec]="!guardada">{{
+                        guardada?.stockDisponible ?? 0
+                      }}</span>
+                    }
+                  </div>
+                  <div class="variantes__quitar">
+                    @if (!grupo.controls.esPrincipal.value && !soloLectura()) {
+                      <button
+                        appBoton="neutro"
+                        tamanio="sm"
+                        soloIcono
+                        type="button"
+                        [attr.aria-label]="'Quitar la variante ' + (i + 1)"
+                        (click)="quitarVariante(i)"
+                      >
+                        <app-icono nombre="eliminar" />
+                      </button>
+                    }
+                  </div>
+                  @if (errorFila(i); as mensaje) {
+                    <span class="campo__error variantes__error" role="alert">{{ mensaje }}</span>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="variantes__pie">
+            @if (!soloLectura() && variantes.length < maximoVariantes) {
+              <button appBoton="terciario" tamanio="sm" type="button" (click)="agregarVariante()">
+                <app-icono nombre="mas" />Agregar variante
+              </button>
+            }
+            <p class="formulario__nota">
+              {{
+                producto()
+                  ? 'El SKU lo genera el sistema. Cada variante nueva comienza con stock 0 y admite fotos después de guardar.'
+                  : 'El SKU lo genera el sistema. Cada variante comienza con stock 0 y admite fotos después de crear el producto.'
+              }}
+            </p>
+          </div>
+        }
+      </app-seccion-formulario>
+    </app-secciones-formulario>
+
+    <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
+      <a appBoton="terciario" routerLink="/inventario/productos">{{
+        soloLectura() ? 'Volver' : 'Cancelar'
+      }}</a>
+      @if (!soloLectura()) {
+        <button appBoton="primario" type="submit" [cargando]="guardando()">
+          {{ edicion() ? 'Guardar cambios' : 'Crear producto' }}
+        </button>
+      }
+    </app-barra-acciones>
+  </form>
+}

@@ -1,4 +1,5 @@
 import type { Router } from 'express';
+import type { VerificadorUso } from '../db/uso';
 import type { DocRuta } from '../openapi/tipos';
 
 /** Registro de un módulo en `modules/index.ts`. */
@@ -10,4 +11,6 @@ export interface Modulo {
   openapi: DocRuta[];
   /** Si es `true`, no se aplica `autenticar` al montar el módulo (solo `auth`). */
   publico?: boolean;
+  /** Maestros de otros módulos que este módulo utiliza: su baja pasa a ser lógica (convenciones, sección 7.2). */
+  verificadoresUso?: VerificadorUso[];
 }

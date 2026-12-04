@@ -48,7 +48,8 @@ export function camposDeZod(error: ZodError, datos: unknown, parte: string): Rec
         registrar(issue.path, issue.origin === 'string' || issue.origin === 'array' ? 'DEMASIADO_LARGO' : 'FUERA_DE_RANGO');
         break;
       case 'invalid_value':
-        registrar(issue.path, 'VALOR_NO_PERMITIDO');
+        // Un enum ausente llega como invalid_value: si falta, es REQUERIDO (convenciones, sección 4)
+        registrar(issue.path, valorEn(datos, issue.path) == null ? 'REQUERIDO' : 'VALOR_NO_PERMITIDO');
         break;
       case 'unrecognized_keys':
         for (const clave of issue.keys) registrar([...issue.path, clave], 'CAMPO_NO_PERMITIDO');

@@ -50,6 +50,24 @@
       background: var(--botella-100);
     }
 
+    // Listado con detalle: la fila cuyo detalle se muestra al lado
+    &.tabla__fila--activable {
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--botella-700);
+        outline-offset: -2px;
+      }
+    }
+
+    &.tabla__fila--activa {
+      background: var(--botella-100);
+
+      td:first-child {
+        box-shadow: inset 3px 0 0 var(--botella-700);
+      }
+    }
+
     &:last-child td {
       border-bottom: 0;
     }
@@ -79,14 +97,15 @@
   }
 }
 
+// Densidad compacta: filas más bajas y menos relleno lateral, para listados con muchas columnas junto a un detalle
 .tabla--compacta {
   th {
     height: 36px;
+    padding-inline: var(--esp-3);
   }
 
   td {
-    padding-top: 7px;
-    padding-bottom: 7px;
+    padding: 7px var(--esp-3);
   }
 }
 
@@ -298,6 +317,101 @@ th[aria-sort='descending'] .tabla__orden {
       &::before {
         content: none;
       }
+    }
+  }
+}
+
+// En la lista apilada la fila activa se marca en todo su borde izquierdo, no en la primera celda
+@include m.hasta(sm) {
+  .tabla--apilable tbody tr.tabla__fila--activa {
+    box-shadow: inset 3px 0 0 var(--botella-700);
+
+    td:first-child {
+      box-shadow: none;
+    }
+  }
+}
+
+// --- Agrupación (grupoFila): una fila de grupo y debajo sus filas, unidas por una línea guía ----------
+.tabla tbody tr.tabla__grupo {
+  &:hover {
+    background: none;
+  }
+
+  td {
+    border-top: 1px solid var(--borde-fuerte);
+  }
+
+  &:first-child td {
+    border-top: 0;
+  }
+}
+
+@include m.desde(sm) {
+  .tabla tbody tr.tabla__fila--en-grupo td.tabla__principal {
+    position: relative;
+    padding-left: var(--esp-8);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      left: var(--esp-4);
+      border-color: var(--borde-fuerte);
+      border-style: solid;
+      border-width: 0;
+    }
+
+    // Tramo vertical, que en la última fila del grupo llega solo hasta su mitad
+    &::before {
+      top: 0;
+      bottom: 0;
+      border-left-width: 1px;
+    }
+
+    &::after {
+      top: 50%;
+      width: var(--esp-2);
+      border-top-width: 1px;
+    }
+  }
+
+  .tabla
+    tbody
+    tr.tabla__fila--en-grupo:is(:last-child, :has(+ .tabla__grupo))
+    td.tabla__principal::before {
+    bottom: 50%;
+  }
+}
+
+@include m.hasta(sm) {
+  .tabla--apilable {
+    .tabla__secundaria {
+      display: none !important;
+    }
+
+    tbody tr.tabla__grupo {
+      padding-bottom: 0;
+      border-top: 1px solid var(--borde-fuerte);
+      border-bottom: 0;
+
+      &:first-child {
+        border-top: 0;
+      }
+
+      td {
+        border-top: 0;
+      }
+
+      td:empty {
+        display: none;
+      }
+    }
+
+    tbody tr.tabla__fila--en-grupo {
+      margin-left: var(--esp-4);
+      padding-left: var(--esp-3);
+      border-left: 1px solid var(--borde-fuerte);
     }
   }
 }
