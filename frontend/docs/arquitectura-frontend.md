@@ -586,8 +586,9 @@ export class ProductosApi {
   grilla de cuatro columnas y barra de acciones fija al pie. Cada página declara sus secciones con los campos de cada
   una (`SeccionCampos`); `estadoSecciones` y `avisoDeErrores` (`shared/forms/secciones.ts`) calculan los
   indicadores de las pestañas y el aviso de la barra. Al guardar con errores, propios o del servidor, la página llama a
-  `enfocarPrimerError()` de la ficha. Un formulario que entra completo en escritorio usa `pestanas="telefono"`: las
-  pestañas solo aparecen en teléfono (por ejemplo, el de cliente mayorista).
+  `enfocarPrimerError()` de la ficha. Si el formulario entra en una pantalla de notebook o tablet de 12 a 13 pulgadas, usa
+  `pestanas="telefono"` y las pestañas solo aparecen en teléfono (proveedor, rol, cliente mayorista); si no entra,
+  como el de producto, lleva pestañas en todos los tamaños.
 - Validadores propios en `shared/forms/validators/` (por ejemplo, `maxDecimales` y `validadorCuit`).
 - Signal Forms queda para evaluar más adelante; no se usa en esta entrega.
 

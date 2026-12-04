@@ -1,9 +1,11 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { BehaviorSubject } from 'rxjs';
 import ProveedorFormPage from './proveedor-form-page';
 
 @Component({ template: '' })
@@ -11,7 +13,9 @@ class Vacio {}
 
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
-async function crear() {
+/** Crea el alta; las pestañas solo aparecen en teléfono (debajo de 640 px). */
+async function crear(telefono = true) {
+  const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
@@ -23,6 +27,7 @@ async function crear() {
       ),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -51,7 +56,17 @@ async function crear() {
 describe('Formulario de proveedor', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('organiza el formulario en dos pestañas y muestra la primera', async () => {
+  it('en escritorio y tablet muestra las dos secciones a la vez, sin pestañas', async () => {
+    const f = await crear(false);
+    expect(f.raiz.querySelector('[role="tablist"]')).toBeNull();
+    const titulos = [...f.raiz.querySelectorAll('.bloque-formulario__titulo')].map((t) =>
+      t.textContent?.trim(),
+    );
+    expect(titulos).toEqual(['Identificación y contacto', 'Condiciones comerciales']);
+    expect(f.raiz.textContent).not.toContain('Sección siguiente');
+  });
+
+  it('en teléfono organiza el formulario en dos pestañas y muestra la primera', async () => {
     const f = await crear();
     expect(f.pestana('Identificación y contacto').getAttribute('aria-selected')).toBe('true');
     expect(f.pestana('Condiciones comerciales').getAttribute('aria-selected')).toBe('false');

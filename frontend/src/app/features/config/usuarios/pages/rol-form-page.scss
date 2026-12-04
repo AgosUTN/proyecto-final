@@ -1,9 +1,14 @@
 @use 'mixins' as m;
 
-// Grupos de permisos en dos columnas, para recorrer el catálogo con poco desplazamiento
+// Grupos de permisos en columnas, para ver el catálogo completo con poco desplazamiento: tres en pantallas anchas,
+// dos en notebook y tablet apaisada, una debajo de 960 px
 .permisos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @include m.desde(lg) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   gap: var(--esp-5) var(--esp-8);
   align-items: start;
 

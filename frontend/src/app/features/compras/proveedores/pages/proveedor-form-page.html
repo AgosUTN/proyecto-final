@@ -41,17 +41,23 @@
       }
     }
 
-    <app-secciones-formulario #ficha etiqueta="Secciones del proveedor" [secciones]="estado()">
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del proveedor"
+      pestanas="telefono"
+      [secciones]="estado()"
+    >
       <app-seccion-formulario
         seccion="identificacion"
+        titulo="Identificación y contacto"
         descripcion="Identifican al proveedor en las órdenes de compra y en los comprobantes, y son los medios de comunicación con el proveedor."
       >
         @if (cargando()) {
           <app-skeleton [anchos]="['80%', '50%', '60%']" />
         } @else {
-          <div class="grilla-campos">
+          <div class="grilla-campos grilla-campos--2">
             <app-campo
-              class="ocupa-2"
+              class="ocupa-todo"
               etiqueta="Razón social"
               obligatorio
               [error]="errorDe('razonSocial')"
@@ -85,12 +91,7 @@
                 }
               </select>
             </app-campo>
-            <app-campo
-              class="ocupa-2"
-              etiqueta="Correo electrónico"
-              obligatorio
-              [error]="errorDe('email')"
-            >
+            <app-campo etiqueta="Correo electrónico" obligatorio [error]="errorDe('email')">
               <input
                 appInput
                 type="email"
@@ -100,7 +101,6 @@
               />
             </app-campo>
             <app-campo
-              class="ocupa-2"
               etiqueta="Teléfono"
               obligatorio
               ayuda="Con código de área. Entre 6 y 30 caracteres."
@@ -120,12 +120,13 @@
 
       <app-seccion-formulario
         seccion="condiciones-comerciales"
+        titulo="Condiciones comerciales"
         descripcion="Condiciones que el proveedor establece para las órdenes de compra."
       >
         @if (cargando()) {
           <app-skeleton [anchos]="['45%', '45%', '70%']" />
         } @else {
-          <div class="grilla-campos">
+          <div class="grilla-campos grilla-campos--2">
             <app-campo
               etiqueta="Plazo de entrega"
               sufijo="días"
@@ -159,7 +160,7 @@
                 formControlName="montoMinimoCompra"
               />
             </app-campo>
-            <fieldset class="formulario__grupo ocupa-2">
+            <fieldset class="formulario__grupo ocupa-todo">
               <legend>Métodos de pago <span class="campo__req" aria-hidden="true">*</span></legend>
               <div class="formulario__checks">
                 @for (opcion of metodos; track opcion[0]) {

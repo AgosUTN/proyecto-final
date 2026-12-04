@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   ElementRef,
   Injector,
   afterNextRender,
@@ -55,7 +56,7 @@ const SELECTOR_ERROR = [
  *
  * Con `pestanas="telefono"` (mockups 18 a 20), en escritorio y tablet no hay pestañas: las secciones se muestran todas,
  * como bloques con su título, en dos columnas desde 960 px y apiladas debajo. Una sección sin `titulo` solo agrupa: en
- * ese modo, cada uno de sus `.bloque-formulario` es un bloque propio.
+ * ese modo, cada uno de sus `.bloque-formulario` es un bloque propio. Una sección `ancha` ocupa las dos columnas.
  *
  * <app-secciones-formulario #ficha etiqueta="Secciones del producto" [secciones]="secciones()">
  *   <app-seccion-formulario seccion="datos-generales" descripcion="Cómo se identifica el producto.">…</app-seccion-formulario>
@@ -252,6 +253,7 @@ export class SeccionesFormulario {
   host: {
     class: 'seccion-formulario',
     '[class.seccion-formulario--grupo]': '!ficha.conPestanas() && !titulo()',
+    '[class.seccion-formulario--ancha]': 'ancha()',
     '[attr.role]': 'ficha.conPestanas() ? "tabpanel" : null',
     '[id]': 'ficha.idPanel(seccion())',
     '[attr.aria-labelledby]': 'ficha.conPestanas() ? ficha.idPestana(seccion()) : null',
@@ -280,6 +282,8 @@ export class SeccionFormularioPanel {
    * agrupa bloques que llevan el suyo.
    */
   readonly titulo = input<string | null>(null);
+  /** Sin pestañas, la sección ocupa las dos columnas de la ficha (por ejemplo, una lista larga de opciones). */
+  readonly ancha = input(false, { transform: booleanAttribute });
 
   protected readonly ficha = inject(SeccionesFormulario);
 }

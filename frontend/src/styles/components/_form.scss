@@ -274,6 +274,10 @@
     display: contents;
   }
 
+  .seccion-formulario--ancha {
+    grid-column: 1 / -1;
+  }
+
   .ficha__cuerpo > .seccion-formulario:not(.seccion-formulario--grupo),
   .seccion-formulario--grupo > .bloque-formulario {
     padding: var(--esp-5);

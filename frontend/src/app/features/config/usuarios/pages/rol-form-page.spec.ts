@@ -1,15 +1,19 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { BehaviorSubject } from 'rxjs';
 import RolFormPage from './rol-form-page';
 
 @Component({ template: '' })
 class Vacio {}
 
-async function crear() {
+/** Crea el alta; las pestañas solo aparecen en teléfono (debajo de 640 px). */
+async function crear(telefono = true) {
+  const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
@@ -21,6 +25,7 @@ async function crear() {
       ),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -46,6 +51,16 @@ async function crear() {
 
 describe('Formulario de rol', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('en escritorio y tablet muestra las dos secciones a la vez, sin pestañas', async () => {
+    const f = await crear(false);
+    expect(f.raiz.querySelector('[role="tablist"]')).toBeNull();
+    const titulos = [...f.raiz.querySelectorAll('.bloque-formulario__titulo')].map((t) =>
+      t.textContent?.trim(),
+    );
+    expect(titulos).toEqual(['Datos generales', 'Permisos']);
+    expect(f.raiz.textContent).not.toContain('Sección siguiente');
+  });
 
   it('la pestaña Permisos muestra cuántos permisos están seleccionados', async () => {
     const f = await crear();

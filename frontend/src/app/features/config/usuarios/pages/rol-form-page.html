@@ -32,9 +32,16 @@
       <app-alerta tono="error" rol="alert" titulo="El rol no se guardó.">{{ mensaje }}</app-alerta>
     }
 
-    <app-secciones-formulario #ficha etiqueta="Secciones del rol" [secciones]="estado()">
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del rol"
+      pestanas="telefono"
+      [secciones]="estado()"
+    >
       <app-seccion-formulario
         seccion="datos-generales"
+        titulo="Datos generales"
+        ancha
         descripcion="Cómo se identifica el rol al asignarlo a un usuario."
       >
         @if (edicion() && detalle.isLoading()) {
@@ -59,6 +66,8 @@
 
       <app-seccion-formulario
         seccion="permisos"
+        titulo="Permisos"
+        ancha
         descripcion="Acciones que el rol habilita. Los usuarios del rol obtienen exactamente estos permisos."
       >
         @if (edicion() && detalle.isLoading()) {
