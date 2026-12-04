@@ -344,6 +344,11 @@
     gap: 1px;
     background: var(--borde);
 
+    // Bloques breves: menos separación entre su título y su contenido
+    > .bloque-formulario {
+      gap: var(--esp-3);
+    }
+
     > .bloque-formulario:last-child {
       flex: 1 1 auto;
     }
@@ -361,6 +366,12 @@
   .seccion-formulario--columna > .bloque-formulario + .bloque-formulario {
     padding-top: var(--esp-4);
     border-top: 0;
+  }
+
+  // Los bloques breves de una columna llevan menos relleno vertical, para no estirar la fila
+  .seccion-formulario--columna > .bloque-formulario,
+  .seccion-formulario--columna > .bloque-formulario + .bloque-formulario {
+    padding-block: var(--esp-3);
   }
 
   @include m.hasta(md) {

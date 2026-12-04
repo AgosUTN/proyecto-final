@@ -97,14 +97,15 @@
   }
 }
 
+// Densidad compacta: filas más bajas y menos relleno lateral, para listados con muchas columnas junto a un detalle
 .tabla--compacta {
   th {
     height: 36px;
+    padding-inline: var(--esp-3);
   }
 
   td {
-    padding-top: 7px;
-    padding-bottom: 7px;
+    padding: 7px var(--esp-3);
   }
 }
 
@@ -349,13 +350,13 @@ th[aria-sort='descending'] .tabla__orden {
 @include m.desde(sm) {
   .tabla tbody tr.tabla__fila--en-grupo td.tabla__principal {
     position: relative;
-    padding-left: var(--esp-10);
+    padding-left: var(--esp-8);
 
     &::before,
     &::after {
       content: '';
       position: absolute;
-      left: var(--esp-5);
+      left: var(--esp-4);
       border-color: var(--borde-fuerte);
       border-style: solid;
       border-width: 0;

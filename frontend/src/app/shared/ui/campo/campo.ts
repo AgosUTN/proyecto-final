@@ -34,6 +34,11 @@ export class Campo {
   readonly ayuda = input<string | null>(null);
   readonly error = input<string | null>(null);
   readonly obligatorio = input(false, { transform: booleanAttribute });
+  /**
+   * Etiqueta solo para lectores de pantalla. Únicamente cuando el título del bloque ya nombra el campo a la vista
+   * (buscador de proveedores bajo el título «Proveedores»).
+   */
+  readonly etiquetaOculta = input(false, { transform: booleanAttribute });
   readonly prefijo = input<string | null>(null);
   readonly sufijo = input<string | null>(null);
 

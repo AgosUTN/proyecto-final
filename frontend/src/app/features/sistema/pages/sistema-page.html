@@ -28,7 +28,7 @@
   <app-panel
     titulo="Campos"
     variante="seccion"
-    descripcion="Etiqueta siempre visible, ayuda y error. Dentro de .formulario, controles de 32 px (44 px en teléfono) y grilla de cuatro columnas."
+    descripcion="Etiqueta visible, ayuda y error; la etiqueta se oculta solo cuando el título del bloque ya nombra el campo (etiquetaOculta). Dentro de .formulario, controles de 32 px (44 px en teléfono) y grilla de cuatro columnas."
   >
     <div class="formulario">
       <div class="grilla-campos">
@@ -50,6 +50,13 @@
         </app-campo>
         <app-campo etiqueta="Solo lectura" ayuda="Se calcula solo.">
           <input appInput="num" value="0" readonly />
+        </app-campo>
+        <app-campo
+          etiqueta="Buscar proveedor"
+          etiquetaOculta
+          ayuda="Etiqueta oculta: la nombra el título del bloque."
+        >
+          <input appInput placeholder="Razón social o CUIT" />
         </app-campo>
         <app-campo etiqueta="Lista">
           <select appInput>

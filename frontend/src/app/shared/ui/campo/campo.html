@@ -1,4 +1,4 @@
-<label class="campo__etiqueta" [attr.for]="idControl">
+<label class="campo__etiqueta" [class.sr-only]="etiquetaOculta()" [attr.for]="idControl">
   {{ etiqueta() }}
   @if (obligatorio()) {
     <span class="campo__req" aria-hidden="true">*</span>
