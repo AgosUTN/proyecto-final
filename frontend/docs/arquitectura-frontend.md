@@ -586,9 +586,9 @@ export class ProductosApi {
   grilla de cuatro columnas y barra de acciones fija al pie. Cada página declara sus secciones con los campos de cada
   una (`SeccionCampos`); `estadoSecciones` y `avisoDeErrores` (`shared/forms/secciones.ts`) calculan los
   indicadores de las pestañas y el aviso de la barra. Al guardar con errores, propios o del servidor, la página llama a
-  `enfocarPrimerError()` de la ficha. Si el formulario entra en una pantalla de notebook o tablet de 12 a 13 pulgadas, usa
-  `pestanas="telefono"` y las pestañas solo aparecen en teléfono (proveedor, rol, cliente mayorista); si no entra,
-  como el de producto, lleva pestañas en todos los tamaños.
+  `enfocarPrimerError()` de la ficha. Todo formulario con secciones usa `pestanas="telefono"`: las pestañas solo
+  aparecen en teléfono y en notebook (1366 × 768) y tablet el formulario completo queda a la vista (proveedor, rol,
+  cliente mayorista, producto). El de producto usa además `distribucion="principal"` y una fila editable por variante.
 - Validadores propios en `shared/forms/validators/` (por ejemplo, `maxDecimales` y `validadorCuit`).
 - Signal Forms queda para evaluar más adelante; no se usa en esta entrega.
 
@@ -693,7 +693,7 @@ ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con la
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes electrónicos emitidos con ARCA y su estado de autorización | — | `ventas:leer` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
-| `inventario/stock` | `/inventario/stock` | Tabla con variantes y panel de detalle (mockups 12 a 15), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
+| `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
 | `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
 | `compras/ordenes` | `/compras/ordenes` | Sugerencias, borrador, emisión en PDF, seguimiento | CUU5.1, 5.2 | `compras:gestionar` |
