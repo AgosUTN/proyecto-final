@@ -436,16 +436,16 @@ Solicitud formal de compra a proveedor. Trazabilidad de compras.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `numero_orden` | String | sí | Secuencial (OC-2026-001) |
+| `numero_orden` | String | sí | Secuencial (OC-2026-0001) |
 | `fecha_emision` | Date | sí |  |
 | `fecha_entrega_estimada` | Date | sí | Derivado del plazo default |
-| `estado` | Enum | sí | BORRADOR \| ENVIADA \| CONFIRMADA \| PARCIALMENTE_RECIBIDA \| COMPLETADA \| CANCELADA |
+| `estado` | Enum | sí | ENVIADA \| PARCIALMENTE_RECIBIDA \| COMPLETADA \| COMPLETADA_CON_FALTANTE \| CANCELADA |
 | `monto_total` | Decimal | sí | Suma de líneas |
-| `observaciones` | Text | sí |  |
-| `cantidad_cuotas` | Integer | no | Copia de la condición de pago al emitir |
-| `dias_primera_cuota` | Integer | no | Copia de la condición de pago al emitir |
-| `dias_entre_cuotas` | Integer | no | Copia de la condición de pago al emitir |
-| `tasa_interes_mora_anual` | Decimal | no | Copia del proveedor al emitir |
+| `observaciones` | Text | no |  |
+| `cantidad_cuotas` | Integer | sí | Copia de la condición de pago al guardar |
+| `dias_primera_cuota` | Integer | sí | Copia de la condición de pago al guardar |
+| `dias_entre_cuotas` | Integer | sí | Copia de la condición de pago al guardar |
+| `tasa_interes_mora_anual` | Decimal | sí | Copia del proveedor al guardar |
 
 **Relaciones**
 
@@ -483,9 +483,8 @@ Registro de llegada de mercadería con su remito. Puede ser parcial, documentand
 |---|---|---|---|
 | `numero_remito_proveedor` | String | sí | Documento de entrada |
 | `fecha_recepcion` | Date | sí |  |
-| `estado` | Enum | sí | CONFORME \| NO_CONFORME \| PARCIAL |
-| `observaciones_generales` | Text | sí | Daños detectados, etc |
-| `remito_pdf` | String | sí |  |
+| `observaciones_generales` | Text | no | Daños detectados, etc |
+| `remito_pdf` | String | no |  |
 | `fecha_aprobacion` | Timestamp | no | Aprobación de una tolerancia superada |
 | `motivo_aprobacion` | Text | no |  |
 
@@ -494,7 +493,7 @@ Registro de llegada de mercadería con su remito. Puede ser parcial, documentand
 - `PROVEEDOR`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `PROVEEDOR`; cada `PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
 - `ORDEN_COMPRA`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
 - `COMPROBANTE_PROVEEDOR`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
-- `USUARIO`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `USUARIO`; cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
+- `USUARIO` en el rol «Receptor»: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `USUARIO`; cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
 - `USUARIO` en el rol «Aprobador»: cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..1 `USUARIO`; cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
 - `LINEA_RECEPCIÓN`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 1 `RECEPCIÓN_MERCADERÍA`. Compuesta: `RECEPCIÓN_MERCADERÍA` es el todo.
 
@@ -588,7 +587,8 @@ Cuota de la deuda con un proveedor por una factura. Gestión de flujo, alertas, 
 | `fecha_vencimiento` | Date | sí | Fecha pactada |
 | `plazo_pago_dias` | Integer | sí | Días desde la emisión de la factura |
 | `tasa_interes_mora_anual` | Decimal | sí | Porcentaje TNA, copiado de la factura |
-| `estado` | Enum | sí | VIGENTE \| CANCELADO \| VENCIDO \| EN_RECLAMO |
+| `estado` | Enum | sí | PENDIENTE \| PAGADO \| EN_RECLAMO |
+| `motivo_reclamo` | Text | no |  |
 
 **Relaciones**
 
@@ -603,6 +603,7 @@ Comprobante de pago efectivo. Auditoría de caja, conciliación bancaria.
 |---|---|---|---|
 | `monto_pagado` | Decimal | sí | Parte pagada con dinero |
 | `monto_saldo_a_favor` | Decimal | sí | Parte cubierta con saldo a favor |
+| `monto_interes_mora` | Decimal | sí | Interés por mora de la cuota |
 | `fecha_pago` | Date | sí |  |
 | `metodo_pago` | Enum | no | TRANSFERENCIA \| CHEQUE \| EFECTIVO. Vacío si todo se cubre con saldo a favor |
 | `numero_comprobante` | String | no | Cheque, referencia transferencia, etc |
@@ -619,7 +620,7 @@ Resumen de deuda acumulada. Vista agregada para decisiones comerciales.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `saldo_deudor` | Decimal | sí | Suma compromisos vigentes - pagos |
+| `saldo_deudor` | Decimal | sí | Suma de las cuotas sin pagar menos el saldo a favor |
 | `/saldo_a_favor` | Decimal | — | Notas de crédito menos lo usado en pagos |
 | `antigedad_deuda_dias` | Integer | sí | Días del compromiso más antiguo |
 | `cantidad_comprobantes_vencidos` | Integer | sí | Derivado |
@@ -677,7 +678,7 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 - `EVALUACION`: cada `USUARIO` se asocia con 0..N `EVALUACION`; cada `EVALUACION` se asocia con 1 `USUARIO`.
 - `ROL`: cada `USUARIO` se asocia con 1 `ROL`; cada `ROL` se asocia con 0..N `USUARIO`.
 - `OBJETO_AUDITORIA`: cada `USUARIO` se asocia con 0..N `OBJETO_AUDITORIA`; cada `OBJETO_AUDITORIA` se asocia con 1 `USUARIO`.
-- `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `USUARIO`.
+- `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `USUARIO` en el rol «Receptor».
 - `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
 - `COMPROBANTE_PROVEEDOR`: cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
 - `VENTA`: cada `USUARIO` se asocia con 0..N `VENTA`; cada `VENTA` se asocia con 0..1 `USUARIO` en el rol «Cliente».
@@ -768,6 +769,7 @@ Cambios a entidades, atributos y relaciones que el equipo aprobó después de la
 | 2026-12-06 | Condiciones de pago en cuotas: un compromiso por cuota, pagado una sola vez y por el total; la tasa de mora pasa al proveedor. | `CONDICION_PAGO` (nueva), `PROVEEDOR`, `ORDEN_COMPRA`, `COMPROBANTE_PROVEEDOR`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR` |
 | 2026-12-06 | Tolerancias de compra: base general y tolerancia propia por producto. | `TOLERANCIA_COMPRA` (nueva), `PRODUCTO` |
 | 2026-12-06 | Productos de tipo servicio: sin stock y sin precio de venta. | `PRODUCTO`, `PRODUCTO_VARIANTE`, `PRODUCTO_PRECIO`, `STOCK_DISPONIBLE` |
+| 2026-12-06 | Estados y registro del circuito de compra: la orden de compra no tiene borrador y nace ENVIADA (sin BORRADOR ni CONFIRMADA y con COMPLETADA_CON_FALTANTE) y sus observaciones son opcionales; la recepción no tiene estado, la registra un solo usuario en el rol «Receptor» y el archivo del remito y sus observaciones son opcionales; el compromiso de pago guarda PENDIENTE, PAGADO o EN_RECLAMO y el motivo del reclamo; el pago registra el interés por mora; el saldo deudor de la cuenta corriente es la suma de las cuotas sin pagar menos el saldo a favor. | `ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `USUARIO`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR` |
 
 ## Observaciones abiertas
 
@@ -778,6 +780,6 @@ Puntos del diagrama que quedaron incompletos o inconsistentes. En las secciones 
 3. **`PEDIDO`**: `nombre_destinatario` figura dos veces; `observaciones` no tiene tipo (la multiplicidad quedó escrita dentro del nombre); `telefono_contacto` y `telefono_destinatario` se superponen.
 4. **`MOVIMIENTO_STOCK` — `LINEA_RECEPCIÓN`**: falta la multiplicidad del lado de `LINEA_RECEPCIÓN`.
 5. **`COMPROBANTE` reflexiva**: tal como está, cada comprobante se asocia con exactamente un «Comprobante_Devolucion», lo que obligaría a que toda factura tenga una nota de crédito. Lo esperable es que una nota de crédito refiera a 1 comprobante original y que un comprobante original tenga 0..N notas de crédito; los roles parecen invertidos.
-6. **`RECEPCIÓN_MERCADERÍA` — `USUARIO` [1..N]**: una recepción se asocia con uno o más usuarios. Confirmar si es intencional o si corresponde 1 (el empleado que recibe).
+6. **`RECEPCIÓN_MERCADERÍA` — `USUARIO` [1..N]** (resuelta): el diagrama asociaba cada recepción con uno o más usuarios. Corresponde 1, el empleado que recibe, en el rol «Receptor», y la relación ya figura así. Resuelta en las decisiones de implementación (`RECEPCIÓN_MERCADERÍA`).
 7. **Nombres**: errores de tipeo en el rol «Subcateogria» y en `antigedad_deuda_dias`; mezcla de camelCase (`precioDesde`, `fechaDesde`, `fechaCancelacion`) con snake_case; nombres con tilde o ñ (`CATEGORÍA`, `DEVOLUCIÓN`, `tamaño`). En el código conviene usar un único estilo y nombres sin tilde ni ñ.
 8. **Archivo de StarUML**: tres líneas del diagrama (`DESCUENTO`–`PRODUCTO`, `DESCUENTO`–`PRODUCTO_VARIANTE` y `PRODUCTO_VARIANTE`–`LINEA_ORDEN_COMPRA`) reutilizan internamente otra asociación (`CATEGORÍA`–`DESCUENTO` y `LINEA_RECEPCIÓN`–`PRODUCTO_VARIANTE`). Este documento sigue lo dibujado. Además, el archivo conserva clases y atributos ocultos de versiones anteriores (`PAGO_CLIENTE`, `DOCUMENTO_DIGITALIZADO`, una segunda `CANAL_VENTA` y otra `DEVOLUCIÓN`) que no forman parte del modelo vigente.

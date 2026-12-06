@@ -184,19 +184,33 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   producto que suministra (RNS-OC-10). Baja lógica (`activo` en falso). Los compromisos y pagos dependen de los
   comprobantes, por lo que quedan cubiertos.
 - Proveedor sin utilizar: baja física.
-- Un proveedor inactivo puede reactivarse sin condiciones. No recibe nuevas órdenes de compra; las ya emitidas
+- Un proveedor inactivo puede reactivarse sin condiciones. No recibe nuevas órdenes de compra; las ya guardadas
   continúan su curso (RNS-OC-09).
 
 ## ORDEN_COMPRA y LINEA_ORDEN_COMPRA
 
 **Reglas**
 
-- Condición de pago: obligatoria y activa. Se precarga con la habitual del proveedor y se cambia mientras la orden está
-  en BORRADOR. Al emitirse, la orden graba `cantidad_cuotas`, `dias_primera_cuota` y `dias_entre_cuotas` de la
-  condición, y `tasa_interes_mora_anual` del proveedor. Desde entonces usa esos valores aunque después cambien la
-  condición o el proveedor.
-- Una orden puede mezclar líneas de bienes y de servicios: la lógica se aplica por línea. Una línea de servicio no se
-  recibe ni genera stock, y no cuenta como cantidad pendiente (RNS-MOV-07).
+- Reemplaza RNS-OC-08 en lo que respecta a BORRADOR: la orden no tiene borrador. Se carga en un formulario y al
+  guardarla queda emitida, en estado ENVIADA.
+- `estado`: ENVIADA, PARCIALMENTE_RECIBIDA, COMPLETADA, COMPLETADA_CON_FALTANTE y CANCELADA. El diagrama incluía
+  BORRADOR y CONFIRMADA y no incluía COMPLETADA_CON_FALTANTE.
+- La sugerencia de reposición (CUU5.1) precarga el formulario de una orden nueva; no crea un borrador.
+- Al guardar la orden:
+    - Se controlan el monto mínimo de compra y que el proveedor esté activo (RNS-OC-09).
+    - Se asigna `numero_orden` con el formato `OC-AAAA-NNNN` (`OC-2026-0001`): el año en que se guarda y un correlativo
+      que vuelve a 0001 cada año.
+    - Se asignan `fecha_emision` y `fecha_entrega_estimada`, que es `fecha_emision` más el `plazo_entrega_dias` del
+      proveedor. Ninguna de las dos se edita.
+    - Se graban la condición de pago y la tasa de mora (regla siguiente).
+- Condición de pago: obligatoria y activa. Se precarga con la habitual del proveedor. Al guardarse, la orden graba
+  `cantidad_cuotas`, `dias_primera_cuota` y `dias_entre_cuotas` de la condición, y `tasa_interes_mora_anual` del
+  proveedor. Desde entonces usa esos valores aunque después cambien la condición o el proveedor.
+- Una orden guardada no se edita. Para cambiarla, se cancela y se crea otra.
+- `observaciones`: opcional, hasta 1000 caracteres.
+- Todas las líneas de una orden son del mismo tipo de producto: una orden es de bienes o de servicios. Como cada factura
+  corresponde a una sola orden, una factura es toda de bienes o toda de servicios. Una línea de servicio no se recibe ni
+  genera stock, y no cuenta como cantidad pendiente (RNS-MOV-07).
 - Consumo de la orden. El primer documento que llega para una línea, el remito o la factura, consume su cantidad. El
   documento que llega después se asocia con el primero y no consume la orden (secciones `RECEPCIÓN_MERCADERÍA` y
   `COMPROBANTE_PROVEEDOR`).
@@ -204,14 +218,31 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
     - Un documento solo consume lo que le queda a la línea: la cantidad máxima según la tolerancia de cantidad (sección
       `TOLERANCIA_COMPRA`) menos `/cantidad_consumida`. La misma cantidad no se consume dos veces.
     - La orden admite documentos nuevos mientras alguna línea tenga cantidad por consumir.
-    - Anular un remito o una factura libera la cantidad que había consumido.
+    - Anular una factura libera la cantidad que había consumido. Una recepción no se anula (sección
+      `RECEPCIÓN_MERCADERÍA`), por lo que no libera lo que consumió.
 - `/cantidad_facturada` es la suma de las líneas de factura asociadas con la línea, menos las de sus notas de crédito.
-- Una línea de servicio queda sin saldo pendiente cuando se factura (complementa RNS-OC-05 y RNS-OC-08).
+- Reemplaza RNS-OC-05 y RNS-OC-08 en la mención a las «Recepciones CONFIRMADAS»: la recepción no tiene confirmación
+  (sección `RECEPCIÓN_MERCADERÍA`).
+    - `cantidad_recibida_total` acumula las unidades conformes o aceptadas de las recepciones registradas.
+    - Orden de bienes: pasa a PARCIALMENTE_RECIBIDA o a COMPLETADA con las recepciones registradas. Una factura que
+      llega antes que el remito consume la orden, pero no cambia su estado.
+    - Orden de servicios: no tiene recepciones. Pasa a PARCIALMENTE_RECIBIDA cuando se factura una parte y a COMPLETADA
+      cuando se factura todo.
+- Reemplaza RNS-OC-08 en la condición para cancelar: una orden ENVIADA se cancela solo si no tiene recepciones ni
+  facturas no anuladas.
+
+**Baja**
+
+- Una orden guardada no se elimina: solo se cancela, según la regla anterior.
 
 ## RECEPCIÓN_MERCADERÍA y LINEA_RECEPCIÓN
 
 **Reglas**
 
+- Reemplaza RNS-REC-02. La recepción no tiene estados: se registra en una sola operación, con su cabecera y sus líneas,
+  y queda definitiva al guardarse. CUU4.3 («confirmar recepción») se cumple al guardar. En ese momento consume la orden
+  o queda asociada con la factura, según qué documento llegó primero (regla siguiente). El atributo `estado` del
+  diagrama (CONFORME, NO_CONFORME, PARCIAL) sale del modelo.
 - Reemplaza RNS-REC-01. Una recepción registra un remito de un proveedor y se asocia según qué documento llegó primero:
     - Si el remito llega antes que la factura, se asocia con una o más órdenes de ese proveedor y consume sus líneas.
     - Si la factura llegó antes, se asocia con una o más facturas de ese proveedor y no consume la orden. Cada línea
@@ -221,6 +252,11 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   facturas.
 - Sin el permiso `compras:registrar-sin-orden`, la recepción se asocia al menos con una orden o con una factura. Con
   ese permiso se puede registrar un remito sin orden ni factura; sus líneas no tienen línea de orden.
+- La recepción se asocia con un solo usuario, el que recibe, en el rol «Receptor» (observación abierta 6 del modelo de
+  dominio). El diagrama indicaba 1..N.
+- `numero_remito_proveedor`: único por proveedor.
+- `remito_pdf` (archivo del remito) y `observaciones_generales`: opcionales.
+- `fecha_recepcion`: por defecto, la del día. No puede ser futura.
 - `cantidad_remito` es la cantidad que declara el remito para la variante. Si la variante llega en más de un estado
   (RNS-REC-08), se informa en la línea CONFORME y en las demás vale 0; si no hay unidades conformes, se informa en la
   primera línea no conforme.
@@ -231,10 +267,17 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   tolerancia de cantidad.
 - Cuando el remito llega después de la factura no hay tolerancia: debe coincidir con la factura (imputación, sección
   `COMPROBANTE_PROVEEDOR`).
-- El stock entra según RNS-REC-03. Las diferencias entre `cantidad_remito` y `cantidad_recibida` y las no conformidades
-  se resuelven con RNS-REC-06. La resolución NOTA_CREDITO_PROVEEDOR se vincula con la línea de la nota de crédito que
-  la cubre.
+- Reemplaza RNS-REC-03. Al guardarse la recepción entran al stock las unidades conformes, con un movimiento
+  ENTRADA_COMPRA por línea. Las no conformes no entran: esperan la resolución del encargado de compras (CUU4.4).
+    - ACEPTADO: entran al registrarse la resolución, con su propio movimiento ENTRADA_COMPRA.
+    - NOTA_CREDITO_PROVEEDOR o DEVOLUCION_AL_PROVEEDOR: no entran nunca.
+    - ESPERAR_REPOSICION: no entran. Lo faltante llega en otro remito.
+- Las diferencias entre `cantidad_remito` y `cantidad_recibida` y las no conformidades se resuelven con RNS-REC-06. La
+  resolución NOTA_CREDITO_PROVEEDOR se vincula con la línea de la nota de crédito que la cubre.
 - Los productos de tipo servicio no se reciben.
+- Una recepción guardada no se edita ni se anula. Si se cargó por error, un usuario con el permiso
+  `compras:registrar-sin-orden` registra el remito correcto sin orden y el stock se corrige con un ajuste manual
+  (CUU9.5). Se acepta la pérdida de trazabilidad por tratarse de un caso excepcional.
 
 ## COMPROBANTE_PROVEEDOR y LINEA_COMPROBANTE_PROVEEDOR
 
@@ -273,9 +316,10 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
     - Total: siempre, aunque todas las líneas estén dentro de su tolerancia.
 - Imputación. Se hace sobre el grupo de facturas y remitos asociados entre sí. Por cada línea de orden, o por variante
   en los documentos sin orden, la cantidad facturada menos la de las notas de crédito es igual a la suma de
-  `cantidad_remito` de los remitos confirmados. No hay tolerancia: se compara contra lo que dice el remito, para no
-  pagar lo que no se entregó. Las líneas de servicio se imputan contra su línea de orden. Se recalcula al registrar,
-  confirmar o anular un documento del grupo. Mientras una factura del grupo esté OBSERVADA, las demás del grupo esperan.
+  `cantidad_remito` de los remitos registrados. No hay tolerancia: se compara contra lo que dice el remito, para no
+  pagar lo que no se entregó. Las líneas de servicio se imputan contra su línea de orden. Se recalcula al registrar un
+  documento del grupo o al anular un comprobante del grupo. Mientras una factura del grupo esté OBSERVADA, las demás del
+  grupo esperan.
 - `estado` de una factura:
     - PENDIENTE: registrada, con cantidades que todavía esperan su remito o su factura.
     - OBSERVADO: factura más de lo que puede llegar. Pasa cuando llegó después del remito y factura más que los remitos
@@ -311,14 +355,34 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   valores, que no cambian aunque después se edite la condición.
 - Reemplaza RNS-CPG-02. Una cuota se paga una sola vez y por el total: tiene como máximo un pago y no hay pagos
   parciales. `monto_pendiente` es `monto_total` mientras no tiene pago y 0 después.
-- No existe el estado PARCIALMENTE_PAGADO (RNS-CPG-06). Los demás estados se definen en la decisión de estados del
-  compromiso.
+- Reemplaza RNS-CPG-06. `estado` guarda PENDIENTE, PAGADO o EN_RECLAMO. No existe PARCIALMENTE_PAGADO, porque no hay
+  pagos parciales: el compromiso pasa de PENDIENTE a PAGADO al registrarse su pago. VENCIDO no se guarda: se infiere
+  cuando `fecha_vencimiento` es anterior a la fecha actual y la cuota no tiene pago. Estos valores reemplazan a los del
+  diagrama (VIGENTE, CANCELADO, VENCIDO y EN_RECLAMO).
+- Reclamo (RNS-CPG-06):
+    - Lo abre y lo resuelve un usuario con el permiso `compras:gestionar`. Se abre sobre un compromiso PENDIENTE, con un
+      motivo obligatorio que se guarda en `motivo_reclamo`.
+    - Mientras el compromiso está EN_RECLAMO no se puede pagar.
+    - Al resolverse el reclamo, vuelve a PENDIENTE y `motivo_reclamo` se borra. El historial queda en la auditoría del
+      compromiso.
+    - La mora sigue corriendo durante el reclamo.
+- Mora (complementa RNS-CPG-05). No se guarda ni depende de tareas programadas: el interés de una cuota vencida sin pago
+  se calcula al consultarla.
+    - Interés: `monto_total` × `tasa_interes_mora_anual` / 100 × días de atraso / 365, redondeado a dos decimales. Los
+      días de atraso se cuentan desde `fecha_vencimiento` hasta la fecha actual.
+    - La tasa es la que guardó el compromiso.
+    - Al pagar una cuota atrasada, el interés se calcula hasta `fecha_pago` y queda registrado en el pago (sección
+      `PAGO_PROVEEDOR`).
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`): cada cambio de estado queda registrado.
 
 ## PAGO_PROVEEDOR
 
 **Reglas**
 
-- Reemplaza RNS-CPG-07. `monto_pagado` más `monto_saldo_a_favor` es igual al `monto_total` del compromiso.
+- Reemplaza RNS-CPG-07. `monto_pagado` más `monto_saldo_a_favor` es igual al `monto_total` del compromiso más
+  `monto_interes_mora`.
+- `monto_interes_mora`: interés por mora de la cuota, calculado como indica la sección `COMPROMISO_PAGO` con los días de
+  atraso hasta `fecha_pago`. Es 0 si la cuota se paga en término.
 - `monto_saldo_a_favor`: de 0 al saldo a favor disponible del proveedor. Descuenta ese saldo.
 - Si `monto_pagado` es 0, todo se cubre con saldo a favor y `metodo_pago`, `numero_comprobante` y
   `numero_cuenta_bancaria` quedan vacíos. Si es mayor que 0, `metodo_pago` y `numero_comprobante` son obligatorios, y
@@ -331,6 +395,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Complementa RNS-CCP-01. `/saldo_a_favor` es la suma de las notas de crédito no anuladas del proveedor menos los
   `monto_saldo_a_favor` de sus pagos. `saldo_deudor` es la suma de los pendientes de sus compromisos menos el saldo a
   favor. Se calcula y no se guarda (sección `PROVEEDOR`).
+- Complementa RNS-CPG-05. `interes_acumulado_mora` es la suma de los intereses por mora de las cuotas vencidas sin pago
+  del proveedor, calculados a la fecha actual (sección `COMPROMISO_PAGO`). No se guarda.
 
 ## CONDICION_PAGO
 
@@ -340,12 +406,12 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `nombre`: único, sin distinguir mayúsculas ni tildes, de 1 a 100 caracteres.
 - `cantidad_cuotas`: de 1 a 36. `dias_primera_cuota`: de 0 a 365. `dias_entre_cuotas`: de 1 a 365 si hay más de una
   cuota; con una sola cuota vale 0.
-- Editarla no afecta a las órdenes emitidas ni a las facturas registradas, que grabaron sus valores.
+- Editarla no afecta a las órdenes guardadas ni a las facturas registradas, que grabaron sus valores.
 
 **Baja**
 
 - No se elimina. `activo` se edita en el formulario: una condición inactiva no se elige en órdenes nuevas, en facturas
-  sin orden ni como habitual de un proveedor. Las órdenes en BORRADOR que la usan deben cambiarla antes de emitirse.
+  sin orden ni como habitual de un proveedor.
 
 ## TOLERANCIA_COMPRA
 
