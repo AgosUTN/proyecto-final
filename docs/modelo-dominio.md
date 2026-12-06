@@ -1,6 +1,6 @@
 # Modelo de dominio
 
-Transcripción del modelo conceptual de datos del Bazar Champagne Florentina (diagrama de StarUML, versión final de la Entrega 3). Este documento es la única fuente para entidades, atributos y relaciones. Si algo no figura acá, no forma parte del modelo: se consulta antes de inventarlo.
+Transcripción del modelo conceptual de datos del Bazar Champagne Florentina (diagrama de StarUML, versión final de la Entrega 3), con los cambios que el equipo aprobó después (sección «Cambios posteriores a la Entrega 3»). Este documento es la única fuente para entidades, atributos y relaciones. Si algo no figura acá, no forma parte del modelo: se consulta antes de inventarlo.
 
 Este documento no incluye reglas de negocio. Las reglas (RNS) están en la Entrega 3, y las decisiones que el equipo toma donde la Entrega 3 no define nada (unicidad, validaciones, bajas, catálogos fijos) están en [`decisiones-de-implementacion.md`](decisiones-de-implementacion.md).
 
@@ -28,7 +28,7 @@ En el diagrama figura como clase suelta, sin generalizaciones dibujadas. Sus atr
 - **Ventas y facturación**: `VENTA`, `LINEA_VENTA`, `CANAL_VENTA`, `MEDIO_PAGO`, `CUOTA`, `COMPROBANTE`
 - **Devoluciones**: `DEVOLUCIÓN`, `EVALUACION`, `POLITICA_DEVOLUCION`
 - **Pedidos y envíos**: `PEDIDO`, `BULTO`
-- **Compras y proveedores**: `PROVEEDOR`, `ORDEN_COMPRA`, `LINEA_ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `LINEA_RECEPCIÓN`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR`
+- **Compras y proveedores**: `PROVEEDOR`, `ORDEN_COMPRA`, `LINEA_ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `LINEA_RECEPCIÓN`, `COMPROBANTE_PROVEEDOR`, `LINEA_COMPROBANTE_PROVEEDOR`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR`, `CONDICION_PAGO`, `TOLERANCIA_COMPRA`
 - **Usuarios, clientes y auditoría**: `USUARIO`, `ROL`, `CLIENTE_MINORISTA`, `CLIENTE_MAYORISTA`, `OBJETO_AUDITORIA`
 
 ## Catálogo y precios
@@ -51,10 +51,11 @@ Clasificación jerárquica de productos. Permite análisis ABC y filtrado en cat
 
 ### PRODUCTO
 
-Bien físico disponible para la venta. Objeto central del negocio.
+Bien físico disponible para la venta, o servicio que se contrata a un proveedor. Objeto central del negocio.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
+| `tipo` | Enum | sí | BIEN \| SERVICIO |
 | `nombre` | String | sí |  |
 | `descripcion` | Text | sí | Para catálogo online |
 | `stock_minimo` | Integer | sí | Umbral para alerta de reposición |
@@ -62,12 +63,15 @@ Bien físico disponible para la venta. Objeto central del negocio.
 | `peso_unitario` | Decimal | no |  |
 | `tamaño_por_capacidad` | Boolean | no |  |
 | `activo` | Boolean | sí |  |
+| `usa_tolerancia_base` | Boolean | sí | Toma las tolerancias de `TOLERANCIA_COMPRA` |
+| `tolerancia_precio_porcentaje` | Decimal | no | Porcentaje |
+| `tolerancia_cantidad_porcentaje` | Decimal | no | Porcentaje |
 | `/stock_total` | Integer | — |  |
 | `/dias_sin_movimiento` | Integer | — |  |
 
 **Relaciones**
 
-- `PRODUCTO_PRECIO`: cada `PRODUCTO` se asocia con 1..N `PRODUCTO_PRECIO`; cada `PRODUCTO_PRECIO` se asocia con 1 `PRODUCTO`.
+- `PRODUCTO_PRECIO`: cada `PRODUCTO` se asocia con 0..N `PRODUCTO_PRECIO`; cada `PRODUCTO_PRECIO` se asocia con 1 `PRODUCTO`.
 - `PRODUCTO_COSTO`: cada `PRODUCTO` se asocia con 1..N `PRODUCTO_COSTO`; cada `PRODUCTO_COSTO` se asocia con 1 `PRODUCTO`.
 - `PRODUCTO_VARIANTE`: cada `PRODUCTO` se asocia con 1..N `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 1 `PRODUCTO`. Compuesta: `PRODUCTO` es el todo.
 - `DESCUENTO`: cada `PRODUCTO` se asocia con 0..N `DESCUENTO`; cada `DESCUENTO` se asocia con 0..1 `PRODUCTO`.
@@ -94,12 +98,13 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 
 - `VARIANTE_FOTO`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `VARIANTE_FOTO`; cada `VARIANTE_FOTO` se asocia con 1 `PRODUCTO_VARIANTE`.
 - `PRODUCTO`: cada `PRODUCTO_VARIANTE` se asocia con 1 `PRODUCTO`; cada `PRODUCTO` se asocia con 1..N `PRODUCTO_VARIANTE`. Compuesta: `PRODUCTO` es el todo.
-- `STOCK_DISPONIBLE`: cada `PRODUCTO_VARIANTE` se asocia con 1 `STOCK_DISPONIBLE`; cada `STOCK_DISPONIBLE` se asocia con 1 `PRODUCTO_VARIANTE`.
+- `STOCK_DISPONIBLE`: cada `PRODUCTO_VARIANTE` se asocia con 0..1 `STOCK_DISPONIBLE`; cada `STOCK_DISPONIBLE` se asocia con 1 `PRODUCTO_VARIANTE`.
 - `MOVIMIENTO_STOCK`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `MOVIMIENTO_STOCK`; cada `MOVIMIENTO_STOCK` se asocia con 0..1 `PRODUCTO_VARIANTE`.
 - `DESCUENTO`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `DESCUENTO`; cada `DESCUENTO` se asocia con 0..1 `PRODUCTO_VARIANTE`.
 - `LINEA_VENTA`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_VENTA`; cada `LINEA_VENTA` se asocia con 1 `PRODUCTO_VARIANTE`.
 - `LINEA_RECEPCIÓN`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 1 `PRODUCTO_VARIANTE`.
 - `LINEA_ORDEN_COMPRA`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_ORDEN_COMPRA`; cada `LINEA_ORDEN_COMPRA` se asocia con 1 `PRODUCTO_VARIANTE`.
+- `LINEA_COMPROBANTE_PROVEEDOR`: cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_COMPROBANTE_PROVEEDOR`; cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 1 `PRODUCTO_VARIANTE`.
 
 ### VARIANTE_FOTO
 
@@ -121,7 +126,7 @@ Versión específica de un producto (color, talla, etc). Entidad débil de PRODU
 
 **Relaciones**
 
-- `PRODUCTO`: cada `PRODUCTO_PRECIO` se asocia con 1 `PRODUCTO`; cada `PRODUCTO` se asocia con 1..N `PRODUCTO_PRECIO`.
+- `PRODUCTO`: cada `PRODUCTO_PRECIO` se asocia con 1 `PRODUCTO`; cada `PRODUCTO` se asocia con 0..N `PRODUCTO_PRECIO`.
 
 ### PRODUCTO_COSTO
 
@@ -170,7 +175,7 @@ Snapshot en tiempo real del inventario. Desnormalizado por performance.
 
 **Relaciones**
 
-- `PRODUCTO_VARIANTE`: cada `STOCK_DISPONIBLE` se asocia con 1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 1 `STOCK_DISPONIBLE`.
+- `PRODUCTO_VARIANTE`: cada `STOCK_DISPONIBLE` se asocia con 1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..1 `STOCK_DISPONIBLE`.
 
 ### MOVIMIENTO_STOCK
 
@@ -413,13 +418,17 @@ Abastecedor de mercadería. Núcleo del proceso de compra.
 | `metodos_pago` | String | sí | Transferencia, cheque, efectivo |
 | `condicion_tributaria` | Enum | sí | IVA \| MONOTRIBUTO \| EXENTO |
 | `monto_minimo_compra` | Decimal | sí |  |
+| `tasa_interes_mora_anual` | Decimal | sí | Porcentaje TNA |
 | `activo` | Boolean | sí |  |
 
 **Relaciones**
 
 - `ORDEN_COMPRA`: cada `PROVEEDOR` se asocia con 0..N `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 1 `PROVEEDOR`.
+- `COMPROBANTE_PROVEEDOR`: cada `PROVEEDOR` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 1 `PROVEEDOR`.
+- `RECEPCIÓN_MERCADERÍA`: cada `PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `PROVEEDOR`.
 - `CUENTA_CORRIENTE_PROVEEDOR`: cada `PROVEEDOR` se asocia con 1 `CUENTA_CORRIENTE_PROVEEDOR`; cada `CUENTA_CORRIENTE_PROVEEDOR` se asocia con 1 `PROVEEDOR`.
 - `PRODUCTO`: cada `PROVEEDOR` se asocia con 0..N `PRODUCTO`; cada `PRODUCTO` se asocia con 1..N `PROVEEDOR`.
+- `CONDICION_PAGO` en el rol «Condicion_Habitual»: cada `PROVEEDOR` se asocia con 0..1 `CONDICION_PAGO`; cada `CONDICION_PAGO` se asocia con 0..N `PROVEEDOR`.
 
 ### ORDEN_COMPRA
 
@@ -433,13 +442,18 @@ Solicitud formal de compra a proveedor. Trazabilidad de compras.
 | `estado` | Enum | sí | BORRADOR \| ENVIADA \| CONFIRMADA \| PARCIALMENTE_RECIBIDA \| COMPLETADA \| CANCELADA |
 | `monto_total` | Decimal | sí | Suma de líneas |
 | `observaciones` | Text | sí |  |
+| `cantidad_cuotas` | Integer | no | Copia de la condición de pago al emitir |
+| `dias_primera_cuota` | Integer | no | Copia de la condición de pago al emitir |
+| `dias_entre_cuotas` | Integer | no | Copia de la condición de pago al emitir |
+| `tasa_interes_mora_anual` | Decimal | no | Copia del proveedor al emitir |
 
 **Relaciones**
 
 - `PROVEEDOR`: cada `ORDEN_COMPRA` se asocia con 1 `PROVEEDOR`; cada `PROVEEDOR` se asocia con 0..N `ORDEN_COMPRA`.
 - `LINEA_ORDEN_COMPRA`: cada `ORDEN_COMPRA` se asocia con 1..N `LINEA_ORDEN_COMPRA`; cada `LINEA_ORDEN_COMPRA` se asocia con 1 `ORDEN_COMPRA`. Compuesta: `ORDEN_COMPRA` es el todo.
-- `RECEPCIÓN_MERCADERÍA`: cada `ORDEN_COMPRA` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `ORDEN_COMPRA`.
-- `COMPROMISO_PAGO`: cada `ORDEN_COMPRA` se asocia con 0..1 `COMPROMISO_PAGO`; cada `COMPROMISO_PAGO` se asocia con 1 `ORDEN_COMPRA`.
+- `RECEPCIÓN_MERCADERÍA`: cada `ORDEN_COMPRA` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `ORDEN_COMPRA`.
+- `COMPROBANTE_PROVEEDOR`: cada `ORDEN_COMPRA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `ORDEN_COMPRA`.
+- `CONDICION_PAGO`: cada `ORDEN_COMPRA` se asocia con 1 `CONDICION_PAGO`; cada `CONDICION_PAGO` se asocia con 0..N `ORDEN_COMPRA`.
 
 ### LINEA_ORDEN_COMPRA
 
@@ -451,15 +465,19 @@ Item específico en orden de compra. Entidad débil de ORDEN_COMPRA.
 | `cantidad_recibida_total` | Integer | no | Derivado: suma de recepciones |
 | `precio_unitario` | Decimal | sí |  |
 | `subtotal` | Decimal | sí |  |
+| `/cantidad_consumida` | Integer | — | Cantidad tomada por los remitos o facturas asociados a la orden |
+| `/cantidad_facturada` | Integer | — | Facturas menos notas de crédito |
 
 **Relaciones**
 
 - `ORDEN_COMPRA`: cada `LINEA_ORDEN_COMPRA` se asocia con 1 `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 1..N `LINEA_ORDEN_COMPRA`. Compuesta: `ORDEN_COMPRA` es el todo.
 - `PRODUCTO_VARIANTE`: cada `LINEA_ORDEN_COMPRA` se asocia con 1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_ORDEN_COMPRA`.
+- `LINEA_RECEPCIÓN`: cada `LINEA_ORDEN_COMPRA` se asocia con 0..N `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 0..1 `LINEA_ORDEN_COMPRA`.
+- `LINEA_COMPROBANTE_PROVEEDOR`: cada `LINEA_ORDEN_COMPRA` se asocia con 0..N `LINEA_COMPROBANTE_PROVEEDOR`; cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 0..1 `LINEA_ORDEN_COMPRA`.
 
 ### RECEPCIÓN_MERCADERÍA
 
-Registro de llegada de mercadería. Puede ser parcial, documentando diferencias.
+Registro de llegada de mercadería con su remito. Puede ser parcial, documentando diferencias.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
@@ -468,11 +486,16 @@ Registro de llegada de mercadería. Puede ser parcial, documentando diferencias.
 | `estado` | Enum | sí | CONFORME \| NO_CONFORME \| PARCIAL |
 | `observaciones_generales` | Text | sí | Daños detectados, etc |
 | `remito_pdf` | String | sí |  |
+| `fecha_aprobacion` | Timestamp | no | Aprobación de una tolerancia superada |
+| `motivo_aprobacion` | Text | no |  |
 
 **Relaciones**
 
-- `ORDEN_COMPRA`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
+- `PROVEEDOR`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `PROVEEDOR`; cada `PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
+- `ORDEN_COMPRA`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
+- `COMPROBANTE_PROVEEDOR`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
 - `USUARIO`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `USUARIO`; cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
+- `USUARIO` en el rol «Aprobador»: cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..1 `USUARIO`; cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`.
 - `LINEA_RECEPCIÓN`: cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 1 `RECEPCIÓN_MERCADERÍA`. Compuesta: `RECEPCIÓN_MERCADERÍA` es el todo.
 
 ### LINEA_RECEPCIÓN
@@ -482,6 +505,7 @@ Item recibido en una recepción. Diferencia cantidad recibida vs solicitada.
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `cantidad_solicitada` | Integer | sí | Copia de orden |
+| `cantidad_remito` | Integer | sí | Cantidad que declara el remito |
 | `cantidad_recibida` | Integer | sí |  |
 | `diferencia` | Integer | sí | Derivado: recibida - solicitada |
 | `estado_producto` | Enum | sí | CONFORME \| DAÑADO \| INCORRECTO |
@@ -493,28 +517,83 @@ Item recibido en una recepción. Diferencia cantidad recibida vs solicitada.
 
 - `PRODUCTO_VARIANTE`: cada `LINEA_RECEPCIÓN` se asocia con 1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_RECEPCIÓN`.
 - `RECEPCIÓN_MERCADERÍA`: cada `LINEA_RECEPCIÓN` se asocia con 1 `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `LINEA_RECEPCIÓN`. Compuesta: `RECEPCIÓN_MERCADERÍA` es el todo.
+- `LINEA_ORDEN_COMPRA`: cada `LINEA_RECEPCIÓN` se asocia con 0..1 `LINEA_ORDEN_COMPRA`; cada `LINEA_ORDEN_COMPRA` se asocia con 0..N `LINEA_RECEPCIÓN`.
+- `LINEA_COMPROBANTE_PROVEEDOR` (nota de crédito): cada `LINEA_RECEPCIÓN` se asocia con 0..1 `LINEA_COMPROBANTE_PROVEEDOR`; cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 0..1 `LINEA_RECEPCIÓN`.
 - `MOVIMIENTO_STOCK`: cada `LINEA_RECEPCIÓN` se asocia con 0..1 `MOVIMIENTO_STOCK`; cada `MOVIMIENTO_STOCK` se asocia con una cantidad sin definir de `LINEA_RECEPCIÓN`.
 
-### COMPROMISO_PAGO
+### COMPROBANTE_PROVEEDOR
 
-Deuda registrada a proveedor. Gestión de flujo, alertas, intereses.
+Factura o nota de crédito que emite un proveedor. Origen de la deuda con el proveedor.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `monto_total` | Decimal | sí | Deuda inicial |
-| `monto_pagado_parcial` | Decimal | sí | Suma de pagos registrados |
-| `monto_pendiente` | Decimal | sí | Derivado: total - pagado |
-| `fecha_emision_factura` | Date | sí | Fecha documento fiscal |
-| `fecha_vencimiento` | Date | sí | Fecha pactada |
-| `plazo_pago_dias` | Integer | sí | Ej: 30, 45 |
-| `numero_factura_proveedor` | String | sí |  |
-| `tasa_interes_mora_anual` | Decimal | sí | Porcentaje TNA |
-| `estado` | Enum | sí | VIGENTE \| PARCIALMENTE_PAGADO \| CANCELADO \| VENCIDO \| EN_RECLAMO |
+| `tipo` | Enum | sí | FACTURA \| NOTA_CREDITO |
+| `letra` | Enum | sí | A \| B \| C |
+| `punto_venta` | Integer | sí | Punto de venta del proveedor |
+| `numero` | Integer | sí |  |
+| `fecha_emision` | Date | sí | Fecha del documento fiscal |
+| `importe_neto` | Decimal | sí |  |
+| `importe_iva` | Decimal | sí |  |
+| `importe_exento` | Decimal | sí |  |
+| `importe_percepciones` | Decimal | sí |  |
+| `importe_total` | Decimal | sí |  |
+| `cae` | String | no | Copiado del comprobante |
+| `fecha_vencimiento_cae` | Date | no |  |
+| `archivo` | String | no | Imagen o PDF del comprobante |
+| `estado` | Enum | sí | PENDIENTE \| OBSERVADO \| IMPUTADO \| ANULADO |
+| `cantidad_cuotas` | Integer | no | Solo facturas: copia de la orden o de la condición elegida |
+| `dias_primera_cuota` | Integer | no | Solo facturas |
+| `dias_entre_cuotas` | Integer | no | Solo facturas |
+| `tasa_interes_mora_anual` | Decimal | no | Solo facturas: copia de la orden o del proveedor |
+| `fecha_aprobacion` | Timestamp | no | Aprobación de una tolerancia superada |
+| `motivo_aprobacion` | Text | no |  |
 
 **Relaciones**
 
-- `ORDEN_COMPRA`: cada `COMPROMISO_PAGO` se asocia con 1 `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 0..1 `COMPROMISO_PAGO`.
-- `PAGO_PROVEEDOR`: cada `COMPROMISO_PAGO` se asocia con 0..N `PAGO_PROVEEDOR`; cada `PAGO_PROVEEDOR` se asocia con 1 `COMPROMISO_PAGO`.
+- `PROVEEDOR`: cada `COMPROBANTE_PROVEEDOR` se asocia con 1 `PROVEEDOR`; cada `PROVEEDOR` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
+- `LINEA_COMPROBANTE_PROVEEDOR`: cada `COMPROBANTE_PROVEEDOR` se asocia con 1..N `LINEA_COMPROBANTE_PROVEEDOR`; cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 1 `COMPROBANTE_PROVEEDOR`. Compuesta: `COMPROBANTE_PROVEEDOR` es el todo.
+- `ORDEN_COMPRA`: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
+- `CONDICION_PAGO`: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `CONDICION_PAGO`; cada `CONDICION_PAGO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
+- `RECEPCIÓN_MERCADERÍA`: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
+- Consigo misma (reflexiva): un extremo en el rol «Factura_Original» con multiplicidad 0..1 y otro extremo en el rol «Nota_Credito» con multiplicidad 0..N. Cada nota de crédito se asocia con 0..1 factura original; cada factura se asocia con 0..N notas de crédito.
+- `COMPROMISO_PAGO`: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `COMPROMISO_PAGO`; cada `COMPROMISO_PAGO` se asocia con 1 `COMPROBANTE_PROVEEDOR`.
+- `USUARIO` en el rol «Aprobador»: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `USUARIO`; cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
+
+### LINEA_COMPROBANTE_PROVEEDOR
+
+Item de una factura o nota de crédito de proveedor. Entidad débil de COMPROBANTE_PROVEEDOR.
+
+| Atributo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `cantidad` | Integer | sí |  |
+| `precio_unitario` | Decimal | sí | Neto de IVA |
+| `subtotal` | Decimal | sí |  |
+
+**Relaciones**
+
+- `COMPROBANTE_PROVEEDOR`: cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 1 `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 1..N `LINEA_COMPROBANTE_PROVEEDOR`. Compuesta: `COMPROBANTE_PROVEEDOR` es el todo.
+- `PRODUCTO_VARIANTE`: cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 1 `PRODUCTO_VARIANTE`; cada `PRODUCTO_VARIANTE` se asocia con 0..N `LINEA_COMPROBANTE_PROVEEDOR`.
+- `LINEA_ORDEN_COMPRA`: cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 0..1 `LINEA_ORDEN_COMPRA`; cada `LINEA_ORDEN_COMPRA` se asocia con 0..N `LINEA_COMPROBANTE_PROVEEDOR`.
+- `LINEA_RECEPCIÓN`: cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 0..1 `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 0..1 `LINEA_COMPROBANTE_PROVEEDOR`.
+
+### COMPROMISO_PAGO
+
+Cuota de la deuda con un proveedor por una factura. Gestión de flujo, alertas, intereses.
+
+| Atributo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `numero_cuota` | Integer | sí | 1 a la cantidad de cuotas de la factura |
+| `monto_total` | Decimal | sí | Importe de la cuota |
+| `monto_pendiente` | Decimal | sí | Derivado: total - pago |
+| `fecha_vencimiento` | Date | sí | Fecha pactada |
+| `plazo_pago_dias` | Integer | sí | Días desde la emisión de la factura |
+| `tasa_interes_mora_anual` | Decimal | sí | Porcentaje TNA, copiado de la factura |
+| `estado` | Enum | sí | VIGENTE \| CANCELADO \| VENCIDO \| EN_RECLAMO |
+
+**Relaciones**
+
+- `COMPROBANTE_PROVEEDOR` (factura): cada `COMPROMISO_PAGO` se asocia con 1 `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `COMPROMISO_PAGO`.
+- `PAGO_PROVEEDOR`: cada `COMPROMISO_PAGO` se asocia con 0..1 `PAGO_PROVEEDOR`; cada `PAGO_PROVEEDOR` se asocia con 1 `COMPROMISO_PAGO`.
 
 ### PAGO_PROVEEDOR
 
@@ -522,16 +601,17 @@ Comprobante de pago efectivo. Auditoría de caja, conciliación bancaria.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `monto_pagado` | Decimal | sí |  |
+| `monto_pagado` | Decimal | sí | Parte pagada con dinero |
+| `monto_saldo_a_favor` | Decimal | sí | Parte cubierta con saldo a favor |
 | `fecha_pago` | Date | sí |  |
-| `metodo_pago` | Enum | sí | TRANSFERENCIA \| CHEQUE \| EFECTIVO |
-| `numero_comprobante` | String | sí | Cheque, referencia transferencia, etc |
+| `metodo_pago` | Enum | no | TRANSFERENCIA \| CHEQUE \| EFECTIVO. Vacío si todo se cubre con saldo a favor |
+| `numero_comprobante` | String | no | Cheque, referencia transferencia, etc |
 | `numero_cuenta_bancaria` | String | sí | Si es transferencia |
 | `observaciones` | Text | sí |  |
 
 **Relaciones**
 
-- `COMPROMISO_PAGO`: cada `PAGO_PROVEEDOR` se asocia con 1 `COMPROMISO_PAGO`; cada `COMPROMISO_PAGO` se asocia con 0..N `PAGO_PROVEEDOR`.
+- `COMPROMISO_PAGO`: cada `PAGO_PROVEEDOR` se asocia con 1 `COMPROMISO_PAGO`; cada `COMPROMISO_PAGO` se asocia con 0..1 `PAGO_PROVEEDOR`.
 
 ### CUENTA_CORRIENTE_PROVEEDOR
 
@@ -540,6 +620,7 @@ Resumen de deuda acumulada. Vista agregada para decisiones comerciales.
 | Atributo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `saldo_deudor` | Decimal | sí | Suma compromisos vigentes - pagos |
+| `/saldo_a_favor` | Decimal | — | Notas de crédito menos lo usado en pagos |
 | `antigedad_deuda_dias` | Integer | sí | Días del compromiso más antiguo |
 | `cantidad_comprobantes_vencidos` | Integer | sí | Derivado |
 | `interes_acumulado_mora` | Decimal | sí | Calculado automáticamente |
@@ -548,6 +629,34 @@ Resumen de deuda acumulada. Vista agregada para decisiones comerciales.
 **Relaciones**
 
 - `PROVEEDOR`: cada `CUENTA_CORRIENTE_PROVEEDOR` se asocia con 1 `PROVEEDOR`; cada `PROVEEDOR` se asocia con 1 `CUENTA_CORRIENTE_PROVEEDOR`.
+
+### CONDICION_PAGO
+
+Plan de pago acordado con un proveedor: cantidad de cuotas y sus vencimientos.
+
+| Atributo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `nombre` | String | sí | Ej: Contado, 3 cuotas a 30 días |
+| `cantidad_cuotas` | Integer | sí |  |
+| `dias_primera_cuota` | Integer | sí | Desde la emisión de la factura |
+| `dias_entre_cuotas` | Integer | sí |  |
+| `activo` | Boolean | sí |  |
+
+**Relaciones**
+
+- `ORDEN_COMPRA`: cada `CONDICION_PAGO` se asocia con 0..N `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 1 `CONDICION_PAGO`.
+- `COMPROBANTE_PROVEEDOR`: cada `CONDICION_PAGO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `CONDICION_PAGO`.
+- `PROVEEDOR` en el rol «Condicion_Habitual»: cada `CONDICION_PAGO` se asocia con 0..N `PROVEEDOR`; cada `PROVEEDOR` se asocia con 0..1 `CONDICION_PAGO`.
+
+### TOLERANCIA_COMPRA
+
+Tolerancias base para el control de remitos y facturas contra la orden de compra.
+
+| Atributo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `tolerancia_precio_porcentaje` | Decimal | sí | Porcentaje |
+| `tolerancia_cantidad_porcentaje` | Decimal | sí | Porcentaje |
+| `tolerancia_total_porcentaje` | Decimal | sí | Porcentaje |
 
 ## Usuarios, clientes y auditoría
 
@@ -569,6 +678,8 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 - `ROL`: cada `USUARIO` se asocia con 1 `ROL`; cada `ROL` se asocia con 0..N `USUARIO`.
 - `OBJETO_AUDITORIA`: cada `USUARIO` se asocia con 0..N `OBJETO_AUDITORIA`; cada `OBJETO_AUDITORIA` se asocia con 1 `USUARIO`.
 - `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1..N `USUARIO`.
+- `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
+- `COMPROBANTE_PROVEEDOR`: cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
 - `VENTA`: cada `USUARIO` se asocia con 0..N `VENTA`; cada `VENTA` se asocia con 0..1 `USUARIO` en el rol «Cliente».
 - `CLIENTE_MAYORISTA`: cada `USUARIO` se asocia con 0..1 `CLIENTE_MAYORISTA`; cada `CLIENTE_MAYORISTA` se asocia con 1 `USUARIO`.
 - `CLIENTE_MINORISTA`: cada `USUARIO` se asocia con 0..1 `CLIENTE_MINORISTA`; cada `CLIENTE_MINORISTA` se asocia con 1 `USUARIO`.
@@ -646,6 +757,17 @@ Cliente corporativo con datos fiscales, límite de crédito, precios diferenciad
 ### Direccion
 
 calle, número, piso, departamento, código postal, localidad y provincia. Tienen que ir separados en un objeo, para facilitar la integración con la API de Andreani.
+
+## Cambios posteriores a la Entrega 3
+
+Cambios a entidades, atributos y relaciones que el equipo aprobó después de la Entrega 3. Las reglas que los acompañan están en [`decisiones-de-implementacion.md`](decisiones-de-implementacion.md). El diagrama de StarUML se actualiza con cada cambio.
+
+| Fecha | Cambio | Entidades |
+|---|---|---|
+| 2026-12-06 | Circuito de compra con factura de proveedor: la deuda nace de la factura y no de la orden; una factura corresponde a una sola orden; los remitos se asocian a varias órdenes y a varias facturas; notas de crédito de proveedor y saldo a favor. | `COMPROBANTE_PROVEEDOR`, `LINEA_COMPROBANTE_PROVEEDOR` (nuevas), `ORDEN_COMPRA`, `LINEA_ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `LINEA_RECEPCIÓN`, `CUENTA_CORRIENTE_PROVEEDOR`, `PROVEEDOR`, `USUARIO` |
+| 2026-12-06 | Condiciones de pago en cuotas: un compromiso por cuota, pagado una sola vez y por el total; la tasa de mora pasa al proveedor. | `CONDICION_PAGO` (nueva), `PROVEEDOR`, `ORDEN_COMPRA`, `COMPROBANTE_PROVEEDOR`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR` |
+| 2026-12-06 | Tolerancias de compra: base general y tolerancia propia por producto. | `TOLERANCIA_COMPRA` (nueva), `PRODUCTO` |
+| 2026-12-06 | Productos de tipo servicio: sin stock y sin precio de venta. | `PRODUCTO`, `PRODUCTO_VARIANTE`, `PRODUCTO_PRECIO`, `STOCK_DISPONIBLE` |
 
 ## Observaciones abiertas
 

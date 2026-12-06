@@ -2,12 +2,13 @@
 
 Decisiones que tomó el equipo donde la Entrega 3 no define nada: unicidad, validaciones, bajas, catálogos fijos y
 alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo de dominio
-([`modelo-dominio.md`](modelo-dominio.md)); no los reemplazan.
+([`modelo-dominio.md`](modelo-dominio.md)). Cuando el equipo cambia una RNS, la decisión lo indica.
 
 ## Cómo se registra una decisión
 
 - Una sección por entidad, con el nombre que tiene en el modelo de dominio y en el mismo orden.
-- Subsecciones «Reglas» y «Baja». Cada línea cita la RNS que complementa, si existe.
+- Subsecciones «Reglas» y «Baja». Cada línea cita la RNS que complementa, si existe. Si la decisión cambia una RNS de la
+  Entrega 3, la línea empieza con «Reemplaza RNS-…».
 - Se escribe antes de implementar la entidad, o en el mismo commit. El modelo de dominio no se modifica para registrar
   una decisión: solo cambia si cambian entidades, atributos o relaciones.
 
@@ -27,17 +28,32 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 
 **Reglas**
 
-- Se da de alta con al menos una variante (RNS-STK-01), un precio y un costo iniciales vigentes desde el alta, una
-  categoría hoja activa y uno o más proveedores activos (RNS-OC-10).
+- Se da de alta con al menos una variante (RNS-STK-01), un costo inicial vigente desde el alta, una categoría hoja
+  activa y uno o más proveedores activos (RNS-OC-10). Un bien lleva también un precio inicial vigente desde el alta.
+- `tipo`: BIEN o SERVICIO. No se edita después del alta. Un servicio es algo que se contrata a un proveedor (un flete,
+  una reparación) y se da de alta como producto para poder incluirlo en órdenes de compra y facturas:
+    - Tiene una sola variante, la principal, sin color, material ni tamaño.
+    - No genera stock: el formulario lo muestra en un campo de solo lectura. No tiene `STOCK_DISPONIBLE` ni movimientos,
+      su `stock_minimo` es 0 y no tiene peso ni medidas.
+    - No tiene precio de venta: solo costos.
+    - Solo se usa en compras. No aparece en ventas, en el mostrador, en Mercado Libre, en descuentos, en la consulta de
+      stock ni en sin rotación.
 - `codigo_interno`: único (RNS-STK-10); letras sin tilde, números y guiones, en mayúsculas. No se edita después del
   alta, porque forma parte de los SKU.
 - `stock_minimo`: de 0 en adelante. `peso_unitario`: en kilogramos (RNS-STK-17).
 - `tamaño_por_capacidad` indica que el tamaño de sus variantes es una capacidad (RNS-STK-14).
 - `/stock_total` es la suma de `cantidad_disponible` de sus variantes.
 - Se crea inactivo. Se activa con la acción «Activar producto», solo si su variante principal tiene al menos una foto
-  (RNS-STK-03). Activarlo o desactivarlo aplica también a todas sus variantes; una variante agregada a un producto
+  (RNS-STK-03). Un servicio se activa sin fotos. Activarlo o desactivarlo aplica también a todas sus variantes; una variante agregada a un producto
   activo nace activa.
 - No tiene marca: la Entrega 3 (CUU9.1) la menciona, pero el modelo de dominio no tiene esa entidad.
+- Tolerancias de compra (sección `TOLERANCIA_COMPRA`), que valen para todas sus variantes:
+    - `usa_tolerancia_base` en sí: el producto no guarda tolerancias propias y usa las de `TOLERANCIA_COMPRA`. El
+      formulario las muestra en solo lectura. Es el valor con el que se crea el producto.
+    - `usa_tolerancia_base` en no: `tolerancia_precio_porcentaje` y `tolerancia_cantidad_porcentaje` son obligatorias y
+      editables, de 0 a 100 con hasta dos decimales.
+    - En un servicio, `tolerancia_cantidad_porcentaje` vale siempre 0 y se muestra en solo lectura, sin importar
+      `usa_tolerancia_base`. La de precio sigue la regla general.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
@@ -56,7 +72,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   mismo SKU, se rechaza y deben diferenciarse.
 - `es_principal`: la primera variante creada (RNS-STK-02). La variante principal no se elimina.
 - Se crea inactiva; se activa y se desactiva junto con su producto.
-- Al crearse, se crea su `STOCK_DISPONIBLE` en 0 (RNS-MOV-09): el stock entra por compras o ajustes.
+- Al crearse la variante de un bien, se crea su `STOCK_DISPONIBLE` en 0 (RNS-MOV-09): el stock entra por compras o
+  ajustes. La variante de un servicio no tiene stock.
+- La variante de un servicio no tiene color, material ni tamaño: su SKU es el `codigo_interno` del producto.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
@@ -67,7 +85,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 
 **Reglas**
 
-- Una variante tiene de 0 a 10 fotos; la principal necesita al menos una para activar el producto (RNS-STK-03/04).
+- Una variante tiene de 0 a 10 fotos; la principal necesita al menos una para activar el producto (RNS-STK-03/04),
+  salvo en un servicio.
 - `orden` empieza en 1; la foto de orden 1 se muestra primero (RNS-STK-06). Una variante sin fotos propias muestra las
   de la variante principal (RNS-STK-05).
 - Formatos JPG, PNG y WebP, de hasta 5 MB cada foto.
@@ -84,12 +103,14 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 
 - Los precios y costos nuevos se registran con su fecha de vigencia; no puede haber dos con la misma fecha (CUU9.2).
 - Importes mayores que 0, con hasta dos decimales.
+- Un servicio no tiene precios de venta, solo costos.
 
 ## STOCK_DISPONIBLE
 
 **Reglas**
 
-- Cada variante tiene exactamente un registro, que se crea en 0 con la variante (RNS-MOV-09).
+- Cada variante de un bien tiene exactamente un registro, que se crea en 0 con la variante (RNS-MOV-09). La variante
+  de un servicio no tiene registro.
 - `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
   (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
 - `/cantidad_reservada` (vendido en ventas completadas cuyo pedido no se despachó) y `/cantidad_pendiente` (pedido a
@@ -150,18 +171,208 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   (`TRANSFERENCIA,CHEQUE`); el modelo de dominio no cambia.
 - `plazo_entrega_dias`: entero de 0 a 365. Cero indica entrega inmediata.
 - `monto_minimo_compra`: mayor o igual a 0, con hasta dos decimales. Cero indica que no hay mínimo (RNS-OC-09).
+- `tasa_interes_mora_anual`: porcentaje de 0 a 100, con hasta dos decimales. Es la tasa de mora de las deudas con el
+  proveedor (RNS-CPG-05); las órdenes y facturas la copian (sección `ORDEN_COMPRA`).
+- La condición de pago habitual es opcional y debe estar activa. Se precarga en las órdenes nuevas del proveedor.
 - No se crea `CUENTA_CORRIENTE_PROVEEDOR`: sus atributos se calculan a partir de los compromisos de pago y los pagos
   (RNS-CCP-01), que todavía no existen.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
 
-- Proveedor utilizado: con al menos una orden de compra, en cualquier estado, o al menos un producto que suministra
-  (RNS-OC-10). Baja lógica (`activo` en falso). Los compromisos y pagos dependen de las órdenes, por lo que quedan
-  cubiertos.
+- Proveedor utilizado: con al menos una orden de compra, recepción o comprobante, en cualquier estado, o al menos un
+  producto que suministra (RNS-OC-10). Baja lógica (`activo` en falso). Los compromisos y pagos dependen de los
+  comprobantes, por lo que quedan cubiertos.
 - Proveedor sin utilizar: baja física.
 - Un proveedor inactivo puede reactivarse sin condiciones. No recibe nuevas órdenes de compra; las ya emitidas
   continúan su curso (RNS-OC-09).
+
+## ORDEN_COMPRA y LINEA_ORDEN_COMPRA
+
+**Reglas**
+
+- Condición de pago: obligatoria y activa. Se precarga con la habitual del proveedor y se cambia mientras la orden está
+  en BORRADOR. Al emitirse, la orden graba `cantidad_cuotas`, `dias_primera_cuota` y `dias_entre_cuotas` de la
+  condición, y `tasa_interes_mora_anual` del proveedor. Desde entonces usa esos valores aunque después cambien la
+  condición o el proveedor.
+- Una orden puede mezclar líneas de bienes y de servicios: la lógica se aplica por línea. Una línea de servicio no se
+  recibe ni genera stock, y no cuenta como cantidad pendiente (RNS-MOV-07).
+- Consumo de la orden. El primer documento que llega para una línea, el remito o la factura, consume su cantidad. El
+  documento que llega después se asocia con el primero y no consume la orden (secciones `RECEPCIÓN_MERCADERÍA` y
+  `COMPROBANTE_PROVEEDOR`).
+    - `/cantidad_consumida` es la suma de las cantidades de los remitos y las facturas que consumieron la línea.
+    - Un documento solo consume lo que le queda a la línea: la cantidad máxima según la tolerancia de cantidad (sección
+      `TOLERANCIA_COMPRA`) menos `/cantidad_consumida`. La misma cantidad no se consume dos veces.
+    - La orden admite documentos nuevos mientras alguna línea tenga cantidad por consumir.
+    - Anular un remito o una factura libera la cantidad que había consumido.
+- `/cantidad_facturada` es la suma de las líneas de factura asociadas con la línea, menos las de sus notas de crédito.
+- Una línea de servicio queda sin saldo pendiente cuando se factura (complementa RNS-OC-05 y RNS-OC-08).
+
+## RECEPCIÓN_MERCADERÍA y LINEA_RECEPCIÓN
+
+**Reglas**
+
+- Reemplaza RNS-REC-01. Una recepción registra un remito de un proveedor y se asocia según qué documento llegó primero:
+    - Si el remito llega antes que la factura, se asocia con una o más órdenes de ese proveedor y consume sus líneas.
+    - Si la factura llegó antes, se asocia con una o más facturas de ese proveedor y no consume la orden. Cada línea
+      toma la línea de orden de la línea de factura que cubre.
+- Un remito puede quedar cubierto por varias facturas, pero cada uno de sus ítems tiene que estar cubierto al menos por
+  una. Como cada factura corresponde a una sola orden, un remito con mercadería de dos órdenes necesita al menos dos
+  facturas.
+- Sin el permiso `compras:registrar-sin-orden`, la recepción se asocia al menos con una orden o con una factura. Con
+  ese permiso se puede registrar un remito sin orden ni factura; sus líneas no tienen línea de orden.
+- `cantidad_remito` es la cantidad que declara el remito para la variante. Si la variante llega en más de un estado
+  (RNS-REC-08), se informa en la línea CONFORME y en las demás vale 0; si no hay unidades conformes, se informa en la
+  primera línea no conforme.
+- Tolerancia de cantidad: cuando el remito llega primero, por cada línea de orden su `cantidad_remito` no puede superar
+  lo que le queda por consumir (sección `TOLERANCIA_COMPRA`). Solo cuenta el exceso: una cantidad menor es una entrega
+  parcial (RNS-OC-06).
+- Una línea de una variante que no figura en las órdenes asociadas (RNS-REC-04) no tiene línea de orden y supera la
+  tolerancia de cantidad.
+- Cuando el remito llega después de la factura no hay tolerancia: debe coincidir con la factura (imputación, sección
+  `COMPROBANTE_PROVEEDOR`).
+- El stock entra según RNS-REC-03. Las diferencias entre `cantidad_remito` y `cantidad_recibida` y las no conformidades
+  se resuelven con RNS-REC-06. La resolución NOTA_CREDITO_PROVEEDOR se vincula con la línea de la nota de crédito que
+  la cubre.
+- Los productos de tipo servicio no se reciben.
+
+## COMPROBANTE_PROVEEDOR y LINEA_COMPROBANTE_PROVEEDOR
+
+**Reglas**
+
+- Reemplaza el registro del compromiso de CUU6.1 y CUU5.3: el encargado de compras registra la factura del proveedor
+  (`compras:gestionar`) y los compromisos nacen de ella (sección `COMPROMISO_PAGO`).
+- Datos fiscales:
+    - Único por proveedor, `tipo`, `letra`, `punto_venta` y `numero`.
+    - `letra`: C si el proveedor es MONOTRIBUTO o EXENTO. Si es IVA, A cuando el bazar es responsable inscripto y B en
+      los demás casos (datos fiscales del negocio).
+    - `importe_total` es la suma de `importe_neto`, `importe_iva`, `importe_exento` e `importe_percepciones`. La suma
+      de los `subtotal` de las líneas es igual a `importe_neto` más `importe_exento`.
+    - `subtotal` es `cantidad` × `precio_unitario`. Importes mayores o iguales a 0, con hasta dos decimales.
+    - `fecha_emision` no es posterior a la fecha de registro. `cae` y su vencimiento se copian del comprobante, si los
+      tiene.
+- Una factura corresponde a una sola orden: todas sus líneas con línea de orden son de la misma orden.
+- Asociaciones de la factura, según qué documento llegó primero:
+    - Si la factura llega antes que el remito, se asocia con su orden y consume sus líneas (sección `ORDEN_COMPRA`).
+    - Si el remito llegó antes, se asocia con uno o más remitos del mismo proveedor y no consume la orden. Solo cubre
+      los ítems de esos remitos que corresponden a su orden.
+    - Las líneas de servicio no tienen remito: siempre consumen su línea de orden.
+    - Sin el permiso `compras:registrar-sin-orden`, la factura se asocia con una orden o con al menos un remito.
+- Con el permiso `compras:registrar-sin-orden`:
+    - Una factura asociada solo con remitos sin orden se imputa contra esos remitos, sin control de precios.
+    - Una factura sin orden ni remito se admite solo si todas sus líneas son de servicios. Para bienes siempre hace falta
+      el remito.
+- Condición de pago de una factura:
+    - Con orden: copia `cantidad_cuotas`, `dias_primera_cuota`, `dias_entre_cuotas` y `tasa_interes_mora_anual` de la
+      orden. No se editan.
+    - Sin orden: quien la registra elige una condición activa. La factura copia sus valores y la tasa del proveedor.
+    - Las notas de crédito no tienen condición de pago.
+- Tolerancias contra la orden, en las líneas que tienen línea de orden (sección `TOLERANCIA_COMPRA`):
+    - Cantidad: si la factura llega primero, igual que el remito.
+    - Precio unitario: siempre, llegue primera o segunda.
+    - Total: siempre, aunque todas las líneas estén dentro de su tolerancia.
+- Imputación. Se hace sobre el grupo de facturas y remitos asociados entre sí. Por cada línea de orden, o por variante
+  en los documentos sin orden, la cantidad facturada menos la de las notas de crédito es igual a la suma de
+  `cantidad_remito` de los remitos confirmados. No hay tolerancia: se compara contra lo que dice el remito, para no
+  pagar lo que no se entregó. Las líneas de servicio se imputan contra su línea de orden. Se recalcula al registrar,
+  confirmar o anular un documento del grupo. Mientras una factura del grupo esté OBSERVADA, las demás del grupo esperan.
+- `estado` de una factura:
+    - PENDIENTE: registrada, con cantidades que todavía esperan su remito o su factura.
+    - OBSERVADO: factura más de lo que puede llegar. Pasa cuando llegó después del remito y factura más que los remitos
+      asociados, o cuando la línea de orden se cerró con faltante (RNS-OC-07) y lo facturado supera lo recibido. No
+      se imputa, ni siquiera con permisos de gerente: se resuelve con una nota de crédito o anulando la factura.
+    - IMPUTADO: todas sus líneas están cubiertas. Al imputarse se generan sus compromisos de pago.
+    - ANULADO: no admite cambios. Una factura con algún compromiso pagado no se anula; al anularla se eliminan sus
+      compromisos.
+- Notas de crédito:
+    - Referencian una factura del mismo proveedor, no anulada, con la misma letra. La suma de sus `importe_total` no
+      supera el `importe_total` de la factura.
+    - Una línea con cantidad descuenta unidades facturadas de su línea de orden, o de su variante sin orden, y cuenta
+      para la imputación. Una línea con cantidad 0 ajusta solo el importe y su `subtotal` es ese importe.
+    - No consumen la orden, no tienen compromisos y quedan IMPUTADAS al registrarse.
+    - No modifican ningún compromiso: su `importe_total` suma saldo a favor en la cuenta corriente del proveedor (sección
+      `CUENTA_CORRIENTE_PROVEEDOR`).
+- La aprobación de una tolerancia superada queda en el propio documento (aprobador, `fecha_aprobacion` y
+  `motivo_aprobacion`). El comprobante no se audita: RNS-AUD-02 no lo incluye.
+
+## COMPROMISO_PAGO
+
+**Reglas**
+
+- Reemplaza RNS-CPG-01. Un compromiso es una cuota de una factura. Al quedar IMPUTADA, la factura genera un compromiso
+  por cada cuota de su condición de pago. Antes de eso tienen que estar la orden, el remito y la factura; en las líneas
+  de servicio, la orden y la factura. Una orden puede originar compromisos de varias facturas.
+- Reemplaza RNS-CPG-03. La cuota n vence a los `dias_primera_cuota` + (n − 1) × `dias_entre_cuotas` días de la
+  `fecha_emision` de la factura; ese número se guarda en `plazo_pago_dias`.
+- Reemplaza RNS-CPG-04. `monto_total` es el `importe_total` de la factura dividido en partes iguales, redondeado a dos
+  decimales; la última cuota absorbe la diferencia. Las unidades no conformes se descuentan con notas de crédito del
+  proveedor (RNS-REC-06), que van al saldo a favor.
+- `tasa_interes_mora_anual` se copia de la factura. El compromiso no referencia la condición de pago: graba sus
+  valores, que no cambian aunque después se edite la condición.
+- Reemplaza RNS-CPG-02. Una cuota se paga una sola vez y por el total: tiene como máximo un pago y no hay pagos
+  parciales. `monto_pendiente` es `monto_total` mientras no tiene pago y 0 después.
+- No existe el estado PARCIALMENTE_PAGADO (RNS-CPG-06). Los demás estados se definen en la decisión de estados del
+  compromiso.
+
+## PAGO_PROVEEDOR
+
+**Reglas**
+
+- Reemplaza RNS-CPG-07. `monto_pagado` más `monto_saldo_a_favor` es igual al `monto_total` del compromiso.
+- `monto_saldo_a_favor`: de 0 al saldo a favor disponible del proveedor. Descuenta ese saldo.
+- Si `monto_pagado` es 0, todo se cubre con saldo a favor y `metodo_pago`, `numero_comprobante` y
+  `numero_cuenta_bancaria` quedan vacíos. Si es mayor que 0, `metodo_pago` y `numero_comprobante` son obligatorios, y
+  `numero_cuenta_bancaria` lo es en las transferencias.
+
+## CUENTA_CORRIENTE_PROVEEDOR
+
+**Reglas**
+
+- Complementa RNS-CCP-01. `/saldo_a_favor` es la suma de las notas de crédito no anuladas del proveedor menos los
+  `monto_saldo_a_favor` de sus pagos. `saldo_deudor` es la suma de los pendientes de sus compromisos menos el saldo a
+  favor. Se calcula y no se guarda (sección `PROVEEDOR`).
+
+## CONDICION_PAGO
+
+**Reglas**
+
+- Maestro con alta y edición (`compras:gestionar`). Se crea al arrancar «Contado»: 1 cuota a 0 días.
+- `nombre`: único, sin distinguir mayúsculas ni tildes, de 1 a 100 caracteres.
+- `cantidad_cuotas`: de 1 a 36. `dias_primera_cuota`: de 0 a 365. `dias_entre_cuotas`: de 1 a 365 si hay más de una
+  cuota; con una sola cuota vale 0.
+- Editarla no afecta a las órdenes emitidas ni a las facturas registradas, que grabaron sus valores.
+
+**Baja**
+
+- No se elimina. `activo` se edita en el formulario: una condición inactiva no se elige en órdenes nuevas, en facturas
+  sin orden ni como habitual de un proveedor. Las órdenes en BORRADOR que la usan deben cambiarla antes de emitirse.
+
+## TOLERANCIA_COMPRA
+
+**Reglas**
+
+- Registro único: se crea al arrancar con las tres tolerancias en 0 y solo se edita en parámetros
+  (`parametros:editar`).
+- Porcentajes de 0 a 100, con hasta dos decimales.
+- Tolerancia que usa cada control:
+    - Precio y cantidad: la del producto si su `usa_tolerancia_base` está en no; si no, la de este registro. En un
+      servicio, la de cantidad es 0.
+    - Total: siempre la de este registro. No existe por producto.
+- Solo cuenta el exceso: una cantidad mayor a la pedida, o un precio o un total mayor que el de la orden. Un valor menor
+  no supera la tolerancia.
+- Cálculos:
+    - Cantidad: la cantidad máxima de una línea de orden es `cantidad_solicitada` × (1 + tolerancia / 100), redondeada
+      hacia abajo.
+    - Precio: (precio de la factura − precio de la orden) / precio de la orden × 100.
+    - Total: (`importe_neto` de la factura − valuación) / valuación × 100, donde la valuación es la suma de las
+      cantidades facturadas por el precio de la orden, en las líneas que tienen línea de orden.
+- Dónde se aplica: la de cantidad, en el primer documento que llega, sea remito o factura; la de precio y la total, en la
+  factura, siempre. Entre el remito y la factura no hay tolerancia.
+- Un documento que supera alguna tolerancia solo se registra con el permiso `compras:aprobar-tolerancia` y un motivo
+  obligatorio.
+- Permisos que se agregan al catálogo: `compras:aprobar-tolerancia` (registrar documentos que superan una tolerancia) y
+  `compras:registrar-sin-orden` (registrar remitos o facturas sin orden, según las secciones anteriores). No hay roles
+  fijos (sección `ROL`): el administrador crea el rol de gerente y le asigna estos permisos.
 
 ## USUARIO
 
