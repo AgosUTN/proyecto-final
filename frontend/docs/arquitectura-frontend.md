@@ -228,8 +228,10 @@ frontend/src/
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
    │  ├─ formatters/           ars.pipe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
-   │  └─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
-   │                           canales, medios de pago, condiciones frente al IVA y tipos de comprobante)
+   │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
+   │  │                        canales, medios de pago, condiciones frente al IVA y tipos de comprobante)
+   │  └─ ventas/               ticket.ts (líneas e importes de una venta en curso, con el mismo cálculo que la API;
+   │                           lo usan el mostrador y la venta mayorista)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -680,8 +682,10 @@ venta, Medios de pago, Política de devolución y Datos fiscales: `/config/param
 incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
-variante y ajuste manual), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
-ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas),
+variante y ajuste manual), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
+en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
+cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
+`/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
 las promociones), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago y fechas; detalle
