@@ -37,6 +37,8 @@ const esquemaEnv = z.object({
     (valor) => (valor === '' ? undefined : valor),
     z.enum(['base-de-datos']).default('base-de-datos'),
   ),
+  /** Con qué procesador se cobran los medios de pago que lo requieren (convenciones, sección 7.7). */
+  PROCESADOR_PAGOS: z.preprocess((valor) => (valor === '' ? undefined : valor), z.enum(['simulado']).default('simulado')),
 });
 
 export type Env = z.infer<typeof esquemaEnv>;

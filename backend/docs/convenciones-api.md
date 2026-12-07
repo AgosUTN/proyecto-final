@@ -569,6 +569,22 @@ decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 - Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
   subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
 
+### 7.7 Pagos
+
+El cobro con los medios de pago que tienen `requiere_procesamiento` pasa por `pagosService` (`modules/pagos`), que
+expone una interfaz única, `ProcesadorPagos`: `crearCobro`, `consultarEstado` y `reintegrar`. Con qué procesador se
+cobra lo decide la variable de entorno `PROCESADOR_PAGOS`:
+
+| Valor      | Procesador                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `simulado` | Por defecto. No se comunica con ningún servicio: aprueba los cobros, salvo los que terminan en ,99 |
+
+- Para cobrar con otro procesador (Mercado Pago) se agrega una implementación de `ProcesadorPagos` en `modules/pagos`
+  y su valor en `PROCESADOR_PAGOS`. Los módulos que cobran no cambian.
+- Los importes van en centavos. Un cobro se crea PENDIENTE y su resultado (APROBADO o RECHAZADO) se conoce al
+  consultarlo; quien cobra guarda la referencia del cobro en `CUOTA.referencia_pago_externa` (RNS-CUO-05).
+- `modules/pagos` no tiene entidad, rutas ni DTOs: lo usa el servicio de ventas.
+
 ---
 
 ## 8. Contrato OpenAPI
