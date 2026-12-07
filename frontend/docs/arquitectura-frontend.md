@@ -81,8 +81,9 @@ una integración no esté implementada, su función se resuelve dentro del siste
 de envíos manual) y las pantallas quedan preparadas para mostrar sus datos: CAE y estado de autorización en los
 comprobantes, canal Mercado Libre en las ventas, operador y seguimiento en los pedidos.
 
-Fuera de alcance: OCR, Tiendanube, servicio de correo y chatbot. Sus funciones se resuelven dentro del sistema:
-documentos cargados a mano y avisos visibles en la aplicación en lugar de correos.
+Fuera de alcance: OCR, Tiendanube, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
+resuelven dentro del sistema: documentos cargados a mano y avisos visibles en la aplicación. El correo electrónico se
+usa solo para la seguridad de la cuenta: los códigos de verificación y el aviso de contraseña modificada (sección 5.6).
 
 ### 1.4 Roles
 
@@ -274,6 +275,7 @@ frontend/src/
       │  └─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
       ├─ tienda/               rutas públicas: catálogo, ficha, carrito, checkout
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
+      ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
 ```
 
@@ -428,11 +430,19 @@ primera miga no navegable y luego `data.breadcrumb` de cada ruta (texto o funci�
 **Flujo:**
 
 1. El login envía las credenciales; el backend responde con la cookie httpOnly y los datos del usuario, con sus
-   permisos.
+   permisos. Si el usuario activó la verificación en dos pasos, la respuesta no trae la sesión
+   (`segundoFactor: true`): la misma pantalla pide el código de la aplicación de autenticador o, como alternativa, uno
+   enviado por correo electrónico, y recién entonces `AuthStore.verificarInicio` carga el usuario.
 2. Al iniciar la aplicación, `provideAppInitializer` consulta `/api/auth/me` y carga el `AuthStore`.
    Sin sesión válida, el usuario queda como anónimo y el guard redirige a `/login?volver=<ruta>`.
 3. Los guards y el menú leen el `AuthStore`. **Nunca** `localStorage`.
 4. Un 401 durante el uso limpia el store y redirige al login conservando la ruta. Un 403 lleva a `/sin-permiso`.
+
+**Cuenta propia.** `/perfil` es la única ruta interna sin `permissionGuard`: solo exige sesión, porque cada usuario
+opera sobre su propia cuenta (como `/api/auth` en el backend). No tiene ítem de menú: se accede desde el nombre del
+usuario, al pie del menú lateral. Desde ahí se cambia la propia contraseña (contraseña actual y código de
+verificación) y se activa o desactiva la verificación en dos pasos. Un código rechazado llega como 409, no como 401,
+para que no se trate como una sesión vencida.
 
 ```ts
 // core/auth/auth.store.ts
@@ -674,7 +684,9 @@ mantiene.
 
 ## 6. Features del sistema
 
-Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
+Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la verificación), `perfil` (datos de la
+cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
+dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
 venta, Medios de pago, Política de devolución y Datos fiscales: `/config/parametros`,
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion` y `/config/parametros/datos-fiscales`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
@@ -717,6 +729,7 @@ facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendi
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
 | `tienda` | `/tienda` | Catálogo, ficha, carrito con reserva, checkout (requiere propuesta visual propia) | CUU2.1 | Público |
+| `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |
 
@@ -749,7 +762,7 @@ features/inventario/stock/
 **Checklist para crear una feature nueva:**
 
 - [ ] Carpeta en `features/` con la estructura de la sección 5.2.
-- [ ] `<feature>.routes.ts` con `export default` y `permissionGuard` en cada ruta.
+- [ ] `<feature>.routes.ts` con `export default` y `permissionGuard` en cada ruta (salvo `perfil`, sección 5.6).
 - [ ] `<feature>.feature.ts` con rutas e ítems de menú, cada uno con su permiso.
 - [ ] Feature agregada en `app.features.ts` (una línea).
 - [ ] Permisos nuevos agregados al catálogo del backend (`shared/auth/permisos.ts`) y tipos regenerados.
