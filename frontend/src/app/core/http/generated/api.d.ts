@@ -4578,7 +4578,7 @@ export interface paths {
          * Listar los canales de venta
          * @description Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
          */
         get: {
             parameters: {
@@ -4845,7 +4845,7 @@ export interface paths {
          * Listar los medios de pago
          * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
          */
         get: {
             parameters: {
@@ -5958,6 +5958,524 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las ventas
+         * @description De la más reciente a la más antigua salvo otra dirección. Filtros por estado, estado de facturación, canal, medio de pago, vendedor, cliente mayorista y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria). Búsqueda (`q`) por número de venta, razón social o CUIT del receptor y razón social del cliente mayorista.
+         *
+         *     Permiso requerido: `ventas:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+                    estadoFacturacion?: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+                    canal?: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+                    medioPago?: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+                    vendedorId?: number;
+                    clienteMayoristaId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de ventas. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Registrar una venta
+         * @description Venta de mostrador o de redes sociales (CUU1.1 a 1.3, CUU12.1). El precio de cada línea es el vigente del producto, salvo que se indique un precio puntual; los precios, subtotales y totales quedan congelados (RNS-VENTA-07/10/11). Con un medio de pago sin procesamiento, la venta se completa en el acto: descuenta el stock (RNS-VMO-01/03), registra el pago de su cuota (RNS-CUO-06) y, si el canal no requiere envío, queda entregada. Con un medio con procesamiento, queda pendiente con el cobro en proceso (`cobroEnProceso`) hasta confirmarlo. Sin `estadoFacturacion`, el sistema lo propone: pendiente de facturación si el total supera el importe máximo del ticket o si se informa el CUIT del receptor.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaAlta"];
+                };
+            };
+            responses: {
+                /** @description Venta registrada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 *
+                 *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 *
+                 *     `VENTA_TOTAL_INVALIDO`: El total de la venta debe ser mayor que cero.
+                 *
+                 *     `VENTA_ENVIO_NO_CORRESPONDE`: El canal de la venta no admite el cobro de un envío.
+                 *
+                 *     `VENTA_RECEPTOR_SIN_IDENTIFICAR`: El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una venta
+         * @description Venta con sus líneas y sus cuotas. También la consulta quien registra ventas (`ventas:registrar`).
+         *
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la venta. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/confirmar-cobro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar el cobro de una venta pendiente
+         * @description Consulta el resultado del cobro en el procesador de pagos. Aprobado, la venta se completa. Si sigue en proceso, la venta se devuelve sin cambios. Rechazado, responde `VENTA_COBRO_RECHAZADO` y la venta queda pendiente y sin cobro, a la espera de otro medio de pago (CUU1.2, camino 2.a).
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Venta con el resultado del cobro. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
+                 *
+                 *     `VENTA_SIN_COBRO_EN_PROCESO`: La venta no tiene un cobro en proceso. Debe seleccionarse un medio de pago o cancelarse la venta.
+                 *
+                 *     `VENTA_COBRO_RECHAZADO`: El procesador de pagos rechazó el cobro. Debe seleccionarse otro medio de pago o cancelarse la venta.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cambiar-medio-de-pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambiar el medio de pago de una venta pendiente
+         * @description Reemplaza el medio de pago de una venta pendiente sin cobro en proceso (RNS-VENTA-03) y la cobra con el nuevo medio: sin procesamiento, la venta se completa; con procesamiento, se inicia un cobro nuevo.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaCambioMedioPago"];
+                };
+            };
+            responses: {
+                /** @description Venta con su medio de pago nuevo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
+                 *
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de cambiar el medio de pago.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6144,6 +6662,41 @@ export interface components {
             direccionFiscal: components["schemas"]["DireccionAlta"];
             direccionEntrega: components["schemas"]["DireccionAlta"];
             usuarioId: number | null;
+        };
+        VentaAlta: {
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "REDES_SOCIALES";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            lineas: {
+                varianteId: number;
+                cantidad: number;
+                /** @default null */
+                precioUnitario: number | null;
+                /** @default 0 */
+                descuentoAplicado: number;
+            }[];
+            /** @default 0 */
+            totalEnvio: number;
+            /** @default null */
+            receptor: {
+                /** @default null */
+                cuit: string | null;
+                /** @default null */
+                razonSocial: string | null;
+                /** @default null */
+                condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+                /** @default null */
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                /** @default null */
+                numeroDocumento: string | null;
+            } | null;
+            /** @enum {string} */
+            estadoFacturacion?: "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+        };
+        VentaCambioMedioPago: {
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
         };
         ApiError: {
             status: number;
@@ -6493,6 +7046,85 @@ export interface components {
             localidad: string;
             /** @enum {string} */
             provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+        };
+        VentaFila: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** @enum {string} */
+            estadoFacturacion: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            totalNeto: number;
+            unidades: number;
+            vendedor: string | null;
+            cliente: string | null;
+        };
+        VentaDetalle: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** @enum {string} */
+            estadoFacturacion: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            totalNeto: number;
+            unidades: number;
+            vendedor: string | null;
+            cliente: string | null;
+            totalBruto: number;
+            totalDescuentos: number;
+            totalImpuestos: number;
+            totalEnvio: number;
+            preciosIncluyenIva: boolean;
+            cobroEnProceso: boolean;
+            receptor: components["schemas"]["ReceptorVenta"];
+            clienteMayoristaId: number | null;
+            lineas: components["schemas"]["LineaVenta"][];
+            cuotas: components["schemas"]["Cuota"][];
+        };
+        ReceptorVenta: {
+            cuit: string | null;
+            razonSocial: string | null;
+            condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+            tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+            numeroDocumento: string | null;
+        };
+        LineaVenta: {
+            id: number;
+            varianteId: number;
+            productoId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidad: number;
+            precioUnitarioVendido: number;
+            descuentoAplicado: number;
+            subtotal: number;
+            alicuotaIva: number;
+            /** @enum {string} */
+            estado: "VIGENTE" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL" | "CANCELADA";
+        };
+        Cuota: {
+            id: number;
+            numeroCuota: number;
+            importe: number;
+            /** Format: date */
+            fechaVencimiento: string;
+            fechaPago: string | null;
+            vencida: boolean;
         };
     };
     responses: never;
