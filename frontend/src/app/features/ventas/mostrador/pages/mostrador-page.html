@@ -131,16 +131,16 @@
           <span class="celda-principal">{{ l.producto }}</span>
           <span class="celda-secundaria num"
             >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
-            <span [class.mostrador__falta-texto]="l.cantidad > l.disponible"
+            <span [class.linea-venta__falta-texto]="l.cantidad > l.disponible"
               >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
             ></span
           >
         </ng-template>
 
         <ng-template appCelda="cantidad" let-l>
-          <span [class.mostrador__falta]="l.cantidad > l.disponible">
+          <span [class.linea-venta__falta]="l.cantidad > l.disponible">
             <input
-              class="mostrador__cantidad"
+              class="linea-venta__cantidad"
               appInput="num"
               tamanio="sm"
               type="number"
@@ -159,7 +159,7 @@
           <span class="campo__control campo__control--prefijo">
             <span class="campo__prefijo" aria-hidden="true">$</span>
             <input
-              class="mostrador__precio"
+              class="linea-venta__precio"
               appInput="num"
               tamanio="sm"
               type="number"
@@ -177,7 +177,7 @@
         <ng-template appCelda="descuento" let-l>
           <span class="campo__control campo__control--sufijo">
             <input
-              class="mostrador__descuento"
+              class="linea-venta__descuento"
               appInput="num"
               tamanio="sm"
               type="number"

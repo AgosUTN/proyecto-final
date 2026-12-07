@@ -161,6 +161,63 @@
   </app-panel>
 
   <app-panel
+    titulo="Línea editable de una venta"
+    variante="seccion"
+    descripcion="Campos de cantidad, precio unitario, descuento y fecha de una fila editable, dentro de una tabla compacta (mostrador, venta mayorista). El borde de error indica una cantidad mayor que el stock disponible."
+  >
+    <div class="fila">
+      <input
+        class="linea-venta__cantidad"
+        appInput="num"
+        tamanio="sm"
+        type="number"
+        aria-label="Cantidad"
+        value="2"
+      />
+      <span class="campo__control campo__control--prefijo">
+        <span class="campo__prefijo" aria-hidden="true">$</span>
+        <input
+          class="linea-venta__precio"
+          appInput="num"
+          tamanio="sm"
+          type="number"
+          aria-label="Precio unitario"
+          value="4500"
+        />
+      </span>
+      <span class="campo__control campo__control--sufijo">
+        <input
+          class="linea-venta__descuento"
+          appInput="num"
+          tamanio="sm"
+          type="number"
+          aria-label="Porcentaje de descuento"
+          value="10"
+        />
+        <span class="campo__sufijo" aria-hidden="true">%</span>
+      </span>
+      <input
+        class="linea-venta__fecha"
+        appInput="num"
+        tamanio="sm"
+        type="date"
+        aria-label="Vencimiento"
+        value="2026-12-20"
+      />
+      <span class="linea-venta__falta">
+        <input
+          class="linea-venta__cantidad"
+          appInput="num"
+          tamanio="sm"
+          type="number"
+          aria-label="Cantidad mayor que el stock disponible"
+          value="12"
+        />
+      </span>
+    </div>
+  </app-panel>
+
+  <app-panel
     titulo="Detalle con columna lateral"
     variante="seccion"
     descripcion="Pantalla de un registro: el contenido principal a la izquierda y, a la derecha, paneles de datos con sus pares de etiqueta y valor. Debajo de 960 px la columna lateral pasa debajo."

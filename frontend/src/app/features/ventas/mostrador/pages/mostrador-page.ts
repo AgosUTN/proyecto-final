@@ -24,6 +24,14 @@ import {
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
+import {
+  CANTIDAD_MAXIMA,
+  LineaTicket,
+  PRECIO_MAXIMO,
+  atributosDe,
+  calcularTicket,
+  conDosDecimales,
+} from '@core/ventas/ticket';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { verificadorCuitValido } from '@shared/forms/validators/cuit';
 import {
@@ -62,17 +70,12 @@ import {
   VentaDto,
 } from '../data-access/models/mostrador.dto';
 import { MostradorApi } from '../data-access/mostrador.api';
-import { LineaTicket, atributosDe, calcularTicket } from '../data-access/ticket';
 import { ComprobanteElegido, TicketStore } from '../data-access/ticket.store';
 
 const ESPERA_BUSQUEDA_MS = 250;
 
 /** Teléfono: debajo del breakpoint sm (640 px) solo se consultan el precio y el stock. */
 const TELEFONO = '(max-width: 639px)';
-
-/** Límites de una línea, los mismos que valida la API. */
-const CANTIDAD_MAXIMA = 100_000;
-const PRECIO_MAXIMO = 9_999_999_999.99;
 
 /** Orden de los medios de pago mientras se carga el catálogo. */
 const MEDIOS: MedioPago[] = ['EFECTIVO', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
@@ -103,10 +106,6 @@ interface UltimaVenta {
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
-}
-
-function conDosDecimales(valor: number): boolean {
-  return Math.abs(Math.round(valor * 100) - valor * 100) < 1e-6;
 }
 
 function plural(n: number, singular: string, enPlural: string): string {

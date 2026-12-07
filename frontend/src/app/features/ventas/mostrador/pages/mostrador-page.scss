@@ -44,27 +44,6 @@
   }
 }
 
-.mostrador__cantidad {
-  width: 72px;
-}
-
-.mostrador__precio {
-  width: 124px;
-}
-
-.mostrador__descuento {
-  width: 88px;
-}
-
-// La cantidad supera el stock disponible al agregar la línea
-.mostrador__falta .input {
-  border-color: var(--error);
-}
-
-.mostrador__falta-texto {
-  color: var(--error);
-}
-
 .mostrador__cobro {
   display: flex;
   flex-direction: column;

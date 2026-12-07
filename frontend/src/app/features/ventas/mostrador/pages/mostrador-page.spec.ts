@@ -194,15 +194,15 @@ describe('MostradorPage', () => {
   it('RNS-ROL-01: envía el precio puntual y el descuento de la línea', async () => {
     const { backend, raiz, texto, pulsar, cambiar, agregar } = await crear();
     await agregar(variante());
-    await cambiar('.mostrador__precio', '4000');
-    await cambiar('.mostrador__descuento', '10');
-    await cambiar('.mostrador__cantidad', '3');
+    await cambiar('.linea-venta__precio', '4000');
+    await cambiar('.linea-venta__descuento', '10');
+    await cambiar('.linea-venta__cantidad', '3');
     expect(texto()).toContain('Cobrar $10.800');
     expect(texto()).toContain('Descuentos');
 
     // Un valor que no es válido deja el anterior
-    await cambiar('.mostrador__cantidad', '0');
-    expect((raiz.querySelector('.mostrador__cantidad') as HTMLInputElement).value).toBe('3');
+    await cambiar('.linea-venta__cantidad', '0');
+    expect((raiz.querySelector('.linea-venta__cantidad') as HTMLInputElement).value).toBe('3');
 
     await pulsar('Cobrar $10.800');
     const alta = backend.expectOne('ventas');

@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { MedioPago } from '@core/estados/nombres';
 import { VarianteDto, VentaDto } from './models/mostrador.dto';
-import { LineaTicket, atributosDe } from './ticket';
+import { LineaTicket, agregarVariante } from '@core/ventas/ticket';
 
 export type ComprobanteElegido = 'TICKET' | 'FACTURA';
 
@@ -26,31 +26,9 @@ export class TicketStore {
    * producto no tiene un precio vigente y no puede venderse.
    */
   agregar(variante: VarianteDto): boolean {
-    const precio = variante.precioVigente;
-    if (precio === null) return false;
-    this._lineas.update((lineas) => {
-      if (lineas.some((l) => l.varianteId === variante.varianteId)) {
-        return lineas.map((l) =>
-          l.varianteId === variante.varianteId
-            ? { ...l, cantidad: l.cantidad + 1, disponible: variante.disponible }
-            : l,
-        );
-      }
-      return [
-        ...lineas,
-        {
-          varianteId: variante.varianteId,
-          producto: variante.producto,
-          codigoSku: variante.codigoSku,
-          atributos: atributosDe(variante),
-          disponible: variante.disponible,
-          precioLista: precio,
-          precioUnitario: precio,
-          cantidad: 1,
-          descuento: 0,
-        },
-      ];
-    });
+    const lineas = agregarVariante(this._lineas(), variante);
+    if (lineas === null) return false;
+    this._lineas.set(lineas);
     return true;
   }
 

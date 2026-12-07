@@ -52,4 +52,21 @@ describe('atributosDe', () => {
       'Ámbar · 350 ml',
     );
   });
+
+  it('RNS-VENTA-15: suma el envío al total, sin descuentos y con la alícuota general', () => {
+    const lineas = [linea({ descuento: 10 })];
+    const conIva = calcularTicket(
+      lineas,
+      { alicuotaIvaGeneral: 21, preciosIncluyenIva: true },
+      1210,
+    );
+    expect(conIva).toMatchObject({ descuentos: 900, envio: 1210, iva: 1615.79, total: 9310 });
+
+    const neto = calcularTicket(
+      lineas,
+      { alicuotaIvaGeneral: 21, preciosIncluyenIva: false },
+      1000,
+    );
+    expect(neto).toMatchObject({ envio: 1000, iva: 1911, total: 11011 });
+  });
 });

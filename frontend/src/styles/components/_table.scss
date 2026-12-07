@@ -415,3 +415,29 @@ th[aria-sort='descending'] .tabla__orden {
     }
   }
 }
+
+// Línea editable de una venta (mostrador, venta mayorista): anchos de sus campos dentro de app-tabla
+.linea-venta__cantidad {
+  width: 72px;
+}
+
+.linea-venta__precio {
+  width: 124px;
+}
+
+.linea-venta__descuento {
+  width: 88px;
+}
+
+.linea-venta__fecha {
+  width: 152px;
+}
+
+// La cantidad supera el stock disponible al agregar la línea
+.linea-venta__falta .input {
+  border-color: var(--error);
+}
+
+.linea-venta__falta-texto {
+  color: var(--error);
+}
