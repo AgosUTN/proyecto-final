@@ -4192,7 +4192,7 @@ export interface paths {
                     direccion?: "asc" | "desc";
                     q?: string;
                     varianteId?: number;
-                    tipo?: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+                    tipo?: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
                     usuarioId?: number;
                     desde?: string;
                     hasta?: string;
@@ -6189,7 +6189,7 @@ export interface components {
             /** Format: date-time */
             fecha: string;
             /** @enum {string} */
-            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
             cantidad: number;
             motivo: string | null;
             usuario: string | null;
