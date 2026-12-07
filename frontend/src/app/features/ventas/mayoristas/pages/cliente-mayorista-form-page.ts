@@ -188,7 +188,7 @@ export default class ClienteMayoristaFormPage {
     usuarioId: this.fb.control<number | null>(null),
   });
 
-  // Opciones de usuario: usuarios activos que coinciden con lo escrito, con una espera breve
+  // Opciones de usuario: los disponibles para un cliente que coinciden con lo escrito, con una espera breve
   private readonly busquedaUsuario = signal('');
   private readonly resultadosUsuario = rxResource({
     params: () => (this.eligeUsuario() ? this.busquedaUsuario() : undefined),
@@ -201,7 +201,7 @@ export default class ClienteMayoristaFormPage {
     const opciones = (this.resultadosUsuario.hasValue() ? this.resultadosUsuario.value() : []).map(
       (u) => ({ valor: u.id, etiqueta: u.nombreUsuario, detalle: u.email }),
     );
-    // El usuario actual siempre está entre las opciones, para que el campo muestre su nombre
+    // El usuario actual no figura entre los disponibles: se agrega para que el campo muestre su nombre
     const actual = this.cliente()?.usuario;
     if (actual && !opciones.some((o) => o.valor === actual.id)) {
       opciones.unshift({ valor: actual.id, etiqueta: actual.nombreUsuario, detalle: '' });

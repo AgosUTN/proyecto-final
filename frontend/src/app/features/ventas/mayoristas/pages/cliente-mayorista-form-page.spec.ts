@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { BehaviorSubject } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
 import ClienteMayoristaFormPage from './cliente-mayorista-form-page';
 
 @Component({ template: '' })
@@ -13,8 +14,11 @@ class Vacio {}
 
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
-/** Crea el alta en escritorio o en teléfono (debajo de 640 px). */
-async function crear(telefono = false) {
+/**
+ * Crea el alta en escritorio o en teléfono (debajo de 640 px). Con `administraUsuarios`, la sesión tiene todos los
+ * permisos y el formulario ofrece la cuenta de acceso.
+ */
+async function crear(telefono = false, administraUsuarios = false) {
   const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
@@ -28,12 +32,14 @@ async function crear(telefono = false) {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
+      ...(administraUsuarios ? [{ provide: AuthStore, useValue: { puede: () => true } }] : []),
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl('/ventas/mayoristas/nuevo');
-  await harness.fixture.whenStable();
+  // Con la consulta de usuarios pendiente, la aplicación no queda estable: se espera un turno
+  await (administraUsuarios ? esperar() : harness.fixture.whenStable());
   const raiz = harness.routeNativeElement as HTMLElement;
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -152,5 +158,22 @@ describe('Formulario de cliente mayorista', () => {
     });
     pedido.flush({ datos: {} });
     await esperar();
+  });
+
+  it('ofrece como cuenta de acceso los usuarios disponibles que informa la API', async () => {
+    const f = await crear(false, true);
+    await new Promise((r) => setTimeout(r, 350));
+
+    const pedido = f.backend.expectOne((r) => r.url === 'clientes-mayoristas/usuarios-disponibles');
+    expect(pedido.request.params.get('orden')).toBe('nombreUsuario');
+    expect(pedido.request.params.get('q')).toBe('');
+    pedido.flush({
+      datos: [{ id: 9, nombreUsuario: 'litoral', email: 'litoral@prueba.test' }],
+      total: 1,
+      pagina: 1,
+      tamanio: 20,
+    });
+    await esperar();
+    f.backend.expectNone((r) => r.url === 'usuarios');
   });
 });

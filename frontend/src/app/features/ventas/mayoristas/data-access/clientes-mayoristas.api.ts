@@ -35,10 +35,13 @@ export class ClientesMayoristasApi {
       .pipe(map((r) => r.datos));
   }
 
-  /** Usuarios activos cuyo nombre o correo electrónico coincide con el texto. Requiere `usuarios:administrar`. */
+  /**
+   * Usuarios que pueden asociarse con un cliente (activos y sin otro cliente mayorista) cuyo nombre o correo
+   * electrónico coincide con el texto. Requiere `usuarios:administrar`.
+   */
   buscarUsuarios(texto: string): Observable<UsuarioOpcionDto[]> {
     return this.http
-      .get<Paginado<UsuarioOpcionDto>>('usuarios', {
+      .get<Paginado<UsuarioOpcionDto>>('clientes-mayoristas/usuarios-disponibles', {
         params: { pagina: 1, tamanio: 20, orden: 'nombreUsuario', q: texto },
       })
       .pipe(map((pagina) => pagina.datos));
