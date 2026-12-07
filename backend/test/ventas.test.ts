@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ObjetoAuditoria } from '../src/modules/auditoria/objeto-auditoria.entity';
 import { CanalVenta, NombreCanalVenta } from '../src/modules/canales-venta/canal-venta.entity';
 import { canalesVentaService } from '../src/modules/canales-venta/canales-venta.service';
 import { Categoria } from '../src/modules/categorias/categoria.entity';
@@ -271,7 +272,7 @@ describe('Ventas', () => {
       });
     });
 
-    it('RNS-VENTA-02 y RNS-VENTA-03: exige un canal de registro manual y un medio de pago del catálogo', async () => {
+    it('RNS-VENTA-02/03 y RNS-CAN-02: exige un canal de registro manual y un medio de pago del catálogo', async () => {
       const { body } = await registrar({ canal: 'MERCADO_LIBRE', medioPago: 'CHEQUE' }).expect(400);
       expect(body.campos).toEqual({ canal: 'VALOR_NO_PERMITIDO', medioPago: 'VALOR_NO_PERMITIDO' });
       const sinDatos = await con(request(contexto.app).post(RUTA)).send({ lineas: [] }).expect(400);
@@ -283,6 +284,12 @@ describe('Ventas', () => {
       expect(body.datos).toMatchObject({ vendedor: 'prueba', cliente: null, clienteMayoristaId: null });
       const venta = await contexto.orm.em.fork().findOneOrFail(Venta, body.datos.id);
       expect(venta.vendedor?.id).toBe(vendedorId);
+    });
+
+    it('RNS-AUD-05: la venta, sus líneas y sus movimientos de stock no generan registros de auditoría', async () => {
+      const antes = await contexto.orm.em.fork().count(ObjetoAuditoria, {});
+      await registrar().expect(201);
+      expect(await contexto.orm.em.fork().count(ObjetoAuditoria, {})).toBe(antes);
     });
 
     it('RNS-VMO-01: registra un movimiento de venta por línea y descuenta el stock', async () => {

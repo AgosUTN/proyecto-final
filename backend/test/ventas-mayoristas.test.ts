@@ -238,7 +238,7 @@ describe('Ventas mayoristas', () => {
       expect((await registrar().expect(409)).body.code).toBe('VENTA_CLIENTE_SIN_CONDICION_IVA');
     });
 
-    it('Decisión VENTA: no admite un medio de pago que requiere procesamiento', async () => {
+    it('RNS-CUO-03 y decisión VENTA: no admite un medio de pago que requiere procesamiento', async () => {
       const { body } = await registrar({ medioPago: 'CREDITO' }).expect(409);
 
       expect(body).toMatchObject({
