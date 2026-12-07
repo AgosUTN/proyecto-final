@@ -203,6 +203,16 @@
                 <dt>Vencimiento</dt>
                 <dd class="num">{{ v.cuotas[0].fechaVencimiento | fecha }}</dd>
               </div>
+              @if (v.cuotas[0].importeCobrado > 0) {
+                <div>
+                  <dt>Cobrado</dt>
+                  <dd class="num">{{ v.cuotas[0].importeCobrado | ars }}</dd>
+                </div>
+                <div>
+                  <dt>Saldo</dt>
+                  <dd class="num">{{ v.cuotas[0].saldo | ars }}</dd>
+                </div>
+              }
             }
           }
         </dl>
@@ -215,6 +225,12 @@
                   <span class="celda-secundaria num"
                     >Vencimiento: {{ cuota.fechaVencimiento | fecha }}</span
                   >
+                  @if (cuota.fechaPago === null && cuota.importeCobrado > 0) {
+                    <span class="celda-secundaria num"
+                      >Cobrado: {{ cuota.importeCobrado | ars }}. Saldo:
+                      {{ cuota.saldo | ars }}</span
+                    >
+                  }
                 </span>
                 <span class="venta__cuota-importe">
                   <span class="num">{{ cuota.importe | ars }}</span>

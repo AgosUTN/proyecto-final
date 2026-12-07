@@ -208,8 +208,8 @@ describe('VentaDetallePage', () => {
             id: 7,
             numeroCuota: 1,
             importe: 8100,
-            importeCobrado: 0,
-            saldo: 8100,
+            importeCobrado: 3000,
+            saldo: 5100,
             fechaVencimiento: '2026-11-20',
             fechaPago: null,
             vencida: true,
@@ -239,6 +239,8 @@ describe('VentaDetallePage', () => {
     const pago = panel('Pago').textContent!.replace(/\s+/g, ' ');
     expect(pago).toContain('Con cuotas vencidas');
     expect(pago).toContain('Vencimiento: 20/11/2026');
+    // CUU7.5, camino 1.a: el cobro parcial de una cuota informa lo cobrado y su saldo
+    expect(pago).toContain('Cobrado: $3.000. Saldo: $5.100');
     expect(pago).toContain('Vencida');
     expect(pago).toContain('Pendiente');
   });
