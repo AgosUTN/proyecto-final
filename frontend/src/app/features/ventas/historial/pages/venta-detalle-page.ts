@@ -31,6 +31,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
 import {
   Alerta,
@@ -118,6 +119,13 @@ export default class VentaDetallePage {
   protected readonly inexistente = computed(
     () => codigoDe(this.detalle.error()) === 'NO_ENCONTRADO',
   );
+
+  constructor() {
+    nombrarMiga(() => {
+      const venta = this.venta();
+      return venta ? `Venta ${venta.numero}` : null;
+    });
+  }
 
   protected readonly errorCarga = computed(() =>
     this.detalle.error() ? textoDeError(codigoDe(this.detalle.error())) : null,

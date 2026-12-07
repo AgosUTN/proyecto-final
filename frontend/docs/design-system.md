@@ -153,4 +153,6 @@ Se definen en cada feature (`<feature>.feature.ts`, arquitectura 5.4). Lo visual
 - La primera miga es el grupo de la feature, no navegable. Las migas siguientes salen de
   `data.breadcrumb` de cada ruta (`core/navigation/breadcrumbs.ts`): un texto o una función
   (`(r) => \`Venta ${r.data['venta'].numero}\``). La última miga es la página actual y no es navegable.
+- En el detalle de un registro, la última miga lo nombra: «Venta V-00412», el nombre del producto, la razón social del
+  cliente. La página lo informa con `nombrarMiga` al cargarlo; mientras tanto se muestra la etiqueta de la ruta.
 - El título de la pestaña sale de `title` de cada ruta: «Productos | Champagne Florentina».

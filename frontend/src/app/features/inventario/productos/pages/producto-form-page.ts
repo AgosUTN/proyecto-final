@@ -29,6 +29,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
@@ -376,6 +377,7 @@ export default class ProductoFormPage {
 
   constructor() {
     this.agregarVariante();
+    nombrarMiga(() => this.producto()?.nombre ?? null);
 
     effect(() => {
       if (this.detalle.hasValue()) {

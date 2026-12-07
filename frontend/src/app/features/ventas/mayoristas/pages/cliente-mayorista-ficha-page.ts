@@ -18,6 +18,7 @@ import { CuitPipe, formatearCuit } from '@core/formatters/cuit.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
   AccionesFila,
@@ -96,6 +97,11 @@ export default class ClienteMayoristaFichaPage {
   protected readonly inexistente = computed(
     () => codigoDe(this.cuenta.error()) === 'NO_ENCONTRADO',
   );
+
+  constructor() {
+    nombrarMiga(() => this.cliente()?.razonSocial ?? null);
+  }
+
   protected readonly errorCarga = computed(() =>
     this.cuenta.error() ? textoDeError(codigoDe(this.cuenta.error())) : null,
   );

@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { errorInterceptor } from '@core/http/error.interceptor';
+import { BreadcrumbService } from '@core/navigation/breadcrumbs';
 import { DialogoService } from '@shared/ui';
 import { VentaDetalleDto } from '../data-access/models/ventas.dto';
 import VentaDetallePage from './venta-detalle-page';
@@ -112,7 +113,7 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
       provideRouter(
         [
           { path: 'ventas', component: Vacio },
-          { path: 'ventas/:id', component: VentaDetallePage },
+          { path: 'ventas/:id', component: VentaDetallePage, data: { breadcrumb: 'Venta' } },
           { path: 'ventas/mayoristas/:id', component: Vacio },
           { path: 'login', component: Vacio },
         ],
@@ -167,6 +168,7 @@ describe('VentaDetallePage', () => {
     const { texto, panel, raiz } = await crear();
 
     expect(raiz.querySelector('h1')?.textContent).toBe('Venta V-00412');
+    expect(TestBed.inject(BreadcrumbService).items().at(-1)?.label).toBe('Venta V-00412');
     expect(texto()).toContain('Entregada');
     expect(texto()).toContain('Registrada en Mostrador el 14/11/2026 11:42 por lgomez.');
     expect(texto()).toContain('1 producto, 3 unidades');

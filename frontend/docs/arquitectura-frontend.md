@@ -422,8 +422,10 @@ según los permisos del usuario (`AuthStore.puede`). De ahí sale el menú later
 existe una lista central de ítems.
 
 Las migas (`core/navigation/breadcrumbs.ts`) se arman desde el árbol de rutas activo: el grupo de la feature como
-primera miga no navegable y luego `data.breadcrumb` de cada ruta (texto o función de la ruta, para etiquetas como
-«Venta V-00412»). La última miga es la página actual. Detalle visual en `design-system.md`.
+primera miga no navegable y luego `data.breadcrumb` de cada ruta (texto o función de la ruta). La última miga es la
+página actual. En el detalle de un registro, la página la nombra con `nombrarMiga` cuando carga el dato («Venta
+V-00412», el nombre del producto, la razón social del cliente); hasta entonces se muestra su `data.breadcrumb`. Detalle
+visual en `design-system.md`.
 
 ### 5.6 Seguridad: autenticación y permisos
 

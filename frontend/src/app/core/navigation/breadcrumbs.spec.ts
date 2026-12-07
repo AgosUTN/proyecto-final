@@ -72,6 +72,23 @@ describe('BreadcrumbService', () => {
     ]);
   });
 
+  it('la página nombra su miga con el dato que carga, hasta pasar a otra ruta', async () => {
+    await router.navigateByUrl('/admin/usuarios/nuevo');
+    servicio.nombrarPagina('lgomez');
+    expect(servicio.items()).toEqual([
+      { label: 'Usuarios', url: '/admin/usuarios' },
+      { label: 'lgomez', url: null },
+    ]);
+
+    await router.navigateByUrl('/admin/usuarios/nuevo?seccion=datos');
+    expect(servicio.items().at(-1)?.label).toBe('lgomez');
+
+    await router.navigateByUrl('/admin/usuarios');
+    expect(servicio.items()).toEqual([{ label: 'Usuarios', url: null }]);
+    await router.navigateByUrl('/ventas');
+    expect(servicio.items().at(-1)?.label).toBe('Ventas');
+  });
+
   it('el hijo con path vacío no hereda la miga del padre (sin breadcrumb: "")', async () => {
     await router.navigateByUrl('/ventas');
     expect(servicio.items().filter((i) => i.label === 'Ventas')).toHaveLength(1);
