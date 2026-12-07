@@ -240,6 +240,7 @@ frontend/src/
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
    │  │                        menu-acciones · barra-acciones · totales · atajos
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
+   │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado)
    │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
    └─ features/
@@ -683,10 +684,12 @@ variante y ajuste manual), `ventas/mayoristas` (listado y formulario de alta y e
 ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
-las promociones) y `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago y fechas; detalle
+las promociones), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, comprobantes y pago, y las acciones de confirmar o repetir el cobro,
-emitir la factura y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos). El resto muestra
-`PaginaPendiente` hasta que se implementa.
+emitir la factura y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos) y
+`ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
+`/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, y
+facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
@@ -698,7 +701,7 @@ emitir la factura y cancelar la venta; las devoluciones y el envío se incorpora
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
-| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes electrónicos emitidos con ARCA y su estado de autorización | — | `ventas:leer` |
+| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión, `ventas:registrar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |

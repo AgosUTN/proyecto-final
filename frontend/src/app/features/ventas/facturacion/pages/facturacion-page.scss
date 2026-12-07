@@ -1,0 +1,34 @@
+// Estilos compartidos por las dos pestañas de Facturación
+.facturacion__secciones {
+  display: block;
+  margin-bottom: var(--esp-4);
+}
+
+.facturacion__resultado {
+  margin-bottom: var(--esp-3);
+}
+
+.facturacion__rechazadas {
+  margin: var(--esp-2) 0 0;
+  padding-left: var(--esp-5);
+}
+
+.facturacion__buscar {
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+
+.facturacion__selector {
+  flex: 0 1 208px;
+}
+
+.facturacion__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.facturacion__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
