@@ -227,7 +227,7 @@ frontend/src/
    │  ├─ http/                 api-base.interceptor.ts · credentials.interceptor.ts · error.interceptor.ts
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
-   │  ├─ formatters/           ars.pipe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
+   │  ├─ formatters/           ars.pipe.ts · importe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
    │  │                        canales, medios de pago, condiciones frente al IVA y tipos de comprobante)
    │  └─ ventas/               ticket.ts (líneas e importes de una venta en curso, con el mismo cálculo que la API;

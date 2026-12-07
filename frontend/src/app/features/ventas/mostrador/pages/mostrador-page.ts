@@ -23,6 +23,7 @@ import {
   TipoDocumento,
 } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
+import { ImportePipe, formatearImporte, leerImporte } from '@core/formatters/importe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import {
@@ -80,6 +81,14 @@ const TELEFONO = '(max-width: 639px)';
 
 /** Orden de los medios de pago mientras se carga el catálogo. */
 const MEDIOS: MedioPago[] = ['EFECTIVO', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
+
+/** Forma de nombrar el cobro con cada medio de pago, para informar su rechazo. */
+const COBRO_CON: Record<MedioPago, string> = {
+  EFECTIVO: 'en efectivo',
+  DEBITO: 'con tarjeta de débito',
+  CREDITO: 'con tarjeta de crédito',
+  TRANSFERENCIA: 'por transferencia',
+};
 
 /** Condiciones frente al IVA que llevan factura A: exigen CUIT y razón social (RNS-CMP-05). */
 const CONDICIONES_CON_CUIT: CondicionIva[] = ['RESPONSABLE_INSCRIPTO', 'MONOTRIBUTISTA'];
@@ -142,6 +151,7 @@ function plural(n: number, singular: string, enPlural: string): string {
     Tecla,
     EstadoVacio,
     ArsPipe,
+    ImportePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'atajo($event)' },
@@ -253,6 +263,7 @@ export default class MostradorPage {
   protected readonly bloqueado = computed(() => this.pendiente() !== null);
   protected readonly cobroEnProceso = computed(() => this.pendiente()?.cobroEnProceso === true);
   protected readonly rechazado = signal(false);
+  private readonly medioRechazado = signal<MedioPago | null>(null);
   protected readonly enCurso = signal(false);
   protected readonly errorCobro = signal<string | null>(null);
   protected readonly ultima = signal<UltimaVenta | null>(null);
@@ -274,7 +285,9 @@ export default class MostradorPage {
     const pendiente = this.pendiente();
     if (pendiente) {
       if (this.rechazado()) {
-        return `La venta ${pendiente.numero} quedó registrada y su cobro fue rechazado.`;
+        const medio = this.medioRechazado();
+        const cobro = medio ? `su cobro ${COBRO_CON[medio]}` : 'su cobro';
+        return `La venta ${pendiente.numero} quedó registrada y ${cobro} fue rechazado.`;
       }
       return pendiente.cobroEnProceso
         ? `La venta ${pendiente.numero} quedó registrada y su cobro está en proceso.`
@@ -310,9 +323,6 @@ export default class MostradorPage {
   );
   protected readonly sinIdentificar = computed(
     () => this.datosComprador().identificacion === 'NINGUNA',
-  );
-  protected readonly etiquetaNumero = computed(() =>
-    this.datosComprador().identificacion === 'CUIT' ? 'CUIT' : 'Número',
   );
   protected readonly etiquetaNombre = computed(() =>
     this.exigeCuit() ? 'Razón social' : 'Nombre o razón social',
@@ -383,13 +393,14 @@ export default class MostradorPage {
   /** Agrega la variante elegida al ticket y deja el buscador listo para la siguiente. */
   protected elegir(opcion: OpcionAutocompletar<number>): void {
     const variante = this.resultados().find((v) => v.varianteId === opcion.valor);
-    this.busqueda.reset();
-    this.resultados.set([]);
-    if (!variante) return;
-    if (this.telefono()) {
+    if (variante && this.telefono()) {
+      // En teléfono el campo conserva el producto consultado
       this.consultada.set(variante);
       return;
     }
+    this.busqueda.reset();
+    this.resultados.set([]);
+    if (!variante) return;
     if (this.bloqueado()) return;
     this.errorCobro.set(null);
     this.ultima.set(null);
@@ -401,7 +412,7 @@ export default class MostradorPage {
   // --- Líneas ----------------------------------------------------------------------------------
   protected cambiarCantidad(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const cantidad = Number(campo.value);
+    const cantidad = campo.value.trim() === '' ? NaN : Number(campo.value);
     if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > CANTIDAD_MAXIMA) {
       campo.value = String(linea.cantidad);
       return;
@@ -412,22 +423,24 @@ export default class MostradorPage {
   /** Precio puntual de la línea (RNS-ROL-01). Un valor que no es un importe válido deja el precio anterior. */
   protected cambiarPrecio(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const precio = Number(campo.value);
-    if (!(precio > 0) || precio > PRECIO_MAXIMO || !conDosDecimales(precio)) {
-      campo.value = String(linea.precioUnitario);
+    const precio = leerImporte(campo.value);
+    if (precio === null || !(precio > 0) || precio > PRECIO_MAXIMO || !conDosDecimales(precio)) {
+      campo.value = formatearImporte(linea.precioUnitario);
       return;
     }
     this.store.cambiar(linea.varianteId, { precioUnitario: precio });
+    campo.value = formatearImporte(precio);
   }
 
   protected cambiarDescuento(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const descuento = campo.value.trim() === '' ? 0 : Number(campo.value);
-    if (!(descuento >= 0) || descuento > 100 || !conDosDecimales(descuento)) {
-      campo.value = String(linea.descuento);
+    const descuento = campo.value.trim() === '' ? 0 : leerImporte(campo.value);
+    if (descuento === null || descuento > 100 || !conDosDecimales(descuento)) {
+      campo.value = formatearImporte(linea.descuento);
       return;
     }
     this.store.cambiar(linea.varianteId, { descuento });
+    campo.value = formatearImporte(descuento);
   }
 
   protected vaciar(): void {
@@ -609,10 +622,19 @@ export default class MostradorPage {
             return;
           }
           this.store.fijarPendiente({ ...venta, cobroEnProceso: false });
-          this.rechazado.set(true);
+          this.alRechazar();
           this.enCurso.set(false);
         },
       });
+  }
+
+  /** Cobro rechazado (CUU1.2, camino 2.a): recuerda el medio rechazado y propone otro medio de pago. */
+  private alRechazar(): void {
+    const rechazado = this.store.medioPago();
+    this.medioRechazado.set(rechazado);
+    const otro = this.opcionesMedio().find((opcion) => opcion.valor !== rechazado);
+    if (otro) this.store.medioPago.set(otro.valor as MedioPago);
+    this.rechazado.set(true);
   }
 
   private cobrarConOtroMedio(venta: VentaDto): void {

@@ -131,22 +131,21 @@
           <span class="celda-principal">{{ l.producto }}</span>
           <span class="celda-secundaria num"
             >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
-            <span [class.linea-venta__falta-texto]="l.cantidad > l.disponible"
+            <span [class.linea-venta__falta-texto]="!bloqueado() && l.cantidad > l.disponible"
               >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
             ></span
           >
         </ng-template>
 
         <ng-template appCelda="cantidad" let-l>
-          <span [class.linea-venta__falta]="l.cantidad > l.disponible">
+          <span [class.linea-venta__falta]="!bloqueado() && l.cantidad > l.disponible">
             <input
               class="linea-venta__cantidad"
               appInput="num"
               tamanio="sm"
-              type="number"
+              type="text"
               inputmode="numeric"
-              min="1"
-              step="1"
+              autocomplete="off"
               [attr.aria-label]="'Cantidad de ' + l.producto"
               [value]="l.cantidad"
               [disabled]="bloqueado()"
@@ -162,12 +161,11 @@
               class="linea-venta__precio"
               appInput="num"
               tamanio="sm"
-              type="number"
+              type="text"
               inputmode="decimal"
-              min="0.01"
-              step="0.01"
+              autocomplete="off"
               [attr.aria-label]="'Precio unitario de ' + l.producto"
-              [value]="l.precioUnitario"
+              [value]="l.precioUnitario | importe"
               [disabled]="bloqueado()"
               (change)="cambiarPrecio(l, $event)"
             />
@@ -180,13 +178,11 @@
               class="linea-venta__descuento"
               appInput="num"
               tamanio="sm"
-              type="number"
+              type="text"
               inputmode="decimal"
-              min="0"
-              max="100"
-              step="0.01"
+              autocomplete="off"
               [attr.aria-label]="'Porcentaje de descuento de ' + l.producto"
-              [value]="l.descuento"
+              [value]="l.descuento | importe"
               [disabled]="bloqueado()"
               (change)="cambiarDescuento(l, $event)"
             />
@@ -199,18 +195,17 @@
         </ng-template>
 
         <ng-template appAccionesFila let-l>
-          @if (!bloqueado()) {
-            <button
-              appBoton="neutro"
-              tamanio="sm"
-              soloIcono
-              type="button"
-              [attr.aria-label]="'Quitar ' + l.producto"
-              (click)="store.quitar(l.varianteId)"
-            >
-              <app-icono nombre="cerrar" [tamanio]="16" />
-            </button>
-          }
+          <button
+            appBoton="neutro"
+            tamanio="sm"
+            soloIcono
+            type="button"
+            [attr.aria-label]="'Quitar ' + l.producto"
+            [disabled]="bloqueado()"
+            (click)="store.quitar(l.varianteId)"
+          >
+            <app-icono nombre="cerrar" [tamanio]="16" />
+          </button>
         </ng-template>
 
         <app-estado-vacio
@@ -305,11 +300,7 @@
                   </select>
                 </app-campo>
                 @if (!sinIdentificar()) {
-                  <app-campo
-                    [etiqueta]="etiquetaNumero()"
-                    obligatorio
-                    [error]="errores().numero ?? null"
-                  >
+                  <app-campo etiqueta="Número" obligatorio [error]="errores().numero ?? null">
                     <input
                       id="comprador-numero"
                       appInput="num"

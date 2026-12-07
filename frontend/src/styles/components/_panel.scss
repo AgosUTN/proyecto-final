@@ -91,6 +91,11 @@
   align-items: center;
 }
 
+// Sin acciones, el contenedor no ocupa un renglón propio en teléfono
+.cabecera__acciones:empty {
+  display: none;
+}
+
 // Cabecera compacta de los formularios: título a 28 px y bajada breve, para dejar lugar a los campos
 .cabecera--compacta {
   padding: var(--esp-4) 0 var(--esp-3);
