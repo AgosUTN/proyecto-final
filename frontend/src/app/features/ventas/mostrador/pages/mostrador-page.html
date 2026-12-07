@@ -1,0 +1,365 @@
+<app-cabecera compacta titulo="Venta en mostrador" [bajada]="bajada()">
+  @if (pendiente(); as venta) {
+    <app-sello cabecera-junto tono="adv">Venta {{ venta.numero }} pendiente de cobro</app-sello>
+  }
+</app-cabecera>
+
+@if (errorFiscales(); as mensaje) {
+  <app-alerta
+    class="mostrador__aviso"
+    tono="error"
+    titulo="No fue posible cargar los datos del negocio."
+  >
+    {{ mensaje }}
+    <button appBoton="terciario" tamanio="sm" type="button" (click)="fiscales.reload()">
+      Reintentar
+    </button>
+  </app-alerta>
+} @else if (fiscalesIncompletos()) {
+  <app-alerta
+    class="mostrador__aviso"
+    tono="adv"
+    titulo="Los datos fiscales del negocio están incompletos."
+  >
+    El registro de ventas requiere el CUIT y la razón social del negocio, que se informan en
+    Configuración, Parámetros.
+  </app-alerta>
+}
+
+@if (telefono()) {
+  <div class="mostrador__consulta">
+    <app-alerta tono="info"
+      >El registro de ventas está disponible en computadoras y tablets.</app-alerta
+    >
+    <app-campo etiqueta="Producto">
+      <app-autocompletar
+        placeholder="Buscar por producto, código o SKU"
+        [formControl]="busqueda"
+        [opciones]="opciones()"
+        [cargando]="buscando()"
+        (busqueda)="buscar($event)"
+        (seleccion)="elegir($event)"
+      />
+    </app-campo>
+    @if (consultada(); as v) {
+      <app-panel [titulo]="v.producto">
+        <dl class="mostrador__ficha">
+          <div>
+            <dt>SKU</dt>
+            <dd class="num">{{ v.codigoSku }}</dd>
+          </div>
+          @if (atributosDe(v); as atributos) {
+            <div>
+              <dt>Variante</dt>
+              <dd>{{ atributos }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Precio</dt>
+            <dd class="t-seccion num">
+              {{ v.precioVigente === null ? 'Sin precio vigente' : (v.precioVigente | ars) }}
+            </dd>
+          </div>
+          <div>
+            <dt>Stock disponible</dt>
+            <dd class="num">{{ v.disponible }}</dd>
+          </div>
+        </dl>
+      </app-panel>
+    }
+  </div>
+} @else {
+  @if (ultima(); as venta) {
+    <app-alerta
+      class="mostrador__aviso"
+      [tono]="venta.errorFactura ? 'adv' : 'exito'"
+      rol="status"
+      [titulo]="'Venta ' + venta.numero + ' registrada por ' + (venta.total | ars) + '.'"
+    >
+      @if (venta.errorFactura) {
+        La factura no se emitió. {{ venta.errorFactura }} Es posible emitirla desde Facturación.
+      }
+      <span class="mostrador__enlaces">
+        @if (venta.comprobanteId !== null) {
+          <button
+            appBoton="terciario"
+            tamanio="sm"
+            type="button"
+            (click)="abrirComprobante(venta.comprobanteId!)"
+          >
+            Abrir comprobante
+          </button>
+        }
+        <a appBoton="terciario" tamanio="sm" [routerLink]="['/ventas', venta.id]">Ver venta</a>
+      </span>
+    </app-alerta>
+  }
+
+  <div class="mostrador">
+    <div class="mostrador__ticket">
+      <app-tabla
+        etiqueta="Productos del ticket"
+        [columnas]="columnas"
+        [filas]="store.lineas()"
+        [claveFila]="claveFila"
+        [descripcionFila]="descripcionFila"
+        densidad="compacta"
+      >
+        <div tabla-herramientas class="tabla-herramientas">
+          <div class="mostrador__buscar">
+            <app-campo
+              etiqueta="Buscar un producto por nombre, código interno o SKU"
+              etiquetaOculta
+            >
+              <app-autocompletar
+                placeholder="Buscar por producto, código o SKU"
+                [formControl]="busqueda"
+                [opciones]="opciones()"
+                [cargando]="buscando()"
+                (busqueda)="buscar($event)"
+                (seleccion)="elegir($event)"
+              />
+            </app-campo>
+            <app-tecla>F2</app-tecla>
+          </div>
+          @if (!bloqueado() && store.lineas().length > 0) {
+            <button appBoton="terciario" type="button" (click)="vaciar()">Vaciar ticket</button>
+          }
+        </div>
+
+        <ng-template appCelda="producto" let-l>
+          <span class="celda-principal">{{ l.producto }}</span>
+          <span class="celda-secundaria num"
+            >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
+            <span [class.mostrador__falta-texto]="l.cantidad > l.disponible"
+              >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
+            ></span
+          >
+        </ng-template>
+
+        <ng-template appCelda="cantidad" let-l>
+          <span [class.mostrador__falta]="l.cantidad > l.disponible">
+            <input
+              class="mostrador__cantidad"
+              appInput="num"
+              tamanio="sm"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              [attr.aria-label]="'Cantidad de ' + l.producto"
+              [value]="l.cantidad"
+              [disabled]="bloqueado()"
+              (change)="cambiarCantidad(l, $event)"
+            />
+          </span>
+        </ng-template>
+
+        <ng-template appCelda="precio" let-l>
+          <span class="campo__control campo__control--prefijo">
+            <span class="campo__prefijo" aria-hidden="true">$</span>
+            <input
+              class="mostrador__precio"
+              appInput="num"
+              tamanio="sm"
+              type="number"
+              inputmode="decimal"
+              min="0.01"
+              step="0.01"
+              [attr.aria-label]="'Precio unitario de ' + l.producto"
+              [value]="l.precioUnitario"
+              [disabled]="bloqueado()"
+              (change)="cambiarPrecio(l, $event)"
+            />
+          </span>
+        </ng-template>
+
+        <ng-template appCelda="descuento" let-l>
+          <span class="campo__control campo__control--sufijo">
+            <input
+              class="mostrador__descuento"
+              appInput="num"
+              tamanio="sm"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              max="100"
+              step="0.01"
+              [attr.aria-label]="'Porcentaje de descuento de ' + l.producto"
+              [value]="l.descuento"
+              [disabled]="bloqueado()"
+              (change)="cambiarDescuento(l, $event)"
+            />
+            <span class="campo__sufijo" aria-hidden="true">%</span>
+          </span>
+        </ng-template>
+
+        <ng-template appCelda="subtotal" let-l>
+          <span class="num celda-principal">{{ subtotales().get(l.varianteId) | ars }}</span>
+        </ng-template>
+
+        <ng-template appAccionesFila let-l>
+          @if (!bloqueado()) {
+            <button
+              appBoton="neutro"
+              tamanio="sm"
+              soloIcono
+              type="button"
+              [attr.aria-label]="'Quitar ' + l.producto"
+              (click)="store.quitar(l.varianteId)"
+            >
+              <app-icono nombre="cerrar" [tamanio]="16" />
+            </button>
+          }
+        </ng-template>
+
+        <app-estado-vacio
+          tabla-vacia
+          titulo="El ticket no tiene productos"
+          texto="Buscar un producto por nombre, código o SKU para agregarlo."
+        />
+      </app-tabla>
+
+      <app-atajos [atajos]="atajos" />
+    </div>
+
+    <app-panel titulo="Cobro" [meta]="pendiente() ? 'Venta ' + pendiente()!.numero : resumen()">
+      <div class="mostrador__cobro">
+        @if (rechazado()) {
+          <app-alerta tono="error" rol="alert" titulo="El cobro fue rechazado.">
+            Seleccionar otro medio de pago o cancelar la venta.
+          </app-alerta>
+        } @else if (cobroEnProceso() && !enCurso()) {
+          <app-alerta tono="info" rol="status" titulo="El cobro está en proceso.">
+            Confirmar el cobro cuando el procesador de pagos informe su resultado.
+          </app-alerta>
+        }
+        @if (errorCobro(); as mensaje) {
+          <app-alerta tono="error" rol="alert">{{ mensaje }}</app-alerta>
+        }
+
+        <div class="mostrador__totales">
+          <app-totales [renglones]="renglones()" [total]="total() | ars" [nota]="notaTotales()" />
+          @if (superaTicket() && !bloqueado() && store.comprobante() === 'TICKET') {
+            <p class="mostrador__nota">
+              El total supera el importe máximo del ticket. La venta queda pendiente de facturación.
+            </p>
+          }
+        </div>
+
+        <div class="mostrador__controles">
+          @if (!cobroEnProceso()) {
+            <div class="mostrador__grupo">
+              <span class="mostrador__grupo-cab">Medio de pago <app-tecla>F8</app-tecla></span>
+              <app-segmentado
+                etiqueta="Medio de pago"
+                completo
+                [opciones]="opcionesMedio()"
+                [valor]="store.medioPago()"
+                (valorChange)="elegirMedio($event)"
+              />
+            </div>
+          }
+
+          @if (!bloqueado()) {
+            <div class="mostrador__grupo">
+              <span class="mostrador__grupo-cab"
+                >Comprobante
+                <label class="check mostrador__imprimir">
+                  <input
+                    type="checkbox"
+                    [checked]="store.imprimir()"
+                    (change)="alternarImpresion($event)"
+                  />
+                  <span>Imprimir</span>
+                </label>
+              </span>
+              <app-segmentado
+                etiqueta="Comprobante"
+                completo
+                [opciones]="opcionesComprobante"
+                [valor]="store.comprobante()"
+                (valorChange)="elegirComprobante($event)"
+              />
+            </div>
+          }
+
+          @if (compradorVisible()) {
+            <div class="mostrador__grupo">
+              <span class="mostrador__grupo-cab"
+                >Datos del comprador <app-tecla>F4</app-tecla></span
+              >
+              <form class="mostrador__comprador formulario" [formGroup]="comprador">
+                <app-campo etiqueta="Condición frente al IVA">
+                  <select id="comprador-condicion" appInput formControlName="condicionIva">
+                    @for (opcion of condiciones; track opcion[0]) {
+                      <option [value]="opcion[0]">{{ opcion[1] }}</option>
+                    }
+                  </select>
+                </app-campo>
+                <app-campo etiqueta="Identificación" [error]="errores().identificacion ?? null">
+                  <select id="comprador-identificacion" appInput formControlName="identificacion">
+                    @for (opcion of identificaciones(); track opcion[0]) {
+                      <option [value]="opcion[0]">{{ opcion[1] }}</option>
+                    }
+                  </select>
+                </app-campo>
+                @if (!sinIdentificar()) {
+                  <app-campo
+                    [etiqueta]="etiquetaNumero()"
+                    obligatorio
+                    [error]="errores().numero ?? null"
+                  >
+                    <input
+                      id="comprador-numero"
+                      appInput="num"
+                      formControlName="numero"
+                      autocomplete="off"
+                      maxlength="20"
+                    />
+                  </app-campo>
+                }
+                <app-campo
+                  [class.ocupa-todo]="sinIdentificar()"
+                  [etiqueta]="etiquetaNombre()"
+                  [obligatorio]="exigeCuit()"
+                  [error]="errores().razonSocial ?? null"
+                >
+                  <input
+                    appInput
+                    formControlName="razonSocial"
+                    autocomplete="off"
+                    maxlength="150"
+                  />
+                </app-campo>
+              </form>
+            </div>
+          }
+
+          <button
+            class="mostrador__cobrar"
+            appBoton="primario"
+            tamanio="lg"
+            type="button"
+            [cargando]="enCurso()"
+            [disabled]="!puedeCobrar() || enCurso()"
+            (click)="cobrar()"
+          >
+            {{ textoCobrar() }} <app-tecla>F12</app-tecla>
+          </button>
+          @if (pendiente() && !cobroEnProceso()) {
+            <button
+              class="mostrador__cobrar"
+              appBoton="secundario"
+              type="button"
+              [disabled]="enCurso()"
+              (click)="cancelarVenta()"
+            >
+              Cancelar venta
+            </button>
+          }
+        </div>
+      </div>
+    </app-panel>
+  </div>
+}

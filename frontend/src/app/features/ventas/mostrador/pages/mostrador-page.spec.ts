@@ -1,0 +1,352 @@
+import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { BehaviorSubject } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
+import { errorInterceptor } from '@core/http/error.interceptor';
+import { DatosFiscalesDto, VarianteDto, VentaDto } from '../data-access/models/mostrador.dto';
+import { TicketStore } from '../data-access/ticket.store';
+import MostradorPage from './mostrador-page';
+
+@Component({ template: '' })
+class Vacio {}
+
+/** Deja correr la navegación y los efectos sin esperar las solicitudes pendientes. */
+const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
+  return {
+    varianteId: 3,
+    productoId: 1,
+    producto: 'Copa de vino',
+    codigoSku: 'CRI-077-AMB-350',
+    color: 'Ámbar',
+    material: null,
+    tamanio: '350 ml',
+    categoria: 'Cristalería',
+    activo: true,
+    disponible: 4,
+    reservada: 0,
+    pendiente: 0,
+    totalProducto: 4,
+    stockMinimoProducto: 0,
+    nivel: null,
+    ultimaActualizacion: '2026-11-28T19:42:00.000Z',
+    precioVigente: 4500,
+    ...cambios,
+  };
+}
+
+function fiscales(cambios: Partial<DatosFiscalesDto> = {}): DatosFiscalesDto {
+  return {
+    cuit: '30712345671',
+    razonSocial: 'Bazar de prueba S.R.L.',
+    condicionIva: 'RESPONSABLE_INSCRIPTO',
+    puntoVenta: 1,
+    alicuotaIvaGeneral: 21,
+    preciosIncluyenIva: true,
+    montoMaximoTicket: null,
+    montoIdentificacionConsumidorFinal: 10_000_000,
+    completos: true,
+    fechaUltimaModificacion: '2026-11-28T19:42:00.000Z',
+    ...cambios,
+  };
+}
+
+function venta(cambios: Partial<VentaDto> = {}): VentaDto {
+  return {
+    id: 12,
+    numero: 'V-00012',
+    estado: 'ENTREGADA',
+    totalNeto: 9000,
+    cobroEnProceso: false,
+    comprobantes: [{ id: 8, tipo: 'TICKET' }],
+    ...cambios,
+  } as VentaDto;
+}
+
+async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto } = {}) {
+  const pantalla = new BehaviorSubject<BreakpointState>({
+    matches: opciones.telefono ?? false,
+    breakpoints: {},
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([
+        { path: 'ventas/mostrador', component: MostradorPage },
+        { path: 'ventas/:id', component: Vacio },
+        { path: 'login', component: Vacio },
+      ]),
+      provideHttpClient(withInterceptors([errorInterceptor])),
+      provideHttpClientTesting(),
+      { provide: AuthStore, useValue: { puede: () => true, limpiar: () => undefined } },
+      { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
+    ],
+  });
+  const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+  const backend = TestBed.inject(HttpTestingController);
+  const store = TestBed.inject(TicketStore);
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl('/ventas/mostrador');
+  await esperar();
+  backend.expectOne('datos-fiscales').flush({ datos: opciones.fiscales ?? fiscales() });
+  backend
+    .expectOne((r) => r.url === 'medios-de-pago')
+    .flush({
+      datos: [
+        { id: 1, nombre: 'EFECTIVO', requiereProcesamiento: false, comisionPorcentaje: 0 },
+        { id: 2, nombre: 'DEBITO', requiereProcesamiento: true, comisionPorcentaje: 0 },
+        { id: 3, nombre: 'CREDITO', requiereProcesamiento: true, comisionPorcentaje: 0 },
+        { id: 4, nombre: 'TRANSFERENCIA', requiereProcesamiento: false, comisionPorcentaje: 0 },
+      ],
+      total: 4,
+      pagina: 1,
+      tamanio: 100,
+    });
+  await esperar();
+  const raiz = harness.routeNativeElement as HTMLElement;
+
+  const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
+  const boton = (nombre: string) =>
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent?.includes(nombre)) as
+      HTMLButtonElement | undefined;
+  const pulsar = async (nombre: string) => {
+    boton(nombre)!.click();
+    await esperar();
+  };
+  const cambiar = async (selector: string, valor: string, evento = 'change') => {
+    const campo = raiz.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
+    campo.value = valor;
+    campo.dispatchEvent(new Event(evento, { bubbles: true }));
+    await esperar();
+  };
+  const tecla = async (key: string) => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await esperar();
+  };
+  const agregar = async (...variantes: VarianteDto[]) => {
+    for (const v of variantes) store.agregar(v);
+    await esperar();
+  };
+
+  return { backend, store, raiz, abrir, texto, boton, pulsar, cambiar, tecla, agregar };
+}
+
+describe('MostradorPage', () => {
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    vi.restoreAllMocks();
+  });
+
+  it('busca variantes activas y agrega la elegida al ticket', async () => {
+    const { backend, raiz, texto, store } = await crear();
+    expect(texto()).toContain('El ticket no tiene productos');
+
+    const buscador = raiz.querySelector('input[role="combobox"]') as HTMLInputElement;
+    buscador.focus();
+    buscador.value = 'copa';
+    buscador.dispatchEvent(new Event('input', { bubbles: true }));
+    await esperar(300);
+    const consulta = backend.expectOne((r) => r.url === 'stock');
+    expect(consulta.request.params.get('q')).toBe('copa');
+    expect(consulta.request.params.get('activo')).toBe('true');
+    consulta.flush({ datos: [variante()], total: 1, pagina: 1, tamanio: 12 });
+    await esperar();
+
+    const opcion = document.querySelector('[role="option"]') as HTMLElement;
+    expect(opcion.textContent).toContain('Copa de vino · Ámbar · 350 ml');
+    expect(opcion.textContent).toContain('$4.500 · 4 disponibles');
+    opcion.click();
+    await esperar();
+
+    expect(store.lineas()).toHaveLength(1);
+    expect(texto()).toContain('Ticket en curso con 1 producto y 1 unidad.');
+    expect(buscador.value).toBe('');
+  });
+
+  it('CUU1.2: registra la venta en efectivo, abre el ticket y deja el ticket vacío', async () => {
+    const { backend, texto, pulsar, agregar, abrir, store } = await crear();
+    await agregar(variante(), variante());
+    expect(texto()).toContain('Ticket en curso con 1 producto y 2 unidades.');
+    expect(texto()).toContain('Precios con IVA incluido. IVA contenido: $1.561,98');
+
+    await pulsar('Cobrar $9.000');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body).toEqual({
+      canal: 'MOSTRADOR',
+      medioPago: 'EFECTIVO',
+      lineas: [{ varianteId: 3, cantidad: 2, precioUnitario: null, descuentoAplicado: 0 }],
+      totalEnvio: 0,
+      receptor: null,
+    });
+    alta.flush({ datos: venta() });
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $9.000.');
+    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/8/archivo', '_blank', 'noopener');
+    expect(store.lineas()).toEqual([]);
+  });
+
+  it('RNS-ROL-01: envía el precio puntual y el descuento de la línea', async () => {
+    const { backend, raiz, texto, pulsar, cambiar, agregar } = await crear();
+    await agregar(variante());
+    await cambiar('.mostrador__precio', '4000');
+    await cambiar('.mostrador__descuento', '10');
+    await cambiar('.mostrador__cantidad', '3');
+    expect(texto()).toContain('Cobrar $10.800');
+    expect(texto()).toContain('Descuentos');
+
+    // Un valor que no es válido deja el anterior
+    await cambiar('.mostrador__cantidad', '0');
+    expect((raiz.querySelector('.mostrador__cantidad') as HTMLInputElement).value).toBe('3');
+
+    await pulsar('Cobrar $10.800');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.lineas).toEqual([
+      { varianteId: 3, cantidad: 3, precioUnitario: 4000, descuentoAplicado: 10 },
+    ]);
+    alta.flush({ datos: venta({ totalNeto: 10800 }) });
+  });
+
+  it('CUU1.2, camino 2.a: ante el cobro rechazado, cobra la venta pendiente con otro medio', async () => {
+    const { backend, texto, pulsar, agregar, store, boton } = await crear();
+    await agregar(variante());
+    await pulsar('Débito');
+    await pulsar('Cobrar $4.500');
+    backend.expectOne('ventas').flush({
+      datos: venta({
+        estado: 'PENDIENTE',
+        totalNeto: 4500,
+        cobroEnProceso: true,
+        comprobantes: [],
+      }),
+    });
+    await esperar();
+    backend
+      .expectOne('ventas/12/confirmar-cobro')
+      .flush(
+        { status: 409, code: 'VENTA_COBRO_RECHAZADO', mensaje: 'Rechazado.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await esperar();
+
+    expect(texto()).toContain('El cobro fue rechazado.');
+    expect(texto()).toContain('Venta V-00012 pendiente de cobro');
+    expect(boton('Vaciar ticket')).toBeUndefined();
+    expect(store.pendiente()?.cobroEnProceso).toBe(false);
+
+    await pulsar('Efectivo');
+    await pulsar('Cobrar con otro medio');
+    const cambio = backend.expectOne('ventas/12/cambiar-medio-de-pago');
+    expect(cambio.request.body).toEqual({ medioPago: 'EFECTIVO' });
+    cambio.flush({ datos: venta({ totalNeto: 4500 }) });
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+    expect(store.pendiente()).toBeNull();
+  });
+
+  it('cancela la venta pendiente de cobro y conserva los productos del ticket', async () => {
+    const { backend, texto, pulsar, agregar, store } = await crear();
+    await agregar(variante());
+    store.fijarPendiente(venta({ estado: 'PENDIENTE', totalNeto: 4500 }));
+    await esperar();
+
+    await pulsar('Cancelar venta');
+    const confirmar = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Cancelar venta' && b.closest('[role="alertdialog"]'),
+    ) as HTMLButtonElement;
+    confirmar.click();
+    await esperar();
+    backend.expectOne('ventas/12/cancelar').flush({ datos: venta({ estado: 'CANCELADA' }) });
+    await esperar();
+
+    expect(store.pendiente()).toBeNull();
+    expect(store.lineas()).toHaveLength(1);
+    expect(texto()).toContain('Cobrar $4.500');
+  });
+
+  it('RNS-CMP-05: la factura a un responsable inscripto exige CUIT y razón social, y se emite al cobrar', async () => {
+    const { backend, texto, pulsar, cambiar, agregar, abrir } = await crear();
+    await agregar(variante());
+    await pulsar('Factura');
+    await cambiar('#comprador-condicion', 'RESPONSABLE_INSCRIPTO');
+
+    await pulsar('Cobrar $4.500');
+    expect(texto()).toContain('Campo obligatorio.');
+    backend.expectNone('ventas');
+
+    await cambiar('#comprador-numero', '30-71234567-1', 'input');
+    await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await pulsar('Cobrar $4.500');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
+    expect(alta.request.body.receptor).toEqual({
+      cuit: '30712345671',
+      razonSocial: 'Del Paraná SRL',
+      condicionIva: 'RESPONSABLE_INSCRIPTO',
+      tipoDocumento: null,
+      numeroDocumento: null,
+    });
+    alta.flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
+    await esperar();
+    const factura = backend.expectOne('comprobantes/facturar');
+    expect(factura.request.body).toEqual({ ventaId: 12 });
+    factura.flush({ datos: { id: 9, tipo: 'FACTURA' } });
+    await esperar();
+
+    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/9/archivo', '_blank', 'noopener');
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+  });
+
+  it('desde el importe que fija ARCA, pide identificar al comprador antes de registrar la venta', async () => {
+    const { backend, texto, pulsar, agregar } = await crear({
+      fiscales: fiscales({ montoMaximoTicket: 1000, montoIdentificacionConsumidorFinal: 4000 }),
+    });
+    await agregar(variante());
+    expect(texto()).toContain('El total supera el importe máximo del ticket.');
+    expect(texto()).toContain('Datos del comprador');
+
+    await pulsar('Cobrar $4.500');
+    expect(texto()).toContain('exige identificar al comprador');
+    backend.expectNone('ventas');
+  });
+
+  it('atiende los atajos: F8 cambia el medio de pago, Esc quita la última línea y F12 cobra', async () => {
+    const { backend, tecla, agregar, store } = await crear();
+    await agregar(variante(), variante({ varianteId: 4, codigoSku: 'CRI-077-TRA-350' }));
+
+    await tecla('F8');
+    expect(store.medioPago()).toBe('DEBITO');
+    await tecla('F8');
+    await tecla('F8');
+    await tecla('F8');
+    expect(store.medioPago()).toBe('EFECTIVO');
+
+    await tecla('Escape');
+    expect(store.lineas().map((l) => l.varianteId)).toEqual([3]);
+
+    await tecla('F12');
+    backend.expectOne('ventas').flush({ datos: venta({ totalNeto: 4500 }) });
+  });
+
+  it('sin los datos fiscales completos, no permite cobrar', async () => {
+    const { texto, boton, agregar } = await crear({
+      fiscales: fiscales({ cuit: null, razonSocial: null, completos: false }),
+    });
+    await agregar(variante());
+    expect(texto()).toContain('Los datos fiscales del negocio están incompletos.');
+    expect(boton('Cobrar')!.disabled).toBe(true);
+  });
+
+  it('en teléfono solo consulta el precio y el stock', async () => {
+    const { texto, boton } = await crear({ telefono: true });
+    expect(texto()).toContain('Consulta de precios y de stock disponible.');
+    expect(texto()).toContain('El registro de ventas está disponible en computadoras y tablets.');
+    expect(boton('Cobrar')).toBeUndefined();
+  });
+});

@@ -228,8 +228,8 @@ frontend/src/
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
    │  ├─ formatters/           ars.pipe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
-   │  └─ estados/              estados.ts (estado backend → texto y tono de <app-sello>); pendiente:
-   │                           se crea con la primera feature que muestre estados
+   │  └─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
+   │                           canales, medios de pago, condiciones frente al IVA y tipos de comprobante)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -238,7 +238,7 @@ frontend/src/
    │  ├─ ui/                   boton · campo · autocompletar · tabla · paginador · estructura
    │  │                        (cabecera, panel, cifras) · estados (sello, alerta, estado-vacio,
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
-   │  │                        menu-acciones · barra-acciones
+   │  │                        menu-acciones · barra-acciones · totales · atajos
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
    │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
@@ -677,15 +677,17 @@ venta, Medios de pago, Política de devolución y Datos fiscales: `/config/param
 incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
-variante y ajuste manual) y `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
-ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas). El resto muestra
-`PaginaPendiente` hasta que se implementa.
+variante y ajuste manual), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
+ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas) y
+`ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
+rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
+las promociones). El resto muestra `PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
 | `auth` | `/login`, `/tienda/ingresar` | Inicio de sesión de empleados y de clientes | — | Público |
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
-| `ventas/mostrador` | `/ventas/mostrador` | POS | CUU1.1 a 1.3 | `ventas:registrar` |
+| `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con opción de envío | CUU12.1 | `ventas:registrar` |
 | `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas, cancelación | — | `ventas:leer` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |

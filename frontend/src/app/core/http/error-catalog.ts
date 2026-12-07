@@ -96,6 +96,43 @@ const TEXTOS: Record<string, string> = {
   FUERA_DE_RANGO: 'El valor está fuera del rango permitido.',
   VALOR_NO_PERMITIDO: 'El valor no está entre las opciones permitidas.',
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
+
+  // Ventas
+  VENTA_VARIANTE_INACTIVA: 'Una variante del ticket está inactiva y no puede venderse. Quitarla para continuar.',
+  VENTA_PRODUCTO_SIN_PRECIO:
+    'Un producto del ticket no tiene un precio de venta vigente. Registrar su precio o quitarlo del ticket.',
+  VENTA_STOCK_INSUFICIENTE:
+    'El stock disponible de una variante no alcanza para la cantidad indicada. Revisar las cantidades.',
+  VENTA_TOTAL_INVALIDO: 'El total de la venta debe ser mayor que cero.',
+  VENTA_ENVIO_NO_CORRESPONDE: 'El canal de la venta no admite el cobro de un envío.',
+  VENTA_RECEPTOR_SIN_IDENTIFICAR:
+    'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
+  VENTA_ESTADO_INVALIDO: 'El estado de la venta no admite la operación.',
+  VENTA_COBRO_EN_PROCESO:
+    'La venta tiene un cobro en proceso. Confirmar su resultado antes de continuar.',
+  VENTA_SIN_COBRO_EN_PROCESO:
+    'La venta no tiene un cobro en proceso. Seleccionar un medio de pago o cancelar la venta.',
+  VENTA_COBRO_RECHAZADO:
+    'El procesador de pagos rechazó el cobro. Seleccionar otro medio de pago o cancelar la venta.',
+  VENTA_NO_CANCELABLE: 'La venta ya fue cancelada o tiene devoluciones y no admite cancelación.',
+  VENTA_PEDIDO_ENTREGADO:
+    'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
+  VENTA_REINTEGRO_RECHAZADO:
+    'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
+
+  // Comprobantes
+  COMPROBANTE_VENTA_NO_FACTURABLE:
+    'El estado de la venta no admite la emisión de una factura.',
+  COMPROBANTE_VENTA_YA_FACTURADA: 'La venta ya tiene una factura emitida.',
+  COMPROBANTE_RECEPTOR_INCOMPLETO:
+    'La factura A requiere el CUIT y la razón social del comprador.',
+  COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR:
+    'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
+  COMPROBANTE_SIN_ORIGINAL: 'La venta no tiene un comprobante sobre el cual emitir la nota de crédito.',
+  COMPROBANTE_NOTA_EXCEDE_ORIGINAL:
+    'El importe de la nota de crédito supera el saldo del comprobante original.',
+  COMPROBANTE_ARCHIVO_NO_DISPONIBLE:
+    'El archivo del comprobante no está disponible. Intentar nuevamente en unos minutos.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';
