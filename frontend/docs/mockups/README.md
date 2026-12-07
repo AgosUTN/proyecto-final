@@ -67,5 +67,5 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 - Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Está pendiente de
   aprobación.
 - Los mockups 55 a 71 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una API
-  simulada. Están pendientes de aprobación.
+  simulada.
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
