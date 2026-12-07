@@ -404,5 +404,14 @@ describe('Stock', () => {
         .expect(403);
       expect(body.code).toBe('SIN_PERMISO');
     });
+
+    it('CUU1.1: permite buscar variantes con ventas:registrar, sin acceso al detalle ni a los movimientos', async () => {
+      const { variantes } = await crearProducto();
+      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedor', permisos: ['ventas:registrar'] });
+      const otra = await iniciarSesion(contexto.app, 'vendedor');
+      await request(contexto.app).get(RUTA).set('Cookie', otra).expect(200);
+      await request(contexto.app).get(`${RUTA}/${variantes[0]!.id}`).set('Cookie', otra).expect(403);
+      await request(contexto.app).get(`${RUTA}/movimientos`).set('Cookie', otra).expect(403);
+    });
   });
 });
