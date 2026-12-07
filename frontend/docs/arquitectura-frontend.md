@@ -624,9 +624,10 @@ flotan, sin degradados, radios de hasta 6 px, montos con el pipe `ars`, números
 **Fuentes:** Newsreader e IBM Plex Sans, alojadas en `public/fonts` (licencia SIL OFL) y declaradas en
 `styles/_fonts.scss`. No se cargan desde servicios externos.
 
-**Responsive:** breakpoints de `styles/_mixins.scss` (640, 960, 1280 y 1600 px). Debajo de 960 px el menú lateral
-pasa a un drawer y debajo de 640 px las tablas se apilan como lista. El mostrador se diseña para escritorio y
-tablet apaisada; en celular solo se consulta stock.
+**Responsive:** breakpoints de `styles/_mixins.scss` (640, 960, 1280 y 1600 px). Desde 960 px el botón de menú de la
+barra superior oculta o muestra el menú lateral (preferencia guardada en `localStorage`); debajo, el menú pasa a un
+drawer, y debajo de 640 px las tablas se apilan como lista. El mostrador se diseña para escritorio y tablet
+apaisada; en celular solo se consulta stock.
 
 **Accesibilidad:** foco visible en todos los controles, `aria-label` en botones de ícono, etiqueta visible en cada
 campo, `role="img"` con descripción en gráficos y estados con texto además de color.
