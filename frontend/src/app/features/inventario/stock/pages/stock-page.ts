@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -89,7 +90,9 @@ export function selloDeProducto(fila: Pick<StockFilaDto, 'totalProducto' | 'stoc
  * Stock por variante (patrón Listado con detalle, mockups 26 a 28): tabla con filtros y, al elegir una variante, su
  * detalle al lado con los últimos movimientos y el ajuste manual (CUU9.5). Ordenadas por producto, las variantes se
  * agrupan bajo su producto, con el total y el mínimo. La búsqueda, los filtros, el orden, la página y la variante
- * elegida viven en la URL. En escritorio, al abrir la pantalla se muestra el detalle de la primera variante.
+ * elegida viven en la URL. En escritorio, al abrir la pantalla se muestra el detalle de la primera variante. Si una
+ * búsqueda o un filtro dejan a la variante elegida fuera del listado, el detalle pasa a la primera del resultado (en
+ * escritorio) o se cierra.
  */
 @Component({
   selector: 'app-stock-page',
@@ -290,6 +293,8 @@ export default class StockPage {
   );
   /** El detalle de la primera variante se muestra una sola vez: si se cierra, no vuelve a abrirse solo. */
   private detalleInicial = false;
+  /** Búsqueda y filtros del último listado recibido, para reconocer cuándo cambian. */
+  private criterioRevisado: string | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.temporizador));
@@ -309,6 +314,32 @@ export default class StockPage {
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });
+    });
+    effect(() => this.revisarVarianteElegida());
+  }
+
+  /**
+   * Con otra búsqueda u otros filtros, la variante elegida puede quedar fuera del listado: el detalle no sigue
+   * mostrando un registro que la tabla ya no tiene. El orden y la página no cambian el conjunto y no se controlan; al
+   * abrir la pantalla tampoco, para respetar la variante que llega en la URL.
+   */
+  private revisarVarianteElegida(): void {
+    if (!this.lista.hasValue() || this.lista.isLoading()) return;
+    const consulta = this.consultaApi();
+    const criterio = JSON.stringify([consulta.q ?? '', consulta.filtros ?? {}]);
+    const anterior = this.criterioRevisado;
+    this.criterioRevisado = criterio;
+    if (anterior === null || anterior === criterio) return;
+
+    const filas = this.filas();
+    const activa = untracked(this.activa);
+    if (activa === null || filas.some((f) => f.varianteId === activa)) return;
+    const primera = untracked(this.escritorio) ? filas[0] : undefined;
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: { [PARAM_VARIANTE]: primera?.varianteId ?? null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 

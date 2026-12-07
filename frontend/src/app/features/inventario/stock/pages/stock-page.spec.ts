@@ -260,6 +260,63 @@ describe('Stock por variante', () => {
     expect(p.texto()).toContain('1 variante coincide con los filtros.');
   });
 
+  it('en escritorio, si el filtro deja fuera a la variante elegida, muestra la primera del resultado', async () => {
+    const p = await crear(undefined, '/inventario/stock?variante=3', true);
+    await p.responderInicio();
+    p.backend.expectOne('stock/3').flush({ datos: DETALLE });
+    await p.harness.fixture.whenStable();
+
+    [...p.raiz.querySelectorAll<HTMLButtonElement>('.segmentado__opcion')]
+      .find((b) => b.textContent?.includes('Sin stock'))!
+      .click();
+    await esperar();
+    const otra = FILAS[1]!;
+    await p.responderListado([otra]);
+    await esperar();
+
+    expect(TestBed.inject(Router).url).toContain(`variante=${otra.varianteId}`);
+    p.harness.fixture.detectChanges();
+    await esperar();
+    p.backend.expectOne(`stock/${otra.varianteId}`).flush({ datos: { ...DETALLE, ...otra } });
+    await p.harness.fixture.whenStable();
+    expect(p.filas()[0]!.classList).toContain('tabla__fila--activa');
+  });
+
+  it('fuera de escritorio, si el filtro deja fuera a la variante elegida, cierra su detalle', async () => {
+    const p = await crear(undefined, '/inventario/stock?variante=3');
+    await p.responderInicio();
+    p.backend.expectOne('stock/3').flush({ datos: DETALLE });
+    await p.harness.fixture.whenStable();
+
+    [...p.raiz.querySelectorAll<HTMLButtonElement>('.segmentado__opcion')]
+      .find((b) => b.textContent?.includes('Sin stock'))!
+      .click();
+    await esperar();
+    await p.responderListado([FILAS[1]!]);
+    await esperar();
+
+    expect(TestBed.inject(Router).url).not.toContain('variante=');
+    p.harness.fixture.detectChanges();
+    await esperar();
+    expect(p.raiz.querySelector('app-panel-detalle')).toBeNull();
+  });
+
+  it('conserva el detalle de la variante elegida si el filtro la mantiene en el listado', async () => {
+    const p = await crear(undefined, '/inventario/stock?variante=3', true);
+    await p.responderInicio();
+    p.backend.expectOne('stock/3').flush({ datos: DETALLE });
+    await p.harness.fixture.whenStable();
+
+    [...p.raiz.querySelectorAll<HTMLButtonElement>('.segmentado__opcion')]
+      .find((b) => b.textContent?.includes('Sin stock'))!
+      .click();
+    await esperar();
+    await p.responderListado([FILAS[0]!]);
+    await esperar();
+
+    expect(TestBed.inject(Router).url).toContain('variante=3');
+  });
+
   it('ante un error al cargar ofrece reintentar', async () => {
     const p = await crear();
     p.backend
