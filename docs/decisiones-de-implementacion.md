@@ -373,8 +373,28 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `nombre_usuario` y `email` son únicos, sin distinguir mayúsculas ni tildes (RNS-USU-03). El email se guarda en
   minúsculas.
 - Contraseña de los empleados (RNS-USU-03): el administrador la define al dar de alta al usuario (8 a 72 caracteres) y
-  puede restablecerla en cualquier momento. El cambio de la propia contraseña por parte de cada usuario queda para una
-  etapa posterior. Los usuarios cliente (RNS-USU-02) quedan fuera hasta definir la sesión de cliente.
+  puede restablecerla en cualquier momento. Los usuarios cliente (RNS-USU-02) quedan fuera hasta definir la sesión de
+  cliente.
+- Cambio de la propia contraseña: cada usuario la cambia desde su perfil con la contraseña actual, un código de
+  verificación (sección `CODIGO_VERIFICACION`) y una contraseña nueva, distinta de la actual. El código se envía a su
+  correo electrónico; quien activó la aplicación de autenticador puede usar en su lugar un código de la aplicación. El
+  cambio se informa al usuario por correo electrónico.
+- Al cambiar o restablecer una contraseña, las sesiones del usuario iniciadas antes dejan de ser válidas
+  (`sesiones_validas_desde`). Quien cambia su propia contraseña conserva la sesión en curso.
+- Verificación en dos pasos: es opcional y la decide cada usuario desde su perfil. Se activa con una aplicación de
+  autenticador (códigos de 6 dígitos que cambian cada 30 segundos): el usuario ingresa su contraseña, registra en la
+  aplicación la clave que el sistema le muestra como código QR y confirma con un código de la aplicación. Mientras está
+  activa, el inicio de sesión exige, después de la contraseña, un código de la aplicación o, como alternativa, un código
+  enviado al correo electrónico del usuario.
+- Un código de la aplicación se acepta una sola vez (`autenticador_ultimo_paso`) y se admite el del intervalo anterior o
+  el siguiente, por la diferencia de hora entre el teléfono y el servidor.
+- La verificación en dos pasos se desactiva de dos maneras: el propio usuario, con su contraseña y un código (de la
+  aplicación o del correo electrónico); o un usuario con `usuarios:administrar`, desde Usuarios y roles, para quien
+  perdió el teléfono y no accede a su correo electrónico. En ambos casos se elimina la clave registrada.
+- Atributos que el modelo de dominio no enumera: `secreto_autenticador` (clave de la aplicación de autenticador,
+  guardada cifrada; nunca se devuelve en una consulta y se audita sin sus valores), `autenticador_activo_desde` (fecha
+  de activación, nula si no está activa; una clave sin esta fecha es una activación sin confirmar),
+  `autenticador_ultimo_paso` (último intervalo aceptado; no se audita) y `sesiones_validas_desde` (no se audita).
 - Solo se asignan roles activos. Un usuario inactivo no inicia sesión.
 - Un usuario no puede eliminar ni desactivar su propia cuenta.
 - Ninguna operación sobre usuarios puede dejar al sistema sin al menos un usuario activo cuyo rol activo otorgue
@@ -387,6 +407,30 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   sus acciones pueden quedar referenciadas en otros registros. Baja lógica (`activo` en falso).
 - Usuario sin utilizar (nunca inició sesión): baja física.
 - Un usuario inactivo se reactiva solo si su rol está activo.
+
+## CODIGO_VERIFICACION
+
+Entidad que el modelo de dominio no enumera: código de un solo uso que el sistema envía al correo electrónico de un
+usuario para confirmar una operación sobre su cuenta.
+
+**Reglas**
+
+- Atributos: usuario, `proposito` (`CAMBIO_CONTRASENA`, `INICIO_SESION` o `DESACTIVAR_AUTENTICADOR`), `hash_codigo`,
+  `vence`, `intentos` y `usado`. El código no se guarda: solo su hash.
+- El código tiene 6 dígitos, vence a los 10 minutos y se acepta una sola vez. Solo sirve para el propósito con el que
+  se emitió.
+- Un usuario tiene, como máximo, un código vigente por propósito: al emitir uno nuevo, el anterior deja de servir.
+- Después de 5 intentos fallidos, el código deja de servir y se solicita otro.
+- Entre dos envíos del mismo propósito a un usuario pasa, al menos, un minuto.
+- Un código incorrecto, vencido, agotado o ya utilizado recibe la misma respuesta, sin indicar el motivo.
+- No se audita y no tiene pantalla ni rutas propias: lo usan el inicio de sesión y el perfil del usuario.
+- Correo electrónico: el sistema solo envía los códigos de verificación y el aviso de contraseña modificada. El servicio
+  es configurable; sin un servidor de correo configurado, los mensajes no se envían y quedan en el registro del backend.
+  El envío de comprobantes por correo electrónico sigue fuera del alcance (sección `COMPROBANTE`).
+
+**Baja**
+
+- Los códigos de un usuario se eliminan con él. Un código se elimina al emitir otro del mismo propósito.
 
 ## ROL
 
