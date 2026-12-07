@@ -59,6 +59,11 @@ async function main() {
   await orm.schema.update({ safe: true });
   await asegurarAdministradorInicial(orm);
   await asegurarCatalogosFijos(orm);
+  if (env.SERVICIO_CORREO === 'simulado' && env.NODE_ENV === 'production') {
+    logger.warn(
+      'SERVICIO_CORREO es «simulado»: los códigos de verificación no se envían por correo electrónico y solo quedan en este registro.',
+    );
+  }
 
   crearApp(orm).listen(env.PORT, () => {
     logger.info(`API de negocio escuchando en el puerto ${env.PORT}`);
