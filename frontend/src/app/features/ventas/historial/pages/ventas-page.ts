@@ -15,7 +15,8 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import { Paginado } from '@shared/data-access/api.types';
-import { PageQuery, pageQueryDesdeUrl } from '@shared/data-access/page-query';
+import { pageQueryDesdeUrl } from '@shared/data-access/page-query';
+import { conInstantes, rangoInvalido } from '@shared/data-access/rango-fechas';
 import {
   Alerta,
   Boton,
@@ -34,21 +35,12 @@ import { VentasApi } from '../data-access/ventas.api';
 
 const ESPERA_BUSQUEDA_MS = 300;
 
-/** Diferencia horaria de Argentina, sin horario de verano: el día del filtro se interpreta en esa zona. */
-const ZONA_ARGENTINA = '-03:00';
-
 /** Filtros propios del listado que se borran con «Quitar filtros». */
 const FILTROS = ['estado', 'estadoFacturacion', 'canal', 'medioPago', 'desde', 'hasta'] as const;
 type Filtro = (typeof FILTROS)[number];
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
-}
-
-/** Día siguiente a una fecha `AAAA-MM-DD`, en el mismo formato. */
-function diaSiguiente(fecha: string): string {
-  const [anio, mes, dia] = fecha.split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, dia + 1)).toISOString().slice(0, 10);
 }
 
 /**
@@ -83,25 +75,11 @@ export default class VentasPage {
 
   protected readonly desde = computed(() => this.query().filtros?.['desde'] ?? '');
   protected readonly hasta = computed(() => this.query().filtros?.['hasta'] ?? '');
-  protected readonly rangoInvalido = computed(
-    () => !!this.desde() && !!this.hasta() && this.desde() > this.hasta(),
+  protected readonly rangoInvalido = computed(() => rangoInvalido(this.query()));
+
+  protected readonly lista = httpResource<Paginado<VentaFilaDto>>(() =>
+    this.rangoInvalido() ? undefined : this.api.listarUrl(conInstantes(this.query())),
   );
-
-  /** Consulta para la API: los días de la URL pasan a instantes con la zona de Argentina; `hasta` es exclusivo. */
-  private readonly consultaApi = computed<PageQuery | undefined>(() => {
-    if (this.rangoInvalido()) return undefined;
-    const consulta = this.query();
-    const filtros = { ...consulta.filtros };
-    if (filtros['desde']) filtros['desde'] = `${filtros['desde']}T00:00:00${ZONA_ARGENTINA}`;
-    if (filtros['hasta'])
-      filtros['hasta'] = `${diaSiguiente(filtros['hasta'])}T00:00:00${ZONA_ARGENTINA}`;
-    return { ...consulta, filtros };
-  });
-
-  protected readonly lista = httpResource<Paginado<VentaFilaDto>>(() => {
-    const consulta = this.consultaApi();
-    return consulta ? this.api.listarUrl(consulta) : undefined;
-  });
 
   protected readonly filas = computed<VentaFilaDto[]>(() =>
     this.lista.hasValue() && !this.rangoInvalido() ? this.lista.value().datos : [],
