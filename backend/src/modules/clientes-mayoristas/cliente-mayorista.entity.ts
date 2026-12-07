@@ -1,5 +1,6 @@
 import type { Opt } from '@mikro-orm/core';
-import { Embedded, Entity, OneToOne, Property } from '@mikro-orm/decorators/legacy';
+import { Embedded, Entity, Enum, OneToOne, Property } from '@mikro-orm/decorators/legacy';
+import { CondicionIva } from '../../shared/condicion-iva';
 import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
@@ -19,6 +20,13 @@ export class ClienteMayorista extends BaseEntity {
   /** Once dígitos, sin guiones. Único entre todos los clientes mayoristas, activos o inactivos. */
   @Property({ length: 11, unique: true })
   cuit!: string;
+
+  /**
+   * Define la letra de la factura de sus ventas y se copia a cada una (decisiones de implementación). Obligatoria en el
+   * formulario; solo falta en los clientes cargados antes de que existiera el atributo.
+   */
+  @Enum({ items: () => CondicionIva, nullable: true })
+  condicionIva?: CondicionIva | null;
 
   /** En minúsculas. */
   @Property({ length: 254 })

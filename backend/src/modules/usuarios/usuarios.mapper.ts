@@ -11,6 +11,7 @@ export const UsuarioMapper = {
     rol: u.rol.nombre,
     activo: u.activo,
     ultimoAcceso: u.ultimoAcceso ? u.ultimoAcceso.toISOString() : null,
+    autenticadorActivo: u.autenticadorActivoDesde != null,
   }),
   detalle: (u: Usuario): UsuarioDetalleDto => ({
     ...UsuarioMapper.fila(u),

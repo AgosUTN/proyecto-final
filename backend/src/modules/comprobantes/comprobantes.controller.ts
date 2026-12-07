@@ -1,0 +1,35 @@
+import type { Request, Response } from 'express';
+import type { IdParamsDto } from '../../shared/http/validar';
+import { ComprobanteMapper } from './comprobantes.mapper';
+import type { ComprobantePaginaDto, FacturaAltaDto, FacturaLoteDto } from './comprobantes.schemas';
+import { comprobantesService as service } from './comprobantes.service';
+
+export const controller = {
+  async listar(_req: Request, res: Response) {
+    const query: ComprobantePaginaDto = res.locals.validado.query;
+    const pagina = await service.listar(query);
+    res.json({ ...pagina, datos: pagina.datos.map(ComprobanteMapper.fila) });
+  },
+
+  async facturar(_req: Request, res: Response) {
+    const dto: FacturaAltaDto = res.locals.validado.body;
+    res.status(201).json({ datos: ComprobanteMapper.fila(await service.facturar(dto)) });
+  },
+
+  async facturarLote(_req: Request, res: Response) {
+    const dto: FacturaLoteDto = res.locals.validado.body;
+    const { emitidos, rechazadas } = await service.facturarLote(dto);
+    res.json({ datos: { emitidos: emitidos.map(ComprobanteMapper.fila), rechazadas } });
+  },
+
+  async archivo(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    const archivo = await service.obtenerArchivo(id);
+    // El archivo de un comprobante no cambia una vez generado
+    res
+      .set('Cache-Control', 'private, max-age=86400')
+      .set('Content-Disposition', `inline; filename="${archivo.nombre}"`)
+      .type(archivo.tipo)
+      .send(archivo.contenido);
+  },
+};

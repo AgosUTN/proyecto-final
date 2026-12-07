@@ -70,7 +70,7 @@ export interface paths {
         put?: never;
         /**
          * Iniciar sesión
-         * @description Emite la cookie httpOnly `access_token` y actualiza el último acceso (RNS-USU-01). Admite 10 intentos fallidos por IP cada 15 minutos.
+         * @description Emite la cookie httpOnly `access_token` y actualiza el último acceso (RNS-USU-01). Si el usuario tiene activa la verificación en dos pasos, no emite la sesión: responde `segundoFactor` verdadero y emite la cookie `verificacion_pendiente`, válida por 5 minutos, para completar el inicio en `/login/verificar`. Admite 10 solicitudes fallidas por IP cada 15 minutos.
          *
          *     Acceso público.
          */
@@ -87,14 +87,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Sesión iniciada. */
+                /** @description Sesión iniciada o a la espera del segundo paso. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["UsuarioSesion"];
+                            datos: components["schemas"]["InicioSesion"];
                         };
                     };
                 };
@@ -140,6 +140,194 @@ export interface paths {
                 };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/verificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completar el inicio de sesión con un código
+         * @description Segundo paso del inicio de sesión: con la cookie `verificacion_pendiente` y un código de la aplicación de autenticador o del correo electrónico, emite la sesión y actualiza el último acceso. Admite 10 solicitudes fallidas por IP cada 15 minutos.
+         *
+         *     Acceso público.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodigoVerificacion"];
+                };
+            };
+            responses: {
+                /** @description Sesión iniciada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["UsuarioSesion"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `VERIFICACION_VENCIDA`: El tiempo para completar la verificación en dos pasos venció. Debe iniciarse sesión nuevamente. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS`: Se superó el límite de intentos de inicio de sesión. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/enviar-codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar por correo electrónico el código del inicio de sesión
+         * @description Alternativa al código de la aplicación de autenticador, para quien no tiene el teléfono. Exige la cookie `verificacion_pendiente`. Entre dos envíos pasa, al menos, un minuto.
+         *
+         *     Acceso público.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código enviado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CodigoEnviado"];
+                        };
+                    };
+                };
+                /** @description `VERIFICACION_VENCIDA`: El tiempo para completar la verificación en dos pasos venció. Debe iniciarse sesión nuevamente. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 *
+                 *     `DEMASIADOS_INTENTOS`: Se superó el límite de intentos de inicio de sesión. Es posible volver a intentarlo dentro de 15 minutos.
+                 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CORREO_NO_DISPONIBLE`: El correo electrónico no pudo enviarse. Es posible volver a intentarlo en unos minutos. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -258,6 +446,684 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar la propia cuenta
+         * @description Datos de la cuenta del usuario de la sesión y estado de la verificación en dos pasos.
+         *
+         *     Requiere sesión iniciada.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cuenta del usuario. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/contrasena/enviar-codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar el código para cambiar la propia contraseña
+         * @description Envía al correo electrónico del usuario un código de 6 dígitos, válido por 10 minutos y de un solo uso. Entre dos envíos pasa, al menos, un minuto.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código enviado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CodigoEnviado"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 *
+                 *     `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.
+                 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CORREO_NO_DISPONIBLE`: El correo electrónico no pudo enviarse. Es posible volver a intentarlo en unos minutos. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/contrasena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambiar la propia contraseña
+         * @description Exige la contraseña actual, una nueva distinta (de 8 a 72 caracteres) y un código de verificación, del correo electrónico o de la aplicación de autenticador. Cierra las demás sesiones del usuario, renueva la cookie de la sesión en curso e informa el cambio por correo electrónico. Admite 10 solicitudes fallidas por IP cada 15 minutos.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CambioContrasena"];
+                };
+            };
+            responses: {
+                /** @description Contraseña modificada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CONTRASENA_ACTUAL_INVALIDA`: La contraseña actual no es válida.
+                 *
+                 *     `CONTRASENA_SIN_CAMBIOS`: La contraseña nueva debe ser distinta de la actual.
+                 *
+                 *     `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/iniciar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Iniciar la activación de la verificación en dos pasos
+         * @description Con la contraseña, genera la clave de la aplicación de autenticador y la devuelve como código QR y como texto. No rige hasta confirmarla en `/autenticador/activar`; iniciarla otra vez reemplaza la clave anterior.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AutenticadorInicio"];
+                };
+            };
+            responses: {
+                /** @description Clave generada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ClaveAutenticador"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CONTRASENA_ACTUAL_INVALIDA`: La contraseña actual no es válida.
+                 *
+                 *     `AUTENTICADOR_YA_ACTIVO`: La verificación en dos pasos ya está activa.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activar la verificación en dos pasos
+         * @description Confirma la activación con un código de la aplicación de autenticador. Desde ese momento, el inicio de sesión exige un código después de la contraseña.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AutenticadorActivacion"];
+                };
+            };
+            responses: {
+                /** @description Verificación activada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `AUTENTICADOR_YA_ACTIVO`: La verificación en dos pasos ya está activa.
+                 *
+                 *     `AUTENTICADOR_SIN_INICIAR`: La activación de la verificación en dos pasos no se inició o fue reemplazada por otra.
+                 *
+                 *     `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/enviar-codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar el código para desactivar la verificación en dos pasos
+         * @description Alternativa al código de la aplicación de autenticador, para quien no tiene el teléfono. Entre dos envíos pasa, al menos, un minuto.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código enviado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CodigoEnviado"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `AUTENTICADOR_NO_ACTIVO`: La verificación en dos pasos no está activa. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 *
+                 *     `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.
+                 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CORREO_NO_DISPONIBLE`: El correo electrónico no pudo enviarse. Es posible volver a intentarlo en unos minutos. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desactivar la verificación en dos pasos
+         * @description Exige la contraseña y un código, de la aplicación de autenticador o del correo electrónico. Elimina la clave registrada.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AutenticadorBaja"];
+                };
+            };
+            responses: {
+                /** @description Verificación desactivada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CONTRASENA_ACTUAL_INVALIDA`: La contraseña actual no es válida.
+                 *
+                 *     `AUTENTICADOR_NO_ACTIVO`: La verificación en dos pasos no está activa.
+                 *
+                 *     `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1865,7 +2731,7 @@ export interface paths {
         put?: never;
         /**
          * Restablecer la contraseña de un usuario
-         * @description El administrador define una nueva contraseña, de 8 a 72 caracteres (RNS-USU-03).
+         * @description El administrador define una nueva contraseña, de 8 a 72 caracteres (RNS-USU-03). Las sesiones que el usuario tenía iniciadas dejan de ser válidas.
          *
          *     Permiso requerido: `usuarios:administrar`.
          */
@@ -1937,6 +2803,105 @@ export interface paths {
                 };
                 /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
                 413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usuarios/{id}/desactivar-autenticador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desactivar la verificación en dos pasos de un usuario
+         * @description Para un usuario que perdió el teléfono y no accede a su correo electrónico. Elimina la clave registrada: el usuario vuelve a iniciar sesión solo con su contraseña y puede activar la verificación otra vez desde su perfil.
+         *
+         *     Permiso requerido: `usuarios:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Verificación desactivada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["UsuarioDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `USUARIO_AUTENTICADOR_NO_ACTIVO`: El usuario no tiene activa la verificación en dos pasos. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4020,7 +4985,7 @@ export interface paths {
          * Listar el stock por variante
          * @description Una fila por variante, activas e inactivas salvo que se filtre por `activo`. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
          *
-         *     Permiso requerido: `stock:leer`.
+         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -4192,7 +5157,7 @@ export interface paths {
                     direccion?: "asc" | "desc";
                     q?: string;
                     varianteId?: number;
-                    tipo?: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+                    tipo?: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
                     usuarioId?: number;
                     desde?: string;
                     hasta?: string;
@@ -4578,7 +5543,7 @@ export interface paths {
          * Listar los canales de venta
          * @description Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
          */
         get: {
             parameters: {
@@ -4845,7 +5810,7 @@ export interface paths {
          * Listar los medios de pago
          * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -5260,6 +6225,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datos-fiscales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener los datos fiscales del negocio
+         * @description Registro único, creado al arrancar. El CUIT y la razón social se crean vacíos; `completos` indica si ya están informados. Lo consulta también el registro de ventas.
+         *
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `mayoristas:administrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Datos fiscales vigentes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DatosFiscalesDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar los datos fiscales del negocio
+         * @description Recibe el formulario completo. El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Sin importe máximo del ticket, no hay umbral para proponer la factura.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatosFiscalesEdicion"];
+                };
+            };
+            responses: {
+                /** @description Datos fiscales actualizados. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DatosFiscalesDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clientes-mayoristas": {
         parameters: {
             query?: never;
@@ -5345,7 +6469,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un cliente mayorista
-         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no repetirse entre los clientes mayoristas, activos o inactivos. El límite de crédito viaja con hasta dos decimales. El usuario es opcional; si se indica, debe estar activo y no estar asociado con otro cliente.
+         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no repetirse entre los clientes mayoristas, activos o inactivos. La condición frente al IVA define la letra de la factura de sus ventas. El límite de crédito viaja con hasta dos decimales. El usuario es opcional; si se indica, debe estar activo y no estar asociado con otro cliente.
          *
          *     Permiso requerido: `mayoristas:administrar`.
          */
@@ -5799,6 +6923,1375 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las ventas
+         * @description De la más reciente a la más antigua salvo otra dirección. Filtros por estado, estado de facturación, canal, medio de pago, vendedor, cliente mayorista y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria). Búsqueda (`q`) por número de venta, razón social o CUIT del receptor y razón social del cliente mayorista.
+         *
+         *     Permiso requerido: `ventas:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+                    estadoFacturacion?: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+                    canal?: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+                    medioPago?: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+                    vendedorId?: number;
+                    clienteMayoristaId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de ventas. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Registrar una venta
+         * @description Venta de mostrador o de redes sociales (CUU1.1 a 1.3, CUU12.1). El precio de cada línea es el vigente del producto, salvo que se indique un precio puntual; los precios, subtotales y totales quedan congelados (RNS-VENTA-07/10/11). Con un medio de pago sin procesamiento, la venta se completa en el acto: descuenta el stock (RNS-VMO-01/03), registra el pago de su cuota (RNS-CUO-06) y, si el canal no requiere envío, queda entregada. Con un medio con procesamiento, queda pendiente con el cobro en proceso (`cobroEnProceso`) hasta confirmarlo. Sin `estadoFacturacion`, el sistema lo propone: pendiente de facturación si el total supera el importe máximo del ticket o si se informa el CUIT del receptor.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaAlta"];
+                };
+            };
+            responses: {
+                /** @description Venta registrada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 *
+                 *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 *
+                 *     `VENTA_TOTAL_INVALIDO`: El total de la venta debe ser mayor que cero.
+                 *
+                 *     `VENTA_ENVIO_NO_CORRESPONDE`: El canal de la venta no admite el cobro de un envío.
+                 *
+                 *     `VENTA_RECEPTOR_SIN_IDENTIFICAR`: El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una venta
+         * @description Venta con sus líneas y sus cuotas. También la consulta quien registra ventas (`ventas:registrar`).
+         *
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la venta. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/confirmar-cobro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar el cobro de una venta pendiente
+         * @description Consulta el resultado del cobro en el procesador de pagos. Aprobado, la venta se completa. Si sigue en proceso, la venta se devuelve sin cambios. Rechazado, responde `VENTA_COBRO_RECHAZADO` y la venta queda pendiente y sin cobro, a la espera de otro medio de pago (CUU1.2, camino 2.a).
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Venta con el resultado del cobro. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
+                 *
+                 *     `VENTA_SIN_COBRO_EN_PROCESO`: La venta no tiene un cobro en proceso. Debe seleccionarse un medio de pago o cancelarse la venta.
+                 *
+                 *     `VENTA_COBRO_RECHAZADO`: El procesador de pagos rechazó el cobro. Debe seleccionarse otro medio de pago o cancelarse la venta.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cambiar-medio-de-pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambiar el medio de pago de una venta pendiente
+         * @description Reemplaza el medio de pago de una venta pendiente sin cobro en proceso (RNS-VENTA-03) y la cobra con el nuevo medio: sin procesamiento, la venta se completa; con procesamiento, se inicia un cobro nuevo.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaCambioMedioPago"];
+                };
+            };
+            responses: {
+                /** @description Venta con su medio de pago nuevo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
+                 *
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar una venta
+         * @description Cancela una venta pendiente, completada o, si no tiene pedido, entregada (RNS-VENTA-05 y RNS-VENTA-16). Si ya estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04), emite la nota de crédito de su comprobante y reintegra el cobro hecho por el procesador de pagos. La venta pendiente también la cancela quien registra ventas; la ya cobrada exige `ventas:cancelar`.
+         *
+         *     Permiso requerido: uno de `ventas:cancelar`, `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Venta cancelada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_NO_CANCELABLE`: La venta ya fue cancelada o tiene devoluciones y no admite cancelación.
+                 *
+                 *     `VENTA_PEDIDO_ENTREGADO`: La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.
+                 *
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
+                 *
+                 *     `VENTA_REINTEGRO_RECHAZADO`: El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/mayoristas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una venta a un cliente mayorista
+         * @description Venta del canal VENTA_MANUAL_MAYORISTA (CUU7.4). Cada línea admite un precio específico (RNS-VENTA-09) y el envío lo define quien la registra (RNS-VENTA-15). El cliente debe estar activo, tener informada su condición frente al IVA y no tener cuotas vencidas sin pagar (RNS-CLI-05). Las cuotas son las pactadas (RNS-CUO-08) y su suma es el total de la venta (RNS-CUO-02); sin indicarlas, la venta lleva una sola cuota con el plazo de pago del cliente, que se cobra en el acto si ese plazo es cero. Lo que queda a crédito no supera el crédito disponible del cliente, salvo con `autorizaExcesoCredito` (RNS-CLI-03). La venta se completa al registrarla: descuenta el stock y queda pendiente de facturación, con el cliente como receptor.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaMayoristaAlta"];
+                };
+            };
+            responses: {
+                /** @description Venta registrada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 *
+                 *     `VENTA_CLIENTE_NO_DISPONIBLE`: El cliente mayorista no existe o está inactivo y no puede comprar.
+                 *
+                 *     `VENTA_CLIENTE_SIN_CONDICION_IVA`: El cliente mayorista no tiene informada su condición frente al IVA. Debe completarse en sus datos antes de registrar la venta.
+                 *
+                 *     `VENTA_CLIENTE_SUSPENDIDO`: El cliente mayorista tiene cuotas vencidas sin pagar y no puede comprar hasta regularizar su situación.
+                 *
+                 *     `VENTA_MEDIO_DE_PAGO_NO_ADMITIDO`: La venta mayorista no admite un medio de pago que requiere procesamiento.
+                 *
+                 *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 *
+                 *     `VENTA_TOTAL_INVALIDO`: El total de la venta debe ser mayor que cero.
+                 *
+                 *     `VENTA_CUOTAS_NO_COINCIDEN`: La suma de los importes de las cuotas no coincide con el total de la venta.
+                 *
+                 *     `VENTA_VENCIMIENTO_INVALIDO`: El vencimiento de una cuota no puede ser anterior al día de la venta ni al vencimiento de la cuota anterior.
+                 *
+                 *     `VENTA_LIMITE_DE_CREDITO_SUPERADO`: El importe a crédito de la venta supera el crédito disponible del cliente mayorista. Su registro requiere una autorización expresa.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/mayoristas/{id}/cuenta-corriente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar la cuenta corriente de un cliente mayorista
+         * @description Límite de crédito, deuda (RNS-CLI-07), crédito disponible, suspensión por mora (RNS-CLI-05) y cuotas impagas del cliente indicado en `:id`, de la que vence primero a la que vence última. Todo se calcula al consultarlo. Sus compras se listan con `GET /api/ventas?clienteMayoristaId=`.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cuenta corriente del cliente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CuentaCorrienteMayorista"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cuotas/{cuotaId}/cobrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar el cobro de una cuota
+         * @description Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda pagada con la fecha del cobro (RNS-CUO-04).
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    cuotaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CuotaCobro"];
+                };
+            };
+            responses: {
+                /** @description Venta con la cuota actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_CUOTA_NO_COBRABLE`: La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.
+                 *
+                 *     `VENTA_CUOTA_PAGADA`: La cuota ya está pagada.
+                 *
+                 *     `VENTA_COBRO_SUPERA_SALDO`: El monto cobrado supera el saldo pendiente de la cuota.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los comprobantes
+         * @description Tickets, facturas y notas de crédito, del más reciente al más antiguo salvo otra dirección. Filtros por tipo, letra, autorización, venta y rango de fechas de emisión (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria). Búsqueda (`q`) por número de comprobante, número de venta, razón social o CUIT del receptor.
+         *
+         *     Permiso requerido: `ventas:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "numero" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    tipo?: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+                    letra?: "A" | "B" | "C" | "E" | "NO_APLICA";
+                    tipoAutorizacion?: "CAE" | "CAEA" | "SIN_AUTORIZACION";
+                    ventaId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de comprobantes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/facturar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir la factura de una venta
+         * @description Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. Hasta la integración con ARCA, la factura se emite sin autorización (`SIN_AUTORIZACION`).
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FacturaAlta"];
+                };
+            };
+            responses: {
+                /** @description Factura emitida. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_VENTA_NO_FACTURABLE`: Solo es posible facturar una venta completada o entregada.
+                 *
+                 *     `COMPROBANTE_VENTA_YA_FACTURADA`: La venta ya tiene una factura emitida.
+                 *
+                 *     `COMPROBANTE_RECEPTOR_INCOMPLETO`: La factura A requiere el CUIT, la razón social y la condición frente al IVA del receptor.
+                 *
+                 *     `COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR`: El importe de la factura exige identificar al comprador con su CUIT o su documento.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/facturar-lote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir las facturas de varias ventas
+         * @description Factura cada venta con los datos del receptor que ya tiene, en el orden indicado. Las ventas que no pueden facturarse se informan en `rechazadas` con el código y el mensaje del motivo, y no impiden facturar las demás.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FacturaLote"];
+                };
+            };
+            responses: {
+                /** @description Resultado de la facturación. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["FacturacionLote"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/{id}/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el archivo de un comprobante
+         * @description PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera la primera vez que se pide y queda guardado. También lo descarga quien registra ventas (`ventas:registrar`).
+         *
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo del comprobante. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `COMPROBANTE_ARCHIVO_NO_DISPONIBLE`: No fue posible generar el archivo del comprobante. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5806,6 +8299,30 @@ export interface components {
         Login: {
             nombreUsuario: string;
             contrasena: string;
+        };
+        CodigoVerificacion: {
+            codigo: string;
+            /** @enum {string} */
+            metodo: "APLICACION" | "CORREO";
+        };
+        CambioContrasena: {
+            contrasenaActual: string;
+            contrasenaNueva: string;
+            codigo: string;
+            /** @enum {string} */
+            metodo: "APLICACION" | "CORREO";
+        };
+        AutenticadorInicio: {
+            contrasena: string;
+        };
+        AutenticadorActivacion: {
+            codigo: string;
+        };
+        AutenticadorBaja: {
+            contrasena: string;
+            codigo: string;
+            /** @enum {string} */
+            metodo: "APLICACION" | "CORREO";
         };
         CategoriaAlta: {
             nombre: string;
@@ -5943,9 +8460,22 @@ export interface components {
         PoliticaDevolucionEdicion: {
             diasHastaSinMotivo: number;
         };
+        DatosFiscalesEdicion: {
+            cuit: string;
+            razonSocial: string;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "EXENTO";
+            puntoVenta: number;
+            alicuotaIvaGeneral: number;
+            preciosIncluyenIva: boolean;
+            montoMaximoTicket: number | null;
+            montoIdentificacionConsumidorFinal: number;
+        };
         ClienteMayoristaAlta: {
             razonSocial: string;
             cuit: string;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE";
             emailFacturacion: string;
             limiteCredito: number;
             plazoPagoDefault: number;
@@ -5967,6 +8497,8 @@ export interface components {
         ClienteMayoristaEdicion: {
             razonSocial: string;
             cuit: string;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE";
             emailFacturacion: string;
             limiteCredito: number;
             plazoPagoDefault: number;
@@ -5974,6 +8506,87 @@ export interface components {
             direccionFiscal: components["schemas"]["DireccionAlta"];
             direccionEntrega: components["schemas"]["DireccionAlta"];
             usuarioId: number | null;
+        };
+        VentaAlta: {
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "REDES_SOCIALES";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            lineas: {
+                varianteId: number;
+                cantidad: number;
+                /** @default null */
+                precioUnitario: number | null;
+                /** @default 0 */
+                descuentoAplicado: number;
+            }[];
+            /** @default 0 */
+            totalEnvio: number;
+            /** @default null */
+            receptor: {
+                /** @default null */
+                cuit: string | null;
+                /** @default null */
+                razonSocial: string | null;
+                /** @default null */
+                condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+                /** @default null */
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                /** @default null */
+                numeroDocumento: string | null;
+            } | null;
+            /** @enum {string} */
+            estadoFacturacion?: "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+        };
+        VentaCambioMedioPago: {
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+        };
+        VentaMayoristaAlta: {
+            clienteMayoristaId: number;
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            lineas: {
+                varianteId: number;
+                cantidad: number;
+                /** @default null */
+                precioUnitario: number | null;
+                /** @default 0 */
+                descuentoAplicado: number;
+            }[];
+            /** @default 0 */
+            totalEnvio: number;
+            /** @default null */
+            cuotas: {
+                importe: number;
+                /** Format: date */
+                fechaVencimiento: string;
+                /** @default false */
+                pagada: boolean;
+            }[] | null;
+            /** @default false */
+            autorizaExcesoCredito: boolean;
+        };
+        CuotaCobro: {
+            monto: number;
+        };
+        FacturaAlta: {
+            ventaId: number;
+            receptor?: {
+                /** @default null */
+                cuit: string | null;
+                /** @default null */
+                razonSocial: string | null;
+                /** @default null */
+                condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+                /** @default null */
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                /** @default null */
+                numeroDocumento: string | null;
+            };
+        };
+        FacturaLote: {
+            ventaIds: number[];
         };
         ApiError: {
             status: number;
@@ -5983,11 +8596,32 @@ export interface components {
                 [key: string]: string;
             };
         };
+        InicioSesion: {
+            usuario: components["schemas"]["UsuarioSesion"] | null;
+            segundoFactor: boolean;
+        };
         UsuarioSesion: {
             id: number;
             nombre: string;
             rol: string;
             permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+        };
+        CodigoEnviado: {
+            destino: string;
+            minutosDeVigencia: number;
+        };
+        Perfil: {
+            id: number;
+            nombreUsuario: string;
+            email: string;
+            rol: string;
+            ultimoAcceso: string | null;
+            autenticadorActivo: boolean;
+            autenticadorActivoDesde: string | null;
+        };
+        ClaveAutenticador: {
+            qr: string;
+            clave: string;
         };
         CategoriaFila: {
             id: number;
@@ -6032,6 +8666,7 @@ export interface components {
             rol: string;
             activo: boolean;
             ultimoAcceso: string | null;
+            autenticadorActivo: boolean;
         };
         UsuarioDetalle: {
             id: number;
@@ -6041,6 +8676,7 @@ export interface components {
             rol: string;
             activo: boolean;
             ultimoAcceso: string | null;
+            autenticadorActivo: boolean;
             rolActivo: boolean;
             /** Format: date-time */
             fechaCreacion: string;
@@ -6177,6 +8813,7 @@ export interface components {
             nivel: ("BAJO" | "SIN_STOCK") | null;
             /** Format: date-time */
             ultimaActualizacion: string;
+            precioVigente: number | null;
         };
         StockResumen: {
             variantes: number;
@@ -6189,7 +8826,7 @@ export interface components {
             /** Format: date-time */
             fecha: string;
             /** @enum {string} */
-            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
             cantidad: number;
             motivo: string | null;
             usuario: string | null;
@@ -6270,6 +8907,20 @@ export interface components {
             /** Format: date-time */
             fechaUltimaModificacion: string;
         };
+        DatosFiscalesDetalle: {
+            cuit: string | null;
+            razonSocial: string | null;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "EXENTO";
+            puntoVenta: number;
+            alicuotaIvaGeneral: number;
+            preciosIncluyenIva: boolean;
+            montoMaximoTicket: number | null;
+            montoIdentificacionConsumidorFinal: number;
+            completos: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
         ClienteMayoristaFila: {
             id: number;
             razonSocial: string;
@@ -6291,6 +8942,7 @@ export interface components {
             /** @enum {string} */
             provinciaEntrega: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
             activo: boolean;
+            condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
             emailFacturacion: string;
             telefono: string;
             direccionFiscal: components["schemas"]["Direccion"];
@@ -6309,6 +8961,164 @@ export interface components {
             localidad: string;
             /** @enum {string} */
             provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+        };
+        VentaFila: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** @enum {string} */
+            estadoFacturacion: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            totalNeto: number;
+            unidades: number;
+            vendedor: string | null;
+            cliente: string | null;
+        };
+        VentaDetalle: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** @enum {string} */
+            estadoFacturacion: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            totalNeto: number;
+            unidades: number;
+            vendedor: string | null;
+            cliente: string | null;
+            totalBruto: number;
+            totalDescuentos: number;
+            totalImpuestos: number;
+            totalEnvio: number;
+            preciosIncluyenIva: boolean;
+            cobroEnProceso: boolean;
+            receptor: components["schemas"]["ReceptorVenta"];
+            clienteMayoristaId: number | null;
+            lineas: components["schemas"]["LineaVenta"][];
+            cuotas: components["schemas"]["Cuota"][];
+            comprobantes: components["schemas"]["ComprobanteDeVenta"][];
+        };
+        ReceptorVenta: {
+            cuit: string | null;
+            razonSocial: string | null;
+            condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+            tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+            numeroDocumento: string | null;
+        };
+        LineaVenta: {
+            id: number;
+            varianteId: number;
+            productoId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidad: number;
+            precioUnitarioVendido: number;
+            descuentoAplicado: number;
+            subtotal: number;
+            alicuotaIva: number;
+            /** @enum {string} */
+            estado: "VIGENTE" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL" | "CANCELADA";
+        };
+        Cuota: {
+            id: number;
+            numeroCuota: number;
+            importe: number;
+            importeCobrado: number;
+            saldo: number;
+            /** Format: date */
+            fechaVencimiento: string;
+            fechaPago: string | null;
+            vencida: boolean;
+        };
+        ComprobanteDeVenta: {
+            id: number;
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+            /** @enum {string} */
+            letra: "A" | "B" | "C" | "E" | "NO_APLICA";
+            numeroCompleto: string;
+            denominacion: string;
+            /** Format: date-time */
+            fechaEmision: string;
+            importeTotal: number;
+            tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
+            comprobanteOriginalId: number | null;
+        };
+        CuentaCorrienteMayorista: {
+            clienteMayoristaId: number;
+            razonSocial: string;
+            cuit: string;
+            activo: boolean;
+            condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+            plazoPagoDefault: number;
+            limiteCredito: number;
+            deuda: number;
+            creditoDisponible: number;
+            suspendido: boolean;
+            cuotasPendientes: components["schemas"]["CuotaPendiente"][];
+        };
+        CuotaPendiente: {
+            id: number;
+            numeroCuota: number;
+            importe: number;
+            importeCobrado: number;
+            saldo: number;
+            /** Format: date */
+            fechaVencimiento: string;
+            vencida: boolean;
+            ventaId: number;
+            venta: string;
+            cuotasDeLaVenta: number;
+        };
+        ComprobanteFila: {
+            id: number;
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+            /** @enum {string} */
+            letra: "A" | "B" | "C" | "E" | "NO_APLICA";
+            puntoVenta: number;
+            numero: number;
+            numeroCompleto: string;
+            /** Format: date-time */
+            fechaEmision: string;
+            importeNeto: number;
+            importeExento: number;
+            importeIva: number;
+            importeTotal: number;
+            cuitReceptor: string | null;
+            razonSocialReceptor: string | null;
+            condicionIvaReceptor: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+            tipoDocumentoReceptor: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+            numeroDocumentoReceptor: string | null;
+            ventaId: number;
+            venta: string;
+            comprobanteOriginalId: number | null;
+            comprobanteOriginal: string | null;
+            tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
+            codigoAutorizacion: string | null;
+            fechaVencimientoAutorizacion: string | null;
+        };
+        FacturacionLote: {
+            emitidos: components["schemas"]["ComprobanteFila"][];
+            rechazadas: {
+                ventaId: number;
+                code: string;
+                mensaje: string;
+            }[];
         };
     };
     responses: never;

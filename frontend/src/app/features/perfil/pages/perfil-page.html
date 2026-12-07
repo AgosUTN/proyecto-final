@@ -1,0 +1,111 @@
+<app-cabecera titulo="Perfil" [bajada]="bajada()" />
+
+@if (errorCarga(); as mensaje) {
+  <app-panel>
+    <app-estado-vacio
+      icono="alerta"
+      titulo="No fue posible cargar los datos de la cuenta"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="reintentar()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </app-panel>
+} @else {
+  <div class="detalle">
+    <div class="detalle__principal">
+      <app-panel titulo="Contraseña">
+        <p class="perfil__texto">
+          El cambio de contraseña requiere la contraseña actual y un código de verificación, que se
+          envía al correo electrónico de la cuenta. Al cambiarla, se cierran las sesiones iniciadas
+          en otros dispositivos.
+        </p>
+        <div class="perfil__acciones">
+          <button
+            appBoton="secundario"
+            type="button"
+            [disabled]="!perfil()"
+            (click)="cambiarContrasena()"
+          >
+            Cambiar contraseña
+          </button>
+        </div>
+      </app-panel>
+
+      <app-panel titulo="Verificación en dos pasos">
+        @if (perfil()?.autenticadorActivo) {
+          <app-sello panel-acciones tono="exito">Activa</app-sello>
+        } @else if (perfil()) {
+          <app-sello panel-acciones tono="neutro">Inactiva</app-sello>
+        }
+        @if (perfil(); as p) {
+          @if (p.autenticadorActivo) {
+            <p class="perfil__texto">
+              El inicio de sesión solicita, además de la contraseña, el código de 6 dígitos de la
+              aplicación de autenticador registrada. Sin acceso al teléfono, el código puede
+              solicitarse por correo electrónico.
+            </p>
+            <dl class="datos-par perfil__datos">
+              <dt>Método</dt>
+              <dd>Aplicación de autenticador</dd>
+              <dt>Activa desde</dt>
+              <dd class="num">{{ p.autenticadorActivoDesde | fecha: 'hora' }}</dd>
+            </dl>
+            <div class="perfil__acciones">
+              <button appBoton="secundario" type="button" (click)="desactivarAutenticador()">
+                Desactivar verificación
+              </button>
+            </div>
+          } @else {
+            <p class="perfil__texto">
+              Protección adicional y opcional de la cuenta. Con la verificación activa, el inicio de
+              sesión solicita, además de la contraseña, un código de 6 dígitos que una aplicación de
+              autenticador genera en el teléfono cada 30 segundos.
+            </p>
+            <div class="perfil__acciones">
+              <button appBoton="secundario" type="button" (click)="activarAutenticador()">
+                Activar verificación en dos pasos
+              </button>
+            </div>
+          }
+        } @else {
+          <app-skeleton [anchos]="['90%', '70%', '35%']" />
+        }
+      </app-panel>
+    </div>
+
+    <div class="detalle__lateral">
+      <app-panel titulo="Datos de la cuenta" sinRelleno>
+        @if (perfil(); as p) {
+          <dl class="datos">
+            <div>
+              <dt>Nombre de usuario</dt>
+              <dd>{{ p.nombreUsuario }}</dd>
+            </div>
+            <div>
+              <dt>Correo electrónico</dt>
+              <dd class="perfil__correo">{{ p.email }}</dd>
+            </div>
+            <div>
+              <dt>Rol</dt>
+              <dd>{{ p.rol }}</dd>
+            </div>
+            <div>
+              <dt>Último inicio de sesión</dt>
+              <dd class="num">{{ p.ultimoAcceso | fecha: 'hora' }}</dd>
+            </div>
+          </dl>
+          <p class="perfil__nota">
+            El nombre de usuario, el correo electrónico y el rol se modifican desde Usuarios y
+            roles.
+          </p>
+        } @else {
+          <div class="perfil__cargando">
+            <app-skeleton [anchos]="['60%', '80%', '45%', '55%']" />
+          </div>
+        }
+      </app-panel>
+    </div>
+  </div>
+}

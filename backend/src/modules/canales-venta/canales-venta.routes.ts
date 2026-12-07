@@ -11,7 +11,7 @@ export const canalesVentaRouter = Router();
 
 canalesVentaRouter.get(
   '/',
-  requirePermission('parametros:editar'),
+  requirePermission('parametros:editar', 'ventas:registrar'),
   validar({ query: canalVentaPaginaSchema }),
   controller.listar,
 );
@@ -34,7 +34,7 @@ export const canalesVentaOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Listar los canales de venta',
     descripcion: 'Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.',
-    permiso: 'parametros:editar',
+    permiso: ['parametros:editar', 'ventas:registrar'],
     query: canalVentaPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de canales de venta.', esquema: respuestaPagina(canalVentaFilaDto) },
   },

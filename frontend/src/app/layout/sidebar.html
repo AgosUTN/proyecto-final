@@ -59,10 +59,18 @@
 
 @if (usuario(); as u) {
   <div class="sidebar__usuario">
-    <div class="sidebar__usuario-datos">
-      <span class="sidebar__usuario-nombre">{{ u.nombre }}</span>
+    <a
+      class="sidebar__usuario-datos"
+      routerLink="/perfil"
+      routerLinkActive
+      ariaCurrentWhenActive="page"
+      (click)="drawer?.close()"
+    >
+      <span class="sidebar__usuario-nombre"
+        ><span class="sr-only">Perfil de </span>{{ u.nombre }}</span
+      >
       <span class="sidebar__usuario-rol">{{ u.rol }}</span>
-    </div>
+    </a>
     <button
       appBoton="terciario"
       tamanio="sm"

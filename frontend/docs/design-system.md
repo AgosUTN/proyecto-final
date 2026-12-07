@@ -75,7 +75,7 @@ src/styles/
   _mixins.scss      breakpoints y foco
   _fonts.scss       @font-face
   _base.scss        reset, tipografía base, foco, reduced-motion
-  _utilities.scss   .t-*, .num, .sr-only, .filete
+  _utilities.scss   .t-*, .num, .sin-corte, .sr-only, .filete
   components/       estilos globales de los componentes compartidos
 ```
 
@@ -96,7 +96,11 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `app-cabecera`                                                 | Filete + título + bajada + acciones. Abre todas las pantallas; `compacta` en los formularios                                                                 |
 | `app-panel`                                                    | Superficie base; `variante="seccion"` para formularios                                                                        |
 | `app-panel-detalle` + `.listado-detalle`                       | Detalle del registro activo junto a la tabla; bloques `.panel-detalle__seccion`. Debajo de 960 px, a pantalla completa      |
+| `.detalle` + `.datos`                                         | Detalle de un registro: `.detalle__principal` y `.detalle__lateral`, con un `app-panel sinRelleno` por grupo de datos y sus pares en `dl.datos` (un `div` por par). El estado del grupo va como `app-sello` en `panel-acciones`. Debajo de 960 px la columna lateral pasa debajo. Con `.detalle--amplio`, para tablas anchas en la columna principal, pasa debajo desde 1280 px y sus paneles se ubican en dos columnas hasta 960 px |
 | `app-cifras`                                                   | Indicadores tipográficos en una fila, no tarjetas                                                                             |
+| `app-totales`                                                  | Totales de una operación: renglones (subtotal, descuentos, envío) y el total destacado, con una nota opcional. Los importes llegan formateados |
+| `.linea-venta__*`                                              | Campos de una fila editable dentro de `app-tabla` compacta: `__cantidad`, `__precio`, `__descuento` y `__fecha` fijan su ancho; `__falta` y `__falta-texto` marcan una cantidad mayor que el stock disponible (mostrador, venta mayorista) |
+| `app-atajos`, `app-tecla`                                      | Atajos de teclado de una pantalla operativa: `app-tecla` junto al control que acciona y `app-atajos` como leyenda. Los atiende la pantalla |
 | `app-sello`                                                    | Estado con una de las cinco familias                                                                                          |
 | `app-alerta`                                                   | Contexto en línea                                                                                                             |
 | `app-menu-acciones`                                            | Botón «…» de cada fila con el menú del CDK; acciones por input, las destructivas con `peligro`. Va en `appAccionesFila`       |
@@ -108,7 +112,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `ToastService`                                                 | Confirma una acción repitiendo su verbo ("Crear producto" → "Producto creado.")                                               |
 | `DialogoService`                                               | `confirmar()` para acciones difíciles de deshacer; `abrirDrawer()` con `app-drawer`                                           |
 | `app-estado-vacio`                                             | Invitación a actuar, no lamento                                                                                               |
-| `app-pestanas`, `app-segmentado`, `app-chip-filtro`, `.filtro` | Filtros y vistas. Cada opción del segmentado puede llevar su cantidad, en tono `error` o `adv` (nivel de stock)             |
+| `app-pestanas`, `app-segmentado`, `app-chip-filtro`, `.filtro` | Filtros y vistas. Cada opción del segmentado puede llevar su cantidad, en tono `error` o `adv` (nivel de stock). Con `completo`, el segmentado ocupa todo el ancho (medio de pago del mostrador) |
 | `app-icono`                                                    | Íconos lineales funcionales. Nunca decorativos                                                                                |
 | `PaginaPendiente`                                              | Pantalla provisoria de una feature sin implementar (título y descripción desde `data` de la ruta)                             |
 
@@ -122,17 +126,22 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Formulario | `03-producto-nuevo.png`, `16-formulario-telefono.png`, `17-formulario-pantalla-baja.png` | `app-cabecera compacta` + `app-secciones-formulario` (con dos o más secciones; con una, una `.ficha`) + `.grilla-campos` + `app-barra-acciones`. Al guardar con errores, se muestra la primera sección con errores y se enfoca su primer campo |
 | Formulario que entra en pantalla | `18-cliente-escritorio.png`, `19-cliente-tablet.png`, `20-cliente-telefono.png` | Formulario con `pestanas="telefono"`: en escritorio, bloques en dos columnas; en tablet, apilados; en teléfono, pestañas. Sin pestañas, la barra no muestra «Sección anterior/siguiente». Se usa en todos los formularios con secciones (proveedor, rol, cliente mayorista, producto), verificados en 1366 × 768. Para que entren se compacta: grilla de cuatro columnas, ayudas breves, filas editables |
 | Formulario con columna principal | `21-producto-escritorio.png` a `25-producto-fotos.png` | Formulario con `pestanas="telefono"` y `distribucion="principal"`: datos generales a la izquierda, una sección `columna` con bloques breves a la derecha y una sección `ancha` con una fila editable por elemento (variantes), que pasa a tarjetas cuando no entra. Las fotos se administran en un drawer |
-| Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` + columna principal + columna lateral de paneles de datos |
+| Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` y las acciones del registro + `.detalle`: en la columna principal, `app-tabla` con el título en sus herramientas y `app-totales` al pie; en la lateral, paneles de datos (`dl.datos`) |
+| Punto de venta | `50-mostrador-escritorio.png` a `54-mostrador-telefono.png` | `app-cabecera compacta` + `app-tabla` compacta con el buscador en sus herramientas y una línea editable por fila + panel de cobro con `app-totales`, `app-segmentado` y el botón principal con su `app-tecla`. Debajo de 1280 px el cobro pasa debajo del ticket; en teléfono solo se consulta. La venta mayorista usa la misma tabla de líneas sobre la disposición `.detalle--amplio`, con una segunda tabla editable para las cuotas pactadas y los paneles de crédito y de venta en la columna lateral |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |
 
-La columna lateral del detalle todavía no es un componente: se incorpora a `shared/ui` con la primera feature
-que la use, y desde entonces todas las demás la reutilizan. Las pestañas del formulario ya son
-`app-secciones-formulario` y la barra de acciones, `app-barra-acciones`.
+La columna lateral del detalle se arma con `.detalle`, `app-panel` y `dl.datos` (detalle de venta); las demás
+pantallas de detalle reutilizan esas piezas. Las pestañas del formulario son `app-secciones-formulario` y la barra de
+acciones, `app-barra-acciones`.
 
 ## Formatos
 
 - Montos y fechas en formato argentino (`es-AR`): `$1.284.600`, `14/11/2026`. Se resuelven con los
   pipes de `core/formatters` (arquitectura, sección 5.2), nunca con formato manual en la plantilla.
+- Importe en un campo editable: con separador de miles y sin el signo de pesos, que va como prefijo del campo
+  (`14.900`). En un formulario reactivo se resuelve con la directiva `appImporte` (`core/formatters/importe.directive.ts`),
+  que entrega al control un número y normaliza el texto al salir del campo. En una fila editable se muestra con el pipe
+  `importe` y se lee con `leerImporte` (`core/formatters/importe.ts`).
 - CUIT con guiones: `20-12345678-6`, con el pipe `cuit`. La API lo guarda y lo devuelve con 11 dígitos.
 - Cifras en tablas: alineadas a la derecha, `tabular-nums`. Cifras destacadas: `.t-cifra`.
 

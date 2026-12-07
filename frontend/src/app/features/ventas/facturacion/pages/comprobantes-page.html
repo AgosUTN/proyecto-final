@@ -1,0 +1,177 @@
+<app-cabecera titulo="Facturación" [bajada]="bajada()" />
+
+<app-pestanas
+  class="facturacion__secciones"
+  etiqueta="Secciones de facturación"
+  [opciones]="secciones"
+  seleccion="comprobantes"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  etiqueta="Comprobantes emitidos"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-comprobante"
+      >Buscar por número de comprobante, número de venta, receptor o CUIT</label
+    >
+    <input
+      id="buscar-comprobante"
+      class="facturacion__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por número o receptor"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-tipo">Filtrar por tipo de comprobante</label>
+    <select
+      id="filtro-tipo"
+      class="facturacion__selector"
+      appInput
+      [value]="filtro('tipo')"
+      (change)="filtrar('tipo', $event)"
+    >
+      <option value="">Todos los tipos</option>
+      @for (opcion of opcionesTipo; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('tipo') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-autorizacion">Filtrar por autorización de ARCA</label>
+    <select
+      id="filtro-autorizacion"
+      class="facturacion__selector"
+      appInput
+      [value]="filtro('tipoAutorizacion')"
+      (change)="filtrar('tipoAutorizacion', $event)"
+    >
+      <option value="">Toda autorización</option>
+      @for (opcion of opcionesAutorizacion; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('tipoAutorizacion') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="facturacion__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="desde()"
+        [max]="hasta()"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="facturacion__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="hasta()"
+        [min]="desde()"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="facturacion__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="numero" let-c>
+    <a class="celda-principal num" [href]="urlDe(c)" target="_blank" rel="noopener">{{
+      denominacionDe(c)
+    }}</a>
+    @if (c.comprobanteOriginal) {
+      <span class="celda-secundaria num">Anula {{ c.comprobanteOriginal }}</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="fecha" let-c>
+    <span class="num">{{ c.fechaEmision | fecha: 'hora' }}</span>
+  </ng-template>
+
+  <ng-template appCelda="receptor" let-c>
+    @if (c.razonSocialReceptor || c.cuitReceptor || c.numeroDocumentoReceptor) {
+      <span class="celda-principal">{{ c.razonSocialReceptor ?? 'Sin nombre informado' }}</span>
+      @if (c.cuitReceptor) {
+        <span class="celda-secundaria num">CUIT {{ c.cuitReceptor | cuit }}</span>
+      } @else if (c.numeroDocumentoReceptor) {
+        <span class="celda-secundaria num">{{ documentoDe(c) }}</span>
+      }
+    } @else {
+      <span class="t-sec">Consumidor final</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="venta" let-c>
+    <a class="num" [routerLink]="['/ventas', c.ventaId]">{{ c.venta }}</a>
+  </ng-template>
+
+  <ng-template appCelda="total" let-c>
+    <span class="num celda-principal">{{ c.importeTotal | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="autorizacion" let-c>
+    <app-sello [tono]="autorizacionDe(c).tono">{{ autorizacionDe(c).texto }}</app-sello>
+    @if (c.codigoAutorizacion) {
+      <span class="celda-secundaria num"
+        >{{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}, vencimiento
+        {{ c.fechaVencimientoAutorizacion | fecha }}</span
+      >
+    }
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los comprobantes"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún comprobante coincide con los filtros"
+      texto="Ajustar la búsqueda, el tipo, la autorización o las fechas, o quitar los filtros para ver todos los comprobantes."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin comprobantes emitidos"
+      texto="Cada venta completada emite su ticket o su factura, que se consulta en esta pantalla junto con las notas de crédito."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

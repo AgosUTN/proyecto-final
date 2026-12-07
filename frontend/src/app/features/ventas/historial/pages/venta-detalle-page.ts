@@ -1,0 +1,374 @@
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { Observable, filter } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
+import {
+  ESTADO_FACTURACION,
+  ESTADO_VENTA,
+  Estado,
+  estadoDeAutorizacion,
+} from '@core/estados/estados';
+import {
+  MedioPago,
+  NOMBRE_CANAL,
+  NOMBRE_CONDICION_IVA,
+  NOMBRE_MEDIO,
+  NOMBRE_TIPO_DOCUMENTO,
+} from '@core/estados/nombres';
+import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
+import { CuitPipe } from '@core/formatters/cuit.pipe';
+import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
+import { ApiError } from '@core/http/api-error';
+import { textoDeError } from '@core/http/error-catalog';
+import { Respuesta } from '@shared/data-access/api.types';
+import {
+  Alerta,
+  Boton,
+  Cabecera,
+  CeldaTabla,
+  ColumnaTabla,
+  DialogoService,
+  EstadoVacio,
+  InputCampo,
+  Panel,
+  RenglonTotal,
+  Sello,
+  Skeleton,
+  Tabla,
+  ToastService,
+  Totales,
+} from '@shared/ui';
+import {
+  ComprobanteDeVentaDto,
+  CuotaDto,
+  LineaVentaDto,
+  VentaDetalleDto,
+} from '../data-access/models/ventas.dto';
+import { VentasApi } from '../data-access/ventas.api';
+
+function codigoDe(error: unknown): string {
+  return error instanceof ApiError ? error.code : '';
+}
+
+/** Estados de una línea que se informan en el detalle; la línea vigente no lleva sello. */
+const ESTADO_LINEA: Record<Exclude<LineaVentaDto['estado'], 'VIGENTE'>, Estado> = {
+  CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+  DEVOLUCION_PARCIAL: { texto: 'Devolución parcial', tono: 'adv' },
+  DEVOLUCION_TOTAL: { texto: 'Devolución total', tono: 'neutro' },
+};
+
+const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
+
+/**
+ * Detalle de una venta (patrón Detalle, mockup 04): líneas y totales en la columna principal; comprador, comprobantes
+ * y pago en la columna lateral. Desde esta pantalla se confirma o se repite el cobro de una venta pendiente, se emite
+ * su factura y se cancela, según los permisos de la sesión.
+ */
+@Component({
+  selector: 'app-venta-detalle-page',
+  imports: [
+    RouterLink,
+    Cabecera,
+    Panel,
+    Tabla,
+    CeldaTabla,
+    Totales,
+    Sello,
+    Alerta,
+    Boton,
+    InputCampo,
+    EstadoVacio,
+    Skeleton,
+    ArsPipe,
+    CuitPipe,
+    FechaPipe,
+    PorcentajePipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './venta-detalle-page.html',
+  styleUrl: './venta-detalle-page.scss',
+})
+export default class VentaDetallePage {
+  private readonly api = inject(VentasApi);
+  private readonly auth = inject(AuthStore);
+  private readonly dialogo = inject(DialogoService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Identificador de la venta, tomado de la ruta. */
+  readonly id = input.required<string>();
+
+  protected readonly detalle = httpResource<Respuesta<VentaDetalleDto>>(() =>
+    this.api.obtenerUrl(Number(this.id())),
+  );
+  protected readonly venta = computed(() =>
+    this.detalle.hasValue() ? this.detalle.value().datos : null,
+  );
+  protected readonly inexistente = computed(
+    () => codigoDe(this.detalle.error()) === 'NO_ENCONTRADO',
+  );
+  protected readonly errorCarga = computed(() =>
+    this.detalle.error() ? textoDeError(codigoDe(this.detalle.error())) : null,
+  );
+
+  protected readonly estado = computed(() => {
+    const venta = this.venta();
+    return venta ? ESTADO_VENTA[venta.estado] : null;
+  });
+  protected readonly facturacion = computed(() => {
+    const venta = this.venta();
+    return venta ? ESTADO_FACTURACION[venta.estadoFacturacion] : null;
+  });
+
+  protected readonly bajada = computed(() => {
+    const venta = this.venta();
+    if (!venta) return null;
+    const fecha = new FechaPipe().transform(venta.fecha, 'hora');
+    const vendedor = venta.vendedor ? ` por ${venta.vendedor}` : '';
+    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.`;
+  });
+
+  // --- Líneas y totales ------------------------------------------------------------------------
+  protected readonly columnas: ColumnaTabla<LineaVentaDto>[] = [
+    { clave: 'producto', encabezado: 'Producto', principal: true },
+    { clave: 'cantidad', encabezado: 'Cantidad', alinear: 'fin', valor: (l) => l.cantidad },
+    { clave: 'precio', encabezado: 'Precio unitario', alinear: 'fin' },
+    { clave: 'descuento', encabezado: 'Descuento', alinear: 'fin', secundaria: true },
+    { clave: 'subtotal', encabezado: 'Subtotal', alinear: 'fin' },
+  ];
+  protected readonly claveLinea = (l: LineaVentaDto) => l.id;
+  protected readonly lineas = computed(() => this.venta()?.lineas ?? []);
+
+  protected readonly resumenLineas = computed(() => {
+    const venta = this.venta();
+    if (!venta) return null;
+    const productos = venta.lineas.length === 1 ? '1 producto' : `${venta.lineas.length} productos`;
+    const unidades = venta.unidades === 1 ? '1 unidad' : `${venta.unidades} unidades`;
+    return `${productos}, ${unidades}`;
+  });
+
+  protected atributosDe(linea: LineaVentaDto): string {
+    return [linea.color, linea.material, linea.tamanio].filter(Boolean).join(' · ');
+  }
+
+  protected estadoDeLinea(linea: LineaVentaDto): Estado | null {
+    return linea.estado === 'VIGENTE' ? null : ESTADO_LINEA[linea.estado];
+  }
+
+  protected readonly renglones = computed<RenglonTotal[]>(() => {
+    const venta = this.venta();
+    if (!venta) return [];
+    const renglones: RenglonTotal[] = [
+      { etiqueta: 'Subtotal', valor: formatearArs(venta.totalBruto) },
+    ];
+    if (venta.totalDescuentos > 0) {
+      renglones.push({ etiqueta: 'Descuentos', valor: formatearArs(-venta.totalDescuentos) });
+    }
+    if (!venta.preciosIncluyenIva) {
+      renglones.push({ etiqueta: 'IVA', valor: formatearArs(venta.totalImpuestos) });
+    }
+    if (venta.totalEnvio > 0) {
+      renglones.push({ etiqueta: 'Envío', valor: formatearArs(venta.totalEnvio) });
+    }
+    return renglones;
+  });
+  protected readonly notaTotales = computed(() => {
+    const venta = this.venta();
+    if (!venta?.preciosIncluyenIva) return null;
+    return `Precios con IVA incluido. IVA contenido: ${formatearArs(venta.totalImpuestos)}`;
+  });
+
+  // --- Comprador -------------------------------------------------------------------------------
+  protected readonly condiciones = NOMBRE_CONDICION_IVA;
+  protected readonly documentos = NOMBRE_TIPO_DOCUMENTO;
+  protected readonly medios = NOMBRE_MEDIO;
+
+  /** La venta se registró sin datos del comprador: consumidor final sin identificar. */
+  protected readonly sinComprador = computed(() => {
+    const venta = this.venta();
+    if (!venta) return false;
+    const r = venta.receptor;
+    return !venta.cliente && !r.cuit && !r.numeroDocumento && !r.razonSocial && !r.condicionIva;
+  });
+
+  protected readonly veFichaMayorista = computed(() => this.auth.puede('mayoristas:administrar'));
+
+  // --- Comprobantes ----------------------------------------------------------------------------
+  protected readonly autorizacionDe = (c: ComprobanteDeVentaDto) =>
+    estadoDeAutorizacion(c.tipoAutorizacion);
+
+  protected urlDe(comprobante: ComprobanteDeVentaDto): string {
+    return this.api.urlDeComprobante(comprobante.id);
+  }
+
+  // --- Pago ------------------------------------------------------------------------------------
+  protected readonly estadoPago = computed<Estado | null>(() => {
+    const venta = this.venta();
+    if (!venta) return null;
+    if (venta.estado === 'CANCELADA') return { texto: 'Sin efecto', tono: 'neutro' };
+    if (venta.cobroEnProceso) return { texto: 'En proceso', tono: 'info' };
+    const cuotas = venta.cuotas;
+    if (cuotas.length > 0 && cuotas.every((c) => c.fechaPago !== null)) {
+      return { texto: 'Cobrado', tono: 'exito' };
+    }
+    if (cuotas.some((c) => c.vencida)) return { texto: 'Con cuotas vencidas', tono: 'error' };
+    return { texto: 'Pendiente', tono: 'adv' };
+  });
+
+  protected estadoDeCuota(cuota: CuotaDto): Estado {
+    if (cuota.fechaPago !== null) return { texto: 'Pagada', tono: 'exito' };
+    return cuota.vencida
+      ? { texto: 'Vencida', tono: 'error' }
+      : { texto: 'Pendiente', tono: 'adv' };
+  }
+
+  // --- Acciones --------------------------------------------------------------------------------
+  protected readonly enCurso = signal(false);
+  protected readonly errorAccion = signal<string | null>(null);
+  protected readonly rechazado = signal(false);
+
+  private readonly registra = computed(() => this.auth.puede('ventas:registrar'));
+
+  /** El cobro pasó al procesador de pagos y todavía no se conoce su resultado. */
+  protected readonly puedeConfirmar = computed(
+    () => this.registra() && this.venta()?.cobroEnProceso === true,
+  );
+  /** Venta pendiente sin cobro en proceso: el cobro fue rechazado o no llegó a crearse. */
+  protected readonly puedeCobrar = computed(() => {
+    const venta = this.venta();
+    return this.registra() && venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso;
+  });
+  protected readonly puedeFacturar = computed(() => {
+    const venta = this.venta();
+    return (
+      this.registra() &&
+      !!venta &&
+      (venta.estado === 'COMPLETADA' || venta.estado === 'ENTREGADA') &&
+      venta.estadoFacturacion !== 'FACTURADA'
+    );
+  });
+  /** La venta sin cobrar la cancela quien la registra; la cobrada exige el permiso de cancelación (RNS-VENTA-16). */
+  protected readonly puedeCancelar = computed(() => {
+    const venta = this.venta();
+    if (!venta || venta.cobroEnProceso) return false;
+    if (venta.estado === 'PENDIENTE') return this.registra() || this.auth.puede('ventas:cancelar');
+    return (
+      (venta.estado === 'COMPLETADA' || venta.estado === 'ENTREGADA') &&
+      this.auth.puede('ventas:cancelar')
+    );
+  });
+
+  protected readonly opcionesMedio = MEDIOS.map((medio) => [medio, NOMBRE_MEDIO[medio]] as const);
+  protected readonly otroMedio = signal<MedioPago>('EFECTIVO');
+
+  protected elegirMedio(evento: Event): void {
+    this.otroMedio.set((evento.target as HTMLSelectElement).value as MedioPago);
+  }
+
+  /** Consulta el resultado del cobro en proceso (CUU1.2). */
+  protected confirmarCobro(): void {
+    const venta = this.venta();
+    if (!venta || this.enCurso()) return;
+    this.ejecutar(this.api.confirmarCobro(venta.id), (actual) => {
+      if (actual.estado !== 'PENDIENTE') this.toast.exito('Cobro confirmado.');
+    });
+  }
+
+  /** Cobra la venta pendiente con otro medio de pago (CUU1.2, camino 2.a). */
+  protected cobrarConOtroMedio(): void {
+    const venta = this.venta();
+    if (!venta || this.enCurso()) return;
+    this.ejecutar(this.api.cambiarMedioPago(venta.id, this.otroMedio()), (actual) => {
+      if (actual.estado !== 'PENDIENTE') this.toast.exito('Venta cobrada.');
+    });
+  }
+
+  protected emitirFactura(): void {
+    const venta = this.venta();
+    if (!venta || this.enCurso()) return;
+    const comprador = venta.receptor.razonSocial ?? venta.cliente ?? 'Consumidor final';
+    this.dialogo
+      .confirmar({
+        titulo: `Emitir la factura de la venta ${venta.numero}`,
+        mensaje: `La factura se emite a nombre de ${comprador} por ${formatearArs(venta.totalNeto)}. Un comprobante emitido solo se anula con una nota de crédito.`,
+        accion: 'Emitir factura',
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.enCurso.set(true);
+        this.errorAccion.set(null);
+        this.api
+          .facturar(venta.id)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => {
+              this.enCurso.set(false);
+              this.toast.exito('Factura emitida.');
+              this.detalle.reload();
+            },
+            error: (error: unknown) => this.alFallar(error),
+          });
+      });
+  }
+
+  protected cancelar(): void {
+    const venta = this.venta();
+    if (!venta || this.enCurso()) return;
+    const cobrada = venta.estado !== 'PENDIENTE';
+    this.dialogo
+      .confirmar({
+        titulo: `Cancelar la venta ${venta.numero}`,
+        mensaje: cobrada
+          ? 'La cancelación repone el stock de sus productos, emite la nota de crédito de su comprobante y reintegra el cobro realizado con el procesador de pagos. La acción es irreversible.'
+          : 'La venta queda cancelada sin descontar stock. La acción es irreversible.',
+        accion: 'Cancelar venta',
+        cancelar: 'Volver',
+        peligro: true,
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.ejecutar(this.api.cancelar(venta.id), () => this.toast.exito('Venta cancelada.')),
+      );
+  }
+
+  /** Ejecuta una acción que devuelve la venta actualizada y la muestra sin volver a consultarla. */
+  private ejecutar(
+    accion: Observable<VentaDetalleDto>,
+    alTerminar: (venta: VentaDetalleDto) => void,
+  ): void {
+    this.enCurso.set(true);
+    this.errorAccion.set(null);
+    this.rechazado.set(false);
+    accion.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (venta) => {
+        this.enCurso.set(false);
+        this.detalle.set({ datos: venta });
+        alTerminar(venta);
+      },
+      error: (error: unknown) => this.alFallar(error),
+    });
+  }
+
+  private alFallar(error: unknown): void {
+    this.enCurso.set(false);
+    const codigo = codigoDe(error);
+    if (codigo === 'VENTA_COBRO_RECHAZADO') {
+      // La venta sigue pendiente, ya sin cobro en proceso: se vuelve a consultar para ofrecer otro medio de pago
+      this.rechazado.set(true);
+      this.detalle.reload();
+      return;
+    }
+    this.errorAccion.set(textoDeError(codigo));
+  }
+}

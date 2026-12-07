@@ -1,0 +1,151 @@
+@use 'mixins' as m;
+
+.mostrador__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.mostrador__enlaces {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+  margin-left: var(--esp-2);
+  vertical-align: middle;
+}
+
+// Ticket a la izquierda y cobro a la derecha; debajo de 1280 px el cobro pasa debajo del ticket
+.mostrador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--esp-5);
+  align-items: start;
+
+  @include m.hasta(lg) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mostrador__ticket {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 0;
+}
+
+.mostrador__buscar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--esp-2);
+  min-width: 0;
+
+  app-campo {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.mostrador__cobro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+
+  @include m.hasta(lg) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--esp-4) var(--esp-6);
+    align-items: start;
+
+    > app-alerta {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.mostrador__totales {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.mostrador__nota {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--adv);
+}
+
+.mostrador__controles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.mostrador__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mostrador__grupo-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font: var(--t-etiqueta);
+  color: var(--carbon-900);
+}
+
+.mostrador__imprimir {
+  font: var(--t-peq);
+}
+
+.mostrador__comprador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--esp-3);
+
+  .ocupa-todo {
+    grid-column: 1 / -1;
+  }
+}
+
+.mostrador__cobrar {
+  width: 100%;
+  justify-content: center;
+  gap: var(--esp-3);
+}
+
+// Teléfono: consulta de precio y stock
+.mostrador__consulta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.mostrador__ficha {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--esp-3);
+    padding: var(--esp-3) 0;
+    border-bottom: 1px solid var(--borde);
+
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+  }
+
+  dt {
+    color: var(--carbon-600);
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+  }
+}

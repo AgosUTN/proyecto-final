@@ -17,6 +17,7 @@ export const ClienteMayoristaMapper = {
   /** Requiere el usuario cargado (`populate: ['usuario']`). */
   detalle: (c: ClienteMayorista): ClienteMayoristaDetalleDto => ({
     ...ClienteMayoristaMapper.fila(c),
+    condicionIva: c.condicionIva ?? null,
     emailFacturacion: c.emailFacturacion,
     telefono: c.telefono,
     direccionFiscal: mapearDireccion(c.direccionFiscal),

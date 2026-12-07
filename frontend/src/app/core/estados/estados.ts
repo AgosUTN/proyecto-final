@@ -1,0 +1,39 @@
+import { components } from '@core/http/generated/api';
+
+type Venta = components['schemas']['VentaFila'];
+type Comprobante = components['schemas']['ComprobanteFila'];
+
+/** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
+export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
+
+export interface Estado {
+  texto: string;
+  tono: TonoEstado;
+}
+
+/** Estados de una venta (RNS-VENTA-05). Completada: cobrada y con el stock descontado, falta su entrega. */
+export const ESTADO_VENTA: Record<Venta['estado'], Estado> = {
+  PENDIENTE: { texto: 'Pendiente de cobro', tono: 'adv' },
+  COMPLETADA: { texto: 'Completada', tono: 'info' },
+  ENTREGADA: { texto: 'Entregada', tono: 'exito' },
+  CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+  DEVOLUCION_PARCIAL: { texto: 'Devolución parcial', tono: 'adv' },
+  DEVOLUCION_TOTAL: { texto: 'Devolución total', tono: 'neutro' },
+};
+
+/** Estado de facturación de una venta, independiente de su estado (decisiones de implementación, VENTA). */
+export const ESTADO_FACTURACION: Record<Venta['estadoFacturacion'], Estado> = {
+  FACTURADA: { texto: 'Facturada', tono: 'exito' },
+  PENDIENTE_FACTURACION: { texto: 'Pendiente de facturación', tono: 'adv' },
+  SIN_FACTURAR: { texto: 'Sin facturar', tono: 'neutro' },
+};
+
+/**
+ * Autorización de un comprobante ante ARCA (RNS-CMP-06). Los tickets y las notas internas no la requieren (`null`); una
+ * factura sin autorización todavía no tiene CAE.
+ */
+export function estadoDeAutorizacion(tipo: Comprobante['tipoAutorizacion']): Estado {
+  if (tipo === null) return { texto: 'No requiere autorización', tono: 'neutro' };
+  if (tipo === 'SIN_AUTORIZACION') return { texto: 'Sin autorización de ARCA', tono: 'adv' };
+  return { texto: 'Autorizado por ARCA', tono: 'exito' };
+}

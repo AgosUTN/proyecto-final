@@ -27,4 +27,10 @@ describe('Formatos es-AR', () => {
     expect(fecha.transform(null)).toBe('');
     expect(fecha.transform('no es fecha')).toBe('');
   });
+
+  it('fecha: un día calendario sin hora no cambia al aplicar la zona', () => {
+    const fecha = new FechaPipe();
+    expect(fecha.transform('2026-11-20')).toBe('20/11/2026');
+    expect(fecha.transform('2026-11-20', 'hora')).toBe('20/11/2026');
+  });
 });

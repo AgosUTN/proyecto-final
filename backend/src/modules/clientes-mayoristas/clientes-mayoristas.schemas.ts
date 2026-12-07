@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CondicionIva } from '../../shared/condicion-iva';
 import { cuitSchema } from '../../shared/cuit';
 import { montoSchema } from '../../shared/dinero';
 import { direccionSchema, Provincia } from '../../shared/direccion';
@@ -8,6 +9,8 @@ const campos = {
   razonSocial: z.string().trim().min(1).max(150),
   /** Con o sin guiones; se guarda con 11 dígitos. Formato y dígito verificador en el esquema (convenciones, sección 4). */
   cuit: cuitSchema,
+  /** Condición frente al IVA: define la letra de la factura de sus ventas. */
+  condicionIva: z.enum(CondicionIva),
   /** Se guarda en minúsculas. */
   emailFacturacion: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   /** Con hasta dos decimales. Cero indica que el cliente no opera a crédito. */

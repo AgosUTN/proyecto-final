@@ -11,7 +11,13 @@ import { ajusteStockSchema, movimientoPaginaSchema, stockPaginaSchema } from './
 export const stockRouter = Router();
 
 // Las rutas fijas van antes de `/:id`, que es el id de la variante
-stockRouter.get('/', requirePermission('stock:leer'), validar({ query: stockPaginaSchema }), controller.listar);
+// La venta en mostrador busca las variantes con su precio y su stock (CUU1.1)
+stockRouter.get(
+  '/',
+  requirePermission('stock:leer', 'ventas:registrar', 'mayoristas:administrar'),
+  validar({ query: stockPaginaSchema }),
+  controller.listar,
+);
 stockRouter.get('/resumen', requirePermission('stock:leer'), controller.resumen);
 stockRouter.get(
   '/movimientos',
@@ -37,7 +43,7 @@ export const stockOpenApi: DocRuta[] = [
       'código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con ' +
       'unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos ' +
       'y órdenes de compra (RNS-MOV-07).',
-    permiso: 'stock:leer',
+    permiso: ['stock:leer', 'ventas:registrar', 'mayoristas:administrar'],
     query: stockPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de stock por variante.', esquema: respuestaPagina(stockFilaDto) },
   },

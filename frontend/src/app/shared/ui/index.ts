@@ -15,4 +15,6 @@ export * from './menu-acciones/menu-acciones';
 export * from './barra-acciones/barra-acciones';
 export * from './secciones-formulario/secciones-formulario';
 export * from './panel-detalle/panel-detalle';
+export * from './totales/totales';
+export * from './atajos/atajos';
 export { default as PaginaPendiente } from './pagina-pendiente/pagina-pendiente';

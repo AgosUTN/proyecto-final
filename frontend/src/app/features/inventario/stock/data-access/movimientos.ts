@@ -6,6 +6,8 @@ export const TEXTOS_TIPO_MOVIMIENTO: Record<TipoMovimientoStock, string> = {
   VENTA_MOSTRADOR: 'Venta en mostrador',
   VENTA_ML: 'Venta en Mercado Libre',
   VENTA_ECOMMERCE: 'Venta en la tienda online',
+  VENTA_REDES_SOCIALES: 'Venta por redes sociales',
+  VENTA_MAYORISTA: 'Venta mayorista',
   DEVOLUCION: 'Devolución',
   AJUSTE_INVENTARIO: 'Ajuste de inventario',
   PERDIDA: 'Pérdida',

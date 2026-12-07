@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import {
   AccionMenu,
   Alerta,
+  Atajos,
   Autocompletar,
   Boton,
   Cabecera,
@@ -28,6 +29,8 @@ import {
   Skeleton,
   Tabla,
   ToastService,
+  Tecla,
+  Totales,
 } from '@shared/ui';
 
 /** Ejemplo de drawer para la guía. */
@@ -82,6 +85,9 @@ interface FilaEjemplo {
     Skeleton,
     Tabla,
     CeldaGrupo,
+    Totales,
+    Atajos,
+    Tecla,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `

@@ -1,19 +1,11 @@
-import { CanalVentaFilaDto } from './models/canal-venta.dto';
-import { MedioPagoFilaDto } from './models/medio-pago.dto';
+import { CondicionIvaNegocio } from './models/datos-fiscales.dto';
 
-/** Texto de interfaz de cada canal de venta (el contrato envía el valor del enum). */
-export const NOMBRE_CANAL: Record<CanalVentaFilaDto['nombre'], string> = {
-  MOSTRADOR: 'Mostrador',
-  MERCADO_LIBRE: 'Mercado Libre',
-  ECOMMERCE_PROPIO: 'Tienda online propia',
-  REDES_SOCIALES: 'Redes sociales',
-  VENTA_MANUAL_MAYORISTA: 'Venta mayorista',
-};
+// Los textos de canales y medios de pago son los del sistema (`core/estados/nombres.ts`)
+export { NOMBRE_CANAL, NOMBRE_MEDIO } from '@core/estados/nombres';
 
-/** Texto de interfaz de cada medio de pago (RNS-MPG-01). */
-export const NOMBRE_MEDIO: Record<MedioPagoFilaDto['nombre'], string> = {
-  EFECTIVO: 'Efectivo',
-  DEBITO: 'Débito',
-  CREDITO: 'Crédito',
-  TRANSFERENCIA: 'Transferencia',
-};
+/** Condiciones frente al IVA del negocio, en el orden del selector (decisiones de implementación, DATOS_FISCALES). */
+export const OPCIONES_CONDICION_IVA_NEGOCIO: [CondicionIvaNegocio, string][] = [
+  ['RESPONSABLE_INSCRIPTO', 'Responsable inscripto'],
+  ['MONOTRIBUTISTA', 'Monotributista'],
+  ['EXENTO', 'Exento'],
+];

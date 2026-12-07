@@ -48,4 +48,9 @@ export const controller = {
     const dto: RestablecerContrasenaDto = res.locals.validado.body;
     res.json({ datos: UsuarioMapper.detalle(await service.restablecerContrasena(id, dto)) });
   },
+
+  async desactivarAutenticador(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: UsuarioMapper.detalle(await service.desactivarAutenticador(id)) });
+  },
 };

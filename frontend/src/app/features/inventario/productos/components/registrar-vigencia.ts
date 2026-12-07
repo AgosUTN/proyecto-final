@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Observable, filter } from 'rxjs';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { textoDeValidacion } from '@core/http/error-catalog';
 import { Boton, Campo, DialogoService, Drawer, InputCampo } from '@shared/ui';
 import { RegistroVigenciaDto } from '../data-access/models/producto-alta.dto';
@@ -40,7 +41,16 @@ function instanteDesde(fecha: string): string {
  */
 @Component({
   selector: 'app-registrar-vigencia',
-  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton, ArsPipe, FechaPipe],
+  imports: [
+    ReactiveFormsModule,
+    Drawer,
+    Campo,
+    InputCampo,
+    InputImporte,
+    Boton,
+    ArsPipe,
+    FechaPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer [titulo]="datos.tipo === 'precio' ? 'Registrar precio' : 'Registrar costo'">
@@ -68,11 +78,11 @@ function instanteDesde(fecha: string): string {
         >
           <input
             appInput="num"
-            type="number"
-            formControlName="valor"
+            appImporte
+            type="text"
             inputmode="decimal"
-            min="0.01"
-            step="0.01"
+            autocomplete="off"
+            formControlName="valor"
           />
         </app-campo>
         <app-campo

@@ -1,0 +1,399 @@
+@if (cliente(); as c) {
+  <app-cabecera compacta titulo="Venta mayorista" [bajada]="bajada()">
+    <a
+      cabecera-acciones
+      appBoton="secundario"
+      [routerLink]="['/ventas/mayoristas', c.clienteMayoristaId]"
+      >Cancelar</a
+    >
+  </app-cabecera>
+
+  @if (impedimento(); as motivo) {
+    <app-panel>
+      <app-estado-vacio
+        icono="alerta"
+        titulo="El cliente no registra nuevas ventas"
+        [texto]="motivo"
+      >
+        <a
+          vacio-acciones
+          appBoton="secundario"
+          [routerLink]="['/ventas/mayoristas', c.clienteMayoristaId]"
+          >Ir a la cuenta corriente</a
+        >
+      </app-estado-vacio>
+    </app-panel>
+  } @else {
+    @if (fiscalesIncompletos()) {
+      <app-alerta
+        class="venta__aviso"
+        tono="adv"
+        titulo="Los datos fiscales del negocio están incompletos."
+      >
+        El registro de ventas requiere el CUIT y la razón social del negocio, que se informan en
+        Configuración, Parámetros.
+      </app-alerta>
+    }
+    @if (errorVenta(); as mensaje) {
+      <app-alerta class="venta__aviso" tono="error" rol="alert" titulo="La venta no se registró.">{{
+        mensaje
+      }}</app-alerta>
+    }
+
+    <div class="detalle detalle--amplio">
+      <div class="detalle__principal">
+        <app-tabla
+          etiqueta="Productos de la venta"
+          [columnas]="columnas"
+          [filas]="lineas()"
+          [claveFila]="claveFila"
+          [descripcionFila]="descripcionFila"
+          densidad="compacta"
+        >
+          <div tabla-herramientas class="tabla-herramientas">
+            <app-campo
+              class="venta__buscar"
+              etiqueta="Buscar un producto por nombre, código interno o SKU"
+              etiquetaOculta
+            >
+              <app-autocompletar
+                placeholder="Buscar por producto, código o SKU"
+                [formControl]="busqueda"
+                [opciones]="opciones()"
+                [cargando]="buscando()"
+                (busqueda)="buscar($event)"
+                (seleccion)="elegir($event)"
+              />
+            </app-campo>
+          </div>
+
+          <ng-template appCelda="producto" let-l>
+            <span class="celda-principal">{{ l.producto }}</span>
+            <span class="celda-secundaria num"
+              >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
+              <span [class.linea-venta__falta-texto]="l.cantidad > l.disponible"
+                >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
+              ></span
+            >
+          </ng-template>
+
+          <ng-template appCelda="cantidad" let-l>
+            <span [class.linea-venta__falta]="l.cantidad > l.disponible">
+              <input
+                class="linea-venta__cantidad"
+                appInput="num"
+                tamanio="sm"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [attr.aria-label]="'Cantidad de ' + l.producto"
+                [value]="l.cantidad"
+                (change)="cambiarCantidad(l, $event)"
+              />
+            </span>
+          </ng-template>
+
+          <ng-template appCelda="precio" let-l>
+            <span class="venta__precio">
+              <span class="campo__control campo__control--prefijo">
+                <span class="campo__prefijo" aria-hidden="true">$</span>
+                <input
+                  class="linea-venta__precio"
+                  appInput="num"
+                  tamanio="sm"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="'Precio unitario de ' + l.producto"
+                  [value]="l.precioUnitario | importe"
+                  (change)="cambiarPrecio(l, $event)"
+                />
+              </span>
+              @if (l.precioUnitario !== l.precioLista) {
+                <span class="celda-secundaria num">Lista {{ l.precioLista | ars }}</span>
+              }
+            </span>
+          </ng-template>
+
+          <ng-template appCelda="descuento" let-l>
+            <span class="campo__control campo__control--sufijo">
+              <input
+                class="linea-venta__descuento"
+                appInput="num"
+                tamanio="sm"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [attr.aria-label]="'Porcentaje de descuento de ' + l.producto"
+                [value]="l.descuento | importe"
+                (change)="cambiarDescuento(l, $event)"
+              />
+              <span class="campo__sufijo" aria-hidden="true">%</span>
+            </span>
+          </ng-template>
+
+          <ng-template appCelda="subtotal" let-l>
+            <span class="num celda-principal">{{ subtotales().get(l.varianteId) | ars }}</span>
+          </ng-template>
+
+          <ng-template appAccionesFila let-l>
+            <button
+              appBoton="neutro"
+              tamanio="sm"
+              soloIcono
+              type="button"
+              [attr.aria-label]="'Quitar ' + l.producto"
+              (click)="quitar(l)"
+            >
+              <app-icono nombre="cerrar" [tamanio]="16" />
+            </button>
+          </ng-template>
+
+          <app-estado-vacio
+            tabla-vacia
+            titulo="La venta no tiene productos"
+            texto="Buscar un producto por nombre, código o SKU para agregarlo."
+          />
+        </app-tabla>
+
+        <app-tabla
+          etiqueta="Cuotas de la venta"
+          [columnas]="columnasCuotas"
+          [filas]="cuotas()"
+          [claveFila]="claveCuota"
+          densidad="compacta"
+        >
+          <div tabla-herramientas class="panel__cab">
+            <div>
+              <h2 class="panel__titulo">Cuotas</h2>
+              <span class="panel__meta">{{ resumenCuotas() }}</span>
+            </div>
+            @if (pactadas()) {
+              <span class="venta__acciones">
+                <button appBoton="terciario" tamanio="sm" type="button" (click)="restablecer()">
+                  Usar el plazo del cliente
+                </button>
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  [disabled]="!admiteOtraCuota()"
+                  (click)="agregarCuota()"
+                >
+                  Agregar cuota
+                </button>
+              </span>
+            } @else {
+              <button appBoton="secundario" tamanio="sm" type="button" (click)="pactar()">
+                Pactar cuotas
+              </button>
+            }
+          </div>
+
+          <ng-template appCelda="numero" let-q>
+            <span class="celda-principal num">Cuota {{ q.indice + 1 }}</span>
+          </ng-template>
+
+          <ng-template appCelda="importe" let-q>
+            @if (pactadas()) {
+              <span class="campo__control campo__control--prefijo">
+                <span class="campo__prefijo" aria-hidden="true">$</span>
+                <input
+                  class="linea-venta__precio"
+                  appInput="num"
+                  tamanio="sm"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="'Importe de la cuota ' + (q.indice + 1)"
+                  [value]="q.importe | importe"
+                  (change)="cambiarImporte(q, $event)"
+                />
+              </span>
+            } @else {
+              <span class="num">{{ q.importe | ars }}</span>
+            }
+          </ng-template>
+
+          <ng-template appCelda="vencimiento" let-q>
+            @if (pactadas()) {
+              <input
+                class="linea-venta__fecha"
+                appInput="num"
+                tamanio="sm"
+                type="date"
+                [min]="hoy"
+                [attr.aria-label]="'Vencimiento de la cuota ' + (q.indice + 1)"
+                [value]="q.fechaVencimiento"
+                (change)="cambiarVencimiento(q, $event)"
+              />
+            } @else {
+              <span class="num">{{ q.fechaVencimiento | fecha }}</span>
+            }
+          </ng-template>
+
+          <ng-template appCelda="cobro" let-q>
+            @if (pactadas()) {
+              <label class="check">
+                <input type="checkbox" [checked]="q.pagada" (change)="alternarCobro(q, $event)" />
+                <span>Cobrada al registrar la venta</span>
+              </label>
+            } @else {
+              {{ q.pagada ? 'Cobrada al registrar la venta' : 'Pendiente de cobro' }}
+            }
+          </ng-template>
+
+          <ng-template appAccionesFila let-q>
+            @if (pactadas() && cuotas().length > 1) {
+              <button
+                appBoton="neutro"
+                tamanio="sm"
+                soloIcono
+                type="button"
+                [attr.aria-label]="'Quitar la cuota ' + (q.indice + 1)"
+                (click)="quitarCuota(q)"
+              >
+                <app-icono nombre="cerrar" [tamanio]="16" />
+              </button>
+            }
+          </ng-template>
+
+          @if (errorCuotas(); as mensaje) {
+            <app-alerta tabla-pie class="venta__pie" tono="error" rol="alert">{{
+              mensaje
+            }}</app-alerta>
+          } @else if (pactadas() && diferencia() !== 0) {
+            <p tabla-pie class="venta__pie t-sec">
+              @if (diferencia() > 0) {
+                Falta pactar {{ diferencia() | ars }} del total de la venta.
+              } @else {
+                Las cuotas superan el total de la venta en {{ -diferencia() | ars }}.
+              }
+            </p>
+          }
+        </app-tabla>
+      </div>
+
+      <div class="detalle__lateral">
+        <app-panel titulo="Crédito" sinRelleno>
+          <dl class="datos">
+            <div>
+              <dt>Crédito disponible</dt>
+              <dd class="num">
+                @if (c.limiteCredito === 0) {
+                  No opera a crédito
+                } @else {
+                  {{ c.creditoDisponible | ars }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>A crédito en esta venta</dt>
+              <dd class="num">{{ aCredito() | ars }}</dd>
+            </div>
+            <div>
+              @if (excede()) {
+                <dt>Excede el límite en</dt>
+                <dd class="num t-seccion">{{ excedente() | ars }}</dd>
+              } @else {
+                <dt>Crédito restante</dt>
+                <dd class="num t-seccion">{{ creditoRestante() | ars }}</dd>
+              }
+            </div>
+          </dl>
+        </app-panel>
+
+        <app-panel titulo="Venta" [meta]="resumen()">
+          <div class="venta__condiciones">
+            <app-totales
+              [renglones]="renglones()"
+              [total]="totales().total | ars"
+              [nota]="notaTotales()"
+            />
+
+            <app-campo etiqueta="Costo de envío" ayuda="Se informa a mano y no lleva descuentos.">
+              <span class="campo__control campo__control--prefijo">
+                <span class="campo__prefijo" aria-hidden="true">$</span>
+                <input
+                  id="venta-envio"
+                  appInput="num"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [value]="envio() | importe"
+                  (change)="cambiarEnvio($event)"
+                />
+              </span>
+            </app-campo>
+
+            <div class="venta__grupo">
+              <span class="venta__etiqueta">Medio de pago</span>
+              <app-segmentado
+                etiqueta="Medio de pago"
+                completo
+                [opciones]="opcionesMedio()"
+                [valor]="medioPago() ?? ''"
+                (valorChange)="elegirMedio($event)"
+              />
+            </div>
+
+            @if (excede()) {
+              <app-alerta tono="adv" titulo="La venta supera el crédito disponible del cliente.">
+                <label class="check venta__autorizar">
+                  <input
+                    type="checkbox"
+                    [checked]="autoriza()"
+                    (change)="alternarAutorizacion($event)"
+                  />
+                  <span>Autorizar la venta por encima del límite de crédito</span>
+                </label>
+              </app-alerta>
+            }
+
+            <button
+              class="venta__registrar"
+              appBoton="primario"
+              tamanio="lg"
+              type="button"
+              [cargando]="enCurso()"
+              [disabled]="!puedeRegistrar() || enCurso()"
+              (click)="registrar()"
+            >
+              {{ textoRegistrar() }}
+            </button>
+          </div>
+        </app-panel>
+      </div>
+    </div>
+  }
+} @else if (errorCarga(); as mensaje) {
+  <app-cabecera compacta titulo="Venta mayorista" />
+  <app-panel>
+    @if (inexistente()) {
+      <app-estado-vacio
+        titulo="El cliente mayorista no existe"
+        texto="Es posible que se haya eliminado. Volver al listado para seleccionar otro."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/ventas/mayoristas"
+          >Ir a clientes mayoristas</a
+        >
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar los datos del cliente"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="cuenta.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    }
+  </app-panel>
+} @else {
+  <app-cabecera compacta titulo="Venta mayorista" />
+  <div class="detalle">
+    <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
+    <app-panel><app-skeleton /></app-panel>
+  </div>
+}

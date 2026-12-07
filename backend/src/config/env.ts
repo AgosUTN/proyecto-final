@@ -13,7 +13,7 @@ function opcional<T extends z.ZodType>(esquema: T) {
   return z.preprocess((valor) => (valor === '' ? undefined : valor), esquema.optional());
 }
 
-const esquemaEnv = z.object({
+const variables = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']),
   PORT: z.coerce.number().int().positive().default(3000),
   DB_HOST: z.string().min(1),
@@ -37,6 +37,30 @@ const esquemaEnv = z.object({
     (valor) => (valor === '' ? undefined : valor),
     z.enum(['base-de-datos']).default('base-de-datos'),
   ),
+  /** Con qué procesador se cobran los medios de pago que lo requieren (convenciones, sección 7.7). */
+  PROCESADOR_PAGOS: z.preprocess((valor) => (valor === '' ? undefined : valor), z.enum(['simulado']).default('simulado')),
+  /** Con qué servicio se envían los correos electrónicos (convenciones, sección 7.9). */
+  SERVICIO_CORREO: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['simulado', 'smtp']).default('simulado'),
+  ),
+  /** Servidor de correo saliente. Obligatorias, salvo el usuario y la contraseña, con `SERVICIO_CORREO=smtp`. */
+  SMTP_HOST: opcional(z.string().trim().min(1).max(253)),
+  SMTP_PORT: opcional(z.coerce.number().int().positive().max(65535)),
+  SMTP_USUARIO: opcional(z.string().min(1).max(254)),
+  SMTP_CONTRASENA: opcional(z.string().min(1)),
+  /** Dirección que figura como remitente de los correos: `sistema@empresa.com` o `Nombre <sistema@empresa.com>`. */
+  CORREO_REMITENTE: opcional(z.string().trim().min(3).max(320)),
+});
+
+/** Con `SERVICIO_CORREO=smtp`, el servidor, el puerto y el remitente son obligatorios. */
+const esquemaEnv = variables.superRefine((valores, contexto) => {
+  if (valores.SERVICIO_CORREO !== 'smtp') return;
+  for (const variable of ['SMTP_HOST', 'SMTP_PORT', 'CORREO_REMITENTE'] as const) {
+    if (valores[variable] === undefined) {
+      contexto.addIssue({ code: 'custom', path: [variable], message: 'Obligatoria con SERVICIO_CORREO=smtp.' });
+    }
+  }
 });
 
 export type Env = z.infer<typeof esquemaEnv>;
@@ -46,6 +70,7 @@ const DESCRIPCION_POR_CODIGO: Record<string, string> = {
   too_small: 'valor demasiado corto o pequeño',
   invalid_format: 'formato inválido',
   invalid_value: 'valor no permitido',
+  custom: 'obligatoria con el servicio de correo configurado',
 };
 
 function cargarEnv(): Env {

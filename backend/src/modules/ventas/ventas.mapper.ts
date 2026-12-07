@@ -1,0 +1,126 @@
+import { centavosAMonto } from '../../shared/dinero';
+import { diaEnArgentina } from '../../shared/fecha';
+import type { Comprobante } from '../comprobantes/comprobante.entity';
+import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
+import { saldoDeCuota, type Cuota } from './cuota.entity';
+import type { LineaVenta } from './linea-venta.entity';
+import { numeroDeVenta } from './numero-venta';
+import { EstadoVenta, type Venta } from './venta.entity';
+import type { SituacionDeCredito } from './ventas-mayoristas.service';
+import type { CuentaCorrienteDto, VentaDetalleDto, VentaFilaDto } from './ventas.dto';
+
+type LineaDto = VentaDetalleDto['lineas'][number];
+type CuotaDto = VentaDetalleDto['cuotas'][number];
+type ComprobanteDto = VentaDetalleDto['comprobantes'][number];
+
+/** Requiere `variante` y `variante.producto` cargados. */
+function linea(l: LineaVenta): LineaDto {
+  return {
+    id: l.id,
+    varianteId: l.variante.id,
+    productoId: l.variante.producto.id,
+    producto: l.variante.producto.nombre,
+    codigoSku: l.variante.codigoSku,
+    color: l.variante.color ?? null,
+    material: l.variante.material ?? null,
+    tamanio: l.variante.tamanio ?? null,
+    cantidad: l.cantidad,
+    precioUnitarioVendido: centavosAMonto(l.precioUnitarioVendido),
+    descuentoAplicado: l.descuentoAplicado,
+    subtotal: centavosAMonto(l.subtotal),
+    alicuotaIva: l.alicuotaIva,
+    estado: l.estado,
+  };
+}
+
+/** RNS-CUO-04: el pago y el vencimiento de una cuota se infieren de sus fechas. */
+function cuota(c: Cuota, hoy: string): CuotaDto {
+  return {
+    id: c.id,
+    numeroCuota: c.numeroCuota,
+    importe: centavosAMonto(c.importe),
+    importeCobrado: centavosAMonto(c.importe - saldoDeCuota(c)),
+    saldo: centavosAMonto(saldoDeCuota(c)),
+    fechaVencimiento: c.fechaVencimiento,
+    fechaPago: c.fechaPago?.toISOString() ?? null,
+    vencida: !c.fechaPago && c.fechaVencimiento < hoy,
+  };
+}
+
+function comprobante(c: Comprobante): ComprobanteDto {
+  return {
+    id: c.id,
+    tipo: c.tipo,
+    letra: c.letra,
+    numeroCompleto: numeroDeComprobante(c.puntoVenta, c.numero),
+    denominacion: denominacionDeComprobante(c),
+    fechaEmision: c.fechaEmision.toISOString(),
+    importeTotal: centavosAMonto(c.importeTotal),
+    tipoAutorizacion: c.tipoAutorizacion ?? null,
+    comprobanteOriginalId: c.comprobanteOriginal?.id ?? null,
+  };
+}
+
+/** Cuenta corriente de un cliente mayorista. Requiere la venta de cada cuota pendiente con sus cuotas cargadas. */
+export function mapearCuentaCorriente(s: SituacionDeCredito): CuentaCorrienteDto {
+  const hoy = diaEnArgentina();
+  return {
+    clienteMayoristaId: s.cliente.id,
+    razonSocial: s.cliente.razonSocial,
+    cuit: s.cliente.cuit,
+    activo: s.cliente.activo,
+    condicionIva: s.cliente.condicionIva ?? null,
+    plazoPagoDefault: s.cliente.plazoPagoDefault,
+    limiteCredito: centavosAMonto(s.cliente.limiteCredito),
+    deuda: centavosAMonto(s.deuda),
+    creditoDisponible: centavosAMonto(s.creditoDisponible),
+    suspendido: s.suspendido,
+    cuotasPendientes: s.cuotasPendientes.map((c) => {
+      const { fechaPago: _fechaPago, ...datos } = cuota(c, hoy);
+      return { ...datos, ventaId: c.venta.id, venta: numeroDeVenta(c.venta.id), cuotasDeLaVenta: c.venta.cuotas.count() };
+    }),
+  };
+}
+
+/** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas y los comprobantes. */
+export const VentaMapper = {
+  fila: (v: Venta): VentaFilaDto => ({
+    id: v.id,
+    numero: numeroDeVenta(v.id),
+    fecha: v.fechaVenta.toISOString(),
+    estado: v.estado,
+    estadoFacturacion: v.estadoFacturacion,
+    canal: v.canal.nombre,
+    medioPago: v.medioPago.nombre,
+    totalNeto: centavosAMonto(v.totalNeto),
+    unidades: v.lineas.getItems().reduce((total, l) => total + l.cantidad, 0),
+    vendedor: v.vendedor?.nombreUsuario ?? null,
+    cliente: v.clienteMayorista?.razonSocial ?? v.razonSocialReceptor ?? null,
+  }),
+
+  detalle: (v: Venta): VentaDetalleDto => {
+    const hoy = diaEnArgentina();
+    const cuotas = v.cuotas.getItems();
+    return {
+      ...VentaMapper.fila(v),
+      totalBruto: centavosAMonto(v.totalBruto),
+      totalDescuentos: centavosAMonto(v.totalDescuentos),
+      totalImpuestos: centavosAMonto(v.totalImpuestos),
+      totalEnvio: centavosAMonto(v.totalEnvio),
+      // Con precios que incluyen el IVA, el total no lo suma (decisiones de implementación, VENTA)
+      preciosIncluyenIva: v.totalNeto === v.totalBruto - v.totalDescuentos + v.totalEnvio,
+      cobroEnProceso: v.estado === EstadoVenta.PENDIENTE && cuotas.some((c) => !!c.referenciaPagoExterna && !c.fechaPago),
+      receptor: {
+        cuit: v.cuitReceptor ?? null,
+        razonSocial: v.razonSocialReceptor ?? null,
+        condicionIva: v.condicionIvaReceptor ?? null,
+        tipoDocumento: v.tipoDocumentoReceptor ?? null,
+        numeroDocumento: v.numeroDocumentoReceptor ?? null,
+      },
+      clienteMayoristaId: v.clienteMayorista?.id ?? null,
+      lineas: v.lineas.getItems().map(linea),
+      cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),
+      comprobantes: [...v.comprobantes.getItems()].sort((a, b) => a.id - b.id).map(comprobante),
+    };
+  },
+};

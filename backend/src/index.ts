@@ -3,6 +3,7 @@ import { MikroORM, RequestContext } from '@mikro-orm/mysql';
 import { crearApp } from './app';
 import { env } from './config/env';
 import { ENTIDADES } from './modules';
+import { datosFiscalesService } from './modules/datos-fiscales/datos-fiscales.service';
 import { canalesVentaService } from './modules/canales-venta/canales-venta.service';
 import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
 import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
@@ -29,19 +30,24 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
 }
 
 /**
- * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago y política de devolución
- * (convenciones, sección 7.5). Las filas existentes no se modifican.
+ * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago, política de devolución y datos
+ * fiscales (convenciones, sección 7.5). Las filas existentes no se modifican.
  */
 async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
   const creados = await RequestContext.create(orm.em, async () => ({
     canales: await canalesVentaService.asegurarCatalogo(),
     medios: await mediosPagoService.asegurarCatalogo(),
     politica: await politicaDevolucionService.asegurarRegistro(),
+    datosFiscales: await datosFiscalesService.asegurarRegistro(),
   }));
-  if (creados.canales || creados.medios || creados.politica) {
+  if (creados.canales || creados.medios || creados.politica || creados.datosFiscales) {
+    const registros = [
+      ...(creados.politica ? ['la política de devolución'] : []),
+      ...(creados.datosFiscales ? ['los datos fiscales'] : []),
+    ];
     logger.info(
       `Catálogos fijos creados: ${creados.canales} canales de venta, ${creados.medios} medios de pago` +
-        `${creados.politica ? ' y la política de devolución' : ''}.`,
+        `${registros.map((r) => `, ${r}`).join('')}.`,
     );
   }
 }
@@ -53,6 +59,11 @@ async function main() {
   await orm.schema.update({ safe: true });
   await asegurarAdministradorInicial(orm);
   await asegurarCatalogosFijos(orm);
+  if (env.SERVICIO_CORREO === 'simulado' && env.NODE_ENV === 'production') {
+    logger.warn(
+      'SERVICIO_CORREO es «simulado»: los códigos de verificación no se envían por correo electrónico y solo quedan en este registro.',
+    );
+  }
 
   crearApp(orm).listen(env.PORT, () => {
     logger.info(`API de negocio escuchando en el puerto ${env.PORT}`);

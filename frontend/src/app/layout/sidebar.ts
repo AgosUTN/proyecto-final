@@ -10,7 +10,7 @@ import { Boton, Icono } from '@shared/ui';
 /**
  * Navegación lateral. Clara (tono vidrio), agrupada por área y sin íconos decorativos.
  * Los ítems salen del registro de features y se filtran por los permisos del usuario. Al pie, el bloque del
- * usuario con la acción de cerrar sesión. Se usa fija en escritorio y como drawer en pantallas menores a 960 px.
+ * usuario, que lleva a su perfil, con la acción de cerrar sesión. Se usa fija en escritorio y como drawer en pantallas menores a 960 px.
  */
 @Component({
   selector: 'app-sidebar',

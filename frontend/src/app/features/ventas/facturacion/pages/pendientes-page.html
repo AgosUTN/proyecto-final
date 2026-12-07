@@ -1,0 +1,186 @@
+<app-cabecera titulo="Facturación" [bajada]="bajada()" />
+
+<app-pestanas
+  class="facturacion__secciones"
+  etiqueta="Secciones de facturación"
+  [opciones]="secciones"
+  seleccion="pendientes"
+  (seleccionChange)="irA($event)"
+/>
+
+@if (errorLote(); as mensaje) {
+  <app-alerta
+    class="facturacion__resultado"
+    tono="error"
+    rol="alert"
+    titulo="La facturación no se completó."
+  >
+    {{ mensaje }} El listado muestra las ventas que siguen pendientes.
+  </app-alerta>
+}
+@if (resultado(); as r) {
+  @if (r.emitidas > 0) {
+    <app-alerta
+      class="facturacion__resultado"
+      tono="exito"
+      rol="status"
+      [titulo]="r.emitidas === 1 ? '1 factura emitida.' : r.emitidas + ' facturas emitidas.'"
+    >
+      Los comprobantes se consultan en la pestaña Comprobantes.
+    </app-alerta>
+  }
+  @if (r.rechazos.length > 0) {
+    <app-alerta
+      class="facturacion__resultado"
+      tono="adv"
+      rol="alert"
+      [titulo]="
+        r.rechazos.length === 1
+          ? '1 venta no se facturó.'
+          : r.rechazos.length + ' ventas no se facturaron.'
+      "
+    >
+      <ul class="facturacion__rechazadas">
+        @for (rechazo of r.rechazos; track rechazo.venta) {
+          <li>
+            <span class="num">{{ rechazo.venta }}</span>. {{ rechazo.motivo }}
+          </li>
+        }
+      </ul>
+    </app-alerta>
+  }
+}
+
+<app-tabla
+  etiqueta="Ventas pendientes de facturación"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [seleccionable]="factura()"
+  [(seleccion)]="seleccion"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-pendiente"
+      >Buscar por número de venta, comprador o CUIT</label
+    >
+    <input
+      id="buscar-pendiente"
+      class="facturacion__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por número, comprador o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="facturacion__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="desde()"
+        [max]="hasta()"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="facturacion__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="hasta()"
+        [min]="desde()"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="facturacion__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-container tabla-masiva>
+    <button
+      appBoton="primario"
+      tamanio="sm"
+      type="button"
+      [cargando]="procesando()"
+      [disabled]="procesando()"
+      (click)="emitir()"
+    >
+      {{ textoEmitir() }}
+    </button>
+  </ng-container>
+
+  <ng-template appCelda="numero" let-v>
+    <a class="celda-principal num" [routerLink]="['/ventas', v.id]">{{ v.numero }}</a>
+  </ng-template>
+
+  <ng-template appCelda="fecha" let-v>
+    <span class="num">{{ v.fecha | fecha: 'hora' }}</span>
+  </ng-template>
+
+  <ng-template appCelda="cliente" let-v>
+    @if (v.cliente) {
+      {{ v.cliente }}
+    } @else {
+      <span class="t-sec">Consumidor final</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="total" let-v>
+    <span class="num celda-principal">{{ v.totalNeto | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="estado" let-v>
+    <app-sello [tono]="estadoDe(v).tono">{{ estadoDe(v).texto }}</app-sello>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las ventas pendientes"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna venta pendiente coincide con los filtros"
+      texto="Ajustar la búsqueda o las fechas, o quitar los filtros para ver todas las ventas pendientes de facturación."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin ventas pendientes de facturación"
+      texto="Las ventas registradas con factura diferida y las que superan el importe máximo del ticket se listan en esta pantalla hasta emitir su factura."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

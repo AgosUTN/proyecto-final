@@ -1,0 +1,97 @@
+import { Router } from 'express';
+import { requirePermission } from '../../shared/auth/require-permission';
+import { idParamsSchema, validar } from '../../shared/http/validar';
+import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
+import type { DocRuta } from '../../shared/openapi/tipos';
+import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
+import { controller } from './comprobantes.controller';
+import { comprobanteFilaDto, facturacionLoteDto } from './comprobantes.dto';
+import { ERRORES } from './comprobantes.errors';
+import { comprobantePaginaSchema, facturaAltaSchema, facturaLoteSchema } from './comprobantes.schemas';
+
+export const comprobantesRouter = Router();
+
+comprobantesRouter.get(
+  '/',
+  requirePermission('ventas:leer'),
+  validar({ query: comprobantePaginaSchema }),
+  controller.listar,
+);
+comprobantesRouter.post(
+  '/facturar',
+  requirePermission('ventas:registrar'),
+  validar({ body: facturaAltaSchema }),
+  controller.facturar,
+);
+comprobantesRouter.post(
+  '/facturar-lote',
+  requirePermission('ventas:registrar'),
+  validar({ body: facturaLoteSchema }),
+  controller.facturarLote,
+);
+// Quien registra una venta descarga su ticket, aunque no tenga acceso al historial
+comprobantesRouter.get(
+  '/:id/archivo',
+  requirePermission('ventas:leer', 'ventas:registrar'),
+  validar({ params: idParamsSchema }),
+  controller.archivo,
+);
+
+export const comprobantesOpenApi: DocRuta[] = [
+  {
+    metodo: 'get',
+    ruta: '/',
+    resumen: 'Listar los comprobantes',
+    descripcion:
+      'Tickets, facturas y notas de crédito, del más reciente al más antiguo salvo otra dirección. Filtros por tipo, ' +
+      'letra, autorización, venta y rango de fechas de emisión (`desde` inclusive, `hasta` exclusivo, ISO 8601 con ' +
+      'zona horaria). Búsqueda (`q`) por número de comprobante, número de venta, razón social o CUIT del receptor.',
+    permiso: 'ventas:leer',
+    query: comprobantePaginaSchema,
+    respuesta: { status: 200, descripcion: 'Página de comprobantes.', esquema: respuestaPagina(comprobanteFilaDto) },
+  },
+  {
+    metodo: 'post',
+    ruta: '/facturar',
+    resumen: 'Emitir la factura de una venta',
+    descripcion:
+      'Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del ' +
+      'cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente ' +
+      'al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, ' +
+      'correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. Hasta la integración con ' +
+      'ARCA, la factura se emite sin autorización (`SIN_AUTORIZACION`).',
+    permiso: 'ventas:registrar',
+    body: facturaAltaSchema,
+    respuesta: { status: 201, descripcion: 'Factura emitida.', esquema: respuestaDatos(comprobanteFilaDto) },
+    errores: [
+      ERRORES.VENTA_NO_FACTURABLE,
+      ERRORES.VENTA_YA_FACTURADA,
+      ERRORES.RECEPTOR_INCOMPLETO,
+      ERRORES.RECEPTOR_SIN_IDENTIFICAR,
+      ERRORES_FISCALES.INCOMPLETOS,
+    ],
+  },
+  {
+    metodo: 'post',
+    ruta: '/facturar-lote',
+    resumen: 'Emitir las facturas de varias ventas',
+    descripcion:
+      'Factura cada venta con los datos del receptor que ya tiene, en el orden indicado. Las ventas que no pueden ' +
+      'facturarse se informan en `rechazadas` con el código y el mensaje del motivo, y no impiden facturar las demás.',
+    permiso: 'ventas:registrar',
+    body: facturaLoteSchema,
+    respuesta: { status: 200, descripcion: 'Resultado de la facturación.', esquema: respuestaDatos(facturacionLoteDto) },
+  },
+  {
+    metodo: 'get',
+    ruta: '/:id/archivo',
+    resumen: 'Obtener el archivo de un comprobante',
+    descripcion:
+      'PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera ' +
+      'la primera vez que se pide y queda guardado. También lo descarga quien registra ventas (`ventas:registrar`).',
+    permiso: ['ventas:leer', 'ventas:registrar'],
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Archivo del comprobante.', binaria: ['application/pdf'] },
+    errores: [ERRORES.ARCHIVO_NO_DISPONIBLE],
+  },
+];

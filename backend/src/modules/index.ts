@@ -8,6 +8,9 @@ import { CanalVenta } from './canales-venta/canal-venta.entity';
 import { canalesVentaOpenApi, canalesVentaRouter } from './canales-venta/canales-venta.routes';
 import { ClienteMayorista } from './clientes-mayoristas/cliente-mayorista.entity';
 import { clientesMayoristasOpenApi, clientesMayoristasRouter } from './clientes-mayoristas/clientes-mayoristas.routes';
+import { Comprobante } from './comprobantes/comprobante.entity';
+import { comprobantesManejadoresVenta } from './comprobantes/comprobantes.eventos';
+import { comprobantesOpenApi, comprobantesRouter } from './comprobantes/comprobantes.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { ProductoCosto } from './productos/producto-costo.entity';
@@ -19,6 +22,8 @@ import { productosVerificadoresUso } from './productos/productos.uso';
 import { VarianteFoto } from './productos/variante-foto.entity';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
+import { DatosFiscales } from './datos-fiscales/datos-fiscales.entity';
+import { datosFiscalesOpenApi, datosFiscalesRouter } from './datos-fiscales/datos-fiscales.routes';
 import { MedioPago } from './medios-pago/medio-pago.entity';
 import { mediosPagoOpenApi, mediosPagoRouter } from './medios-pago/medios-pago.routes';
 import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.entity';
@@ -32,6 +37,12 @@ import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
 import { Usuario } from './usuarios/usuario.entity';
 import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
+import { CodigoVerificacion } from './verificacion/codigo-verificacion.entity';
+import { Cuota } from './ventas/cuota.entity';
+import { LineaVenta } from './ventas/linea-venta.entity';
+import { Venta } from './ventas/venta.entity';
+import { ventasOpenApi, ventasRouter } from './ventas/ventas.routes';
+import { ventasVerificadoresUso } from './ventas/ventas.uso';
 
 /** Módulos de la API: una línea por módulo. `app.ts` los monta bajo `/api`. */
 export const MODULOS: Modulo[] = [
@@ -51,13 +62,22 @@ export const MODULOS: Modulo[] = [
   { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
   { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
+  { ruta: '/datos-fiscales', router: datosFiscalesRouter, openapi: datosFiscalesOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
+  { ruta: '/ventas', router: ventasRouter, openapi: ventasOpenApi, verificadoresUso: ventasVerificadoresUso },
+  {
+    ruta: '/comprobantes',
+    router: comprobantesRouter,
+    openapi: comprobantesOpenApi,
+    manejadoresVenta: comprobantesManejadoresVenta,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
 export const ENTIDADES: EntityClass<object>[] = [
   Rol,
   Usuario,
+  CodigoVerificacion,
   Categoria,
   Proveedor,
   Producto,
@@ -72,6 +92,11 @@ export const ENTIDADES: EntityClass<object>[] = [
   CanalVenta,
   MedioPago,
   PoliticaDevolucion,
+  DatosFiscales,
   Direccion,
   ClienteMayorista,
+  Venta,
+  LineaVenta,
+  Cuota,
+  Comprobante,
 ];

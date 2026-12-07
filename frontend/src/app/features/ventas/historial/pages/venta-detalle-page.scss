@@ -1,0 +1,100 @@
+@use 'mixins' as m;
+
+.venta__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.venta__sello-linea {
+  margin-top: var(--esp-1);
+}
+
+// Totales al pie de las líneas, alineados con la columna de importes
+.venta__totales {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--esp-4);
+  border-top: 1px solid var(--borde);
+
+  app-totales {
+    width: 100%;
+    max-width: 320px;
+  }
+
+  @include m.hasta(sm) {
+    app-totales {
+      max-width: none;
+    }
+  }
+}
+
+.venta__sin-datos {
+  margin: 0;
+  padding: var(--esp-4) var(--esp-5);
+  color: var(--carbon-600);
+}
+
+.venta__comprobantes,
+.venta__cuotas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--esp-3) var(--esp-5);
+    border-bottom: 1px solid var(--borde);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+.venta__comprobante-cab,
+.venta__comprobante-pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-3);
+}
+
+.venta__comprobante-pie {
+  align-items: center;
+  margin-top: var(--esp-1);
+}
+
+.venta__cuotas {
+  border-top: 1px solid var(--borde);
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--esp-3);
+  }
+}
+
+.venta__cuota-importe {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--esp-1);
+}
+
+.venta__otro-medio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--esp-4) var(--esp-5);
+  border-top: 1px solid var(--borde);
+}
+
+.venta__otro-medio-fila {
+  display: flex;
+  gap: var(--esp-2);
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+}

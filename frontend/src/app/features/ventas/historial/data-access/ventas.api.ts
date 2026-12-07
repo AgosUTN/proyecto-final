@@ -1,0 +1,55 @@
+import { HttpClient, HttpResourceRequest } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { MedioPago } from '@core/estados/nombres';
+import { Respuesta } from '@shared/data-access/api.types';
+import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
+import { ComprobanteDto, VentaDetalleDto } from './models/ventas.dto';
+
+/** Llamadas HTTP del historial de ventas. Sin lógica de pantalla. */
+@Injectable({ providedIn: 'root' })
+export class VentasApi {
+  private readonly http = inject(HttpClient);
+
+  /** Ventas de la página consultada, para `httpResource<Paginado<VentaFilaDto>>`. */
+  listarUrl(consulta: PageQuery): HttpResourceRequest {
+    return { url: 'ventas', params: paramsDeConsulta(consulta) };
+  }
+
+  /** Venta con su detalle, para `httpResource<Respuesta<VentaDetalleDto>>`. */
+  obtenerUrl(id: number): string {
+    return `ventas/${id}`;
+  }
+
+  /** Consulta el resultado del cobro en proceso. Si fue rechazado, falla con `VENTA_COBRO_RECHAZADO`. */
+  confirmarCobro(ventaId: number): Observable<VentaDetalleDto> {
+    return this.http
+      .post<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}/confirmar-cobro`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Cobra con otro medio una venta pendiente cuyo cobro fue rechazado (CUU1.2, camino 2.a). */
+  cambiarMedioPago(ventaId: number, medioPago: MedioPago): Observable<VentaDetalleDto> {
+    return this.http
+      .post<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}/cambiar-medio-de-pago`, { medioPago })
+      .pipe(map((r) => r.datos));
+  }
+
+  cancelar(ventaId: number): Observable<VentaDetalleDto> {
+    return this.http
+      .post<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}/cancelar`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Emite la factura de una venta, con el comprador que ya tiene registrado. */
+  facturar(ventaId: number): Observable<ComprobanteDto> {
+    return this.http
+      .post<Respuesta<ComprobanteDto>>('comprobantes/facturar', { ventaId })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Dirección del PDF de un comprobante, para abrirlo en otra pestaña. */
+  urlDeComprobante(comprobanteId: number): string {
+    return `/api/comprobantes/${comprobanteId}/archivo`;
+  }
+}

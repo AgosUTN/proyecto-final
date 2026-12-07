@@ -126,6 +126,7 @@ export default class UsuariosPage {
     { clave: 'nombreUsuario', encabezado: 'Usuario', ordenable: true, principal: true },
     { clave: 'rol', encabezado: 'Rol', valor: (u) => u.rol },
     { clave: 'ultimoAcceso', encabezado: 'Último acceso', ordenable: true },
+    { clave: 'verificacion', encabezado: 'Verificación en dos pasos', secundaria: true },
     { clave: 'estado', encabezado: 'Estado' },
   ];
   protected readonly claveFila = (u: UsuarioFilaDto) => u.id;
@@ -160,6 +161,14 @@ export default class UsuariosPage {
             alHacer: () => void this.router.navigate(['/config/usuarios', u.id]),
           },
           { etiqueta: 'Restablecer contraseña', alHacer: () => this.restablecer(u) },
+          ...(u.autenticadorActivo
+            ? [
+                {
+                  etiqueta: 'Desactivar verificación en dos pasos',
+                  alHacer: () => this.desactivarAutenticador(u),
+                },
+              ]
+            : []),
           u.activo
             ? {
                 etiqueta: 'Desactivar',
@@ -223,6 +232,32 @@ export default class UsuariosPage {
       )
       .subscribe({
         next: () => this.toasts.exito('Contraseña restablecida.'),
+        error: (error: unknown) => this.errorAccion.set(textoDeError(codigoDe(error))),
+      });
+  }
+
+  private desactivarAutenticador(usuario: UsuarioFilaDto): void {
+    this.errorAccion.set(null);
+    this.dialogo
+      .confirmar({
+        titulo: 'Desactivar verificación en dos pasos',
+        mensaje:
+          `El usuario «${usuario.nombreUsuario}» iniciará sesión solo con su contraseña y la clave registrada en su ` +
+          'aplicación de autenticador dejará de servir. La verificación puede activarse nuevamente desde el perfil ' +
+          'del usuario.',
+        accion: 'Desactivar verificación',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.api.desactivarAutenticador(usuario.id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.toasts.exito('Verificación en dos pasos desactivada.');
+          this.lista.reload();
+        },
         error: (error: unknown) => this.errorAccion.set(textoDeError(codigoDe(error))),
       });
   }

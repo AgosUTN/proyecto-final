@@ -1,0 +1,19 @@
+.ventas__buscar {
+  flex: 1 1 220px;
+  max-width: 280px;
+}
+
+.ventas__selector {
+  flex: 0 1 176px;
+}
+
+.ventas__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.ventas__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}

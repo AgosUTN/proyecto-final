@@ -59,6 +59,7 @@ describe('Usuarios', () => {
           rolActivo: true,
           activo: true,
           ultimoAcceso: null,
+          autenticadorActivo: false,
           fechaCreacion: expect.any(String),
         },
       });
@@ -129,6 +130,7 @@ describe('Usuarios', () => {
         rol: 'Rol de prueba',
         activo: true,
         ultimoAcceso: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        autenticadorActivo: false,
       });
       expect(body.datos[1]).toMatchObject({ nombreUsuario: 'vendedor1', rol: 'Ventas', ultimoAcceso: null });
     });
@@ -272,6 +274,21 @@ describe('Usuarios', () => {
       await iniciarSesion(contexto.app, 'vendedor', 'Nueva.Clave.2026');
       const anterior = await request(contexto.app).post('/api/auth/login').send({ nombreUsuario: 'vendedor', contrasena: CONTRASENA });
       expect(anterior.status).toBe(401);
+    });
+
+    it('cierra las sesiones que el usuario tenía iniciadas', async () => {
+      const usuario = await crearPorApi('vendedor', await crearRol('Ventas'));
+      const sesionAnterior = await iniciarSesion(contexto.app, 'vendedor', CONTRASENA);
+      await request(contexto.app).get('/api/auth/me').set('Cookie', sesionAnterior).expect(200);
+
+      await conSesion(request(contexto.app).post(`${RUTA}/${usuario.id}/restablecer-contrasena`))
+        .send({ contrasena: 'Nueva.Clave.2026' })
+        .expect(200);
+
+      const { body } = await request(contexto.app).get('/api/auth/me').set('Cookie', sesionAnterior).expect(401);
+      expect(body.code).toBe('SESION_INVALIDA');
+      const sesionNueva = await iniciarSesion(contexto.app, 'vendedor', 'Nueva.Clave.2026');
+      await request(contexto.app).get('/api/auth/me').set('Cookie', sesionNueva).expect(200);
     });
 
     it('valida la nueva contraseña', async () => {

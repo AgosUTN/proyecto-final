@@ -81,8 +81,9 @@ una integración no esté implementada, su función se resuelve dentro del siste
 de envíos manual) y las pantallas quedan preparadas para mostrar sus datos: CAE y estado de autorización en los
 comprobantes, canal Mercado Libre en las ventas, operador y seguimiento en los pedidos.
 
-Fuera de alcance: OCR, Tiendanube, servicio de correo y chatbot. Sus funciones se resuelven dentro del sistema:
-documentos cargados a mano y avisos visibles en la aplicación en lugar de correos.
+Fuera de alcance: OCR, Tiendanube, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
+resuelven dentro del sistema: documentos cargados a mano y avisos visibles en la aplicación. El correo electrónico se
+usa solo para la seguridad de la cuenta: los códigos de verificación y el aviso de contraseña modificada (sección 5.6).
 
 ### 1.4 Roles
 
@@ -227,9 +228,11 @@ frontend/src/
    │  ├─ http/                 api-base.interceptor.ts · credentials.interceptor.ts · error.interceptor.ts
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
-   │  ├─ formatters/           ars.pipe.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
-   │  └─ estados/              estados.ts (estado backend → texto y tono de <app-sello>); pendiente:
-   │                           se crea con la primera feature que muestre estados
+   │  ├─ formatters/           ars.pipe.ts · importe.ts · importe.directive.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
+   │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
+   │  │                        canales, medios de pago, condiciones frente al IVA y tipos de comprobante)
+   │  └─ ventas/               ticket.ts (líneas e importes de una venta en curso, con el mismo cálculo que la API;
+   │                           lo usan el mostrador y la venta mayorista)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -238,8 +241,9 @@ frontend/src/
    │  ├─ ui/                   boton · campo · autocompletar · tabla · paginador · estructura
    │  │                        (cabecera, panel, cifras) · estados (sello, alerta, estado-vacio,
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
-   │  │                        menu-acciones · barra-acciones
+   │  │                        menu-acciones · barra-acciones · totales · atajos
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
+   │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado)
    │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
    └─ features/
@@ -271,6 +275,7 @@ frontend/src/
       │  └─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
       ├─ tienda/               rutas públicas: catálogo, ficha, carrito, checkout
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
+      ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
 ```
 
@@ -394,7 +399,9 @@ El login no es una feature del registro: tiene su ruta propia, fuera del shell. 
 del shell, para que conserven el menú. El shell público de la tienda (features con `publica: true`) se agrega
 junto con la tienda.
 
-Las rutas internas de cada feature siguen en su `<feature>.routes.ts`:
+Las rutas internas de cada feature siguen en su `<feature>.routes.ts`. Con varios permisos,
+`permissionGuard('ventas:leer', 'ventas:registrar')` deja pasar a quien tenga al menos uno, como `requirePermission`
+en la API:
 
 ```ts
 // features/inventario/stock/stock.routes.ts
@@ -423,11 +430,19 @@ primera miga no navegable y luego `data.breadcrumb` de cada ruta (texto o funci�
 **Flujo:**
 
 1. El login envía las credenciales; el backend responde con la cookie httpOnly y los datos del usuario, con sus
-   permisos.
+   permisos. Si el usuario activó la verificación en dos pasos, la respuesta no trae la sesión
+   (`segundoFactor: true`): la misma pantalla pide el código de la aplicación de autenticador o, como alternativa, uno
+   enviado por correo electrónico, y recién entonces `AuthStore.verificarInicio` carga el usuario.
 2. Al iniciar la aplicación, `provideAppInitializer` consulta `/api/auth/me` y carga el `AuthStore`.
    Sin sesión válida, el usuario queda como anónimo y el guard redirige a `/login?volver=<ruta>`.
 3. Los guards y el menú leen el `AuthStore`. **Nunca** `localStorage`.
 4. Un 401 durante el uso limpia el store y redirige al login conservando la ruta. Un 403 lleva a `/sin-permiso`.
+
+**Cuenta propia.** `/perfil` es la única ruta interna sin `permissionGuard`: solo exige sesión, porque cada usuario
+opera sobre su propia cuenta (como `/api/auth` en el backend). No tiene ítem de menú: se accede desde el nombre del
+usuario, al pie del menú lateral. Desde ahí se cambia la propia contraseña (contraseña actual y código de
+verificación) y se activa o desactiva la verificación en dos pasos. Un código rechazado llega como 409, no como 401,
+para que no se trate como una sesión vencida.
 
 ```ts
 // core/auth/auth.store.ts
@@ -670,29 +685,40 @@ mantiene.
 
 ## 6. Features del sistema
 
-Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
+Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la verificación), `perfil` (datos de la
+cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
+dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
-`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
+venta, Medios de pago, Política de devolución y Datos fiscales: `/config/parametros`,
+`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion` y `/config/parametros/datos-fiscales`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
-variante y ajuste manual) y `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
-ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas). El resto muestra
-`PaginaPendiente` hasta que se implementa.
+variante y ajuste manual), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
+en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
+cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
+`/ventas/mayoristas/:id/venta`),
+`ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
+rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
+las promociones), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago y fechas; detalle
+en `/ventas/:id` con líneas, totales, comprador, comprobantes y pago, y las acciones de confirmar o repetir el cobro,
+emitir la factura y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos) y
+`ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
+`/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, y
+facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
 | `auth` | `/login`, `/tienda/ingresar` | Inicio de sesión de empleados y de clientes | — | Público |
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
-| `ventas/mostrador` | `/ventas/mostrador` | POS | CUU1.1 a 1.3 | `ventas:registrar` |
+| `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con opción de envío | CUU12.1 | `ventas:registrar` |
-| `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas, cancelación | — | `ventas:leer` |
+| `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas (mockup 04), cancelación | — | `ventas:leer`; el detalle, también `ventas:registrar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
-| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes electrónicos emitidos con ARCA y su estado de autorización | — | `ventas:leer` |
+| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión, `ventas:registrar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
@@ -704,6 +730,7 @@ ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con la
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
 | `tienda` | `/tienda` | Catálogo, ficha, carrito con reserva, checkout (requiere propuesta visual propia) | CUU2.1 | Público |
+| `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |
 
@@ -736,7 +763,7 @@ features/inventario/stock/
 **Checklist para crear una feature nueva:**
 
 - [ ] Carpeta en `features/` con la estructura de la sección 5.2.
-- [ ] `<feature>.routes.ts` con `export default` y `permissionGuard` en cada ruta.
+- [ ] `<feature>.routes.ts` con `export default` y `permissionGuard` en cada ruta (salvo `perfil`, sección 5.6).
 - [ ] `<feature>.feature.ts` con rutas e ítems de menú, cada uno con su permiso.
 - [ ] Feature agregada en `app.features.ts` (una línea).
 - [ ] Permisos nuevos agregados al catálogo del backend (`shared/auth/permisos.ts`) y tipos regenerados.
@@ -792,7 +819,7 @@ implementar las features afectadas.
 | 10.4 | CUU9.1 pide «SKU» y «marca» al producto; las reglas definen `codigo_interno` en el producto, SKU por variante, y no existe la entidad Marca. Resuelta en las decisiones de implementación (`PRODUCTO`): código interno en el producto, SKU por variante y sin marca | CUU9.1 · RNS-STK-10/11 | Productos |
 | 10.5 | El flujo de CUU9.5 (ajuste de stock) está copiado de CUU9.3 y describe una promoción. Resuelta en las decisiones de implementación (`MOVIMIENTO_STOCK`): cantidad a sumar o restar y motivo obligatorio | CUU9.5 | Stock |
 | 10.6 | CUU1.1 devuelve «ubicación en depósito», que no figura en las reglas ni en el modelo de stock. Resuelta en las decisiones de implementación (`STOCK_DISPONIBLE`): la ubicación no se registra | CUU1.1 | Stock y mostrador |
-| 10.7 | «Pendiente de facturación» (CURS01, camino 3.a) no es un estado de venta en RNS-VENTA-05 | CURS01 · RNS-VENTA-05 | Mostrador e historial |
+| 10.7 | «Pendiente de facturación» (CURS01, camino 3.a) no es un estado de venta en RNS-VENTA-05. Resuelta en las decisiones de implementación (`VENTA`): la venta tiene un estado de facturación propio, independiente de su estado | CURS01 · RNS-VENTA-05 | Mostrador e historial |
 | 10.8 | El riesgo R08 menciona PostgreSQL; `docker-compose.yml` usa MySQL 8.4 | Etapa 3 · Repositorio | Backend |
 
 ---

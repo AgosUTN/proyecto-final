@@ -1,0 +1,175 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="datos-fiscales"
+  [opciones]="secciones"
+  [seleccion]="'fiscales'"
+  (seleccionChange)="irA($event)"
+/>
+
+<div id="datos-fiscales">
+  @if (errorCarga(); as mensaje) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar los datos fiscales"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else {
+    <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      @if (errorAccion(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="Los cambios no se guardaron.">{{
+          mensaje
+        }}</app-alerta>
+      }
+
+      <section class="ficha" aria-labelledby="datos-fiscales-titulo">
+        <div class="ficha__cuerpo formulario__campos">
+          <h2 id="datos-fiscales-titulo" class="t-panel">Datos fiscales del negocio</h2>
+          <p class="formulario__intro">
+            Datos con los que se registran las ventas y se emiten los comprobantes. Rigen para las
+            ventas nuevas.
+          </p>
+          @if (detalle.isLoading() && !datos()) {
+            <app-skeleton [anchos]="['80%', '60%', '70%']" />
+          } @else {
+            <div class="grilla-campos">
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Razón social"
+                obligatorio
+                [error]="errorDe('razonSocial')"
+              >
+                <input appInput formControlName="razonSocial" maxlength="150" autocomplete="off" />
+              </app-campo>
+              <app-campo
+                etiqueta="CUIT"
+                obligatorio
+                ayuda="11 dígitos, con o sin guiones."
+                [error]="errorDe('cuit')"
+              >
+                <input
+                  appInput
+                  formControlName="cuit"
+                  inputmode="numeric"
+                  maxlength="13"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Condición frente al IVA"
+                obligatorio
+                ayuda="Define la letra de las facturas."
+                [error]="errorDe('condicionIva')"
+              >
+                <select appInput formControlName="condicionIva">
+                  @for (opcion of condiciones; track opcion[0]) {
+                    <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
+                  }
+                </select>
+              </app-campo>
+
+              <app-campo
+                etiqueta="Punto de venta"
+                obligatorio
+                [ayuda]="'De 1 a ' + puntoVentaMaximo + '. Numera los comprobantes.'"
+                [error]="errorDe('puntoVenta')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  [max]="puntoVentaMaximo"
+                  step="1"
+                  formControlName="puntoVenta"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Alícuota general de IVA"
+                sufijo="%"
+                obligatorio
+                ayuda="Para los productos sin alícuota propia."
+                [error]="errorDe('alicuotaIvaGeneral')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  formControlName="alicuotaIvaGeneral"
+                />
+              </app-campo>
+              <fieldset class="formulario__grupo ocupa-2">
+                <legend>Precios de venta</legend>
+                <div class="formulario__checks">
+                  <label class="check">
+                    <input type="checkbox" formControlName="preciosIncluyenIva" />
+                    <span
+                      >Los precios incluyen el IVA<span class="check__detalle"
+                        >Sin marcar, el IVA se suma al total de cada venta.</span
+                      ></span
+                    >
+                  </label>
+                </div>
+              </fieldset>
+
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Importe máximo del ticket"
+                prefijo="$"
+                ayuda="Opcional. Por encima de este importe, se propone emitir la factura."
+                [error]="errorDe('montoMaximoTicket')"
+              >
+                <input
+                  appInput="num"
+                  appImporte
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  formControlName="montoMaximoTicket"
+                />
+              </app-campo>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Importe de identificación del comprador"
+                prefijo="$"
+                obligatorio
+                ayuda="Importe que fija ARCA. Desde ese valor, la factura identifica al consumidor final."
+                [error]="errorDe('montoIdentificacionConsumidorFinal')"
+              >
+                <input
+                  appInput="num"
+                  appImporte
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  formControlName="montoIdentificacionConsumidorFinal"
+                />
+              </app-campo>
+              @if (datos(); as d) {
+                <p class="formulario__nota ocupa-todo">
+                  Última modificación: {{ d.fechaUltimaModificacion | fecha: 'hora' }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <app-barra-acciones [aviso]="aviso()">
+        <button appBoton="primario" type="submit" [cargando]="guardando()">Guardar cambios</button>
+      </app-barra-acciones>
+    </form>
+  }
+</div>

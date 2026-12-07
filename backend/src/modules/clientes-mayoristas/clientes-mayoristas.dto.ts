@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CondicionIva } from '../../shared/condicion-iva';
 import { direccionDto, Provincia } from '../../shared/direccion';
 
 export const clienteMayoristaFilaDto = z
@@ -20,6 +21,8 @@ export type ClienteMayoristaFilaDto = z.infer<typeof clienteMayoristaFilaDto>;
 
 export const clienteMayoristaDetalleDto = clienteMayoristaFilaDto
   .extend({
+    /** `null` en un cliente cargado antes de que existiera el atributo: debe completarse antes de su primera venta. */
+    condicionIva: z.enum(CondicionIva).nullable(),
     emailFacturacion: z.string(),
     telefono: z.string(),
     direccionFiscal: direccionDto,

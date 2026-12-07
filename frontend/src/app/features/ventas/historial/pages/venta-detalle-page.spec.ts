@@ -1,0 +1,354 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
+import { Permiso } from '@core/auth/permisos';
+import { errorInterceptor } from '@core/http/error.interceptor';
+import { DialogoService } from '@shared/ui';
+import { VentaDetalleDto } from '../data-access/models/ventas.dto';
+import VentaDetallePage from './venta-detalle-page';
+
+@Component({ template: '' })
+class Vacio {}
+
+/**
+ * Deja correr la navegación, los efectos y la detección de cambios sin esperar las solicitudes pendientes. El segundo
+ * turno da lugar a la detección de cambios que se programa cuando un recurso recibe su respuesta.
+ */
+const esperar = async (ms = 0) => {
+  await new Promise((r) => setTimeout(r, ms));
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
+  return {
+    id: 412,
+    numero: 'V-00412',
+    fecha: '2026-11-14T14:42:00.000Z',
+    estado: 'ENTREGADA',
+    estadoFacturacion: 'SIN_FACTURAR',
+    canal: 'MOSTRADOR',
+    medioPago: 'EFECTIVO',
+    totalNeto: 16200,
+    unidades: 3,
+    vendedor: 'lgomez',
+    cliente: null,
+    totalBruto: 18000,
+    totalDescuentos: 1800,
+    totalImpuestos: 2811.57,
+    totalEnvio: 0,
+    preciosIncluyenIva: true,
+    cobroEnProceso: false,
+    receptor: {
+      cuit: null,
+      razonSocial: null,
+      condicionIva: null,
+      tipoDocumento: null,
+      numeroDocumento: null,
+    },
+    clienteMayoristaId: null,
+    lineas: [
+      {
+        id: 1,
+        varianteId: 3,
+        productoId: 1,
+        producto: 'Copa de vino',
+        codigoSku: 'CRI-077-AMB-350',
+        color: 'Ámbar',
+        material: null,
+        tamanio: '350 ml',
+        cantidad: 3,
+        precioUnitarioVendido: 6000,
+        descuentoAplicado: 10,
+        subtotal: 16200,
+        alicuotaIva: 21,
+        estado: 'VIGENTE',
+      },
+    ],
+    cuotas: [
+      {
+        id: 7,
+        numeroCuota: 1,
+        importe: 16200,
+        importeCobrado: 16200,
+        saldo: 0,
+        fechaVencimiento: '2026-11-14',
+        fechaPago: '2026-11-14T14:42:00.000Z',
+        vencida: false,
+      },
+    ],
+    comprobantes: [
+      {
+        id: 8,
+        tipo: 'TICKET',
+        letra: 'NO_APLICA',
+        numeroCompleto: '0001-00000031',
+        denominacion: 'Ticket',
+        fechaEmision: '2026-11-14T14:42:00.000Z',
+        importeTotal: 16200,
+        tipoAutorizacion: null,
+        comprobanteOriginalId: null,
+      },
+    ],
+    ...cambios,
+  };
+}
+
+const TODOS: Permiso[] = [
+  'ventas:leer',
+  'ventas:registrar',
+  'ventas:cancelar',
+  'mayoristas:administrar',
+];
+
+async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permiso[] = TODOS) {
+  const confirmar = vi.fn(() => of(true));
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(
+        [
+          { path: 'ventas', component: Vacio },
+          { path: 'ventas/:id', component: VentaDetallePage },
+          { path: 'ventas/mayoristas/:id', component: Vacio },
+          { path: 'login', component: Vacio },
+        ],
+        withComponentInputBinding(),
+      ),
+      provideHttpClient(withInterceptors([errorInterceptor])),
+      provideHttpClientTesting(),
+      {
+        provide: AuthStore,
+        useValue: { puede: (p: Permiso) => permisos.includes(p), limpiar: () => undefined },
+      },
+      { provide: DialogoService, useValue: { confirmar } },
+    ],
+  });
+  const backend = TestBed.inject(HttpTestingController);
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl('/ventas/412');
+  await esperar();
+  const raiz = harness.routeNativeElement as HTMLElement;
+
+  const responder = async (datos: VentaDetalleDto) => {
+    backend.expectOne('ventas/412').flush({ datos });
+    await esperar();
+  };
+  if (inicial) await responder(inicial);
+
+  const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
+  const boton = (nombre: string) =>
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === nombre) as
+      HTMLButtonElement | undefined;
+  const pulsar = async (nombre: string) => {
+    boton(nombre)!.click();
+    await esperar();
+  };
+  const panel = (titulo: string) =>
+    [...raiz.querySelectorAll('app-panel')].find(
+      (p) => p.querySelector('h2')?.textContent?.trim() === titulo,
+    ) as HTMLElement;
+  const rechazo = (codigo: string, status = 409) =>
+    [
+      { status, code: codigo, mensaje: 'Rechazo.' },
+      { status, statusText: 'Error' },
+    ] as const;
+
+  return { backend, raiz, responder, texto, boton, pulsar, panel, rechazo, confirmar };
+}
+
+describe('VentaDetallePage', () => {
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('muestra las líneas, los totales, el comprobante y el pago de la venta', async () => {
+    const { texto, panel, raiz } = await crear();
+
+    expect(raiz.querySelector('h1')?.textContent).toBe('Venta V-00412');
+    expect(texto()).toContain('Entregada');
+    expect(texto()).toContain('Registrada en Mostrador el 14/11/2026 11:42 por lgomez.');
+    expect(texto()).toContain('1 producto, 3 unidades');
+    const linea = raiz.querySelector('tbody tr')!.textContent!.replace(/\s+/g, ' ');
+    expect(linea).toContain('Copa de vino');
+    expect(linea).toContain('CRI-077-AMB-350 · Ámbar · 350 ml');
+    expect(linea).toContain('$6.000');
+    expect(linea).toContain('10 %');
+    expect(linea).toContain('$16.200');
+    expect(texto()).toContain('Subtotal$18.000');
+    expect(texto()).toContain('Descuentos-$1.800');
+    expect(texto()).toContain('Precios con IVA incluido. IVA contenido: $2.811,57');
+    expect(panel('Comprador').textContent).toContain('Consumidor final, sin datos');
+    expect(panel('Comprobantes').textContent).toContain('Sin facturar');
+    const enlace = panel('Comprobantes').querySelector('a')!;
+    expect(enlace.textContent).toContain('Ticket 0001-00000031');
+    expect(enlace.getAttribute('href')).toBe('/api/comprobantes/8/archivo');
+    expect(panel('Pago').textContent).toContain('Cobrado');
+    expect(panel('Pago').textContent).toContain('Efectivo');
+  });
+
+  it('muestra los datos del comprador, el IVA discriminado y las cuotas pactadas', async () => {
+    const { texto, panel } = await crear(
+      venta({
+        canal: 'VENTA_MANUAL_MAYORISTA',
+        cliente: 'Ferretería Del Paraná SRL',
+        clienteMayoristaId: 5,
+        preciosIncluyenIva: false,
+        totalImpuestos: 3402,
+        receptor: {
+          cuit: '30712345678',
+          razonSocial: 'Ferretería Del Paraná SRL',
+          condicionIva: 'RESPONSABLE_INSCRIPTO',
+          tipoDocumento: null,
+          numeroDocumento: null,
+        },
+        cuotas: [
+          {
+            id: 7,
+            numeroCuota: 1,
+            importe: 8100,
+            importeCobrado: 3000,
+            saldo: 5100,
+            fechaVencimiento: '2026-11-20',
+            fechaPago: null,
+            vencida: true,
+          },
+          {
+            id: 8,
+            numeroCuota: 2,
+            importe: 8100,
+            importeCobrado: 0,
+            saldo: 8100,
+            fechaVencimiento: '2026-12-20',
+            fechaPago: null,
+            vencida: false,
+          },
+        ],
+      }),
+    );
+
+    const comprador = panel('Comprador');
+    expect(comprador.textContent).toContain('Ferretería Del Paraná SRL');
+    expect(comprador.textContent).toContain('30-71234567-8');
+    expect(comprador.textContent).toContain('Responsable inscripto');
+    expect(comprador.textContent).toContain('Mayorista');
+    expect(comprador.querySelector('a')?.getAttribute('href')).toBe('/ventas/mayoristas/5');
+    expect(texto()).toContain('IVA$3.402');
+    expect(texto()).not.toContain('Precios con IVA incluido');
+    const pago = panel('Pago').textContent!.replace(/\s+/g, ' ');
+    expect(pago).toContain('Con cuotas vencidas');
+    expect(pago).toContain('Vencimiento: 20/11/2026');
+    // CUU7.5, camino 1.a: el cobro parcial de una cuota informa lo cobrado y su saldo
+    expect(pago).toContain('Cobrado: $3.000. Saldo: $5.100');
+    expect(pago).toContain('Vencida');
+    expect(pago).toContain('Pendiente');
+  });
+
+  it('emite la factura de una venta sin facturar, con confirmación previa', async () => {
+    const { backend, pulsar, responder, confirmar, panel } = await crear();
+
+    await pulsar('Emitir factura');
+    expect(confirmar).toHaveBeenCalledOnce();
+    const solicitud = backend.expectOne('comprobantes/facturar');
+    expect(solicitud.request.body).toEqual({ ventaId: 412 });
+    solicitud.flush({ datos: { id: 9 } });
+    await esperar();
+    await responder(venta({ estadoFacturacion: 'FACTURADA' }));
+
+    expect(panel('Comprobantes').textContent).toContain('Facturada');
+  });
+
+  it('informa el rechazo de la factura sin modificar la venta', async () => {
+    const { backend, pulsar, rechazo, texto, boton } = await crear();
+
+    await pulsar('Emitir factura');
+    backend
+      .expectOne('comprobantes/facturar')
+      .flush(...rechazo('COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR'));
+    await esperar();
+
+    expect(texto()).toContain('identific');
+    expect(boton('Emitir factura')).toBeDefined();
+  });
+
+  it('RNS-VENTA-16: cancela una venta cobrada con el permiso de cancelación', async () => {
+    const { backend, pulsar, texto, boton, confirmar } = await crear();
+
+    await pulsar('Cancelar venta');
+    expect(confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({ peligro: true, accion: 'Cancelar venta' }),
+    );
+    backend.expectOne('ventas/412/cancelar').flush({ datos: venta({ estado: 'CANCELADA' }) });
+    await esperar();
+
+    expect(texto()).toContain('Cancelada');
+    expect(boton('Cancelar venta')).toBeUndefined();
+    expect(boton('Emitir factura')).toBeUndefined();
+  });
+
+  it('RNS-VENTA-16: no ofrece cancelar una venta cobrada sin el permiso de cancelación', async () => {
+    const { boton } = await crear(venta(), ['ventas:leer', 'ventas:registrar']);
+
+    expect(boton('Cancelar venta')).toBeUndefined();
+    expect(boton('Emitir factura')).toBeDefined();
+  });
+
+  it('no ofrece acciones a quien solo consulta el historial', async () => {
+    const { boton } = await crear(venta({ estado: 'PENDIENTE', cuotas: [] }), ['ventas:leer']);
+
+    expect(boton('Cancelar venta')).toBeUndefined();
+    expect(boton('Emitir factura')).toBeUndefined();
+    expect(boton('Cobrar')).toBeUndefined();
+  });
+
+  it('CUU1.2: confirma el cobro en proceso de una venta pendiente', async () => {
+    const pendiente = venta({ estado: 'PENDIENTE', medioPago: 'DEBITO', cobroEnProceso: true });
+    const { backend, pulsar, texto, boton } = await crear(pendiente);
+
+    expect(texto()).toContain('El cobro está en proceso.');
+    expect(boton('Cancelar venta')).toBeUndefined();
+    await pulsar('Confirmar cobro');
+    backend
+      .expectOne('ventas/412/confirmar-cobro')
+      .flush({ datos: venta({ medioPago: 'DEBITO' }) });
+    await esperar();
+
+    expect(texto()).not.toContain('El cobro está en proceso.');
+    expect(texto()).toContain('Entregada');
+    expect(boton('Confirmar cobro')).toBeUndefined();
+  });
+
+  it('CUU1.2: ante un cobro rechazado, cobra la venta con otro medio de pago', async () => {
+    const pendiente = venta({ estado: 'PENDIENTE', medioPago: 'DEBITO', cobroEnProceso: true });
+    const { backend, pulsar, texto, responder, rechazo, raiz } = await crear(pendiente);
+
+    await pulsar('Confirmar cobro');
+    backend.expectOne('ventas/412/confirmar-cobro').flush(...rechazo('VENTA_COBRO_RECHAZADO'));
+    await esperar();
+    await responder({ ...pendiente, cobroEnProceso: false });
+
+    expect(texto()).toContain('El cobro fue rechazado.');
+    const selector = raiz.querySelector('#otro-medio') as HTMLSelectElement;
+    selector.value = 'TRANSFERENCIA';
+    selector.dispatchEvent(new Event('change'));
+    await esperar();
+    await pulsar('Cobrar');
+    const solicitud = backend.expectOne('ventas/412/cambiar-medio-de-pago');
+    expect(solicitud.request.body).toEqual({ medioPago: 'TRANSFERENCIA' });
+    solicitud.flush({ datos: venta({ medioPago: 'TRANSFERENCIA' }) });
+    await esperar();
+
+    expect(texto()).not.toContain('El cobro fue rechazado.');
+    expect(texto()).toContain('Transferencia');
+    expect(raiz.querySelector('#otro-medio')).toBeNull();
+  });
+
+  it('informa que la venta no existe', async () => {
+    const { backend, texto, rechazo } = await crear(null);
+    backend.expectOne('ventas/412').flush(...rechazo('NO_ENCONTRADO', 404));
+    await esperar();
+
+    expect(texto()).toContain('La venta no existe');
+  });
+});

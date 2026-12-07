@@ -4,9 +4,10 @@ import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
-import { ProductoPrecio } from '../productos/producto-precio.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
+import { preciosVigentes } from '../productos/productos.precios';
 import { Usuario } from '../usuarios/usuario.entity';
+import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { MovimientoStock, TipoMovimientoStock } from './movimiento-stock.entity';
 import { StockDisponible } from './stock-disponible.entity';
 import { ERRORES } from './stock.errors';
@@ -22,17 +23,19 @@ export interface DatosMovimiento {
   /** Con el signo que corresponde al tipo (RNS-MOV-06). */
   cantidad: number;
   motivo?: string | null;
+  /** Línea de venta que origina el movimiento: la venta o su reversión (RNS-VMO-01/04). */
+  lineaVenta?: LineaVenta | null;
 }
 
 /** Variante con el total de stock de su producto, para calcular su nivel. */
 export interface VarianteConTotal {
   variante: ProductoVariante;
   totalProducto: number;
+  /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
+  precioVigente: number | null;
 }
 
 export interface DetalleStock extends VarianteConTotal {
-  /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
-  precioVigente: number | null;
   ultimosMovimientos: MovimientoStock[];
 }
 
@@ -47,6 +50,8 @@ const SIGNO: Record<TipoMovimientoStock, 1 | -1 | 0> = {
   [TipoMovimientoStock.VENTA_MOSTRADOR]: -1,
   [TipoMovimientoStock.VENTA_ML]: -1,
   [TipoMovimientoStock.VENTA_ECOMMERCE]: -1,
+  [TipoMovimientoStock.VENTA_REDES_SOCIALES]: -1,
+  [TipoMovimientoStock.VENTA_MAYORISTA]: -1,
   [TipoMovimientoStock.PERDIDA]: -1,
   [TipoMovimientoStock.AJUSTE_INVENTARIO]: 0,
 };
@@ -82,6 +87,7 @@ function aplicar(stock: StockDisponible, datos: DatosMovimiento): MovimientoStoc
     motivo: datos.motivo ?? null,
     variante: em().getReference(ProductoVariante, datos.variante.id),
     usuario: usuarioId === null ? null : em().getReference(Usuario, usuarioId),
+    lineaVenta: datos.lineaVenta ?? null,
   });
 }
 
@@ -173,10 +179,18 @@ export const stockService = {
         disponible: (direccion) => ({ stock: { cantidadDisponible: direccion } }),
       },
     });
-    const totales = await totalesPorProducto([...new Set(pagina.datos.map((v) => v.producto.id))]);
+    const productos = [...new Set(pagina.datos.map((v) => v.producto.id))];
+    const totales = await totalesPorProducto(productos);
+    const precios = await preciosVigentes(productos);
     return {
       ...pagina,
-      datos: pagina.datos.map((variante) => ({ variante, totalProducto: totales.get(variante.producto.id) ?? 0 })),
+      datos: pagina.datos.map(
+        (variante): VarianteConTotal => ({
+          variante,
+          totalProducto: totales.get(variante.producto.id) ?? 0,
+          precioVigente: precios.get(variante.producto.id) ?? null,
+        }),
+      ),
     };
   },
 
@@ -209,12 +223,7 @@ export const stockService = {
     // refresh: el ajuste pudo cambiar el stock en la transacción, fuera del EntityManager de la request
     const variante = await buscarOFallar(ProductoVariante, varianteId, { populate: [...POBLAR_VARIANTE], refresh: true });
     const totales = await totalesPorProducto([variante.producto.id]);
-    // RNS-STK-18: el precio vigente es el más reciente que no sea posterior al momento de la consulta
-    const precio = await em().findOne(
-      ProductoPrecio,
-      { producto: variante.producto.id, precioDesde: { $lte: new Date() } },
-      { orderBy: [{ precioDesde: 'desc' }, { id: 'desc' }] },
-    );
+    const precios = await preciosVigentes([variante.producto.id]);
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
@@ -223,7 +232,7 @@ export const stockService = {
     return {
       variante,
       totalProducto: totales.get(variante.producto.id) ?? 0,
-      precioVigente: precio?.valor ?? null,
+      precioVigente: precios.get(variante.producto.id) ?? null,
       ultimosMovimientos,
     };
   },

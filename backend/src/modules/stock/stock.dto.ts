@@ -42,13 +42,13 @@ export const stockFilaDto = z
     /** `SIN_STOCK`: sin unidades; `BAJO`: con unidades, pero el total del producto está bajo su mínimo. */
     nivel: z.enum(NIVELES_STOCK).nullable(),
     ultimaActualizacion: z.iso.datetime(),
+    /** Precio de venta vigente del producto (CUU1.1, RNS-STK-18); nulo si todavía no rige ninguno. */
+    precioVigente: z.number().nullable(),
   })
   .meta({ id: 'StockFila' });
 
 export const stockDetalleDto = stockFilaDto
   .extend({
-    /** Precio de venta vigente del producto (CUU1.1, RNS-STK-18); nulo si todavía no rige ninguno. */
-    precioVigente: z.number().nullable(),
     /** Los últimos 10 movimientos de la variante, del más reciente al más antiguo. */
     ultimosMovimientos: z.array(movimientoStockFilaDto),
   })

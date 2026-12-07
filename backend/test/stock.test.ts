@@ -236,6 +236,7 @@ describe('Stock', () => {
         stockMinimoProducto: 12,
         nivel: 'SIN_STOCK',
         ultimaActualizacion: expect.any(String),
+        precioVigente: 4500,
       });
     });
 
@@ -314,6 +315,8 @@ describe('Stock', () => {
         .expect(200);
       const { body } = await con(request(contexto.app).get(`${RUTA}/${producto.variantes[0]!.id}`)).expect(200);
       expect(body.datos.precioVigente).toBe(4500);
+      const lista = await con(request(contexto.app).get(RUTA)).expect(200);
+      expect(lista.body.datos[0].precioVigente).toBe(4500);
     });
   });
 
@@ -400,6 +403,15 @@ describe('Stock', () => {
         .send({ modo: 'DIFERENCIA', tipo: 'AJUSTE_INVENTARIO', cantidad: 2, motivo: 'Conteo.' })
         .expect(403);
       expect(body.code).toBe('SIN_PERMISO');
+    });
+
+    it('CUU1.1: permite buscar variantes con ventas:registrar, sin acceso al detalle ni a los movimientos', async () => {
+      const { variantes } = await crearProducto();
+      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedor', permisos: ['ventas:registrar'] });
+      const otra = await iniciarSesion(contexto.app, 'vendedor');
+      await request(contexto.app).get(RUTA).set('Cookie', otra).expect(200);
+      await request(contexto.app).get(`${RUTA}/${variantes[0]!.id}`).set('Cookie', otra).expect(403);
+      await request(contexto.app).get(`${RUTA}/movimientos`).set('Cookie', otra).expect(403);
     });
   });
 });

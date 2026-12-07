@@ -3,13 +3,19 @@ import { Entity, Enum, Index, ManyToOne, Property } from '@mikro-orm/decorators/
 import { BaseEntity } from '../../shared/db/base.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
 import { Usuario } from '../usuarios/usuario.entity';
+import { LineaVenta } from '../ventas/linea-venta.entity';
 
-/** Tipos de movimiento de stock (RNS-MOV-06). El tipo define el signo de la cantidad. */
+/**
+ * Tipos de movimiento de stock (RNS-MOV-06). El tipo define el signo de la cantidad. Cada canal de venta tiene el suyo
+ * (RNS-VMO-01; decisiones de implementación, MOVIMIENTO_STOCK).
+ */
 export enum TipoMovimientoStock {
   ENTRADA_COMPRA = 'ENTRADA_COMPRA',
   VENTA_MOSTRADOR = 'VENTA_MOSTRADOR',
   VENTA_ML = 'VENTA_ML',
   VENTA_ECOMMERCE = 'VENTA_ECOMMERCE',
+  VENTA_REDES_SOCIALES = 'VENTA_REDES_SOCIALES',
+  VENTA_MAYORISTA = 'VENTA_MAYORISTA',
   DEVOLUCION = 'DEVOLUCION',
   AJUSTE_INVENTARIO = 'AJUSTE_INVENTARIO',
   PERDIDA = 'PERDIDA',
@@ -19,7 +25,7 @@ export enum TipoMovimientoStock {
 /**
  * Cambio en el stock de una variante (modelo de dominio, MOVIMIENTO_STOCK). Inmutable: no se modifica ni se elimina y,
  * como evento de negocio, no se audita (RNS-AUD-05). Solo lo crea `stockService.registrarMovimiento` o el ajuste manual.
- * Las relaciones con la línea de venta y la de recepción se incorporan con esos módulos.
+ * La relación con la línea de recepción se incorpora con ese módulo.
  */
 @Entity()
 @Index({ properties: ['variante', 'fechaMovimiento'] })
@@ -45,4 +51,8 @@ export class MovimientoStock extends BaseEntity {
   /** Quien lo registró; los movimientos automáticos no tienen usuario (RNS-MOV-04). */
   @ManyToOne(() => Usuario, { nullable: true })
   usuario?: Usuario | null;
+
+  /** Línea de venta que lo originó: la venta o su reversión (RNS-VMO-01/04). */
+  @ManyToOne(() => LineaVenta, { nullable: true })
+  lineaVenta?: LineaVenta | null;
 }

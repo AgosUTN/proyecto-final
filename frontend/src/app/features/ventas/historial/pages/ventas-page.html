@@ -1,0 +1,187 @@
+<app-cabecera titulo="Historial de ventas" [bajada]="bajada()" />
+
+<app-tabla
+  etiqueta="Ventas registradas"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-venta">Buscar por número de venta, comprador o CUIT</label>
+    <input
+      id="buscar-venta"
+      class="ventas__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por número, comprador o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-estado">Filtrar por estado</label>
+    <select
+      id="filtro-estado"
+      class="ventas__selector"
+      appInput
+      [value]="filtro('estado')"
+      (change)="filtrar('estado', $event)"
+    >
+      <option value="">Todos los estados</option>
+      @for (opcion of opcionesEstado; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estado') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-facturacion">Filtrar por facturación</label>
+    <select
+      id="filtro-facturacion"
+      class="ventas__selector"
+      appInput
+      [value]="filtro('estadoFacturacion')"
+      (change)="filtrar('estadoFacturacion', $event)"
+    >
+      <option value="">Toda la facturación</option>
+      @for (opcion of opcionesFacturacion; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estadoFacturacion') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-canal">Filtrar por canal de venta</label>
+    <select
+      id="filtro-canal"
+      class="ventas__selector"
+      appInput
+      [value]="filtro('canal')"
+      (change)="filtrar('canal', $event)"
+    >
+      <option value="">Todos los canales</option>
+      @for (opcion of opcionesCanal; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('canal') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-medio">Filtrar por medio de pago</label>
+    <select
+      id="filtro-medio"
+      class="ventas__selector"
+      appInput
+      [value]="filtro('medioPago')"
+      (change)="filtrar('medioPago', $event)"
+    >
+      <option value="">Todos los medios</option>
+      @for (opcion of opcionesMedio; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('medioPago') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="ventas__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="desde()"
+        [max]="hasta()"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="ventas__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="hasta()"
+        [min]="desde()"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="ventas__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="numero" let-v>
+    <a class="celda-principal num sin-corte" [routerLink]="[v.id]">{{ v.numero }}</a>
+  </ng-template>
+
+  <ng-template appCelda="fecha" let-v>
+    <span class="num sin-corte">{{ v.fecha | fecha: 'hora' }}</span>
+  </ng-template>
+
+  <ng-template appCelda="cliente" let-v>
+    @if (v.cliente) {
+      {{ v.cliente }}
+    } @else {
+      <span class="t-sec">Consumidor final</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="canal" let-v>
+    <span class="celda-principal">{{ canalDe(v) }}</span>
+    <span class="celda-secundaria">{{ medioDe(v) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="total" let-v>
+    <span class="num celda-principal">{{ v.totalNeto | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="estado" let-v>
+    <app-sello [tono]="estadoDe(v).tono">{{ estadoDe(v).texto }}</app-sello>
+  </ng-template>
+
+  <ng-template appCelda="estadoFacturacion" let-v>
+    <app-sello [tono]="facturacionDe(v).tono">{{ facturacionDe(v).texto }}</app-sello>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las ventas"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna venta coincide con los filtros"
+      texto="Ajustar la búsqueda, el estado, el canal, el medio de pago o las fechas, o quitar los filtros para ver todas las ventas."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin ventas registradas"
+      texto="Las ventas del mostrador y de los demás canales se consultan en esta pantalla, con su comprobante y su estado de cobro."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

@@ -57,6 +57,11 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+// Dato que no se corta en dos renglones (número de una venta, fecha con hora).
+.sin-corte {
+  white-space: nowrap;
+}
+
 // Oculto visualmente, disponible para lectores de pantalla.
 .sr-only {
   position: absolute !important;

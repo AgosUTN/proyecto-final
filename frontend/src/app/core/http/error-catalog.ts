@@ -25,6 +25,26 @@ const TEXTOS: Record<string, string> = {
 
   // Autenticación
   CREDENCIALES_INVALIDAS: 'El nombre de usuario o la contraseña no son válidos.',
+  VERIFICACION_VENCIDA:
+    'La verificación del inicio de sesión venció. Ingresar nuevamente el nombre de usuario y la contraseña.',
+  DEMASIADOS_INTENTOS_DE_VERIFICACION:
+    'Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.',
+
+  // Códigos de verificación y correo electrónico
+  CODIGO_VERIFICACION_INVALIDO:
+    'El código de verificación no es válido o venció. Verificar el código o solicitar uno nuevo.',
+  CODIGO_ENVIO_RECIENTE:
+    'Ya se envió un código de verificación hace menos de un minuto. Es posible solicitar otro al cumplirse ese plazo.',
+  CORREO_NO_DISPONIBLE:
+    'No fue posible enviar el correo electrónico. Intentar nuevamente en unos minutos.',
+
+  // Cuenta propia
+  CONTRASENA_ACTUAL_INVALIDA: 'La contraseña actual no es válida.',
+  CONTRASENA_SIN_CAMBIOS: 'La contraseña nueva debe ser distinta de la actual.',
+  AUTENTICADOR_YA_ACTIVO: 'La verificación en dos pasos ya está activa en la cuenta.',
+  AUTENTICADOR_NO_ACTIVO: 'La verificación en dos pasos no está activa en la cuenta.',
+  AUTENTICADOR_SIN_INICIAR:
+    'La activación de la verificación en dos pasos no fue iniciada o venció. Iniciarla nuevamente.',
 
   // Categorías
   CATEGORIA_NOMBRE_DUPLICADO: 'Ya existe una categoría con ese nombre en el mismo nivel.',
@@ -46,6 +66,7 @@ const TEXTOS: Record<string, string> = {
   USUARIO_ROL_INACTIVO:
     'El rol está inactivo y no puede asignarse. Debe reactivarse el rol o asignarse otro.',
   USUARIO_PROPIO: 'Un usuario no puede desactivar su propia cuenta.',
+  USUARIO_AUTENTICADOR_NO_ACTIVO: 'El usuario no tiene activa la verificación en dos pasos.',
   USUARIO_ULTIMO_ADMINISTRADOR:
     'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
@@ -84,6 +105,10 @@ const TEXTOS: Record<string, string> = {
   CLIENTE_MAYORISTA_USUARIO_NO_DISPONIBLE:
     'El usuario no existe, está inactivo o ya está asociado con otro cliente mayorista.',
 
+  // Datos fiscales
+  DATOS_FISCALES_INCOMPLETOS:
+    'El CUIT y la razón social del negocio están pendientes. Deben informarse en Parámetros, en Datos fiscales, para registrar ventas.',
+
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
   FORMATO_INVALIDO: 'El valor no tiene un formato válido.',
@@ -92,6 +117,60 @@ const TEXTOS: Record<string, string> = {
   FUERA_DE_RANGO: 'El valor está fuera del rango permitido.',
   VALOR_NO_PERMITIDO: 'El valor no está entre las opciones permitidas.',
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
+
+  // Ventas
+  VENTA_VARIANTE_INACTIVA: 'Una variante del ticket está inactiva y no puede venderse. Quitarla para continuar.',
+  VENTA_PRODUCTO_SIN_PRECIO:
+    'Un producto de la venta no tiene un precio de venta vigente. Registrar su precio o quitarlo de la venta.',
+  VENTA_STOCK_INSUFICIENTE:
+    'El stock disponible de una variante no alcanza para la cantidad indicada. Revisar las cantidades.',
+  VENTA_TOTAL_INVALIDO: 'El total de la venta debe ser mayor que cero.',
+  VENTA_ENVIO_NO_CORRESPONDE: 'El canal de la venta no admite el cobro de un envío.',
+  VENTA_RECEPTOR_SIN_IDENTIFICAR:
+    'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
+  VENTA_ESTADO_INVALIDO: 'El estado de la venta no admite la operación.',
+  VENTA_COBRO_EN_PROCESO:
+    'La venta tiene un cobro en proceso. Confirmar su resultado antes de continuar.',
+  VENTA_SIN_COBRO_EN_PROCESO:
+    'La venta no tiene un cobro en proceso. Seleccionar un medio de pago o cancelar la venta.',
+  VENTA_COBRO_RECHAZADO:
+    'El procesador de pagos rechazó el cobro. Seleccionar otro medio de pago o cancelar la venta.',
+  VENTA_NO_CANCELABLE: 'La venta ya fue cancelada o tiene devoluciones y no admite cancelación.',
+  VENTA_PEDIDO_ENTREGADO:
+    'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
+  VENTA_REINTEGRO_RECHAZADO:
+    'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
+  VENTA_CLIENTE_NO_DISPONIBLE: 'El cliente mayorista no existe o está inactivo y no puede comprar.',
+  VENTA_CLIENTE_SIN_CONDICION_IVA:
+    'El cliente mayorista no tiene informada su condición frente al IVA. Debe completarse en sus datos antes de registrar la venta.',
+  VENTA_CLIENTE_SUSPENDIDO:
+    'El cliente mayorista tiene cuotas vencidas sin pagar y no puede comprar hasta regularizar su situación.',
+  VENTA_LIMITE_DE_CREDITO_SUPERADO:
+    'El importe a crédito de la venta supera el crédito disponible del cliente mayorista. Su registro requiere una autorización expresa.',
+  VENTA_MEDIO_DE_PAGO_NO_ADMITIDO:
+    'La venta mayorista no admite un medio de pago que requiere procesamiento.',
+  VENTA_CUOTAS_NO_COINCIDEN:
+    'La suma de los importes de las cuotas no coincide con el total de la venta.',
+  VENTA_VENCIMIENTO_INVALIDO:
+    'El vencimiento de una cuota no puede ser anterior al día de la venta ni al vencimiento de la cuota anterior.',
+  VENTA_CUOTA_NO_COBRABLE:
+    'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
+  VENTA_CUOTA_PAGADA: 'La cuota ya está pagada.',
+  VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
+
+  // Comprobantes
+  COMPROBANTE_VENTA_NO_FACTURABLE:
+    'El estado de la venta no admite la emisión de una factura.',
+  COMPROBANTE_VENTA_YA_FACTURADA: 'La venta ya tiene una factura emitida.',
+  COMPROBANTE_RECEPTOR_INCOMPLETO:
+    'La factura A requiere el CUIT y la razón social del comprador.',
+  COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR:
+    'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
+  COMPROBANTE_SIN_ORIGINAL: 'La venta no tiene un comprobante sobre el cual emitir la nota de crédito.',
+  COMPROBANTE_NOTA_EXCEDE_ORIGINAL:
+    'El importe de la nota de crédito supera el saldo del comprobante original.',
+  COMPROBANTE_ARCHIVO_NO_DISPONIBLE:
+    'El archivo del comprobante no está disponible. Intentar nuevamente en unos minutos.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';
@@ -115,11 +194,14 @@ function textoDeDecimales(max: number): string {
 
 /**
  * Texto del primer error de un control de formulario, para el `[error]` de `app-campo`. Contempla los validadores
- * de Angular, los propios de `shared/forms/validators` y el error `servidor` que deja `applyServerErrors`.
+ * de Angular, los propios de `shared/forms/validators`, el de `appImporte` y el error `servidor` que deja
+ * `applyServerErrors`.
  */
 export function textoDeValidacion(errores: ValidationErrors | null): string | null {
   if (!errores) return null;
   if (errores['servidor']) return textoDeError(errores['servidor'] as string);
+  // Antes que el obligatorio: un texto que no es un importe deja el control sin valor (appImporte)
+  if (errores['importe']) return 'El importe no tiene un formato válido.';
   if (errores['required']) return 'Campo obligatorio.';
   // Antes que el mínimo y el máximo: ante un valor como 100,001 se informa primero el formato
   if (errores['decimales']) return textoDeDecimales(errores['decimales'].max);

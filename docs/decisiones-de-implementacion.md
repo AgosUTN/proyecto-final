@@ -128,6 +128,10 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `tipo_movimiento` usa los valores de RNS-MOV-06: ENTRADA_COMPRA, VENTA_MOSTRADOR, VENTA_ML, VENTA_ECOMMERCE,
   DEVOLUCIÓN, AJUSTE_INVENTARIO, PÉRDIDA y REVERSION_VENTA. El diagrama nombra AJUSTE al ajuste de inventario y no
   incluye la reversión de una venta.
+- Se agregan VENTA_REDES_SOCIALES y VENTA_MAYORISTA, con cantidad negativa: RNS-VMO-01 indica un tipo por canal y
+  RNS-MOV-06 no tiene uno para REDES_SOCIALES ni para VENTA_MANUAL_MAYORISTA. Tipo de cada canal: MOSTRADOR,
+  VENTA_MOSTRADOR; MERCADO_LIBRE, VENTA_ML; ECOMMERCE_PROPIO, VENTA_ECOMMERCE; REDES_SOCIALES, VENTA_REDES_SOCIALES;
+  VENTA_MANUAL_MAYORISTA, VENTA_MAYORISTA.
 - El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
   negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
   los movimientos de una venta cancelada.
@@ -141,11 +145,210 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   movimientos manuales de la auditoría. Prevalece RNS-AUD-05: el registro del ajuste es el propio movimiento, inmutable,
   con usuario, fecha y motivo, consultable en el historial de movimientos. No genera `OBJETO_AUDITORIA`.
 
+## VENTA
+
+**Reglas**
+
+- `estado` usa los seis valores y las transiciones de RNS-VENTA-05: PENDIENTE, COMPLETADA, ENTREGADA, CANCELADA,
+  DEVOLUCION_PARCIAL y DEVOLUCION_TOTAL. El diagrama no incluye PENDIENTE ni ENTREGADA.
+- Confirmación del cobro: con un medio de pago sin `requiere_procesamiento` (EFECTIVO y TRANSFERENCIA) la confirma el
+  empleado al registrar la venta, que se completa en el mismo acto. Con un medio que lo requiere (DEBITO y CREDITO) la
+  venta queda PENDIENTE hasta que el procesador de pagos informa el resultado, y pasa a COMPLETADA cuando el cobro se
+  aprueba (RNS-MPG-01).
+- Cobro rechazado por el procesador (CUU1.2, camino 2.a): la venta sigue PENDIENTE. Se elige otro medio de pago, que
+  reemplaza al anterior (RNS-VENTA-03), o se cancela (PENDIENTE → CANCELADA).
+- Atributo nuevo `estado_facturacion`, independiente de `estado`: FACTURADA (tiene una factura emitida),
+  PENDIENTE_FACTURACION (su factura se emite más adelante) y SIN_FACTURAR (se registró sin factura). Resuelve la venta
+  «pendiente de facturación» de CUU1.3 (camino 1.a), que no es un estado de RNS-VENTA-05.
+- Facturación diferida: la factura de una venta se emite al registrarla o más adelante, de a una venta o de a varias
+  en una misma operación (por ejemplo, todas las pendientes del día).
+- Al cargar una venta, el sistema propone PENDIENTE_FACTURACION si el total supera `monto_maximo_ticket` (sección
+  `DATOS_FISCALES`) o si se informó el CUIT del receptor, y SIN_FACTURAR en los demás casos. El empleado puede cambiar
+  la propuesta o emitir la factura en el mismo acto.
+- Una venta cuyo total supera `monto_maximo_ticket` puede registrarse sin factura. El sistema lo advierte antes de
+  registrarla.
+- Una venta SIN_FACTURAR puede facturarse más adelante, a pedido del cliente.
+- Atributos nuevos y opcionales `cuit_receptor`, `razon_social_receptor` y `condicion_iva_receptor`, con los valores
+  de `COMPROBANTE.condicion_iva_receptor`: se informan al cargar la venta y la factura los toma de ahí, aunque se emita
+  más adelante (RNS-CMP-05). En una venta mayorista se copian del cliente mayorista.
+- Atributos nuevos y opcionales `tipo_documento_receptor` (DNI, CUIL, CDI o PASAPORTE) y `numero_documento_receptor`
+  (hasta 20 caracteres): identifican al comprador que no tiene CUIT cuando la factura lo exige (sección
+  `COMPROBANTE`). Se informan los dos o ninguno, y no se informan junto con `cuit_receptor`.
+- El número de una venta es su identificador, sin atributo propio. Se muestra con el prefijo «V-» y al menos cinco
+  dígitos: «V-00412».
+- Relación nueva con 0..1 `CLIENTE_MAYORISTA`, que el diagrama no dibuja: es obligatoria en las ventas del canal
+  VENTA_MANUAL_MAYORISTA (RNS-VENTA-06 y RNS-VENTA-09) y no existe en las demás. La relación «Cliente» con `USUARIO`
+  no alcanza, porque un cliente mayorista puede no tener usuario (sección `CLIENTE_MAYORISTA`).
+- IVA: la alícuota de cada línea es la de su producto (`PRODUCTO.alicuota_iva`, atributo nuevo y opcional) y, si el
+  producto no la define, `alicuota_iva_general` (sección `DATOS_FISCALES`). Queda guardada en la línea (sección
+  `LINEA_VENTA`).
+- Con `precios_incluyen_iva` en falso, los precios son netos y `total_impuestos` se suma al total, como indica
+  RNS-VENTA-14.
+- Con `precios_incluyen_iva` en verdadero, `total_impuestos` es el IVA contenido en los precios: se informa y no se
+  suma. Reemplaza RNS-VENTA-14 en ese modo: total_neto = total_bruto − total_descuentos + total_envio.
+- El envío lleva `alicuota_iva_general`.
+- `total_descuentos` es la suma de los importes descontados en las líneas, que se calculan con el porcentaje de cada
+  una (sección `LINEA_VENTA`).
+- Redondeo: el descuento y el IVA se calculan por línea y se redondean al centavo; el medio centavo redondea hacia
+  arriba.
+- Registro manual: un vendedor registra ventas de los canales MOSTRADOR y REDES_SOCIALES. La venta mayorista tiene su
+  propio registro y las de ECOMMERCE_PROPIO y MERCADO_LIBRE ingresan por integración.
+- Precio puntual (RNS-ROL-01): al registrar la venta, el vendedor puede indicar el precio unitario de una línea, que
+  reemplaza al precio vigente del producto. Sin indicarlo, rige el vigente (RNS-VENTA-10).
+- No se registra una venta con una variante o un producto inactivos, con un producto sin precio vigente ni con total
+  en cero. Una variante figura en una sola línea.
+- `total_envio` mayor que 0 solo se admite si el canal tiene `requiere_envio` (RNS-VENTA-12, RNS-CAN-01).
+- Identificación del comprador: una venta que no queda SIN_FACTURAR y cuyo total alcanza
+  `monto_identificacion_consumidor_final` se registra con el CUIT o el documento del receptor.
+- Venta PENDIENTE con cobro en proceso: no descuenta stock; el stock se controla al iniciar el cobro y se descuenta
+  cuando el cobro se aprueba (RNS-VMO-01). Si en ese momento el stock no alcanza (RNS-VMO-03), la venta sigue
+  PENDIENTE: se cancela, y la cancelación reintegra el cobro aprobado.
+- Mientras el cobro está en proceso no se cambia el medio de pago. Con el cobro rechazado, la referencia del cobro se
+  quita de la cuota (RNS-CUO-05) y la venta admite otro medio.
+- Una venta que se completa sin pedido (canal sin `requiere_envio`) pasa a ENTREGADA en el mismo acto (RNS-VENTA-05).
+- Venta de contado: una única cuota por `total_neto`, con vencimiento el día de la venta en la zona horaria de
+  Argentina (RNS-CUO-06).
+- Venta mayorista (CUU7.4): la registra quien administra a los clientes mayoristas, siempre en el canal
+  VENTA_MANUAL_MAYORISTA. El receptor es el cliente (CUIT, razón social y condición frente al IVA) y la venta queda
+  PENDIENTE_FACTURACION.
+- La venta mayorista se completa al registrarse: descuenta el stock y queda COMPLETADA o, sin pedido, ENTREGADA. El
+  pago de sus cuotas se gestiona en las cuotas y no cambia su estado (RNS-VENTA-05).
+- Reemplaza RNS-VENTA-12 en la venta mayorista: `total_envio` lo define quien la registra y se admite aunque el canal
+  no tenga `requiere_envio` (RNS-VENTA-15).
+- La venta mayorista no admite un medio de pago con `requiere_procesamiento`: sus cuotas las cobra el empleado y el
+  procesador de pagos no interviene. El valor se cambia en el medio de pago, desde Parámetros.
+- Límite de crédito (RNS-CLI-03 y RNS-VENTA-09; CUU7.2): la deuda del cliente más lo que la venta deja a crédito (sus
+  cuotas no cobradas al registrarla) no supera `limite_credito`. Superarlo requiere la autorización expresa de quien
+  registra la venta, que es quien administra a los clientes mayoristas. La autorización no se guarda: la venta conserva
+  a su vendedor.
+- Un cliente suspendido por mora no compra, con o sin autorización (RNS-CLI-05; CUU7.2).
+- Es un evento de negocio: no se audita (RNS-AUD-05).
+
+**Baja**
+
+- No se elimina: se cancela según RNS-VENTA-16.
+- Una venta PENDIENTE la cancela quien registra ventas (CUU1.2, camino 2.a). Cancelar una venta COMPLETADA o ENTREGADA
+  requiere el permiso de cancelar ventas.
+- Que una venta ENTREGADA tiene Pedido lo indica `requiere_envio` de su canal (RNS-CAN-01): en ese caso no se cancela
+  y solo se revierte por devolución.
+- Al cancelarse, todas sus líneas pasan a CANCELADA y sus cuotas se conservan.
+- Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
+  la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
+  de un cobro, la venta no se cancela. La referencia del reintegro no se guarda: la conserva el procesador.
+
+## LINEA_VENTA
+
+**Reglas**
+
+- `estado`, sin valores en el modelo de dominio (observación abierta 2): VIGENTE, al registrarse la venta;
+  DEVOLUCION_PARCIAL o DEVOLUCION_TOTAL, cuando una devolución procesada devuelve parte o toda su cantidad; y
+  CANCELADA, cuando se cancela la venta.
+- `descuento_aplicado` es un porcentaje de 0 a 100, como indica el modelo de dominio. Reemplaza el importe descontado
+  de RNS-VENTA-08, RNS-VENTA-11 y RNS-VENTA-14: subtotal = precio_unitario_vendido × cantidad × (1 −
+  descuento_aplicado / 100).
+- Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
+  venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
+  ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.
+
+## CUOTA
+
+**Reglas**
+
+- Atributo nuevo `importe_cobrado`: lo cobrado de la cuota, de 0 a `importe`. Resuelve el cobro parcial de CUU7.5
+  (camino 1.a): un cobro por menos del saldo se acumula y la cuota sigue sin `fecha_pago`; cuando lo cobrado alcanza
+  el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`.
+- Saldo de una cuota: `importe` − `importe_cobrado`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
+  (RNS-CLI-07) es la suma de los saldos de sus cuotas impagas, de modo que un cobro parcial la reduce.
+- De los cobros parciales se guarda el acumulado, no la fecha ni el importe de cada uno.
+- Un cobro no supera el saldo de la cuota.
+- Una cuota con un cobro parcial sigue vencida si pasó su vencimiento (RNS-CUO-04), y el cliente, suspendido
+  (RNS-CLI-05).
+- Solo se registran cobros sobre cuotas de ventas mayoristas no canceladas. Las cuotas de las demás ventas se pagan al
+  confirmarse su cobro (RNS-CUO-06).
+- Cuotas de una venta mayorista (RNS-CUO-08): hasta 36, en orden, cada una con su importe y su vencimiento. El
+  vencimiento no es anterior al día de la venta ni al de la cuota anterior. Una cuota puede indicarse como cobrada al
+  registrar la venta (anticipo o pago de contado): queda con `fecha_pago` y no consume crédito.
+- Sin cuotas pactadas, la venta mayorista lleva una sola por el total, con vencimiento a `plazo_pago_default` días de
+  la venta (RNS-CLI-04). Con el plazo en 0, la venta es de contado y su cuota queda pagada al registrarla (RNS-CUO-06).
+
 ## CANAL_VENTA y MEDIO_PAGO
 
 **Reglas**
 
 - Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
+- Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
+  TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
+  verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
+  EFECTIVO y TRANSFERENCIA.
+- Procesador de pagos simulado: hasta la integración con Mercado Pago, rechaza los cobros cuyo importe termina en
+  ,99, para poder probar el rechazo. La regla se retira con la integración.
+
+## COMPROBANTE
+
+**Reglas**
+
+- `letra` usa los valores del modelo de dominio: A, B, C, E y NO APLICA. Reemplaza las letras de RNS-CMP-03 (A, B o
+  X): el TICKET lleva NO APLICA. La letra E, de exportación, no se emite.
+- Letra de una factura, según la condición frente al IVA del negocio (sección `DATOS_FISCALES`) y la del receptor:
+  - Negocio RESPONSABLE_INSCRIPTO y receptor RESPONSABLE_INSCRIPTO o MONOTRIBUTISTA: A, con los datos del receptor
+    que exige RNS-CMP-05.
+  - Negocio RESPONSABLE_INSCRIPTO y receptor CONSUMIDOR_FINAL, EXENTO o NO_RESPONSABLE: B.
+  - Negocio MONOTRIBUTISTA o EXENTO: C, cualquiera sea el receptor.
+- La factura A se emite en cualquier canal, incluido el mostrador, cuando el comprador informa su CUIT.
+- Comprobante de una venta sin datos del receptor: TICKET hasta `monto_maximo_ticket`; por encima de ese importe,
+  factura B, o C según la condición del negocio.
+- Toda venta genera su TICKET al completarse (RNS-VENTA-04), también cuando la factura se emite en el mismo acto: en
+  ese caso la venta tiene dos comprobantes. Una venta PENDIENTE todavía no tiene comprobantes. Imprimir el TICKET es
+  opcional y se indica al cargar la venta.
+- Se factura una venta COMPLETADA o ENTREGADA que todavía no tiene factura. La factura lleva la fecha del día en que
+  se emite, aunque la venta sea anterior.
+- Factura en el mismo acto: la venta se registra y, con el cobro confirmado, se emite su factura. Si la factura no
+  puede emitirse, la venta queda PENDIENTE_FACTURACION (CUU1.3, camino 1.a).
+- Al facturar a pedido del cliente una venta registrada sin sus datos, los datos del receptor se informan en ese
+  momento y quedan en la venta.
+- Importes del comprobante original (RNS-CMP-04): `importe_exento` es la suma de los subtotales de las líneas con
+  alícuota 0 y `importe_neto`, el resto de `total_neto` menos `total_impuestos`.
+- Numeración (RNS-CMP-07): el número siguiente es el mayor emitido más uno para el punto de venta, el tipo y la letra.
+  Las notas con letra NO APLICA llevan su propia numeración.
+- `tipo_autorizacion`: el TICKET y sus notas no lo llevan (RNS-CMP-06). Hasta la integración con ARCA, las facturas
+  y sus notas se emiten con SIN_AUTORIZACION y su archivo lo indica.
+- Nota de crédito parcial (devolución): sus importes neto, exento e IVA son proporcionales a los del comprobante
+  original. La nota por el saldo lleva lo que resta de cada uno, de modo que las notas suman exactamente el original.
+- `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El TICKET y sus notas van en tira
+  de 80 mm; las facturas y sus notas, en hoja A4. La letra A muestra los importes sin IVA y lo discrimina al pie; las
+  demás, con el IVA incluido y el IVA contenido al pie.
+- Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
+  comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
+  `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).
+- Cancelación de una venta que solo tiene TICKET: se emite una NOTA_CREDITO que referencia el TICKET, con letra NO
+  APLICA. Es un comprobante interno y no se informa a ARCA. Si la venta tiene factura, la nota referencia la factura.
+- Cada nota referencia exactamente un comprobante original de la misma venta y lleva su letra; un comprobante
+  original tiene 0..N notas (RNS-CMP-02). Así se implementa la relación reflexiva (observación abierta 5 del modelo
+  de dominio).
+- NOTA_DEBITO se conserva como valor de `tipo`, pero el sistema no la emite: ningún caso de uso la genera.
+- El envío de comprobantes por correo electrónico queda fuera del alcance.
+
+## DATOS_FISCALES
+
+No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usan las ventas y los comprobantes.
+
+**Reglas**
+
+- Registro único: se crea al arrancar y solo se edita, desde Parámetros. Todos sus atributos son editables.
+- `cuit`: mismo formato y misma validación que en `PROVEEDOR`. Es el `cuit_emisor` de los comprobantes (RNS-CMP-05).
+  Se crea vacío.
+- `razon_social`: de 1 a 150 caracteres. Se crea vacía.
+- No se registran ventas mientras `cuit` o `razon_social` estén vacíos.
+- `condicion_iva`: RESPONSABLE_INSCRIPTO, MONOTRIBUTISTA o EXENTO. Define la letra de las facturas (sección
+  `COMPROBANTE`). Valor inicial: RESPONSABLE_INSCRIPTO.
+- `punto_venta`: el de los comprobantes que emite el sistema (RNS-CMP-07). Valor inicial: 1.
+- `alicuota_iva_general`: porcentaje de IVA de los productos que no definen el suyo. Valor inicial: 21.
+- `precios_incluyen_iva`: indica si los precios de venta ya contienen el IVA (sección `VENTA`). Valor inicial:
+  verdadero.
+- `monto_maximo_ticket`: importe hasta el cual una venta sin datos del receptor lleva solo TICKET. Es opcional y se
+  crea vacío: sin valor, no hay umbral y el sistema no propone facturar ni advierte por el importe.
+- `monto_identificacion_consumidor_final`: importe desde el cual ARCA exige identificar al consumidor final. Valor
+  inicial: 10.000.000.
 
 ## POLITICA_DEVOLUCION
 
@@ -447,8 +650,28 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `nombre_usuario` y `email` son únicos, sin distinguir mayúsculas ni tildes (RNS-USU-03). El email se guarda en
   minúsculas.
 - Contraseña de los empleados (RNS-USU-03): el administrador la define al dar de alta al usuario (8 a 72 caracteres) y
-  puede restablecerla en cualquier momento. El cambio de la propia contraseña por parte de cada usuario queda para una
-  etapa posterior. Los usuarios cliente (RNS-USU-02) quedan fuera hasta definir la sesión de cliente.
+  puede restablecerla en cualquier momento. Los usuarios cliente (RNS-USU-02) quedan fuera hasta definir la sesión de
+  cliente.
+- Cambio de la propia contraseña: cada usuario la cambia desde su perfil con la contraseña actual, un código de
+  verificación (sección `CODIGO_VERIFICACION`) y una contraseña nueva, distinta de la actual. El código se envía a su
+  correo electrónico; quien activó la aplicación de autenticador puede usar en su lugar un código de la aplicación. El
+  cambio se informa al usuario por correo electrónico.
+- Al cambiar o restablecer una contraseña, las sesiones del usuario iniciadas antes dejan de ser válidas
+  (`sesiones_validas_desde`). Quien cambia su propia contraseña conserva la sesión en curso.
+- Verificación en dos pasos: es opcional y la decide cada usuario desde su perfil. Se activa con una aplicación de
+  autenticador (códigos de 6 dígitos que cambian cada 30 segundos): el usuario ingresa su contraseña, registra en la
+  aplicación la clave que el sistema le muestra como código QR y confirma con un código de la aplicación. Mientras está
+  activa, el inicio de sesión exige, después de la contraseña, un código de la aplicación o, como alternativa, un código
+  enviado al correo electrónico del usuario.
+- Un código de la aplicación se acepta una sola vez (`autenticador_ultimo_paso`) y se admite el del intervalo anterior o
+  el siguiente, por la diferencia de hora entre el teléfono y el servidor.
+- La verificación en dos pasos se desactiva de dos maneras: el propio usuario, con su contraseña y un código (de la
+  aplicación o del correo electrónico); o un usuario con `usuarios:administrar`, desde Usuarios y roles, para quien
+  perdió el teléfono y no accede a su correo electrónico. En ambos casos se elimina la clave registrada.
+- Atributos que el modelo de dominio no enumera: `secreto_autenticador` (clave de la aplicación de autenticador,
+  guardada cifrada; nunca se devuelve en una consulta y se audita sin sus valores), `autenticador_activo_desde` (fecha
+  de activación, nula si no está activa; una clave sin esta fecha es una activación sin confirmar),
+  `autenticador_ultimo_paso` (último intervalo aceptado; no se audita) y `sesiones_validas_desde` (no se audita).
 - Solo se asignan roles activos. Un usuario inactivo no inicia sesión.
 - Un usuario no puede eliminar ni desactivar su propia cuenta.
 - Ninguna operación sobre usuarios puede dejar al sistema sin al menos un usuario activo cuyo rol activo otorgue
@@ -461,6 +684,30 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   sus acciones pueden quedar referenciadas en otros registros. Baja lógica (`activo` en falso).
 - Usuario sin utilizar (nunca inició sesión): baja física.
 - Un usuario inactivo se reactiva solo si su rol está activo.
+
+## CODIGO_VERIFICACION
+
+Entidad que el modelo de dominio no enumera: código de un solo uso que el sistema envía al correo electrónico de un
+usuario para confirmar una operación sobre su cuenta.
+
+**Reglas**
+
+- Atributos: usuario, `proposito` (`CAMBIO_CONTRASENA`, `INICIO_SESION` o `DESACTIVAR_AUTENTICADOR`), `hash_codigo`,
+  `vence`, `intentos` y `usado`. El código no se guarda: solo su hash.
+- El código tiene 6 dígitos, vence a los 10 minutos y se acepta una sola vez. Solo sirve para el propósito con el que
+  se emitió.
+- Un usuario tiene, como máximo, un código vigente por propósito: al emitir uno nuevo, el anterior deja de servir.
+- Después de 5 intentos fallidos, el código deja de servir y se solicita otro.
+- Entre dos envíos del mismo propósito a un usuario pasa, al menos, un minuto.
+- Un código incorrecto, vencido, agotado o ya utilizado recibe la misma respuesta, sin indicar el motivo.
+- No se audita y no tiene pantalla ni rutas propias: lo usan el inicio de sesión y el perfil del usuario.
+- Correo electrónico: el sistema solo envía los códigos de verificación y el aviso de contraseña modificada. El servicio
+  es configurable; sin un servidor de correo configurado, los mensajes no se envían y quedan en el registro del backend.
+  El envío de comprobantes por correo electrónico sigue fuera del alcance (sección `COMPROBANTE`).
+
+**Baja**
+
+- Los códigos de un usuario se eliminan con él. El código nuevo de un propósito reemplaza al anterior.
 
 ## ROL
 
@@ -487,7 +734,7 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 **Reglas**
 
 - `estado` se reemplaza por `activo` (observación abierta 1 del modelo de dominio). La suspensión por pagos atrasados no
-  se guarda: se calculará a partir de las cuotas vencidas cuando existan.
+  se guarda: se infiere de las cuotas vencidas sin pagar (RNS-CLI-05).
 - La relación con `USUARIO` es opcional mientras no esté definida la sesión de cliente: el gerente da de alta clientes
   sin cuenta de acceso. Si se indica un usuario, debe existir, estar activo y no estar asociado con otro cliente
   mayorista.
@@ -501,6 +748,14 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `plazo_pago_default`: entero de 0 a 365 días. Cero indica pago de contado.
 - `direccion_fiscal` y `direccion_entrega` usan el tipo `Direccion` del modelo, con sus campos separados. Ambas son
   obligatorias y pueden coincidir.
+- Atributo nuevo `condicion_iva`, con los valores de `COMPROBANTE.condicion_iva_receptor`: define la letra de la
+  factura de sus ventas (sección `COMPROBANTE`) y se copia a cada venta del cliente (sección `VENTA`). Es obligatorio
+  en el alta y en la edición. Un cliente cargado antes de que existiera el atributo no lo tiene: se completa al
+  editarlo y, mientras falte, no se le registran ventas.
+- Deuda, crédito disponible y suspensión se calculan al consultarlos y no se guardan (RNS-CLI-05 y RNS-CLI-07). El
+  crédito disponible es `limite_credito` menos la deuda, con mínimo 0.
+- Cuenta corriente (CUU7.3): informa el límite, la deuda, el crédito disponible, la suspensión y las cuotas impagas del
+  cliente. Sus compras se consultan en el listado de ventas, filtrado por cliente.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**

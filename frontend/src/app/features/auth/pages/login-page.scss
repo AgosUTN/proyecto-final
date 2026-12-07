@@ -33,3 +33,11 @@
     width: 100%;
   }
 }
+
+// Segundo paso: otras formas de obtener el código y la vuelta al inicio
+.login__alternativas {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--esp-1);
+}

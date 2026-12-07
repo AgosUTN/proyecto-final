@@ -45,6 +45,11 @@
           No registra nuevas ventas hasta que se reactive desde el listado.
         </app-alerta>
       }
+      @if (!c.condicionIva) {
+        <app-alerta tono="adv" titulo="Falta la condición frente al IVA del cliente.">
+          Define la letra de sus facturas. El cliente no registra ventas hasta que se complete.
+        </app-alerta>
+      }
     }
 
     <app-secciones-formulario
@@ -86,6 +91,19 @@
               />
             </app-campo>
             <app-campo
+              etiqueta="Condición frente al IVA"
+              obligatorio
+              ayuda="Define la letra de sus facturas."
+              [error]="errorDe('condicionIva')"
+            >
+              <select appInput formControlName="condicionIva">
+                <option [ngValue]="null" disabled>Seleccionar</option>
+                @for (opcion of condicionesIva; track opcion[0]) {
+                  <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
+                }
+              </select>
+            </app-campo>
+            <app-campo
               etiqueta="Teléfono"
               obligatorio
               ayuda="Con código de área. Entre 6 y 30 caracteres."
@@ -100,7 +118,6 @@
               />
             </app-campo>
             <app-campo
-              class="ocupa-todo"
               etiqueta="Correo electrónico de facturación"
               obligatorio
               [error]="errorDe('emailFacturacion')"
@@ -135,10 +152,10 @@
             >
               <input
                 appInput="num"
-                type="number"
+                appImporte
+                type="text"
                 inputmode="decimal"
-                min="0"
-                step="0.01"
+                autocomplete="off"
                 formControlName="limiteCredito"
               />
             </app-campo>
