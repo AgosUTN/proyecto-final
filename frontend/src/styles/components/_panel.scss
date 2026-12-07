@@ -184,6 +184,30 @@
   }
 }
 
+// --- Detalle (mockup 04): columna principal y columna lateral de paneles de datos -----
+.detalle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--esp-5);
+  align-items: start;
+
+  @include m.hasta(md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.detalle__principal,
+.detalle__lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  min-width: 0;
+}
+
+.detalle__lateral {
+  gap: var(--esp-4);
+}
+
 // --- Listado con detalle (mockup 12): tabla con fila activa y panel lateral ----------
 .listado-detalle {
   display: grid;

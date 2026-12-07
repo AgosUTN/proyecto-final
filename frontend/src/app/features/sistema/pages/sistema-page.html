@@ -161,6 +161,35 @@
   </app-panel>
 
   <app-panel
+    titulo="Detalle con columna lateral"
+    variante="seccion"
+    descripcion="Pantalla de un registro: el contenido principal a la izquierda y, a la derecha, paneles de datos con sus pares de etiqueta y valor. Debajo de 960 px la columna lateral pasa debajo."
+  >
+    <div class="detalle">
+      <div class="detalle__principal">
+        <app-panel titulo="Contenido principal" meta="3 registros">
+          <p class="t-sec">Tabla, líneas o historial del registro.</p>
+        </app-panel>
+      </div>
+      <div class="detalle__lateral">
+        <app-panel titulo="Datos" sinRelleno>
+          <app-sello panel-acciones tono="exito">Activo</app-sello>
+          <dl class="datos">
+            <div>
+              <dt>Nombre o razón social</dt>
+              <dd>Bazar del Centro SRL</dd>
+            </div>
+            <div>
+              <dt>Condición frente al IVA</dt>
+              <dd>Responsable inscripto</dd>
+            </div>
+          </dl>
+        </app-panel>
+      </div>
+    </div>
+  </app-panel>
+
+  <app-panel
     titulo="Acciones de fila y de formulario"
     variante="seccion"
     descripcion="Menú de acciones por fila. El formulario completo, con cabecera compacta, pestañas por sección y barra de acciones fija al pie, tiene su propia página."
