@@ -22,6 +22,7 @@ import { textoDeError } from '@core/http/error-catalog';
 import {
   ErroresComprador,
   Identificacion,
+  campoConError,
   condicionExigeCuit,
   erroresDeReceptor,
   identificacionesDe,
@@ -458,9 +459,8 @@ export default class MostradorPage {
       return;
     }
     if (!this.validarComprador()) {
-      this.enfocar(
-        '.mostrador__comprador [formcontrolname="numero"], .mostrador__comprador [formcontrolname="identificacion"]',
-      );
+      // El foco va al campo que tiene el error, no al primero del bloque
+      this.enfocar(`.mostrador__comprador [formcontrolname="${campoConError(this.errores())}"]`);
       return;
     }
     this.ultima.set(null);

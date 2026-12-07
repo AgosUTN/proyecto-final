@@ -299,6 +299,9 @@ describe('MostradorPage', () => {
     // El campo queda asociado con su etiqueta
     const numero = document.querySelector<HTMLInputElement>('input[formcontrolname="numero"]')!;
     expect(document.querySelector(`label[for="${numero.id}"]`)?.textContent).toContain('Número');
+    // El foco va al campo que tiene el error, no al primero del bloque
+    await esperar();
+    expect(document.activeElement).toBe(numero);
 
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
