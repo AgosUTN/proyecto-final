@@ -13,11 +13,15 @@ import type { Permiso } from '../../src/shared/auth/permisos';
 import type { ContextoDePrueba } from './contexto';
 import { crearUsuario, iniciarSesion } from './datos';
 
-/** Permisos del usuario `prueba` del escenario: registra, consulta y cancela ventas, y prepara productos y stock. */
+/**
+ * Permisos del usuario `prueba` del escenario: registra, consulta y cancela ventas, administra a los mayoristas y prepara
+ * productos y stock.
+ */
 const PERMISOS: Permiso[] = [
   'ventas:registrar',
   'ventas:leer',
   'ventas:cancelar',
+  'mayoristas:administrar',
   'stock:ajustar',
   'productos:editar',
   'precios:editar',

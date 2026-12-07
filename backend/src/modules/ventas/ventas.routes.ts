@@ -5,9 +5,16 @@ import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
 import { controller } from './ventas.controller';
-import { ventaDetalleDto, ventaFilaDto } from './ventas.dto';
+import { cuentaCorrienteDto, ventaDetalleDto, ventaFilaDto } from './ventas.dto';
 import { ERRORES } from './ventas.errors';
-import { cambioMedioPagoSchema, ventaAltaSchema, ventaPaginaSchema } from './ventas.schemas';
+import {
+  cambioMedioPagoSchema,
+  cobroCuotaSchema,
+  cuotaParamsSchema,
+  ventaAltaSchema,
+  ventaMayoristaAltaSchema,
+  ventaPaginaSchema,
+} from './ventas.schemas';
 
 export const ventasRouter = Router();
 
@@ -39,6 +46,26 @@ ventasRouter.post(
   requirePermission('ventas:cancelar', 'ventas:registrar'),
   validar({ params: idParamsSchema }),
   controller.cancelar,
+);
+
+// Ventas a clientes mayoristas (CUU7.2 a 7.5): las registra y las cobra quien administra a los mayoristas (RNS-VENTA-09)
+ventasRouter.post(
+  '/mayoristas',
+  requirePermission('mayoristas:administrar'),
+  validar({ body: ventaMayoristaAltaSchema }),
+  controller.crearMayorista,
+);
+ventasRouter.get(
+  '/mayoristas/:id/cuenta-corriente',
+  requirePermission('mayoristas:administrar'),
+  validar({ params: idParamsSchema }),
+  controller.cuentaCorriente,
+);
+ventasRouter.post(
+  '/:id/cuotas/:cuotaId/cobrar',
+  requirePermission('mayoristas:administrar'),
+  validar({ params: cuotaParamsSchema, body: cobroCuotaSchema }),
+  controller.cobrarCuota,
 );
 
 export const ventasOpenApi: DocRuta[] = [
@@ -128,5 +155,61 @@ export const ventasOpenApi: DocRuta[] = [
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Venta cancelada.', esquema: respuestaDatos(ventaDetalleDto) },
     errores: [ERRORES.NO_CANCELABLE, ERRORES.PEDIDO_ENTREGADO, ERRORES.COBRO_EN_PROCESO, ERRORES.REINTEGRO_RECHAZADO],
+  },
+  {
+    metodo: 'post',
+    ruta: '/mayoristas',
+    resumen: 'Registrar una venta a un cliente mayorista',
+    descripcion:
+      'Venta del canal VENTA_MANUAL_MAYORISTA (CUU7.4). Cada línea admite un precio específico (RNS-VENTA-09) y el ' +
+      'envío lo define quien la registra (RNS-VENTA-15). El cliente debe estar activo, tener informada su condición ' +
+      'frente al IVA y no tener cuotas vencidas sin pagar (RNS-CLI-05). Las cuotas son las pactadas (RNS-CUO-08) y su ' +
+      'suma es el total de la venta (RNS-CUO-02); sin indicarlas, la venta lleva una sola cuota con el plazo de pago ' +
+      'del cliente, que se cobra en el acto si ese plazo es cero. Lo que queda a crédito no supera el crédito ' +
+      'disponible del cliente, salvo con `autorizaExcesoCredito` (RNS-CLI-03). La venta se completa al registrarla: ' +
+      'descuenta el stock y queda pendiente de facturación, con el cliente como receptor.',
+    permiso: 'mayoristas:administrar',
+    body: ventaMayoristaAltaSchema,
+    respuesta: { status: 201, descripcion: 'Venta registrada.', esquema: respuestaDatos(ventaDetalleDto) },
+    errores: [
+      ERRORES_FISCALES.INCOMPLETOS,
+      ERRORES.CLIENTE_NO_DISPONIBLE,
+      ERRORES.CLIENTE_SIN_CONDICION_IVA,
+      ERRORES.CLIENTE_SUSPENDIDO,
+      ERRORES.MEDIO_DE_PAGO_NO_ADMITIDO,
+      ERRORES.VARIANTE_INACTIVA,
+      ERRORES.PRODUCTO_SIN_PRECIO,
+      ERRORES.STOCK_INSUFICIENTE,
+      ERRORES.TOTAL_INVALIDO,
+      ERRORES.CUOTAS_NO_COINCIDEN,
+      ERRORES.VENCIMIENTO_INVALIDO,
+      ERRORES.LIMITE_DE_CREDITO_SUPERADO,
+    ],
+  },
+  {
+    metodo: 'get',
+    ruta: '/mayoristas/:id/cuenta-corriente',
+    resumen: 'Consultar la cuenta corriente de un cliente mayorista',
+    descripcion:
+      'Límite de crédito, deuda (RNS-CLI-07), crédito disponible, suspensión por mora (RNS-CLI-05) y cuotas impagas ' +
+      'del cliente indicado en `:id`, de la que vence primero a la que vence última. Todo se calcula al consultarlo. ' +
+      'Sus compras se listan con `GET /api/ventas?clienteMayoristaId=`.',
+    permiso: 'mayoristas:administrar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Cuenta corriente del cliente.', esquema: respuestaDatos(cuentaCorrienteDto) },
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/cuotas/:cuotaId/cobrar',
+    resumen: 'Registrar el cobro de una cuota',
+    descripcion:
+      'Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como ' +
+      'cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda ' +
+      'pagada con la fecha del cobro (RNS-CUO-04).',
+    permiso: 'mayoristas:administrar',
+    params: cuotaParamsSchema,
+    body: cobroCuotaSchema,
+    respuesta: { status: 200, descripcion: 'Venta con la cuota actualizada.', esquema: respuestaDatos(ventaDetalleDto) },
+    errores: [ERRORES.CUOTA_NO_COBRABLE, ERRORES.CUOTA_PAGADA, ERRORES.COBRO_SUPERA_SALDO],
   },
 ];

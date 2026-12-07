@@ -1,8 +1,16 @@
 import type { Request, Response } from 'express';
 import { permisosDeRol } from '../../shared/auth/permisos';
 import type { IdParamsDto } from '../../shared/http/validar';
-import { VentaMapper } from './ventas.mapper';
-import type { CambioMedioPagoDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
+import { ventasMayoristasService as mayoristas } from './ventas-mayoristas.service';
+import { mapearCuentaCorriente, VentaMapper } from './ventas.mapper';
+import type {
+  CambioMedioPagoDto,
+  CobroCuotaDto,
+  CuotaParamsDto,
+  VentaAltaDto,
+  VentaMayoristaAltaDto,
+  VentaPaginaDto,
+} from './ventas.schemas';
 import { ventasService as service } from './ventas.service';
 
 export const controller = {
@@ -38,5 +46,21 @@ export const controller = {
     const { id }: IdParamsDto = res.locals.validado.params;
     const dto: CambioMedioPagoDto = res.locals.validado.body;
     res.json({ datos: VentaMapper.detalle(await service.cambiarMedioPago(id, dto)) });
+  },
+
+  async crearMayorista(_req: Request, res: Response) {
+    const dto: VentaMayoristaAltaDto = res.locals.validado.body;
+    res.status(201).json({ datos: VentaMapper.detalle(await mayoristas.registrar(dto)) });
+  },
+
+  async cuentaCorriente(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: mapearCuentaCorriente(await mayoristas.cuentaCorriente(id)) });
+  },
+
+  async cobrarCuota(_req: Request, res: Response) {
+    const { id, cuotaId }: CuotaParamsDto = res.locals.validado.params;
+    const dto: CobroCuotaDto = res.locals.validado.body;
+    res.json({ datos: VentaMapper.detalle(await mayoristas.cobrarCuota(id, cuotaId, dto)) });
   },
 };

@@ -58,6 +58,10 @@ export const cuotaDto = z
     id: z.number().int(),
     numeroCuota: z.number().int(),
     importe: z.number(),
+    /** Lo cobrado de la cuota: su importe si está pagada, o la suma de sus cobros parciales (CUU7.5). */
+    importeCobrado: z.number(),
+    /** Lo que resta cobrar: 0 si está pagada. */
+    saldo: z.number(),
     /** Fecha sin hora: `2026-12-06`. */
     fechaVencimiento: z.iso.date(),
     /** Fecha y hora del pago (ISO 8601, UTC); `null` si está impaga (RNS-CUO-04). */
@@ -116,3 +120,40 @@ export const ventaDetalleDto = ventaFilaDto
   })
   .meta({ id: 'VentaDetalle' });
 export type VentaDetalleDto = z.infer<typeof ventaDetalleDto>;
+
+/** Cuota impaga de un cliente mayorista, con su venta. */
+export const cuotaPendienteDto = cuotaDto
+  .omit({ fechaPago: true })
+  .extend({
+    ventaId: z.number().int(),
+    /** Número de la venta: `V-00412`. */
+    venta: z.string(),
+    /** Cantidad de cuotas de la venta. */
+    cuotasDeLaVenta: z.number().int(),
+  })
+  .meta({ id: 'CuotaPendiente' });
+
+/** Situación de un cliente mayorista frente a su crédito (CUU7.2 y CUU7.3). Todo se calcula al consultarlo. */
+export const cuentaCorrienteDto = z
+  .object({
+    clienteMayoristaId: z.number().int(),
+    razonSocial: z.string(),
+    cuit: z.string(),
+    activo: z.boolean(),
+    /** `null` en un cliente cargado antes de que existiera el atributo: sin ella no se le registran ventas. */
+    condicionIva: z.enum(CondicionIva).nullable(),
+    /** Días del plazo de pago por defecto (RNS-CLI-04); 0 indica pago de contado. */
+    plazoPagoDefault: z.number().int(),
+    /** RNS-CLI-03. Cero indica que el cliente no opera a crédito. */
+    limiteCredito: z.number(),
+    /** RNS-CLI-07: saldo de las cuotas impagas de sus ventas no canceladas. */
+    deuda: z.number(),
+    /** Límite menos deuda; 0 si la deuda lo alcanza o lo supera. */
+    creditoDisponible: z.number(),
+    /** RNS-CLI-05: tiene al menos una cuota vencida sin pagar y no puede comprar. */
+    suspendido: z.boolean(),
+    /** Cuotas impagas, de la que vence primero a la que vence última. */
+    cuotasPendientes: z.array(cuotaPendienteDto),
+  })
+  .meta({ id: 'CuentaCorrienteMayorista' });
+export type CuentaCorrienteDto = z.infer<typeof cuentaCorrienteDto>;

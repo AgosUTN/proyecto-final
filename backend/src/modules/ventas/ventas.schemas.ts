@@ -27,6 +27,7 @@ const CONDICIONES_CON_FACTURA_A: readonly CondicionIva[] = [
 /** Límites de una venta. */
 const LINEAS_MAXIMAS = 100;
 const CANTIDAD_MAXIMA = 100_000;
+const CUOTAS_MAXIMAS = 36;
 
 const lineaSchema = z
   .object({
@@ -38,6 +39,17 @@ const lineaSchema = z
     descuentoAplicado: porcentajeSchema.default(0),
   })
   .strict();
+
+/** Una variante figura en una sola línea. */
+function unaLineaPorVariante(venta: { lineas: { varianteId: number }[] }, ctx: z.RefinementCtx): void {
+  const vistas = new Set<number>();
+  venta.lineas.forEach((linea, indice) => {
+    if (vistas.has(linea.varianteId)) {
+      ctx.addIssue({ code: 'invalid_value', values: [], path: ['lineas', indice, 'varianteId'], input: linea.varianteId });
+    }
+    vistas.add(linea.varianteId);
+  });
+}
 
 /** Datos del comprador para la factura (decisiones de implementación, VENTA). Todos son opcionales. */
 export const receptorSchema = z
@@ -92,18 +104,57 @@ export const ventaAltaSchema = z
     estadoFacturacion: z.enum(FACTURACION_AL_REGISTRAR).optional(),
   })
   .strict()
-  .superRefine((venta, ctx) => {
-    // Una variante figura en una sola línea
-    const vistas = new Set<number>();
-    venta.lineas.forEach((linea, indice) => {
-      if (vistas.has(linea.varianteId)) {
-        ctx.addIssue({ code: 'invalid_value', values: [], path: ['lineas', indice, 'varianteId'], input: linea.varianteId });
-      }
-      vistas.add(linea.varianteId);
-    });
-  })
+  .superRefine(unaLineaPorVariante)
   .meta({ id: 'VentaAlta' });
 export type VentaAltaDto = z.infer<typeof ventaAltaSchema>;
+
+/** Cuota pactada con el cliente mayorista (RNS-CUO-08). */
+const cuotaPactadaSchema = z
+  .object({
+    importe: montoPositivoSchema,
+    /** Fecha sin hora: `2026-12-31`. No puede ser anterior al día de la venta ni al vencimiento de la cuota anterior. */
+    fechaVencimiento: z.iso.date(),
+    /** La cuota se cobra al registrar la venta, como un anticipo o un pago de contado. */
+    pagada: z.boolean().default(false),
+  })
+  .strict();
+
+/** Venta a un cliente mayorista (CUU7.4). El canal es siempre VENTA_MANUAL_MAYORISTA y el receptor, el cliente. */
+export const ventaMayoristaAltaSchema = z
+  .object({
+    clienteMayoristaId: z.number().int().positive(),
+    /** RNS-VENTA-03 y RNS-CUO-03: el de la venta y el de todas sus cuotas. No admite uno que requiere procesamiento. */
+    medioPago: z.enum(NombreMedioPago),
+    /** RNS-VENTA-09: cada línea admite un precio específico, sin restricción a la lista de precios. */
+    lineas: z.array(lineaSchema).min(1).max(LINEAS_MAXIMAS),
+    /** RNS-VENTA-15: el envío de una venta mayorista lo define quien la registra. */
+    totalEnvio: montoSchema.default(0),
+    /**
+     * Cuotas pactadas, en orden (RNS-CUO-08). Su suma es el total de la venta (RNS-CUO-02). Sin indicarlas, la venta
+     * lleva una sola cuota por el total, con el plazo de pago del cliente (RNS-CLI-04).
+     */
+    cuotas: z.array(cuotaPactadaSchema).min(1).max(CUOTAS_MAXIMAS).nullable().default(null),
+    /** RNS-CLI-03: autorización expresa para registrar una venta que supera el crédito disponible del cliente. */
+    autorizaExcesoCredito: z.boolean().default(false),
+  })
+  .strict()
+  .superRefine(unaLineaPorVariante)
+  .meta({ id: 'VentaMayoristaAlta' });
+export type VentaMayoristaAltaDto = z.infer<typeof ventaMayoristaAltaSchema>;
+
+/** Cuota de una venta: `/api/ventas/:id/cuotas/:cuotaId`. */
+export const cuotaParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  cuotaId: z.coerce.number().int().positive(),
+});
+export type CuotaParamsDto = z.infer<typeof cuotaParamsSchema>;
+
+/** Cobro de una cuota (CUU7.5). Un monto menor que el saldo de la cuota es un cobro parcial. */
+export const cobroCuotaSchema = z
+  .object({ monto: montoPositivoSchema })
+  .strict()
+  .meta({ id: 'CuotaCobro' });
+export type CobroCuotaDto = z.infer<typeof cobroCuotaSchema>;
 
 /** Otro medio de pago para una venta pendiente cuyo cobro fue rechazado (CUU1.2, camino 2.a). */
 export const cambioMedioPagoSchema = z

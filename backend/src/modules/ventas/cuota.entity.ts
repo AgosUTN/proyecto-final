@@ -1,3 +1,4 @@
+import type { Opt } from '@mikro-orm/core';
 import { Entity, ManyToOne, Property, Unique } from '@mikro-orm/decorators/legacy';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
@@ -21,6 +22,13 @@ export class Cuota extends BaseEntity {
   @Property({ type: MontoType })
   importe!: number;
 
+  /**
+   * Lo cobrado de la cuota, en centavos (decisiones de implementación, CUOTA). Un cobro parcial lo acumula sin registrar
+   * la fecha de pago (CUU7.5, camino 1.a); al alcanzar el importe, la cuota queda pagada.
+   */
+  @Property({ type: MontoType, default: 0 })
+  importeCobrado: number & Opt = 0;
+
   /** Fecha sin hora, como `2026-12-31`. */
   @Property({ type: 'date' })
   fechaVencimiento!: string;
@@ -32,4 +40,12 @@ export class Cuota extends BaseEntity {
   /** Referencia de la transacción informada por el procesador de pagos (RNS-CUO-05). */
   @Property({ type: 'string', length: 100, nullable: true })
   referenciaPagoExterna?: string | null;
+}
+
+/**
+ * Saldo pendiente de una cuota, en centavos (RNS-CUO-04): la cuota con fecha de pago no adeuda nada, aunque se haya
+ * pagado antes de que existiera `importe_cobrado`.
+ */
+export function saldoDeCuota(cuota: Pick<Cuota, 'importe' | 'importeCobrado' | 'fechaPago'>): number {
+  return cuota.fechaPago ? 0 : cuota.importe - cuota.importeCobrado;
 }

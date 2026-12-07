@@ -2,11 +2,12 @@ import { centavosAMonto } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
 import type { Comprobante } from '../comprobantes/comprobante.entity';
 import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
-import type { Cuota } from './cuota.entity';
+import { saldoDeCuota, type Cuota } from './cuota.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoVenta, type Venta } from './venta.entity';
-import type { VentaDetalleDto, VentaFilaDto } from './ventas.dto';
+import type { SituacionDeCredito } from './ventas-mayoristas.service';
+import type { CuentaCorrienteDto, VentaDetalleDto, VentaFilaDto } from './ventas.dto';
 
 type LineaDto = VentaDetalleDto['lineas'][number];
 type CuotaDto = VentaDetalleDto['cuotas'][number];
@@ -38,6 +39,8 @@ function cuota(c: Cuota, hoy: string): CuotaDto {
     id: c.id,
     numeroCuota: c.numeroCuota,
     importe: centavosAMonto(c.importe),
+    importeCobrado: centavosAMonto(c.importe - saldoDeCuota(c)),
+    saldo: centavosAMonto(saldoDeCuota(c)),
     fechaVencimiento: c.fechaVencimiento,
     fechaPago: c.fechaPago?.toISOString() ?? null,
     vencida: !c.fechaPago && c.fechaVencimiento < hoy,
@@ -55,6 +58,27 @@ function comprobante(c: Comprobante): ComprobanteDto {
     importeTotal: centavosAMonto(c.importeTotal),
     tipoAutorizacion: c.tipoAutorizacion ?? null,
     comprobanteOriginalId: c.comprobanteOriginal?.id ?? null,
+  };
+}
+
+/** Cuenta corriente de un cliente mayorista. Requiere la venta de cada cuota pendiente con sus cuotas cargadas. */
+export function mapearCuentaCorriente(s: SituacionDeCredito): CuentaCorrienteDto {
+  const hoy = diaEnArgentina();
+  return {
+    clienteMayoristaId: s.cliente.id,
+    razonSocial: s.cliente.razonSocial,
+    cuit: s.cliente.cuit,
+    activo: s.cliente.activo,
+    condicionIva: s.cliente.condicionIva ?? null,
+    plazoPagoDefault: s.cliente.plazoPagoDefault,
+    limiteCredito: centavosAMonto(s.cliente.limiteCredito),
+    deuda: centavosAMonto(s.deuda),
+    creditoDisponible: centavosAMonto(s.creditoDisponible),
+    suspendido: s.suspendido,
+    cuotasPendientes: s.cuotasPendientes.map((c) => {
+      const { fechaPago: _fechaPago, ...datos } = cuota(c, hoy);
+      return { ...datos, ventaId: c.venta.id, venta: numeroDeVenta(c.venta.id), cuotasDeLaVenta: c.venta.cuotas.count() };
+    }),
   };
 }
 

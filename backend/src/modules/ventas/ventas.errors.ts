@@ -66,4 +66,56 @@ export const ERRORES = {
     code: 'VENTA_REINTEGRO_RECHAZADO',
     mensaje: 'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
   },
+  CLIENTE_NO_DISPONIBLE: {
+    status: 409,
+    code: 'VENTA_CLIENTE_NO_DISPONIBLE',
+    mensaje: 'El cliente mayorista no existe o está inactivo y no puede comprar.',
+  },
+  CLIENTE_SIN_CONDICION_IVA: {
+    status: 409,
+    code: 'VENTA_CLIENTE_SIN_CONDICION_IVA',
+    mensaje:
+      'El cliente mayorista no tiene informada su condición frente al IVA. Debe completarse en sus datos antes de registrar la venta.',
+  },
+  CLIENTE_SUSPENDIDO: {
+    status: 409,
+    code: 'VENTA_CLIENTE_SUSPENDIDO',
+    mensaje: 'El cliente mayorista tiene cuotas vencidas sin pagar y no puede comprar hasta regularizar su situación.',
+  },
+  LIMITE_DE_CREDITO_SUPERADO: {
+    status: 409,
+    code: 'VENTA_LIMITE_DE_CREDITO_SUPERADO',
+    mensaje:
+      'El importe a crédito de la venta supera el crédito disponible del cliente mayorista. Su registro requiere una autorización expresa.',
+  },
+  MEDIO_DE_PAGO_NO_ADMITIDO: {
+    status: 409,
+    code: 'VENTA_MEDIO_DE_PAGO_NO_ADMITIDO',
+    mensaje: 'La venta mayorista no admite un medio de pago que requiere procesamiento.',
+  },
+  CUOTAS_NO_COINCIDEN: {
+    status: 409,
+    code: 'VENTA_CUOTAS_NO_COINCIDEN',
+    mensaje: 'La suma de los importes de las cuotas no coincide con el total de la venta.',
+  },
+  VENCIMIENTO_INVALIDO: {
+    status: 409,
+    code: 'VENTA_VENCIMIENTO_INVALIDO',
+    mensaje: 'El vencimiento de una cuota no puede ser anterior al día de la venta ni al vencimiento de la cuota anterior.',
+  },
+  CUOTA_NO_COBRABLE: {
+    status: 409,
+    code: 'VENTA_CUOTA_NO_COBRABLE',
+    mensaje: 'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
+  },
+  CUOTA_PAGADA: {
+    status: 409,
+    code: 'VENTA_CUOTA_PAGADA',
+    mensaje: 'La cuota ya está pagada.',
+  },
+  COBRO_SUPERA_SALDO: {
+    status: 409,
+    code: 'VENTA_COBRO_SUPERA_SALDO',
+    mensaje: 'El monto cobrado supera el saldo pendiente de la cuota.',
+  },
 } as const satisfies Record<string, DefinicionError>;

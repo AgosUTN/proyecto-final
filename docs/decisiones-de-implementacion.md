@@ -187,6 +187,20 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Una venta que se completa sin pedido (canal sin `requiere_envio`) pasa a ENTREGADA en el mismo acto (RNS-VENTA-05).
 - Venta de contado: una única cuota por `total_neto`, con vencimiento el día de la venta en la zona horaria de
   Argentina (RNS-CUO-06).
+- Venta mayorista (CUU7.4): la registra quien administra a los clientes mayoristas, siempre en el canal
+  VENTA_MANUAL_MAYORISTA. El receptor es el cliente (CUIT, razón social y condición frente al IVA) y la venta queda
+  PENDIENTE_FACTURACION.
+- La venta mayorista se completa al registrarse: descuenta el stock y queda COMPLETADA o, sin pedido, ENTREGADA. El
+  pago de sus cuotas se gestiona en las cuotas y no cambia su estado (RNS-VENTA-05).
+- Reemplaza RNS-VENTA-12 en la venta mayorista: `total_envio` lo define quien la registra y se admite aunque el canal
+  no tenga `requiere_envio` (RNS-VENTA-15).
+- La venta mayorista no admite un medio de pago con `requiere_procesamiento`: sus cuotas las cobra el empleado y el
+  procesador de pagos no interviene. El valor se cambia en el medio de pago, desde Parámetros.
+- Límite de crédito (RNS-CLI-03 y RNS-VENTA-09; CUU7.2): la deuda del cliente más lo que la venta deja a crédito (sus
+  cuotas no cobradas al registrarla) no supera `limite_credito`. Superarlo requiere la autorización expresa de quien
+  registra la venta, que es quien administra a los clientes mayoristas. La autorización no se guarda: la venta conserva
+  a su vendedor.
+- Un cliente suspendido por mora no compra, con o sin autorización (RNS-CLI-05; CUU7.2).
 - Es un evento de negocio: no se audita (RNS-AUD-05).
 
 **Baja**
@@ -214,6 +228,27 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
   venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
   ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.
+
+## CUOTA
+
+**Reglas**
+
+- Atributo nuevo `importe_cobrado`: lo cobrado de la cuota, de 0 a `importe`. Resuelve el cobro parcial de CUU7.5
+  (camino 1.a): un cobro por menos del saldo se acumula y la cuota sigue sin `fecha_pago`; cuando lo cobrado alcanza
+  el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`.
+- Saldo de una cuota: `importe` − `importe_cobrado`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
+  (RNS-CLI-07) es la suma de los saldos de sus cuotas impagas, de modo que un cobro parcial la reduce.
+- De los cobros parciales se guarda el acumulado, no la fecha ni el importe de cada uno.
+- Un cobro no supera el saldo de la cuota.
+- Una cuota con un cobro parcial sigue vencida si pasó su vencimiento (RNS-CUO-04), y el cliente, suspendido
+  (RNS-CLI-05).
+- Solo se registran cobros sobre cuotas de ventas mayoristas no canceladas. Las cuotas de las demás ventas se pagan al
+  confirmarse su cobro (RNS-CUO-06).
+- Cuotas de una venta mayorista (RNS-CUO-08): hasta 36, en orden, cada una con su importe y su vencimiento. El
+  vencimiento no es anterior al día de la venta ni al de la cuota anterior. Una cuota puede indicarse como cobrada al
+  registrar la venta (anticipo o pago de contado): queda con `fecha_pago` y no consume crédito.
+- Sin cuotas pactadas, la venta mayorista lleva una sola por el total, con vencimiento a `plazo_pago_default` días de
+  la venta (RNS-CLI-04). Con el plazo en 0, la venta es de contado y su cuota queda pagada al registrarla (RNS-CUO-06).
 
 ## CANAL_VENTA y MEDIO_PAGO
 
@@ -378,7 +413,7 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 **Reglas**
 
 - `estado` se reemplaza por `activo` (observación abierta 1 del modelo de dominio). La suspensión por pagos atrasados no
-  se guarda: se calculará a partir de las cuotas vencidas cuando existan.
+  se guarda: se infiere de las cuotas vencidas sin pagar (RNS-CLI-05).
 - La relación con `USUARIO` es opcional mientras no esté definida la sesión de cliente: el gerente da de alta clientes
   sin cuenta de acceso. Si se indica un usuario, debe existir, estar activo y no estar asociado con otro cliente
   mayorista.
@@ -396,6 +431,10 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   factura de sus ventas (sección `COMPROBANTE`) y se copia a cada venta del cliente (sección `VENTA`). Es obligatorio
   en el alta y en la edición. Un cliente cargado antes de que existiera el atributo no lo tiene: se completa al
   editarlo y, mientras falte, no se le registran ventas.
+- Deuda, crédito disponible y suspensión se calculan al consultarlos y no se guardan (RNS-CLI-05 y RNS-CLI-07). El
+  crédito disponible es `limite_credito` menos la deuda, con mínimo 0.
+- Cuenta corriente (CUU7.3): informa el límite, la deuda, el crédito disponible, la suspensión y las cuotas impagas del
+  cliente. Sus compras se consultan en el listado de ventas, filtrado por cliente.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
