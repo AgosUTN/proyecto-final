@@ -118,6 +118,7 @@ export default class VentaDetallePage {
   protected readonly inexistente = computed(
     () => codigoDe(this.detalle.error()) === 'NO_ENCONTRADO',
   );
+
   protected readonly errorCarga = computed(() =>
     this.detalle.error() ? textoDeError(codigoDe(this.detalle.error())) : null,
   );
@@ -218,6 +219,7 @@ export default class VentaDetallePage {
     if (!venta) return null;
     if (venta.estado === 'CANCELADA') return { texto: 'Sin efecto', tono: 'neutro' };
     if (venta.cobroEnProceso) return { texto: 'En proceso', tono: 'info' };
+    if (venta.estado === 'PENDIENTE') return { texto: 'Rechazado', tono: 'error' };
     const cuotas = venta.cuotas;
     if (cuotas.length > 0 && cuotas.every((c) => c.fechaPago !== null)) {
       return { texto: 'Cobrado', tono: 'exito' };
@@ -236,7 +238,16 @@ export default class VentaDetallePage {
   // --- Acciones --------------------------------------------------------------------------------
   protected readonly enCurso = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
+  /** El rechazo se conoció en esta pantalla, al confirmar el cobro: el aviso se anuncia como alerta. */
   protected readonly rechazado = signal(false);
+  /**
+   * Venta pendiente sin cobro en proceso: el procesador de pagos rechazó su último cobro (CUU1.2, camino 2.a). Se
+   * informa también al volver a abrir la venta, no solo en el momento del rechazo.
+   */
+  protected readonly cobroRechazado = computed(() => {
+    const venta = this.venta();
+    return venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso;
+  });
 
   private readonly registra = computed(() => this.auth.puede('ventas:registrar'));
 
@@ -244,11 +255,8 @@ export default class VentaDetallePage {
   protected readonly puedeConfirmar = computed(
     () => this.registra() && this.venta()?.cobroEnProceso === true,
   );
-  /** Venta pendiente sin cobro en proceso: el cobro fue rechazado o no llegó a crearse. */
-  protected readonly puedeCobrar = computed(() => {
-    const venta = this.venta();
-    return this.registra() && venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso;
-  });
+  /** Con el cobro rechazado, quien registra ventas la cobra con otro medio de pago. */
+  protected readonly puedeCobrar = computed(() => this.registra() && this.cobroRechazado());
   protected readonly puedeFacturar = computed(() => {
     const venta = this.venta();
     return (

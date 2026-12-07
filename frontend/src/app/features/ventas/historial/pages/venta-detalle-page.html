@@ -40,9 +40,18 @@
     }
   </app-cabecera>
 
-  @if (rechazado()) {
-    <app-alerta class="venta__aviso" tono="error" rol="alert" titulo="El cobro fue rechazado.">
-      Seleccionar otro medio de pago en el panel Pago o cancelar la venta.
+  @if (cobroRechazado()) {
+    <app-alerta
+      class="venta__aviso"
+      tono="error"
+      titulo="El cobro fue rechazado."
+      [rol]="rechazado() ? 'alert' : 'status'"
+    >
+      @if (puedeCobrar()) {
+        Seleccionar otro medio de pago en el panel Pago o cancelar la venta.
+      } @else {
+        La venta continúa pendiente de cobro.
+      }
     </app-alerta>
   } @else if (v.cobroEnProceso) {
     <app-alerta class="venta__aviso" tono="info" rol="status" titulo="El cobro está en proceso.">

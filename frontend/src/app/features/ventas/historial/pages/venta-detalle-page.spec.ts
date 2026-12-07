@@ -319,6 +319,27 @@ describe('VentaDetallePage', () => {
     expect(boton('Confirmar cobro')).toBeUndefined();
   });
 
+  it('CUU1.2: al abrir una venta con el cobro rechazado, lo informa y ofrece otro medio de pago', async () => {
+    const rechazada = venta({ estado: 'PENDIENTE', medioPago: 'DEBITO', cobroEnProceso: false });
+    const { texto, panel, raiz } = await crear(rechazada);
+
+    expect(texto()).toContain('El cobro fue rechazado.');
+    expect(texto()).toContain(
+      'Seleccionar otro medio de pago en el panel Pago o cancelar la venta.',
+    );
+    expect(panel('Pago').textContent).toContain('Rechazado');
+    expect(raiz.querySelector('#otro-medio')).not.toBeNull();
+  });
+
+  it('CUU1.2: sin permiso para registrar ventas, informa el cobro rechazado sin ofrecer el cobro', async () => {
+    const rechazada = venta({ estado: 'PENDIENTE', medioPago: 'DEBITO', cobroEnProceso: false });
+    const { texto, raiz } = await crear(rechazada, ['ventas:leer']);
+
+    expect(texto()).toContain('El cobro fue rechazado.');
+    expect(texto()).toContain('La venta continúa pendiente de cobro.');
+    expect(raiz.querySelector('#otro-medio')).toBeNull();
+  });
+
   it('CUU1.2: ante un cobro rechazado, cobra la venta con otro medio de pago', async () => {
     const pendiente = venta({ estado: 'PENDIENTE', medioPago: 'DEBITO', cobroEnProceso: true });
     const { backend, pulsar, texto, responder, rechazo, raiz } = await crear(pendiente);
