@@ -450,4 +450,16 @@ describe('Ventas mayoristas', () => {
     const cuota = await contexto.orm.em.fork().findOneOrFail(Cuota, { venta: body.datos.id });
     expect(cuota.importeCobrado).toBe(900000);
   });
+
+  it('CUU7.4: con mayoristas:administrar consulta las variantes, los medios de pago y los datos fiscales', async () => {
+    await crearUsuario(contexto.orm, { nombreUsuario: 'cuentas', permisos: ['mayoristas:administrar'] });
+    const cuentas = await iniciarSesion(contexto.app, 'cuentas');
+
+    await request(contexto.app).get('/api/stock').set('Cookie', cuentas).expect(200);
+    await request(contexto.app).get('/api/medios-de-pago').set('Cookie', cuentas).expect(200);
+    await request(contexto.app).get('/api/datos-fiscales').set('Cookie', cuentas).expect(200);
+    // El detalle del stock y la edición de los parámetros conservan su permiso
+    await request(contexto.app).get('/api/stock/resumen').set('Cookie', cuentas).expect(403);
+    await request(contexto.app).put('/api/datos-fiscales').set('Cookie', cuentas).send({}).expect(403);
+  });
 });

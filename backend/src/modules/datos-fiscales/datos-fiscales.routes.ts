@@ -11,7 +11,7 @@ export const datosFiscalesRouter = Router();
 
 datosFiscalesRouter.get(
   '/',
-  requirePermission('parametros:editar', 'ventas:registrar'),
+  requirePermission('parametros:editar', 'ventas:registrar', 'mayoristas:administrar'),
   validar({ query: datosFiscalesConsultaSchema }),
   controller.obtener,
 );
@@ -30,7 +30,7 @@ export const datosFiscalesOpenApi: DocRuta[] = [
     descripcion:
       'Registro único, creado al arrancar. El CUIT y la razón social se crean vacíos; `completos` indica si ya están ' +
       'informados. Lo consulta también el registro de ventas.',
-    permiso: ['parametros:editar', 'ventas:registrar'],
+    permiso: ['parametros:editar', 'ventas:registrar', 'mayoristas:administrar'],
     query: datosFiscalesConsultaSchema,
     respuesta: {
       status: 200,
