@@ -569,6 +569,8 @@ decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 - Quien guarda un archivo conserva su clave. Si el almacenamiento no publica una dirección, el módulo sirve el archivo
   a través de su propia ruta, con su permiso (por ejemplo, `GET /api/productos/fotos/:fotoId/archivo`).
 - `modules/archivos` no tiene rutas ni DTOs: solo registra su entidad en `ENTIDADES`.
+- Los PDF de los comprobantes se arman con `pdfmake` (`comprobantes.pdf.ts`), con las fuentes estándar de PDF y sin
+  recursos externos. Se generan la primera vez que se piden (`GET /api/comprobantes/:id/archivo`) y quedan guardados.
 - Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
   subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
 
@@ -600,7 +602,8 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy no hay manejadores: pedidos registrará la creación del pedido de una venta completada.
+- Hoy los declara `comprobantes` (`comprobantes.eventos.ts`): emite el ticket de la venta completada y la nota de
+  crédito de la venta cancelada. Pedidos registrará la creación del pedido de una venta completada.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
 ---
@@ -664,6 +667,7 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
 | Seguridad     | `helmet`, `cors`, `express-rate-limit`                                                          |
 | Logs          | `pino`, `pino-http`; `pino-pretty` en desarrollo                                                |
 | Base de datos | `@mikro-orm/core`, `@mikro-orm/mysql`; `@mikro-orm/decorators` y `reflect-metadata` (decoradores legacy) |
+| Documentos    | `pdfmake` (PDF de comprobantes)                                                                 |
 | Tests         | `vitest`, `supertest`                                                                           |
 | Tipos         | `@types/*` de los paquetes que no incluyen sus propios tipos                                    |
 

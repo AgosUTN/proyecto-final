@@ -1,5 +1,7 @@
 import { centavosAMonto } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
+import type { Comprobante } from '../comprobantes/comprobante.entity';
+import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
 import type { Cuota } from './cuota.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
@@ -8,6 +10,7 @@ import type { VentaDetalleDto, VentaFilaDto } from './ventas.dto';
 
 type LineaDto = VentaDetalleDto['lineas'][number];
 type CuotaDto = VentaDetalleDto['cuotas'][number];
+type ComprobanteDto = VentaDetalleDto['comprobantes'][number];
 
 /** Requiere `variante` y `variante.producto` cargados. */
 function linea(l: LineaVenta): LineaDto {
@@ -41,7 +44,21 @@ function cuota(c: Cuota, hoy: string): CuotaDto {
   };
 }
 
-/** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas. */
+function comprobante(c: Comprobante): ComprobanteDto {
+  return {
+    id: c.id,
+    tipo: c.tipo,
+    letra: c.letra,
+    numeroCompleto: numeroDeComprobante(c.puntoVenta, c.numero),
+    denominacion: denominacionDeComprobante(c),
+    fechaEmision: c.fechaEmision.toISOString(),
+    importeTotal: centavosAMonto(c.importeTotal),
+    tipoAutorizacion: c.tipoAutorizacion ?? null,
+    comprobanteOriginalId: c.comprobanteOriginal?.id ?? null,
+  };
+}
+
+/** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas y los comprobantes. */
 export const VentaMapper = {
   fila: (v: Venta): VentaFilaDto => ({
     id: v.id,
@@ -79,6 +96,7 @@ export const VentaMapper = {
       clienteMayoristaId: v.clienteMayorista?.id ?? null,
       lineas: v.lineas.getItems().map(linea),
       cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),
+      comprobantes: [...v.comprobantes.getItems()].sort((a, b) => a.id - b.id).map(comprobante),
     };
   },
 };

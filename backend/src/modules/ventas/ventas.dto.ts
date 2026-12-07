@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { TipoDocumento } from '../../shared/tipo-documento';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
+import { LetraComprobante, TipoAutorizacion, TipoComprobante } from '../comprobantes/comprobante.entity';
 import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
 import { EstadoLineaVenta } from './linea-venta.entity';
 import { EstadoFacturacion, EstadoVenta } from './venta.entity';
@@ -76,6 +77,24 @@ export const receptorDto = z
   })
   .meta({ id: 'ReceptorVenta' });
 
+/** Comprobante de la venta, para mostrarlo y descargar su archivo (`GET /api/comprobantes/:id/archivo`). */
+export const comprobanteDeVentaDto = z
+  .object({
+    id: z.number().int(),
+    tipo: z.enum(TipoComprobante),
+    letra: z.enum(LetraComprobante),
+    /** Punto de venta y número: `00001-00000012`. */
+    numeroCompleto: z.string(),
+    /** Denominación completa: «Factura B 00001-00000012». */
+    denominacion: z.string(),
+    fechaEmision: z.iso.datetime(),
+    importeTotal: z.number(),
+    tipoAutorizacion: z.enum(TipoAutorizacion).nullable(),
+    /** Solo en las notas: el comprobante al que se asocian. */
+    comprobanteOriginalId: z.number().int().nullable(),
+  })
+  .meta({ id: 'ComprobanteDeVenta' });
+
 export const ventaDetalleDto = ventaFilaDto
   .extend({
     /** Suma de precio por cantidad de las líneas (RNS-VENTA-14). */
@@ -92,6 +111,8 @@ export const ventaDetalleDto = ventaFilaDto
     clienteMayoristaId: z.number().int().nullable(),
     lineas: z.array(lineaVentaDto),
     cuotas: z.array(cuotaDto),
+    /** Ticket, factura y notas de la venta, del primero al último emitido (RNS-CMP-01). */
+    comprobantes: z.array(comprobanteDeVentaDto),
   })
   .meta({ id: 'VentaDetalle' });
 export type VentaDetalleDto = z.infer<typeof ventaDetalleDto>;

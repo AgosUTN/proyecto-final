@@ -9,6 +9,8 @@ import { canalesVentaOpenApi, canalesVentaRouter } from './canales-venta/canales
 import { ClienteMayorista } from './clientes-mayoristas/cliente-mayorista.entity';
 import { clientesMayoristasOpenApi, clientesMayoristasRouter } from './clientes-mayoristas/clientes-mayoristas.routes';
 import { Comprobante } from './comprobantes/comprobante.entity';
+import { comprobantesManejadoresVenta } from './comprobantes/comprobantes.eventos';
+import { comprobantesOpenApi, comprobantesRouter } from './comprobantes/comprobantes.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { ProductoCosto } from './productos/producto-costo.entity';
@@ -61,6 +63,12 @@ export const MODULOS: Modulo[] = [
   { ruta: '/datos-fiscales', router: datosFiscalesRouter, openapi: datosFiscalesOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
   { ruta: '/ventas', router: ventasRouter, openapi: ventasOpenApi },
+  {
+    ruta: '/comprobantes',
+    router: comprobantesRouter,
+    openapi: comprobantesOpenApi,
+    manejadoresVenta: comprobantesManejadoresVenta,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */

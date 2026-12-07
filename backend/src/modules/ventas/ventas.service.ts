@@ -27,7 +27,7 @@ import { numeroDeVenta } from './numero-venta';
 import { EstadoFacturacion, EstadoVenta, Venta } from './venta.entity';
 import { calcularVenta } from './ventas.calculo';
 import { ERRORES } from './ventas.errors';
-import type { CambioMedioPagoDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
+import type { CambioMedioPagoDto, ReceptorDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
 
 /** Relaciones que necesita el mapper de una venta. */
 const POBLAR_DETALLE = [
@@ -39,6 +39,7 @@ const POBLAR_DETALLE = [
   'lineas.variante',
   'lineas.variante.producto',
   'cuotas',
+  'comprobantes',
 ] as const;
 const POBLAR_FILA = ['canal', 'medioPago', 'vendedor', 'clienteMayorista', 'lineas'] as const;
 /** Relaciones que necesitan las operaciones sobre una venta pendiente. */
@@ -297,6 +298,25 @@ export const ventasService = {
       return venta.id;
     });
     return ventasService.obtener(id);
+  },
+
+  /**
+   * Reemplaza los datos del receptor de una venta. Lo usa comprobantes al facturar, a pedido del cliente, una venta
+   * registrada sin sus datos (decisiones de implementación, VENTA).
+   */
+  async definirReceptor(venta: Venta, receptor: ReceptorDto): Promise<void> {
+    venta.cuitReceptor = receptor.cuit;
+    venta.razonSocialReceptor = receptor.razonSocial;
+    venta.condicionIvaReceptor = receptor.condicionIva;
+    venta.tipoDocumentoReceptor = receptor.tipoDocumento;
+    venta.numeroDocumentoReceptor = receptor.numeroDocumento;
+    await em().flush();
+  },
+
+  /** Deja la venta facturada. Lo usa comprobantes al emitir su factura. */
+  async marcarFacturada(venta: Venta): Promise<void> {
+    venta.estadoFacturacion = EstadoFacturacion.FACTURADA;
+    await em().flush();
   },
 
   /**

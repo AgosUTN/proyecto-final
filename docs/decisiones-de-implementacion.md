@@ -233,8 +233,26 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - La factura A se emite en cualquier canal, incluido el mostrador, cuando el comprador informa su CUIT.
 - Comprobante de una venta sin datos del receptor: TICKET hasta `monto_maximo_ticket`; por encima de ese importe,
   factura B, o C según la condición del negocio.
-- Toda venta genera su TICKET al registrarse (RNS-VENTA-04), también cuando la factura se emite en el mismo acto: en
-  ese caso la venta tiene dos comprobantes. Imprimir el TICKET es opcional y se indica al cargar la venta.
+- Toda venta genera su TICKET al completarse (RNS-VENTA-04), también cuando la factura se emite en el mismo acto: en
+  ese caso la venta tiene dos comprobantes. Una venta PENDIENTE todavía no tiene comprobantes. Imprimir el TICKET es
+  opcional y se indica al cargar la venta.
+- Se factura una venta COMPLETADA o ENTREGADA que todavía no tiene factura. La factura lleva la fecha del día en que
+  se emite, aunque la venta sea anterior.
+- Factura en el mismo acto: la venta se registra y, con el cobro confirmado, se emite su factura. Si la factura no
+  puede emitirse, la venta queda PENDIENTE_FACTURACION (CUU1.3, camino 1.a).
+- Al facturar a pedido del cliente una venta registrada sin sus datos, los datos del receptor se informan en ese
+  momento y quedan en la venta.
+- Importes del comprobante original (RNS-CMP-04): `importe_exento` es la suma de los subtotales de las líneas con
+  alícuota 0 y `importe_neto`, el resto de `total_neto` menos `total_impuestos`.
+- Numeración (RNS-CMP-07): el número siguiente es el mayor emitido más uno para el punto de venta, el tipo y la letra.
+  Las notas con letra NO APLICA llevan su propia numeración.
+- `tipo_autorizacion`: el TICKET y sus notas no lo llevan (RNS-CMP-06). Hasta la integración con ARCA, las facturas
+  y sus notas se emiten con SIN_AUTORIZACION y su archivo lo indica.
+- Nota de crédito parcial (devolución): sus importes neto, exento e IVA son proporcionales a los del comprobante
+  original. La nota por el saldo lleva lo que resta de cada uno, de modo que las notas suman exactamente el original.
+- `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El TICKET y sus notas van en tira
+  de 80 mm; las facturas y sus notas, en hoja A4. La letra A muestra los importes sin IVA y lo discrimina al pie; las
+  demás, con el IVA incluido y el IVA contenido al pie.
 - Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
   comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
   `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).

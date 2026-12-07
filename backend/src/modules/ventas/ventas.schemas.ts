@@ -40,7 +40,7 @@ const lineaSchema = z
   .strict();
 
 /** Datos del comprador para la factura (decisiones de implementación, VENTA). Todos son opcionales. */
-const receptorSchema = z
+export const receptorSchema = z
   .object({
     /** Con o sin guiones; se guarda con 11 dígitos. */
     cuit: cuitSchema.nullable().default(null),
