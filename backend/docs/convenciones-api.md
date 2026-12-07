@@ -26,11 +26,12 @@ backend/src/
 ├─ config/
 │  └─ env.ts                    variables de entorno validadas con Zod; si falta una, el servidor no arranca
 ├─ shared/
-│  ├─ db/                       base.entity.ts, configuración de MikroORM y em()
+│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts y eventos-venta.ts
 │  ├─ http/                     api-error.ts, error-handler.ts, validar.ts, paginacion.ts, buscar-o-fallar.ts
 │  ├─ auth/                     autenticar.ts, require-permission.ts, permisos.ts, sesion.ts (JWT y cookie)
 │  ├─ openapi/                  armado del documento y publicación en /api/docs
 │  ├─ dinero.ts                 operaciones con montos en centavos
+│  ├─ fecha.ts                  día calendario en la zona horaria de Argentina
 │  └─ logger.ts                 configuración de pino
 └─ modules/
    ├─ index.ts                  lista de módulos y de entidades: una línea por módulo
@@ -428,6 +429,8 @@ utiliza.
 - Montos: `DECIMAL(12,2)` en la base. En la entidad y en el servicio se opera en centavos (enteros) con
   `shared/dinero.ts`, nunca con `number` decimal. En JSON viajan como número con dos decimales.
 - Fechas: se guardan en UTC y viajan en ISO 8601. La zona de Argentina se aplica solo al mostrar.
+  Excepción: una fecha sin hora (el vencimiento de una cuota) es un día calendario de Argentina, `AAAA-MM-DD`, que se
+  obtiene con `diaEnArgentina` (`shared/fecha.ts`).
 - Estados: enums de TypeScript con los valores del modelo.
 - Direcciones: el tipo `Direccion` del modelo es un `@Embeddable` de `shared/direccion.ts`, con su esquema de entrada
   (`direccionSchema`), su DTO de salida (`direccionDto`) y `mapearDireccion`. Se guarda en la tabla de la entidad, con
@@ -584,6 +587,21 @@ cobra lo decide la variable de entorno `PROCESADOR_PAGOS`:
 - Los importes van en centavos. Un cobro se crea PENDIENTE y su resultado (APROBADO o RECHAZADO) se conoce al
   consultarlo; quien cobra guarda la referencia del cobro en `CUOTA.referencia_pago_externa` (RNS-CUO-05).
 - `modules/pagos` no tiene entidad, rutas ni DTOs: lo usa el servicio de ventas.
+
+### 7.8 Eventos de una venta
+
+Lo que otros módulos hacen cuando una venta se completa o se cancela se declara como manejador, sin que el módulo de
+ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verificadores de uso (sección 7.2):
+
+- Cada módulo declara sus manejadores (`{ evento, modulo, manejar(ventaId) }`) y los agrega en su línea de
+  `modules/index.ts` (`manejadoresVenta`). `crearApp` los registra al arrancar.
+- Eventos: `COMPLETADA` (el cobro quedó confirmado y el stock, descontado) y `CANCELADA`.
+- El servicio de ventas llama a `notificarEventoDeVenta(evento, ventaId)` dentro de su transacción: `em()` devuelve el
+  EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
+- Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
+  propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
+- Hoy no hay manejadores: pedidos registrará la creación del pedido de una venta completada.
+- Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
 ---
 

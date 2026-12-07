@@ -1,0 +1,34 @@
+import type { Request, Response } from 'express';
+import type { IdParamsDto } from '../../shared/http/validar';
+import { VentaMapper } from './ventas.mapper';
+import type { CambioMedioPagoDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
+import { ventasService as service } from './ventas.service';
+
+export const controller = {
+  async listar(_req: Request, res: Response) {
+    const query: VentaPaginaDto = res.locals.validado.query;
+    const pagina = await service.listar(query);
+    res.json({ ...pagina, datos: pagina.datos.map(VentaMapper.fila) });
+  },
+
+  async obtener(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: VentaMapper.detalle(await service.obtener(id)) });
+  },
+
+  async crear(_req: Request, res: Response) {
+    const dto: VentaAltaDto = res.locals.validado.body;
+    res.status(201).json({ datos: VentaMapper.detalle(await service.registrar(dto)) });
+  },
+
+  async confirmarCobro(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: VentaMapper.detalle(await service.confirmarCobro(id)) });
+  },
+
+  async cambiarMedioPago(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    const dto: CambioMedioPagoDto = res.locals.validado.body;
+    res.json({ datos: VentaMapper.detalle(await service.cambiarMedioPago(id, dto)) });
+  },
+};

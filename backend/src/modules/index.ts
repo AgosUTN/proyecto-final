@@ -38,6 +38,7 @@ import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
 import { Cuota } from './ventas/cuota.entity';
 import { LineaVenta } from './ventas/linea-venta.entity';
 import { Venta } from './ventas/venta.entity';
+import { ventasOpenApi, ventasRouter } from './ventas/ventas.routes';
 
 /** Módulos de la API: una línea por módulo. `app.ts` los monta bajo `/api`. */
 export const MODULOS: Modulo[] = [
@@ -59,6 +60,7 @@ export const MODULOS: Modulo[] = [
   { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
   { ruta: '/datos-fiscales', router: datosFiscalesRouter, openapi: datosFiscalesOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
+  { ruta: '/ventas', router: ventasRouter, openapi: ventasOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */

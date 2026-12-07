@@ -113,3 +113,30 @@ export class MontoType extends Type<number | null | undefined, string | null | u
     return platform.getDecimalTypeDeclarationSQL({ precision: PRECISION, scale: ESCALA });
   }
 }
+
+/** División de enteros con redondeo al entero más cercano; el medio redondea hacia arriba (decisiones, VENTA). */
+function dividirRedondeando(numerador: bigint, denominador: bigint): number {
+  return Number((numerador * 2n + denominador) / (denominador * 2n));
+}
+
+/** Centésimas de un porcentaje con hasta dos decimales: 10.5 da 1050. */
+function centesimasDe(porcentaje: number): bigint {
+  return BigInt(Math.round(porcentaje * 100));
+}
+
+/**
+ * Porcentaje de un importe en centavos, redondeado al centavo; el medio centavo redondea hacia arriba (decisiones de
+ * implementación, VENTA). Opera con enteros: el 10,5 % de 1999 centavos es 210.
+ */
+export function porcentajeDeCentavos(centavos: number, porcentaje: number): number {
+  return dividirRedondeando(BigInt(centavos) * centesimasDe(porcentaje), 10_000n);
+}
+
+/**
+ * IVA contenido en un importe en centavos que ya lo incluye, redondeado al centavo: importe × alícuota / (100 +
+ * alícuota). Con el 21 %, $9.000 contienen $1.561,98.
+ */
+export function ivaContenidoEnCentavos(centavos: number, alicuota: number): number {
+  const centesimas = centesimasDe(alicuota);
+  return dividirRedondeando(BigInt(centavos) * centesimas, 10_000n + centesimas);
+}

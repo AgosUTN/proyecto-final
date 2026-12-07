@@ -69,9 +69,9 @@ describe('Parámetros', () => {
       });
     });
 
-    it('responde 403 SIN_PERMISO sin parametros:editar', async () => {
-      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedor', permisos: ['ventas:registrar'] });
-      const otra = await iniciarSesion(contexto.app, 'vendedor');
+    it('responde 403 SIN_PERMISO sin parametros:editar ni ventas:registrar', async () => {
+      await crearUsuario(contexto.orm, { nombreUsuario: 'deposito', permisos: ['stock:leer'] });
+      const otra = await iniciarSesion(contexto.app, 'deposito');
       const { body } = await request(contexto.app).get('/api/canales-de-venta').set('Cookie', otra).expect(403);
       expect(body.code).toBe('SIN_PERMISO');
     });

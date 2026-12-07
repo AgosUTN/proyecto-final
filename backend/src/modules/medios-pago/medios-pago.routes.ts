@@ -11,7 +11,7 @@ export const mediosPagoRouter = Router();
 
 mediosPagoRouter.get(
   '/',
-  requirePermission('parametros:editar'),
+  requirePermission('parametros:editar', 'ventas:registrar'),
   validar({ query: medioPagoPaginaSchema }),
   controller.listar,
 );
@@ -34,7 +34,7 @@ export const mediosPagoOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Listar los medios de pago',
     descripcion: 'Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.',
-    permiso: 'parametros:editar',
+    permiso: ['parametros:editar', 'ventas:registrar'],
     query: medioPagoPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de medios de pago.', esquema: respuestaPagina(medioPagoFilaDto) },
   },

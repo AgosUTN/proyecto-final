@@ -4,8 +4,8 @@ import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
-import { ProductoPrecio } from '../productos/producto-precio.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
+import { preciosVigentes } from '../productos/productos.precios';
 import { Usuario } from '../usuarios/usuario.entity';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { MovimientoStock, TipoMovimientoStock } from './movimiento-stock.entity';
@@ -215,12 +215,7 @@ export const stockService = {
     // refresh: el ajuste pudo cambiar el stock en la transacción, fuera del EntityManager de la request
     const variante = await buscarOFallar(ProductoVariante, varianteId, { populate: [...POBLAR_VARIANTE], refresh: true });
     const totales = await totalesPorProducto([variante.producto.id]);
-    // RNS-STK-18: el precio vigente es el más reciente que no sea posterior al momento de la consulta
-    const precio = await em().findOne(
-      ProductoPrecio,
-      { producto: variante.producto.id, precioDesde: { $lte: new Date() } },
-      { orderBy: [{ precioDesde: 'desc' }, { id: 'desc' }] },
-    );
+    const precios = await preciosVigentes([variante.producto.id]);
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
@@ -229,7 +224,7 @@ export const stockService = {
     return {
       variante,
       totalProducto: totales.get(variante.producto.id) ?? 0,
-      precioVigente: precio?.valor ?? null,
+      precioVigente: precios.get(variante.producto.id) ?? null,
       ultimosMovimientos,
     };
   },

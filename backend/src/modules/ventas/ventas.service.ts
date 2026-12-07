@@ -1,0 +1,343 @@
+import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
+import { contextoSesion } from '../../shared/auth/contexto-sesion';
+import { notificarEventoDeVenta } from '../../shared/db/eventos-venta';
+import { em } from '../../shared/db/orm';
+import { montoACentavos } from '../../shared/dinero';
+import { diaEnArgentina } from '../../shared/fecha';
+import { ApiError } from '../../shared/http/api-error';
+import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
+import { escaparLike, paginar } from '../../shared/http/paginacion';
+import { CanalVenta, NombreCanalVenta } from '../canales-venta/canal-venta.entity';
+import type { DatosFiscales } from '../datos-fiscales/datos-fiscales.entity';
+import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
+import { MedioPago } from '../medios-pago/medio-pago.entity';
+import { pagosService } from '../pagos/pagos.service';
+import { EstadoCobro } from '../pagos/procesador-pagos';
+import { ProductoVariante } from '../productos/producto-variante.entity';
+import type { Producto } from '../productos/producto.entity';
+import { preciosVigentes } from '../productos/productos.precios';
+import { TipoMovimientoStock } from '../stock/movimiento-stock.entity';
+import { StockDisponible } from '../stock/stock-disponible.entity';
+import { ERRORES as ERRORES_STOCK } from '../stock/stock.errors';
+import { stockService } from '../stock/stock.service';
+import { Usuario } from '../usuarios/usuario.entity';
+import { Cuota } from './cuota.entity';
+import { EstadoLineaVenta, LineaVenta } from './linea-venta.entity';
+import { numeroDeVenta } from './numero-venta';
+import { EstadoFacturacion, EstadoVenta, Venta } from './venta.entity';
+import { calcularVenta } from './ventas.calculo';
+import { ERRORES } from './ventas.errors';
+import type { CambioMedioPagoDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
+
+/** Relaciones que necesita el mapper de una venta. */
+const POBLAR_DETALLE = [
+  'canal',
+  'medioPago',
+  'vendedor',
+  'clienteMayorista',
+  'lineas',
+  'lineas.variante',
+  'lineas.variante.producto',
+  'cuotas',
+] as const;
+const POBLAR_FILA = ['canal', 'medioPago', 'vendedor', 'clienteMayorista', 'lineas'] as const;
+/** Relaciones que necesitan las operaciones sobre una venta pendiente. */
+const POBLAR_OPERACION = ['canal', 'medioPago', 'lineas', 'lineas.variante', 'cuotas'] as const;
+
+/** RNS-VMO-01: tipo de movimiento de stock de cada canal (decisiones de implementación, MOVIMIENTO_STOCK). */
+const TIPO_MOVIMIENTO: Record<NombreCanalVenta, TipoMovimientoStock> = {
+  [NombreCanalVenta.MOSTRADOR]: TipoMovimientoStock.VENTA_MOSTRADOR,
+  [NombreCanalVenta.MERCADO_LIBRE]: TipoMovimientoStock.VENTA_ML,
+  [NombreCanalVenta.ECOMMERCE_PROPIO]: TipoMovimientoStock.VENTA_ECOMMERCE,
+  [NombreCanalVenta.REDES_SOCIALES]: TipoMovimientoStock.VENTA_REDES_SOCIALES,
+  [NombreCanalVenta.VENTA_MANUAL_MAYORISTA]: TipoMovimientoStock.VENTA_MAYORISTA,
+};
+
+/**
+ * Alícuota de IVA de un producto: la general del negocio (decisiones de implementación, VENTA). Cuando el producto
+ * tenga su propia alícuota (`PRODUCTO.alicuota_iva`), se toma de ahí y la general queda para los que no la definan.
+ */
+function alicuotaDe(_producto: Producto, fiscales: DatosFiscales): number {
+  return fiscales.alicuotaIvaGeneral;
+}
+
+/**
+ * Estado de facturación que el sistema propone al cargar una venta (decisiones de implementación, VENTA): pendiente de
+ * facturación si el total supera el importe máximo del ticket o si se informó el CUIT del receptor; sin facturar en
+ * los demás casos. Sin importe máximo configurado, no hay umbral.
+ */
+export function proponerFacturacion(
+  totalNeto: number,
+  cuitReceptor: string | null,
+  fiscales: Pick<DatosFiscales, 'montoMaximoTicket'>,
+): EstadoFacturacion {
+  const superaElTicket = fiscales.montoMaximoTicket != null && totalNeto > fiscales.montoMaximoTicket;
+  return superaElTicket || cuitReceptor ? EstadoFacturacion.PENDIENTE_FACTURACION : EstadoFacturacion.SIN_FACTURAR;
+}
+
+/** Venta bloqueada hasta el fin de la transacción, para que dos operaciones sobre ella no se pisen. */
+async function bloquear(id: number): Promise<Venta> {
+  const venta = await em().findOneOrFail(Venta, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+  await em().populate(venta, [...POBLAR_OPERACION], { refresh: true });
+  return venta;
+}
+
+/** RNS-VMO-03: falla si el stock de alguna línea no alcanza. Es un control previo: el definitivo lo hace `completar`. */
+async function verificarStock(venta: Venta): Promise<void> {
+  const lineas = venta.lineas.getItems();
+  const stocks = await em().find(StockDisponible, { variante: { $in: lineas.map((l) => l.variante.id) } }, { refresh: true });
+  const disponible = new Map(stocks.map((s) => [s.variante.id, s.cantidadDisponible]));
+  lineas.forEach((linea, indice) => {
+    if ((disponible.get(linea.variante.id) ?? 0) < linea.cantidad) {
+      throw new ApiError(ERRORES.STOCK_INSUFICIENTE, { campo: `lineas.${indice}.cantidad` });
+    }
+  });
+}
+
+/**
+ * Completa una venta pendiente cuyo cobro está confirmado (RNS-VENTA-05): descuenta el stock de cada línea con el
+ * movimiento de su canal (RNS-VMO-01/03), registra el pago de su cuota (RNS-CUO-06) y, si el canal no requiere envío,
+ * la deja entregada en el mismo acto. Avisa a los módulos que reaccionan a la venta completada.
+ */
+async function completar(venta: Venta): Promise<void> {
+  const tipo = TIPO_MOVIMIENTO[venta.canal.nombre];
+  // En orden de variante, para que dos ventas simultáneas bloqueen el stock en el mismo orden
+  const lineas = venta.lineas.getItems().map((linea, indice) => ({ linea, indice }));
+  lineas.sort((a, b) => a.linea.variante.id - b.linea.variante.id);
+  for (const { linea, indice } of lineas) {
+    try {
+      await stockService.registrarMovimiento({ variante: linea.variante, tipo, cantidad: -linea.cantidad, lineaVenta: linea });
+    } catch (error) {
+      // RNS-VMO-03: una venta no se completa si el stock de alguna línea es insuficiente
+      if (error instanceof ApiError && error.code === ERRORES_STOCK.NEGATIVO.code) {
+        throw new ApiError(ERRORES.STOCK_INSUFICIENTE, { campo: `lineas.${indice}.cantidad` });
+      }
+      throw error;
+    }
+  }
+
+  const ahora = new Date();
+  for (const cuota of venta.cuotas) cuota.fechaPago ??= ahora;
+  // RNS-VENTA-05: sin pedido, la venta se entrega en el mismo acto en que se completa (RNS-CAN-01)
+  venta.estado = venta.canal.requiereEnvio ? EstadoVenta.COMPLETADA : EstadoVenta.ENTREGADA;
+  await em().flush();
+  await notificarEventoDeVenta('COMPLETADA', venta.id);
+}
+
+/**
+ * Inicia el cobro de una venta pendiente según su medio de pago (decisiones de implementación, VENTA): sin
+ * procesamiento, lo confirma el empleado y la venta se completa en el acto; con procesamiento, se crea el cobro en el
+ * procesador de pagos y la venta queda pendiente hasta conocer su resultado.
+ */
+async function cobrar(venta: Venta): Promise<void> {
+  if (!venta.medioPago.requiereProcesamiento) return completar(venta);
+
+  await verificarStock(venta);
+  const [cuota] = venta.cuotas.getItems();
+  if (!cuota) throw new Error(`La venta ${venta.id} no tiene cuotas (RNS-CUO-01).`);
+  const cobro = await pagosService.crearCobro({
+    importe: cuota.importe,
+    medio: venta.medioPago.nombre,
+    descripcion: `Venta ${numeroDeVenta(venta.id)}`,
+  });
+  // RNS-CUO-05
+  cuota.referenciaPagoExterna = cobro.referencia;
+  await em().flush();
+}
+
+/** Ventas (RNS-VENTA-01 a 16): registro con control de stock, cobro y consulta. */
+export const ventasService = {
+  listar(query: VentaPaginaDto) {
+    const where: FilterQuery<Venta> = {};
+    if (query.estado !== undefined) where.estado = query.estado;
+    if (query.estadoFacturacion !== undefined) where.estadoFacturacion = query.estadoFacturacion;
+    if (query.canal !== undefined) where.canal = { nombre: query.canal };
+    if (query.medioPago !== undefined) where.medioPago = { nombre: query.medioPago };
+    if (query.vendedorId !== undefined) where.vendedor = query.vendedorId;
+    if (query.clienteMayoristaId !== undefined) where.clienteMayorista = query.clienteMayoristaId;
+    if (query.desde || query.hasta) {
+      where.fechaVenta = {
+        ...(query.desde && { $gte: query.desde }),
+        ...(query.hasta && { $lt: query.hasta }),
+      };
+    }
+    if (query.q) {
+      // «V-00412», «412»: el número de la venta es su identificador
+      const numero = /^v?-?0*(\d{1,15})$/i.exec(query.q);
+      const patron = `%${escaparLike(query.q)}%`;
+      where.$or = [
+        ...(numero ? [{ id: Number(numero[1]) }] : []),
+        { razonSocialReceptor: { $like: patron } },
+        { cuitReceptor: { $like: `%${escaparLike(query.q.replace(/-/g, ''))}%` } },
+        { clienteMayorista: { razonSocial: { $like: patron } } },
+      ];
+    }
+    return paginar(em(), Venta, query, {
+      where,
+      populate: [...POBLAR_FILA],
+      ordenes: {
+        fecha: (direccion) => ({ fechaVenta: direccion }),
+        total: (direccion) => ({ totalNeto: direccion }),
+      },
+    });
+  },
+
+  /** Venta con sus líneas y cuotas. `refresh`: las operaciones la modifican dentro de su transacción. */
+  obtener(id: number): Promise<Venta> {
+    return buscarOFallar(Venta, id, { populate: [...POBLAR_DETALLE], refresh: true });
+  },
+
+  /**
+   * Registra una venta de mostrador o de redes sociales (CUU1.1 a 1.3, CUU12.1). Congela precios, subtotales y totales
+   * (RNS-VENTA-07/10/11/14) y la cobra según su medio de pago.
+   */
+  async registrar(dto: VentaAltaDto): Promise<Venta> {
+    const id = await em().transactional(async () => {
+      // No se registran ventas sin los datos fiscales del negocio (decisiones de implementación, DATOS_FISCALES)
+      const fiscales = await datosFiscalesService.obtenerCompletos();
+      // RNS-VENTA-02 y RNS-VENTA-03: exactamente un canal y un medio de pago
+      const canal = await em().findOneOrFail(CanalVenta, { nombre: dto.canal });
+      const medioPago = await em().findOneOrFail(MedioPago, { nombre: dto.medioPago });
+      // RNS-VENTA-12: sin pedido, el envío es 0
+      if (dto.totalEnvio > 0 && !canal.requiereEnvio) {
+        throw new ApiError(ERRORES.ENVIO_NO_CORRESPONDE, { campo: 'totalEnvio' });
+      }
+
+      const encontradas = await em().find(
+        ProductoVariante,
+        { id: { $in: dto.lineas.map((linea) => linea.varianteId) } },
+        { populate: ['producto'] },
+      );
+      const variantes = new Map(encontradas.map((variante) => [variante.id, variante]));
+      const precios = await preciosVigentes([...new Set(encontradas.map((variante) => variante.producto.id))]);
+
+      const lineas = dto.lineas.map((linea, indice) => {
+        const variante = variantes.get(linea.varianteId);
+        if (!variante?.activo || !variante.producto.activo) {
+          throw new ApiError(ERRORES.VARIANTE_INACTIVA, { campo: `lineas.${indice}.varianteId` });
+        }
+        // RNS-VENTA-10: el precio vigente del producto o el precio puntual que indica el vendedor (RNS-ROL-01)
+        const precioUnitario =
+          linea.precioUnitario !== null ? montoACentavos(linea.precioUnitario) : precios.get(variante.producto.id);
+        if (precioUnitario === undefined) {
+          throw new ApiError(ERRORES.PRODUCTO_SIN_PRECIO, { campo: `lineas.${indice}.varianteId` });
+        }
+        return {
+          variante,
+          cantidad: linea.cantidad,
+          precioUnitario,
+          descuentoAplicado: linea.descuentoAplicado,
+          alicuotaIva: alicuotaDe(variante.producto, fiscales),
+        };
+      });
+
+      const calculo = calcularVenta(lineas, {
+        totalEnvio: montoACentavos(dto.totalEnvio),
+        alicuotaEnvio: fiscales.alicuotaIvaGeneral,
+        preciosIncluyenIva: fiscales.preciosIncluyenIva,
+      });
+      if (calculo.totalNeto <= 0) throw new ApiError(ERRORES.TOTAL_INVALIDO);
+
+      const receptor = dto.receptor;
+      const estadoFacturacion =
+        dto.estadoFacturacion ?? proponerFacturacion(calculo.totalNeto, receptor?.cuit ?? null, fiscales);
+      // Una venta que se factura por un importe que exige identificar al comprador lleva su CUIT o su documento
+      if (
+        estadoFacturacion !== EstadoFacturacion.SIN_FACTURAR &&
+        calculo.totalNeto >= fiscales.montoIdentificacionConsumidorFinal &&
+        !receptor?.cuit &&
+        !receptor?.numeroDocumento
+      ) {
+        throw new ApiError(ERRORES.RECEPTOR_SIN_IDENTIFICAR, { campo: 'receptor.numeroDocumento' });
+      }
+
+      // RNS-VENTA-06: en mostrador y en redes sociales el vendedor es obligatorio y no hay cliente
+      const vendedorId = contextoSesion.usuarioId();
+      if (vendedorId === null) throw new Error('El registro de una venta manual requiere una sesión (RNS-VENTA-06).');
+
+      const venta = em().create(Venta, {
+        totalBruto: calculo.totalBruto,
+        totalDescuentos: calculo.totalDescuentos,
+        totalImpuestos: calculo.totalImpuestos,
+        totalEnvio: calculo.totalEnvio,
+        totalNeto: calculo.totalNeto,
+        estado: EstadoVenta.PENDIENTE,
+        estadoFacturacion,
+        cuitReceptor: receptor?.cuit ?? null,
+        razonSocialReceptor: receptor?.razonSocial ?? null,
+        condicionIvaReceptor: receptor?.condicionIva ?? null,
+        tipoDocumentoReceptor: receptor?.tipoDocumento ?? null,
+        numeroDocumentoReceptor: receptor?.numeroDocumento ?? null,
+        canal,
+        medioPago,
+        vendedor: em().getReference(Usuario, vendedorId),
+      });
+      lineas.forEach((linea, indice) => {
+        em().create(LineaVenta, {
+          venta,
+          variante: linea.variante,
+          cantidad: linea.cantidad,
+          precioUnitarioVendido: linea.precioUnitario,
+          descuentoAplicado: linea.descuentoAplicado,
+          subtotal: calculo.lineas[indice]!.subtotal,
+          alicuotaIva: linea.alicuotaIva,
+          estado: EstadoLineaVenta.VIGENTE,
+        });
+      });
+      // RNS-CUO-01, RNS-CUO-02 y RNS-CUO-06: venta de contado, una única cuota por el total con vencimiento el día de la venta
+      em().create(Cuota, {
+        venta,
+        numeroCuota: 1,
+        importe: calculo.totalNeto,
+        fechaVencimiento: diaEnArgentina(venta.fechaVenta),
+      });
+      await em().flush();
+
+      await cobrar(venta);
+      return venta.id;
+    });
+    return ventasService.obtener(id);
+  },
+
+  /**
+   * Consulta al procesador de pagos el cobro de una venta pendiente. Aprobado, la venta se completa (RNS-MPG-01); si
+   * sigue en proceso, queda como está; rechazado, la venta sigue pendiente sin cobro y responde `VENTA_COBRO_RECHAZADO`
+   * (CUU1.2, camino 2.a).
+   */
+  async confirmarCobro(id: number): Promise<Venta> {
+    const estado = await em().transactional(async () => {
+      const venta = await bloquear(id);
+      if (venta.estado !== EstadoVenta.PENDIENTE) throw new ApiError(ERRORES.ESTADO_INVALIDO);
+      const cuota = venta.cuotas.getItems().find((c) => c.referenciaPagoExterna);
+      if (!cuota?.referenciaPagoExterna) throw new ApiError(ERRORES.SIN_COBRO_EN_PROCESO);
+
+      const cobro = await pagosService.consultarEstado(cuota.referenciaPagoExterna);
+      if (!cobro || cobro.estado === EstadoCobro.RECHAZADO) {
+        // La venta sigue pendiente y sin cobro: admite otro medio de pago o la cancelación
+        cuota.referenciaPagoExterna = null;
+        return EstadoCobro.RECHAZADO;
+      }
+      if (cobro.estado === EstadoCobro.APROBADO) await completar(venta);
+      return cobro.estado;
+    });
+    if (estado === EstadoCobro.RECHAZADO) throw new ApiError(ERRORES.COBRO_RECHAZADO);
+    return ventasService.obtener(id);
+  },
+
+  /**
+   * Reemplaza el medio de pago de una venta pendiente cuyo cobro fue rechazado (RNS-VENTA-03; CUU1.2, camino 2.a) y la
+   * cobra con el nuevo medio.
+   */
+  async cambiarMedioPago(id: number, dto: CambioMedioPagoDto): Promise<Venta> {
+    await em().transactional(async () => {
+      const venta = await bloquear(id);
+      if (venta.estado !== EstadoVenta.PENDIENTE) throw new ApiError(ERRORES.ESTADO_INVALIDO);
+      if (venta.cuotas.getItems().some((cuota) => cuota.referenciaPagoExterna)) {
+        throw new ApiError(ERRORES.COBRO_EN_PROCESO);
+      }
+      venta.medioPago = await em().findOneOrFail(MedioPago, { nombre: dto.medioPago });
+      await cobrar(venta);
+    });
+    return ventasService.obtener(id);
+  },
+};

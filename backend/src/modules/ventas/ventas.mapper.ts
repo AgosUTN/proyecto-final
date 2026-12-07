@@ -1,0 +1,84 @@
+import { centavosAMonto } from '../../shared/dinero';
+import { diaEnArgentina } from '../../shared/fecha';
+import type { Cuota } from './cuota.entity';
+import type { LineaVenta } from './linea-venta.entity';
+import { numeroDeVenta } from './numero-venta';
+import { EstadoVenta, type Venta } from './venta.entity';
+import type { VentaDetalleDto, VentaFilaDto } from './ventas.dto';
+
+type LineaDto = VentaDetalleDto['lineas'][number];
+type CuotaDto = VentaDetalleDto['cuotas'][number];
+
+/** Requiere `variante` y `variante.producto` cargados. */
+function linea(l: LineaVenta): LineaDto {
+  return {
+    id: l.id,
+    varianteId: l.variante.id,
+    productoId: l.variante.producto.id,
+    producto: l.variante.producto.nombre,
+    codigoSku: l.variante.codigoSku,
+    color: l.variante.color ?? null,
+    material: l.variante.material ?? null,
+    tamanio: l.variante.tamanio ?? null,
+    cantidad: l.cantidad,
+    precioUnitarioVendido: centavosAMonto(l.precioUnitarioVendido),
+    descuentoAplicado: l.descuentoAplicado,
+    subtotal: centavosAMonto(l.subtotal),
+    alicuotaIva: l.alicuotaIva,
+    estado: l.estado,
+  };
+}
+
+/** RNS-CUO-04: el pago y el vencimiento de una cuota se infieren de sus fechas. */
+function cuota(c: Cuota, hoy: string): CuotaDto {
+  return {
+    id: c.id,
+    numeroCuota: c.numeroCuota,
+    importe: centavosAMonto(c.importe),
+    fechaVencimiento: c.fechaVencimiento,
+    fechaPago: c.fechaPago?.toISOString() ?? null,
+    vencida: !c.fechaPago && c.fechaVencimiento < hoy,
+  };
+}
+
+/** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas. */
+export const VentaMapper = {
+  fila: (v: Venta): VentaFilaDto => ({
+    id: v.id,
+    numero: numeroDeVenta(v.id),
+    fecha: v.fechaVenta.toISOString(),
+    estado: v.estado,
+    estadoFacturacion: v.estadoFacturacion,
+    canal: v.canal.nombre,
+    medioPago: v.medioPago.nombre,
+    totalNeto: centavosAMonto(v.totalNeto),
+    unidades: v.lineas.getItems().reduce((total, l) => total + l.cantidad, 0),
+    vendedor: v.vendedor?.nombreUsuario ?? null,
+    cliente: v.clienteMayorista?.razonSocial ?? v.razonSocialReceptor ?? null,
+  }),
+
+  detalle: (v: Venta): VentaDetalleDto => {
+    const hoy = diaEnArgentina();
+    const cuotas = v.cuotas.getItems();
+    return {
+      ...VentaMapper.fila(v),
+      totalBruto: centavosAMonto(v.totalBruto),
+      totalDescuentos: centavosAMonto(v.totalDescuentos),
+      totalImpuestos: centavosAMonto(v.totalImpuestos),
+      totalEnvio: centavosAMonto(v.totalEnvio),
+      // Con precios que incluyen el IVA, el total no lo suma (decisiones de implementación, VENTA)
+      preciosIncluyenIva: v.totalNeto === v.totalBruto - v.totalDescuentos + v.totalEnvio,
+      cobroEnProceso: v.estado === EstadoVenta.PENDIENTE && cuotas.some((c) => !!c.referenciaPagoExterna && !c.fechaPago),
+      receptor: {
+        cuit: v.cuitReceptor ?? null,
+        razonSocial: v.razonSocialReceptor ?? null,
+        condicionIva: v.condicionIvaReceptor ?? null,
+        tipoDocumento: v.tipoDocumentoReceptor ?? null,
+        numeroDocumento: v.numeroDocumentoReceptor ?? null,
+      },
+      clienteMayoristaId: v.clienteMayorista?.id ?? null,
+      lineas: v.lineas.getItems().map(linea),
+      cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),
+    };
+  },
+};

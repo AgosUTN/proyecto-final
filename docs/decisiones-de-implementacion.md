@@ -170,6 +170,23 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   una (sección `LINEA_VENTA`).
 - Redondeo: el descuento y el IVA se calculan por línea y se redondean al centavo; el medio centavo redondea hacia
   arriba.
+- Registro manual: un vendedor registra ventas de los canales MOSTRADOR y REDES_SOCIALES. La venta mayorista tiene su
+  propio registro y las de ECOMMERCE_PROPIO y MERCADO_LIBRE ingresan por integración.
+- Precio puntual (RNS-ROL-01): al registrar la venta, el vendedor puede indicar el precio unitario de una línea, que
+  reemplaza al precio vigente del producto. Sin indicarlo, rige el vigente (RNS-VENTA-10).
+- No se registra una venta con una variante o un producto inactivos, con un producto sin precio vigente ni con total
+  en cero. Una variante figura en una sola línea.
+- `total_envio` mayor que 0 solo se admite si el canal tiene `requiere_envio` (RNS-VENTA-12, RNS-CAN-01).
+- Identificación del comprador: una venta que no queda SIN_FACTURAR y cuyo total alcanza
+  `monto_identificacion_consumidor_final` se registra con el CUIT o el documento del receptor.
+- Venta PENDIENTE con cobro en proceso: no descuenta stock; el stock se controla al iniciar el cobro y se descuenta
+  cuando el cobro se aprueba (RNS-VMO-01). Si en ese momento el stock no alcanza (RNS-VMO-03), la venta sigue
+  PENDIENTE: se cancela, y la cancelación reintegra el cobro aprobado.
+- Mientras el cobro está en proceso no se cambia el medio de pago. Con el cobro rechazado, la referencia del cobro se
+  quita de la cuota (RNS-CUO-05) y la venta admite otro medio.
+- Una venta que se completa sin pedido (canal sin `requiere_envio`) pasa a ENTREGADA en el mismo acto (RNS-VENTA-05).
+- Venta de contado: una única cuota por `total_neto`, con vencimiento el día de la venta en la zona horaria de
+  Argentina (RNS-CUO-06).
 - Es un evento de negocio: no se audita (RNS-AUD-05).
 
 **Baja**

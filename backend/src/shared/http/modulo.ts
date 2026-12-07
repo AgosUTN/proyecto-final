@@ -1,4 +1,5 @@
 import type { Router } from 'express';
+import type { ManejadorVenta } from '../db/eventos-venta';
 import type { VerificadorUso } from '../db/uso';
 import type { DocRuta } from '../openapi/tipos';
 
@@ -13,4 +14,6 @@ export interface Modulo {
   publico?: boolean;
   /** Maestros de otros módulos que este módulo utiliza: su baja pasa a ser lógica (convenciones, sección 7.2). */
   verificadoresUso?: VerificadorUso[];
+  /** Lo que el módulo hace cuando una venta se completa o se cancela (`shared/db/eventos-venta.ts`). */
+  manejadoresVenta?: ManejadorVenta[];
 }
