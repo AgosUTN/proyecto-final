@@ -7427,6 +7427,7 @@ export interface components {
             nivel: ("BAJO" | "SIN_STOCK") | null;
             /** Format: date-time */
             ultimaActualizacion: string;
+            precioVigente: number | null;
         };
         StockResumen: {
             variantes: number;
