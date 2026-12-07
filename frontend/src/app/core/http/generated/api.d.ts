@@ -70,7 +70,7 @@ export interface paths {
         put?: never;
         /**
          * Iniciar sesión
-         * @description Emite la cookie httpOnly `access_token` y actualiza el último acceso (RNS-USU-01). Admite 10 intentos fallidos por IP cada 15 minutos.
+         * @description Emite la cookie httpOnly `access_token` y actualiza el último acceso (RNS-USU-01). Si el usuario tiene activa la verificación en dos pasos, no emite la sesión: responde `segundoFactor` verdadero y emite la cookie `verificacion_pendiente`, válida por 5 minutos, para completar el inicio en `/login/verificar`. Admite 10 solicitudes fallidas por IP cada 15 minutos.
          *
          *     Acceso público.
          */
@@ -87,14 +87,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Sesión iniciada. */
+                /** @description Sesión iniciada o a la espera del segundo paso. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["UsuarioSesion"];
+                            datos: components["schemas"]["InicioSesion"];
                         };
                     };
                 };
@@ -140,6 +140,194 @@ export interface paths {
                 };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/verificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completar el inicio de sesión con un código
+         * @description Segundo paso del inicio de sesión: con la cookie `verificacion_pendiente` y un código de la aplicación de autenticador o del correo electrónico, emite la sesión y actualiza el último acceso. Admite 10 solicitudes fallidas por IP cada 15 minutos.
+         *
+         *     Acceso público.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodigoVerificacion"];
+                };
+            };
+            responses: {
+                /** @description Sesión iniciada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["UsuarioSesion"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `VERIFICACION_VENCIDA`: El tiempo para completar la verificación en dos pasos venció. Debe iniciarse sesión nuevamente. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS`: Se superó el límite de intentos de inicio de sesión. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/enviar-codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar por correo electrónico el código del inicio de sesión
+         * @description Alternativa al código de la aplicación de autenticador, para quien no tiene el teléfono. Exige la cookie `verificacion_pendiente`. Entre dos envíos pasa, al menos, un minuto.
+         *
+         *     Acceso público.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código enviado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CodigoEnviado"];
+                        };
+                    };
+                };
+                /** @description `VERIFICACION_VENCIDA`: El tiempo para completar la verificación en dos pasos venció. Debe iniciarse sesión nuevamente. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 *
+                 *     `DEMASIADOS_INTENTOS`: Se superó el límite de intentos de inicio de sesión. Es posible volver a intentarlo dentro de 15 minutos.
+                 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CORREO_NO_DISPONIBLE`: El correo electrónico no pudo enviarse. Es posible volver a intentarlo en unos minutos. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -258,6 +446,684 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar la propia cuenta
+         * @description Datos de la cuenta del usuario de la sesión y estado de la verificación en dos pasos.
+         *
+         *     Requiere sesión iniciada.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cuenta del usuario. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/contrasena/enviar-codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar el código para cambiar la propia contraseña
+         * @description Envía al correo electrónico del usuario un código de 6 dígitos, válido por 10 minutos y de un solo uso. Entre dos envíos pasa, al menos, un minuto.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código enviado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CodigoEnviado"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 *
+                 *     `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.
+                 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CORREO_NO_DISPONIBLE`: El correo electrónico no pudo enviarse. Es posible volver a intentarlo en unos minutos. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/contrasena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambiar la propia contraseña
+         * @description Exige la contraseña actual, una nueva distinta (de 8 a 72 caracteres) y un código de verificación, del correo electrónico o de la aplicación de autenticador. Cierra las demás sesiones del usuario, renueva la cookie de la sesión en curso e informa el cambio por correo electrónico. Admite 10 solicitudes fallidas por IP cada 15 minutos.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CambioContrasena"];
+                };
+            };
+            responses: {
+                /** @description Contraseña modificada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CONTRASENA_ACTUAL_INVALIDA`: La contraseña actual no es válida.
+                 *
+                 *     `CONTRASENA_SIN_CAMBIOS`: La contraseña nueva debe ser distinta de la actual.
+                 *
+                 *     `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/iniciar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Iniciar la activación de la verificación en dos pasos
+         * @description Con la contraseña, genera la clave de la aplicación de autenticador y la devuelve como código QR y como texto. No rige hasta confirmarla en `/autenticador/activar`; iniciarla otra vez reemplaza la clave anterior.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AutenticadorInicio"];
+                };
+            };
+            responses: {
+                /** @description Clave generada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ClaveAutenticador"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CONTRASENA_ACTUAL_INVALIDA`: La contraseña actual no es válida.
+                 *
+                 *     `AUTENTICADOR_YA_ACTIVO`: La verificación en dos pasos ya está activa.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activar la verificación en dos pasos
+         * @description Confirma la activación con un código de la aplicación de autenticador. Desde ese momento, el inicio de sesión exige un código después de la contraseña.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AutenticadorActivacion"];
+                };
+            };
+            responses: {
+                /** @description Verificación activada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `AUTENTICADOR_YA_ACTIVO`: La verificación en dos pasos ya está activa.
+                 *
+                 *     `AUTENTICADOR_SIN_INICIAR`: La activación de la verificación en dos pasos no se inició o fue reemplazada por otra.
+                 *
+                 *     `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/enviar-codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar el código para desactivar la verificación en dos pasos
+         * @description Alternativa al código de la aplicación de autenticador, para quien no tiene el teléfono. Entre dos envíos pasa, al menos, un minuto.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código enviado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CodigoEnviado"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `AUTENTICADOR_NO_ACTIVO`: La verificación en dos pasos no está activa. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 *
+                 *     `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.
+                 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CORREO_NO_DISPONIBLE`: El correo electrónico no pudo enviarse. Es posible volver a intentarlo en unos minutos. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/autenticador/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desactivar la verificación en dos pasos
+         * @description Exige la contraseña y un código, de la aplicación de autenticador o del correo electrónico. Elimina la clave registrada.
+         *
+         *     Requiere sesión iniciada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AutenticadorBaja"];
+                };
+            };
+            responses: {
+                /** @description Verificación desactivada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Perfil"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `CONTRASENA_ACTUAL_INVALIDA`: La contraseña actual no es válida.
+                 *
+                 *     `AUTENTICADOR_NO_ACTIVO`: La verificación en dos pasos no está activa.
+                 *
+                 *     `CODIGO_VERIFICACION_INVALIDO`: El código de verificación no es válido o está vencido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1865,7 +2731,7 @@ export interface paths {
         put?: never;
         /**
          * Restablecer la contraseña de un usuario
-         * @description El administrador define una nueva contraseña, de 8 a 72 caracteres (RNS-USU-03).
+         * @description El administrador define una nueva contraseña, de 8 a 72 caracteres (RNS-USU-03). Las sesiones que el usuario tenía iniciadas dejan de ser válidas.
          *
          *     Permiso requerido: `usuarios:administrar`.
          */
@@ -1937,6 +2803,105 @@ export interface paths {
                 };
                 /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
                 413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usuarios/{id}/desactivar-autenticador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desactivar la verificación en dos pasos de un usuario
+         * @description Para un usuario que perdió el teléfono y no accede a su correo electrónico. Elimina la clave registrada: el usuario vuelve a iniciar sesión solo con su contraseña y puede activar la verificación otra vez desde su perfil.
+         *
+         *     Permiso requerido: `usuarios:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Verificación desactivada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["UsuarioDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `USUARIO_AUTENTICADOR_NO_ACTIVO`: El usuario no tiene activa la verificación en dos pasos. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7335,6 +8300,30 @@ export interface components {
             nombreUsuario: string;
             contrasena: string;
         };
+        CodigoVerificacion: {
+            codigo: string;
+            /** @enum {string} */
+            metodo: "APLICACION" | "CORREO";
+        };
+        CambioContrasena: {
+            contrasenaActual: string;
+            contrasenaNueva: string;
+            codigo: string;
+            /** @enum {string} */
+            metodo: "APLICACION" | "CORREO";
+        };
+        AutenticadorInicio: {
+            contrasena: string;
+        };
+        AutenticadorActivacion: {
+            codigo: string;
+        };
+        AutenticadorBaja: {
+            contrasena: string;
+            codigo: string;
+            /** @enum {string} */
+            metodo: "APLICACION" | "CORREO";
+        };
         CategoriaAlta: {
             nombre: string;
             descripcion: string;
@@ -7607,11 +8596,32 @@ export interface components {
                 [key: string]: string;
             };
         };
+        InicioSesion: {
+            usuario: components["schemas"]["UsuarioSesion"] | null;
+            segundoFactor: boolean;
+        };
         UsuarioSesion: {
             id: number;
             nombre: string;
             rol: string;
             permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+        };
+        CodigoEnviado: {
+            destino: string;
+            minutosDeVigencia: number;
+        };
+        Perfil: {
+            id: number;
+            nombreUsuario: string;
+            email: string;
+            rol: string;
+            ultimoAcceso: string | null;
+            autenticadorActivo: boolean;
+            autenticadorActivoDesde: string | null;
+        };
+        ClaveAutenticador: {
+            qr: string;
+            clave: string;
         };
         CategoriaFila: {
             id: number;
@@ -7656,6 +8666,7 @@ export interface components {
             rol: string;
             activo: boolean;
             ultimoAcceso: string | null;
+            autenticadorActivo: boolean;
         };
         UsuarioDetalle: {
             id: number;
@@ -7665,6 +8676,7 @@ export interface components {
             rol: string;
             activo: boolean;
             ultimoAcceso: string | null;
+            autenticadorActivo: boolean;
             rolActivo: boolean;
             /** Format: date-time */
             fechaCreacion: string;
