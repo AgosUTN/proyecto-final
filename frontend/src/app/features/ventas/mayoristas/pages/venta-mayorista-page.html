@@ -40,7 +40,7 @@
       }}</app-alerta>
     }
 
-    <div class="detalle">
+    <div class="detalle detalle--amplio">
       <div class="detalle__principal">
         <app-tabla
           etiqueta="Productos de la venta"
@@ -95,24 +95,26 @@
           </ng-template>
 
           <ng-template appCelda="precio" let-l>
-            <span class="campo__control campo__control--prefijo">
-              <span class="campo__prefijo" aria-hidden="true">$</span>
-              <input
-                class="linea-venta__precio"
-                appInput="num"
-                tamanio="sm"
-                type="number"
-                inputmode="decimal"
-                min="0.01"
-                step="0.01"
-                [attr.aria-label]="'Precio unitario de ' + l.producto"
-                [value]="l.precioUnitario"
-                (change)="cambiarPrecio(l, $event)"
-              />
+            <span class="venta__precio">
+              <span class="campo__control campo__control--prefijo">
+                <span class="campo__prefijo" aria-hidden="true">$</span>
+                <input
+                  class="linea-venta__precio"
+                  appInput="num"
+                  tamanio="sm"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  [attr.aria-label]="'Precio unitario de ' + l.producto"
+                  [value]="l.precioUnitario"
+                  (change)="cambiarPrecio(l, $event)"
+                />
+              </span>
+              @if (l.precioUnitario !== l.precioLista) {
+                <span class="celda-secundaria num">Lista {{ l.precioLista | ars }}</span>
+              }
             </span>
-            @if (l.precioUnitario !== l.precioLista) {
-              <span class="celda-secundaria num">Lista {{ l.precioLista | ars }}</span>
-            }
           </ng-template>
 
           <ng-template appCelda="descuento" let-l>

@@ -75,7 +75,7 @@
       [value]="filtro('medioPago')"
       (change)="filtrar('medioPago', $event)"
     >
-      <option value="">Todos los medios de pago</option>
+      <option value="">Todos los medios</option>
       @for (opcion of opcionesMedio; track opcion[0]) {
         <option [value]="opcion[0]" [selected]="filtro('medioPago') === opcion[0]">
           {{ opcion[1] }}
@@ -115,11 +115,11 @@
   }
 
   <ng-template appCelda="numero" let-v>
-    <a class="celda-principal num" [routerLink]="[v.id]">{{ v.numero }}</a>
+    <a class="celda-principal num sin-corte" [routerLink]="[v.id]">{{ v.numero }}</a>
   </ng-template>
 
   <ng-template appCelda="fecha" let-v>
-    <span class="num">{{ v.fecha | fecha: 'hora' }}</span>
+    <span class="num sin-corte">{{ v.fecha | fecha: 'hora' }}</span>
   </ng-template>
 
   <ng-template appCelda="cliente" let-v>

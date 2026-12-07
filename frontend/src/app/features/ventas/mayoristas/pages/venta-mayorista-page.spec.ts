@@ -193,7 +193,9 @@ describe('VentaMayoristaPage', () => {
 
   it('CUU7.4: registra la venta con la cuota que propone el plazo del cliente', async () => {
     const { texto, agregar, cambiar, pulsar, boton, alta, exito } = await crear();
-    expect(texto()).toContain('Ferretería Del Paraná SRL. Crédito disponible de $80.000.');
+    expect(texto()).toContain(
+      'Venta a Ferretería Del Paraná SRL, con un crédito disponible de $80.000.',
+    );
     expect(texto()).toContain('La venta no tiene productos');
     // La venta mayorista no admite los medios con procesamiento
     expect(texto()).toContain('Efectivo');
@@ -281,6 +283,21 @@ describe('VentaMayoristaPage', () => {
     ]);
     solicitud.flush({ datos: { id: 12, numero: 'V-00012' } });
     await esperar();
+  });
+
+  it('RNS-CUO-08: no registra la venta con una cuota sin importe', async () => {
+    const { backend, texto, agregar, cambiar, pulsar } = await crear();
+    await agregar();
+    await cambiar('.linea-venta__cantidad', '10');
+
+    await pulsar('Pactar cuotas');
+    // Sin diferencia por pactar, la cuota agregada queda sin importe
+    await pulsar('Agregar cuota');
+    expect(texto()).toContain('2 cuotas pactadas');
+
+    await pulsar('Registrar venta por $45.000');
+    backend.expectNone('ventas/mayoristas');
+    expect(texto()).toContain('El importe de cada cuota debe ser mayor que cero.');
   });
 
   it('RNS-CLI-03: superar el crédito disponible requiere una autorización expresa', async () => {

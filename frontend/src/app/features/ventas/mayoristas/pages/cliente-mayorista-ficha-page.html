@@ -38,7 +38,7 @@
     }}</app-alerta>
   }
 
-  <div class="detalle">
+  <div class="detalle detalle--amplio">
     <div class="detalle__principal">
       <app-tabla
         etiqueta="Cuotas pendientes de cobro"
@@ -54,7 +54,9 @@
         </div>
 
         <ng-template appCelda="venta" let-q>
-          <a class="celda-principal num" [routerLink]="['/ventas', q.ventaId]">{{ q.venta }}</a>
+          <a class="celda-principal num sin-corte" [routerLink]="['/ventas', q.ventaId]">{{
+            q.venta
+          }}</a>
           <span class="celda-secundaria num"
             >Cuota {{ q.numeroCuota }} de {{ q.cuotasDeLaVenta }}</span
           >
@@ -124,7 +126,9 @@
           </div>
 
           <ng-template appCelda="numero" let-v>
-            <a class="celda-principal num" [routerLink]="['/ventas', v.id]">{{ v.numero }}</a>
+            <a class="celda-principal num sin-corte" [routerLink]="['/ventas', v.id]">{{
+              v.numero
+            }}</a>
           </ng-template>
 
           <ng-template appCelda="fecha" let-v>
@@ -254,7 +258,7 @@
   </app-panel>
 } @else {
   <app-cabecera titulo="Cliente mayorista" />
-  <div class="detalle">
+  <div class="detalle detalle--amplio">
     <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
     <app-panel><app-skeleton /></app-panel>
   </div>

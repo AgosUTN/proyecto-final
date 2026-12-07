@@ -196,6 +196,26 @@
   }
 }
 
+// Con tablas anchas en la columna principal (cuenta corriente y venta de un cliente mayorista), la columna lateral
+// pasa debajo desde 1280 px y sus paneles se ubican en dos columnas hasta 960 px
+.detalle--amplio {
+  @include m.hasta(lg) {
+    grid-template-columns: minmax(0, 1fr);
+
+    > .detalle__lateral {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  @include m.hasta(md) {
+    > .detalle__lateral {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
 .detalle__principal,
 .detalle__lateral {
   display: flex;

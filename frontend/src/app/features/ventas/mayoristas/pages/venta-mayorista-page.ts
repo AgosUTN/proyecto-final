@@ -165,8 +165,8 @@ export default class VentaMayoristaPage {
     const c = this.cliente();
     if (!c) return null;
     return c.limiteCredito === 0
-      ? `${c.razonSocial}. El cliente no opera a crédito.`
-      : `${c.razonSocial}. Crédito disponible de ${formatearArs(c.creditoDisponible)}.`;
+      ? `Venta a ${c.razonSocial}, que no opera a crédito.`
+      : `Venta a ${c.razonSocial}, con un crédito disponible de ${formatearArs(c.creditoDisponible)}.`;
   });
 
   // --- Búsqueda de variantes -------------------------------------------------------------------
@@ -482,7 +482,9 @@ export default class VentaMayoristaPage {
     if (!pactadas) return true;
     let error: string | null = null;
     if (pactadas.length === 0) error = 'La venta requiere al menos una cuota.';
-    else if (this.diferencia() !== 0) error = textoDeError('VENTA_CUOTAS_NO_COINCIDEN');
+    else if (pactadas.some((c) => !(c.importe > 0))) {
+      error = 'El importe de cada cuota debe ser mayor que cero.';
+    } else if (this.diferencia() !== 0) error = textoDeError('VENTA_CUOTAS_NO_COINCIDEN');
     else if (
       pactadas.some(
         (c, i) =>

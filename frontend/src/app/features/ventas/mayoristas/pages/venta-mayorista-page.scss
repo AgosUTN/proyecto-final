@@ -43,3 +43,11 @@
   width: 100%;
   justify-content: center;
 }
+
+// Precio unitario con el precio de lista debajo, alineados a la derecha también en teléfono
+.venta__precio {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
