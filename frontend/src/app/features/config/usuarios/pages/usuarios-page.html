@@ -77,6 +77,14 @@
     }
   </ng-template>
 
+  <ng-template appCelda="verificacion" let-u>
+    @if (u.autenticadorActivo) {
+      <app-sello tono="exito">Activa</app-sello>
+    } @else {
+      <span class="t-sec">Inactiva</span>
+    }
+  </ng-template>
+
   <ng-template appCelda="estado" let-u>
     @if (u.activo) {
       <app-sello tono="exito">Activo</app-sello>
