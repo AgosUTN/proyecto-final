@@ -4,12 +4,17 @@ import { BaseEntity } from '../../shared/db/base.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 
-/** Tipos de movimiento de stock (RNS-MOV-06). El tipo define el signo de la cantidad. */
+/**
+ * Tipos de movimiento de stock (RNS-MOV-06). El tipo define el signo de la cantidad. Cada canal de venta tiene el suyo
+ * (RNS-VMO-01; decisiones de implementación, MOVIMIENTO_STOCK).
+ */
 export enum TipoMovimientoStock {
   ENTRADA_COMPRA = 'ENTRADA_COMPRA',
   VENTA_MOSTRADOR = 'VENTA_MOSTRADOR',
   VENTA_ML = 'VENTA_ML',
   VENTA_ECOMMERCE = 'VENTA_ECOMMERCE',
+  VENTA_REDES_SOCIALES = 'VENTA_REDES_SOCIALES',
+  VENTA_MAYORISTA = 'VENTA_MAYORISTA',
   DEVOLUCION = 'DEVOLUCION',
   AJUSTE_INVENTARIO = 'AJUSTE_INVENTARIO',
   PERDIDA = 'PERDIDA',

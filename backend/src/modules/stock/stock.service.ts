@@ -47,6 +47,8 @@ const SIGNO: Record<TipoMovimientoStock, 1 | -1 | 0> = {
   [TipoMovimientoStock.VENTA_MOSTRADOR]: -1,
   [TipoMovimientoStock.VENTA_ML]: -1,
   [TipoMovimientoStock.VENTA_ECOMMERCE]: -1,
+  [TipoMovimientoStock.VENTA_REDES_SOCIALES]: -1,
+  [TipoMovimientoStock.VENTA_MAYORISTA]: -1,
   [TipoMovimientoStock.PERDIDA]: -1,
   [TipoMovimientoStock.AJUSTE_INVENTARIO]: 0,
 };
