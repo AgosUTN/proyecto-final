@@ -157,8 +157,12 @@ export default class ClientesMayoristasPage {
           c.id,
           [
             {
-              etiqueta: 'Editar',
+              etiqueta: 'Ver cuenta corriente',
               alHacer: () => void this.router.navigate(['/ventas/mayoristas', c.id]),
+            },
+            {
+              etiqueta: 'Editar',
+              alHacer: () => void this.router.navigate(['/ventas/mayoristas', c.id, 'editar']),
             },
             c.activo
               ? { etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(c) }

@@ -54,6 +54,10 @@
     </div>
   }
 
+  <ng-template appCelda="razonSocial" let-p>
+    <a class="celda-principal" [routerLink]="[p.id]">{{ p.razonSocial }}</a>
+  </ng-template>
+
   <ng-template appCelda="cuit" let-p>
     <span class="num">{{ p.cuit | cuit }}</span>
   </ng-template>

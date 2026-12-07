@@ -1,0 +1,261 @@
+@if (cliente(); as c) {
+  <app-cabecera [titulo]="c.razonSocial" [bajada]="bajada()">
+    @if (estado(); as e) {
+      <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
+    }
+    <a cabecera-acciones appBoton="secundario" routerLink="editar">Editar</a>
+    @if (puedeComprar()) {
+      <a cabecera-acciones appBoton="primario" routerLink="venta">Registrar venta</a>
+    }
+  </app-cabecera>
+
+  @if (c.suspendido) {
+    <app-alerta
+      class="ficha__aviso"
+      tono="error"
+      rol="status"
+      titulo="El cliente está suspendido por mora."
+    >
+      Tiene cuotas vencidas sin pagar. No registra nuevas ventas hasta regularizar su situación.
+    </app-alerta>
+  } @else if (!c.activo) {
+    <app-alerta class="ficha__aviso" tono="adv" titulo="El cliente mayorista está inactivo.">
+      No registra nuevas ventas hasta que se reactive desde el listado.
+    </app-alerta>
+  } @else if (c.condicionIva === null) {
+    <app-alerta
+      class="ficha__aviso"
+      tono="adv"
+      titulo="Falta la condición frente al IVA del cliente."
+    >
+      Define la letra de sus facturas. El cliente no registra ventas hasta que se complete en sus
+      datos.
+    </app-alerta>
+  }
+  @if (errorCobro(); as mensaje) {
+    <app-alerta class="ficha__aviso" tono="error" rol="alert" titulo="El cobro no se registró.">{{
+      mensaje
+    }}</app-alerta>
+  }
+
+  <div class="detalle">
+    <div class="detalle__principal">
+      <app-tabla
+        etiqueta="Cuotas pendientes de cobro"
+        [columnas]="columnasCuotas"
+        [filas]="cuotas()"
+        [claveFila]="claveCuota"
+      >
+        <div tabla-herramientas class="panel__cab">
+          <h2 class="panel__titulo">Cuotas pendientes de cobro</h2>
+          @if (resumenCuotas(); as resumen) {
+            <span class="panel__meta">{{ resumen }}</span>
+          }
+        </div>
+
+        <ng-template appCelda="venta" let-q>
+          <a class="celda-principal num" [routerLink]="['/ventas', q.ventaId]">{{ q.venta }}</a>
+          <span class="celda-secundaria num"
+            >Cuota {{ q.numeroCuota }} de {{ q.cuotasDeLaVenta }}</span
+          >
+        </ng-template>
+
+        <ng-template appCelda="vencimiento" let-q>
+          <span class="num">{{ q.fechaVencimiento | fecha }}</span>
+          @if (q.vencida) {
+            <app-sello class="ficha__sello" tono="error">Vencida</app-sello>
+          }
+        </ng-template>
+
+        <ng-template appCelda="importe" let-q>
+          <span class="num">{{ q.importe | ars }}</span>
+        </ng-template>
+
+        <ng-template appCelda="cobrado" let-q>
+          @if (q.importeCobrado > 0) {
+            <span class="num">{{ q.importeCobrado | ars }}</span>
+          } @else {
+            <span class="t-sec">Sin cobros</span>
+          }
+        </ng-template>
+
+        <ng-template appCelda="saldo" let-q>
+          <span class="num celda-principal">{{ q.saldo | ars }}</span>
+        </ng-template>
+
+        <ng-template appAccionesFila let-q>
+          <button
+            appBoton="terciario"
+            tamanio="sm"
+            type="button"
+            [attr.aria-label]="
+              'Registrar cobro de la cuota ' + q.numeroCuota + ' de la venta ' + q.venta
+            "
+            [cargando]="cobrando() === q.id"
+            [disabled]="cobrando() !== null"
+            (click)="cobrar(q)"
+          >
+            Registrar cobro
+          </button>
+        </ng-template>
+
+        <app-estado-vacio
+          tabla-vacia
+          titulo="Sin cuotas pendientes de cobro"
+          texto="Las cuotas de las ventas a crédito del cliente se listan en este panel hasta registrar su cobro."
+        />
+      </app-tabla>
+
+      @if (veCompras()) {
+        <app-tabla
+          etiqueta="Compras del cliente"
+          [columnas]="columnasCompras"
+          [filas]="filasCompras()"
+          [claveFila]="claveCompra"
+          [cargando]="compras.isLoading() && !compras.hasValue()"
+        >
+          <div tabla-herramientas class="panel__cab">
+            <h2 class="panel__titulo">Compras</h2>
+            @if (totalCompras() > 0) {
+              <span class="panel__meta">{{
+                totalCompras() === 1 ? '1 venta' : totalCompras() + ' ventas'
+              }}</span>
+            }
+          </div>
+
+          <ng-template appCelda="numero" let-v>
+            <a class="celda-principal num" [routerLink]="['/ventas', v.id]">{{ v.numero }}</a>
+          </ng-template>
+
+          <ng-template appCelda="fecha" let-v>
+            <span class="num">{{ v.fecha | fecha }}</span>
+          </ng-template>
+
+          <ng-template appCelda="total" let-v>
+            <span class="num celda-principal">{{ v.totalNeto | ars }}</span>
+          </ng-template>
+
+          <ng-template appCelda="estado" let-v>
+            <app-sello [tono]="estadoDe(v).tono">{{ estadoDe(v).texto }}</app-sello>
+          </ng-template>
+
+          <ng-template appCelda="facturacion" let-v>
+            <app-sello [tono]="facturacionDe(v).tono">{{ facturacionDe(v).texto }}</app-sello>
+          </ng-template>
+
+          @if (errorCompras(); as mensaje) {
+            <app-estado-vacio
+              tabla-vacia
+              icono="alerta"
+              titulo="No fue posible cargar las compras"
+              [texto]="mensaje"
+            >
+              <button vacio-acciones appBoton="secundario" type="button" (click)="compras.reload()">
+                Reintentar
+              </button>
+            </app-estado-vacio>
+          } @else {
+            <app-estado-vacio
+              tabla-vacia
+              titulo="El cliente no registra compras"
+              texto="Las ventas registradas al cliente se listan en este panel, de la más reciente a la más antigua."
+            />
+          }
+
+          @if (totalCompras() > tamanio() || pagina() > 1) {
+            <app-paginador
+              tabla-pie
+              [total]="totalCompras()"
+              [pagina]="pagina()"
+              (paginaChange)="pagina.set($event)"
+              [tamanio]="tamanio()"
+              (tamanioChange)="cambiarTamanio($event)"
+            />
+          }
+        </app-tabla>
+      }
+    </div>
+
+    <div class="detalle__lateral">
+      <app-panel titulo="Crédito" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Límite de crédito</dt>
+            <dd class="num">
+              @if (c.limiteCredito === 0) {
+                No opera a crédito
+              } @else {
+                {{ c.limiteCredito | ars }}
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Deuda</dt>
+            <dd class="num">{{ c.deuda | ars }}</dd>
+          </div>
+          <div>
+            <dt>Crédito disponible</dt>
+            <dd class="num t-seccion">{{ c.creditoDisponible | ars }}</dd>
+          </div>
+          <div>
+            <dt>Plazo de pago</dt>
+            <dd>{{ plazo() }}</dd>
+          </div>
+        </dl>
+      </app-panel>
+
+      <app-panel titulo="Datos fiscales" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Razón social</dt>
+            <dd>{{ c.razonSocial }}</dd>
+          </div>
+          <div>
+            <dt>CUIT</dt>
+            <dd class="num">{{ c.cuit | cuit }}</dd>
+          </div>
+          <div>
+            <dt>Condición frente al IVA</dt>
+            <dd>
+              @if (c.condicionIva) {
+                {{ condiciones[c.condicionIva] }}
+              } @else {
+                <span class="t-sec">Sin informar</span>
+              }
+            </dd>
+          </div>
+        </dl>
+      </app-panel>
+    </div>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <app-cabecera titulo="Cliente mayorista" />
+  <app-panel>
+    @if (inexistente()) {
+      <app-estado-vacio
+        titulo="El cliente mayorista no existe"
+        texto="Es posible que se haya eliminado. Volver al listado para seleccionar otro."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/ventas/mayoristas"
+          >Ir a clientes mayoristas</a
+        >
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la cuenta corriente"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="cuenta.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    }
+  </app-panel>
+} @else {
+  <app-cabecera titulo="Cliente mayorista" />
+  <div class="detalle">
+    <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
+    <app-panel><app-skeleton /></app-panel>
+  </div>
+}

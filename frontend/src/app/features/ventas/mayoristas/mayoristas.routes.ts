@@ -20,6 +20,12 @@ export default [
       },
       {
         path: ':id',
+        title: 'Cuenta corriente',
+        data: { breadcrumb: 'Cuenta corriente' },
+        loadComponent: () => import('./pages/cliente-mayorista-ficha-page'),
+      },
+      {
+        path: ':id/editar',
         title: 'Editar cliente mayorista',
         data: { breadcrumb: 'Editar cliente mayorista' },
         loadComponent: () => import('./pages/cliente-mayorista-form-page'),
