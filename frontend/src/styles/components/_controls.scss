@@ -148,3 +148,52 @@
     color: var(--carbon-900);
   }
 }
+
+// --- Atajos de teclado: tecla junto a un control y leyenda de la pantalla ---------------
+.tecla {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--r-xs);
+  background: var(--arena);
+  font: var(--t-micro);
+  color: var(--carbon-700);
+}
+
+// Dentro del botón primario, la tecla toma el fondo del botón
+.btn--primario .tecla {
+  border-color: transparent;
+  background: var(--botella-800);
+  color: var(--texto-invertido);
+}
+
+.atajos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+// Segmentado a todo el ancho, con las opciones del mismo tamaño (medio de pago del mostrador)
+.segmentado--completo {
+  display: flex;
+
+  .segmentado__opcion {
+    flex: 1;
+    justify-content: center;
+  }
+}

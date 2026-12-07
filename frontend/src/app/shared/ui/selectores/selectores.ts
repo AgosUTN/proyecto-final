@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  booleanAttribute,
   Component,
   ElementRef,
   input,
@@ -83,14 +84,19 @@ export interface OpcionSegmentado<T extends string = string> {
 
 /**
  * Control segmentado para alternar vistas de un mismo dato (período, densidad) o filtrar por estado, con la cantidad
- * de cada opción.
+ * de cada opción. Con `completo` ocupa todo el ancho y reparte las opciones por igual (medio de pago del mostrador).
  * <app-segmentado etiqueta="Período" [opciones]="periodos" [(valor)]="periodo" />
  */
 @Component({
   selector: 'app-segmentado',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="segmentado" role="group" [attr.aria-label]="etiqueta()">
+    <div
+      class="segmentado"
+      [class.segmentado--completo]="completo()"
+      role="group"
+      [attr.aria-label]="etiqueta()"
+    >
       @for (op of opciones(); track op.valor) {
         <button
           class="segmentado__opcion"
@@ -116,6 +122,8 @@ export class Segmentado {
   readonly opciones = input.required<OpcionSegmentado[]>();
   readonly valor = model.required<string>();
   readonly etiqueta = input.required<string>();
+  /** Ocupa todo el ancho disponible, con las opciones del mismo tamaño. */
+  readonly completo = input(false, { transform: booleanAttribute });
 }
 
 /**

@@ -97,6 +97,8 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `app-panel`                                                    | Superficie base; `variante="seccion"` para formularios                                                                        |
 | `app-panel-detalle` + `.listado-detalle`                       | Detalle del registro activo junto a la tabla; bloques `.panel-detalle__seccion`. Debajo de 960 px, a pantalla completa      |
 | `app-cifras`                                                   | Indicadores tipográficos en una fila, no tarjetas                                                                             |
+| `app-totales`                                                  | Totales de una operación: renglones (subtotal, descuentos, envío) y el total destacado, con una nota opcional. Los importes llegan formateados |
+| `app-atajos`, `app-tecla`                                      | Atajos de teclado de una pantalla operativa: `app-tecla` junto al control que acciona y `app-atajos` como leyenda. Los atiende la pantalla |
 | `app-sello`                                                    | Estado con una de las cinco familias                                                                                          |
 | `app-alerta`                                                   | Contexto en línea                                                                                                             |
 | `app-menu-acciones`                                            | Botón «…» de cada fila con el menú del CDK; acciones por input, las destructivas con `peligro`. Va en `appAccionesFila`       |
@@ -108,7 +110,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `ToastService`                                                 | Confirma una acción repitiendo su verbo ("Crear producto" → "Producto creado.")                                               |
 | `DialogoService`                                               | `confirmar()` para acciones difíciles de deshacer; `abrirDrawer()` con `app-drawer`                                           |
 | `app-estado-vacio`                                             | Invitación a actuar, no lamento                                                                                               |
-| `app-pestanas`, `app-segmentado`, `app-chip-filtro`, `.filtro` | Filtros y vistas. Cada opción del segmentado puede llevar su cantidad, en tono `error` o `adv` (nivel de stock)             |
+| `app-pestanas`, `app-segmentado`, `app-chip-filtro`, `.filtro` | Filtros y vistas. Cada opción del segmentado puede llevar su cantidad, en tono `error` o `adv` (nivel de stock). Con `completo`, el segmentado ocupa todo el ancho (medio de pago del mostrador) |
 | `app-icono`                                                    | Íconos lineales funcionales. Nunca decorativos                                                                                |
 | `PaginaPendiente`                                              | Pantalla provisoria de una feature sin implementar (título y descripción desde `data` de la ruta)                             |
 
@@ -123,6 +125,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Formulario que entra en pantalla | `18-cliente-escritorio.png`, `19-cliente-tablet.png`, `20-cliente-telefono.png` | Formulario con `pestanas="telefono"`: en escritorio, bloques en dos columnas; en tablet, apilados; en teléfono, pestañas. Sin pestañas, la barra no muestra «Sección anterior/siguiente». Se usa en todos los formularios con secciones (proveedor, rol, cliente mayorista, producto), verificados en 1366 × 768. Para que entren se compacta: grilla de cuatro columnas, ayudas breves, filas editables |
 | Formulario con columna principal | `21-producto-escritorio.png` a `25-producto-fotos.png` | Formulario con `pestanas="telefono"` y `distribucion="principal"`: datos generales a la izquierda, una sección `columna` con bloques breves a la derecha y una sección `ancha` con una fila editable por elemento (variantes), que pasa a tarjetas cuando no entra. Las fotos se administran en un drawer |
 | Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` + columna principal + columna lateral de paneles de datos |
+| Punto de venta | `50-mostrador-escritorio.png` a `54-mostrador-telefono.png` | `app-cabecera compacta` + `app-tabla` compacta con el buscador en sus herramientas y una línea editable por fila + panel de cobro con `app-totales`, `app-segmentado` y el botón principal con su `app-tecla`. Debajo de 1280 px el cobro pasa debajo del ticket; en teléfono solo se consulta |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |
 
 La columna lateral del detalle todavía no es un componente: se incorpora a `shared/ui` con la primera feature
