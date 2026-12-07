@@ -6438,7 +6438,7 @@ export interface paths {
                 /**
                  * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
                  *
-                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de cambiar el medio de pago.
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
                  *
                  *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
                  */
@@ -6452,6 +6452,113 @@ export interface paths {
                 };
                 /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
                 413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar una venta
+         * @description Cancela una venta pendiente, completada o, si no tiene pedido, entregada (RNS-VENTA-05 y RNS-VENTA-16). Si ya estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04), emite la nota de crédito de su comprobante y reintegra el cobro hecho por el procesador de pagos. La venta pendiente también la cancela quien registra ventas; la ya cobrada exige `ventas:cancelar`.
+         *
+         *     Permiso requerido: uno de `ventas:cancelar`, `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Venta cancelada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_NO_CANCELABLE`: La venta ya fue cancelada o tiene devoluciones y no admite cancelación.
+                 *
+                 *     `VENTA_PEDIDO_ENTREGADO`: La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.
+                 *
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
+                 *
+                 *     `VENTA_REINTEGRO_RECHAZADO`: El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.
+                 */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
