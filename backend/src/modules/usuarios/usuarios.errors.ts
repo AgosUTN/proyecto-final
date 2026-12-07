@@ -27,4 +27,9 @@ export const ERRORES = {
     mensaje:
       'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios y no puede realizarse.',
   },
+  AUTENTICADOR_NO_ACTIVO: {
+    status: 409,
+    code: 'USUARIO_AUTENTICADOR_NO_ACTIVO',
+    mensaje: 'El usuario no tiene activa la verificación en dos pasos.',
+  },
 } as const satisfies Record<string, DefinicionError>;
