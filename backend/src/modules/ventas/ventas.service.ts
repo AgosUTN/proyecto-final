@@ -4,7 +4,7 @@ import { notificarEventoDeVenta } from '../../shared/db/eventos-venta';
 import { em } from '../../shared/db/orm';
 import { montoACentavos } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
-import { ApiError } from '../../shared/http/api-error';
+import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { CanalVenta, NombreCanalVenta } from '../canales-venta/canal-venta.entity';
@@ -146,7 +146,26 @@ async function cobrar(venta: Venta): Promise<void> {
   await em().flush();
 }
 
-/** Ventas (RNS-VENTA-01 a 16): registro con control de stock, cobro y consulta. */
+/** Estados desde los que una venta pasa a CANCELADA (RNS-VENTA-05). */
+const ESTADOS_CANCELABLES: readonly EstadoVenta[] = [EstadoVenta.PENDIENTE, EstadoVenta.COMPLETADA, EstadoVenta.ENTREGADA];
+
+/**
+ * Reintegra el cobro de una venta que se cancela, si lo cobró el procesador de pagos (decisiones de implementación,
+ * VENTA). Un cobro que el procesador todavía no resolvió impide la cancelación; uno rechazado no tiene nada que
+ * reintegrar. Es lo último que hace la cancelación, porque no se revierte con la transacción.
+ */
+async function reintegrarCobro(venta: Venta): Promise<void> {
+  for (const cuota of venta.cuotas) {
+    if (!cuota.referenciaPagoExterna) continue;
+    const cobro = await pagosService.consultarEstado(cuota.referenciaPagoExterna);
+    if (cobro?.estado === EstadoCobro.PENDIENTE) throw new ApiError(ERRORES.COBRO_EN_PROCESO);
+    if (cobro?.estado !== EstadoCobro.APROBADO) continue;
+    const reintegro = await pagosService.reintegrar(cuota.referenciaPagoExterna, cuota.importe);
+    if (!reintegro) throw new ApiError(ERRORES.REINTEGRO_RECHAZADO);
+  }
+}
+
+/** Ventas (RNS-VENTA-01 a 16): registro con control de stock, cobro, cancelación y consulta. */
 export const ventasService = {
   listar(query: VentaPaginaDto) {
     const where: FilterQuery<Venta> = {};
@@ -296,6 +315,47 @@ export const ventasService = {
 
       await cobrar(venta);
       return venta.id;
+    });
+    return ventasService.obtener(id);
+  },
+
+  /**
+   * Cancela una venta (RNS-VENTA-05 y RNS-VENTA-16). Pendiente, no tiene movimientos que reversar. Completada o, sin
+   * pedido, entregada: reversa sus movimientos de stock (RNS-VMO-04) y deja sus líneas canceladas. Avisa a los módulos
+   * que reaccionan a la cancelación (nota de crédito, pedido), que pueden impedirla, y reintegra el cobro hecho por el
+   * procesador de pagos. Cancelar una venta ya cobrada requiere `ventas:cancelar`; una pendiente, también la cancela
+   * quien registra ventas.
+   */
+  async cancelar(id: number, permisos: { cancelaVentasCobradas: boolean }): Promise<Venta> {
+    await em().transactional(async () => {
+      const venta = await bloquear(id);
+      if (!ESTADOS_CANCELABLES.includes(venta.estado)) throw new ApiError(ERRORES.NO_CANCELABLE);
+      const cobrada = venta.estado !== EstadoVenta.PENDIENTE;
+      if (cobrada && !permisos.cancelaVentasCobradas) throw new ApiError(ERRORES_GENERALES.SIN_PERMISO);
+      // RNS-VENTA-16: la venta entregada solo se cancela si no tiene pedido (RNS-CAN-01)
+      if (venta.estado === EstadoVenta.ENTREGADA && venta.canal.requiereEnvio) {
+        throw new ApiError(ERRORES.PEDIDO_ENTREGADO);
+      }
+
+      if (cobrada) {
+        // RNS-VMO-04: un movimiento de reversión por cada movimiento de venta; los originales no se modifican
+        const lineas = venta.lineas.getItems().filter((linea) => linea.estado === EstadoLineaVenta.VIGENTE);
+        lineas.sort((a, b) => a.variante.id - b.variante.id);
+        for (const linea of lineas) {
+          await stockService.registrarMovimiento({
+            variante: linea.variante,
+            tipo: TipoMovimientoStock.REVERSION_VENTA,
+            cantidad: linea.cantidad,
+            lineaVenta: linea,
+          });
+        }
+      }
+      for (const linea of venta.lineas) linea.estado = EstadoLineaVenta.CANCELADA;
+      venta.estado = EstadoVenta.CANCELADA;
+      await em().flush();
+
+      await notificarEventoDeVenta('CANCELADA', venta.id);
+      await reintegrarCobro(venta);
     });
     return ventasService.obtener(id);
   },

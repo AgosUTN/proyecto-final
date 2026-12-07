@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { permisosDeRol } from '../../shared/auth/permisos';
 import type { IdParamsDto } from '../../shared/http/validar';
 import { VentaMapper } from './ventas.mapper';
 import type { CambioMedioPagoDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
@@ -24,6 +25,13 @@ export const controller = {
   async confirmarCobro(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     res.json({ datos: VentaMapper.detalle(await service.confirmarCobro(id)) });
+  },
+
+  async cancelar(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    const permisos = permisosDeRol(res.locals.usuario.rol);
+    const venta = await service.cancelar(id, { cancelaVentasCobradas: permisos.includes('ventas:cancelar') });
+    res.json({ datos: VentaMapper.detalle(venta) });
   },
 
   async cambiarMedioPago(_req: Request, res: Response) {

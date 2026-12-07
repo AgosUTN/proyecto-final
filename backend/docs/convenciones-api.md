@@ -493,8 +493,8 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - El servicio dueño consulta `estaEnUso(recurso, id)` (`shared/db/uso.ts`) en `eliminar()`. No importa a los módulos que
   lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
 - Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
-  agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor) y `stock` (variante con
-  movimientos); el cliente mayorista lo utilizarán las ventas mayoristas.
+  agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor), `stock` (variante con
+  movimientos) y `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia

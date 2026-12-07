@@ -192,6 +192,14 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 **Baja**
 
 - No se elimina: se cancela según RNS-VENTA-16.
+- Una venta PENDIENTE la cancela quien registra ventas (CUU1.2, camino 2.a). Cancelar una venta COMPLETADA o ENTREGADA
+  requiere el permiso de cancelar ventas.
+- Que una venta ENTREGADA tiene Pedido lo indica `requiere_envio` de su canal (RNS-CAN-01): en ese caso no se cancela
+  y solo se revierte por devolución.
+- Al cancelarse, todas sus líneas pasan a CANCELADA y sus cuotas se conservan.
+- Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
+  la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
+  de un cobro, la venta no se cancela. La referencia del reintegro no se guarda: la conserva el procesador.
 
 ## LINEA_VENTA
 

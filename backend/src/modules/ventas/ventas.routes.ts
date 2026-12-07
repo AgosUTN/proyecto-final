@@ -33,6 +33,14 @@ ventasRouter.post(
   controller.cambiarMedioPago,
 );
 
+// La venta pendiente también la cancela quien la registró; la ya cobrada exige `ventas:cancelar` (lo controla el servicio)
+ventasRouter.post(
+  '/:id/cancelar',
+  requirePermission('ventas:cancelar', 'ventas:registrar'),
+  validar({ params: idParamsSchema }),
+  controller.cancelar,
+);
+
 export const ventasOpenApi: DocRuta[] = [
   {
     metodo: 'get',
@@ -106,5 +114,19 @@ export const ventasOpenApi: DocRuta[] = [
     body: cambioMedioPagoSchema,
     respuesta: { status: 200, descripcion: 'Venta con su medio de pago nuevo.', esquema: respuestaDatos(ventaDetalleDto) },
     errores: [ERRORES.ESTADO_INVALIDO, ERRORES.COBRO_EN_PROCESO, ERRORES.STOCK_INSUFICIENTE],
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/cancelar',
+    resumen: 'Cancelar una venta',
+    descripcion:
+      'Cancela una venta pendiente, completada o, si no tiene pedido, entregada (RNS-VENTA-05 y RNS-VENTA-16). Si ya ' +
+      'estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04), emite la nota de crédito de su comprobante y ' +
+      'reintegra el cobro hecho por el procesador de pagos. La venta pendiente también la cancela quien registra ' +
+      'ventas; la ya cobrada exige `ventas:cancelar`.',
+    permiso: ['ventas:cancelar', 'ventas:registrar'],
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Venta cancelada.', esquema: respuestaDatos(ventaDetalleDto) },
+    errores: [ERRORES.NO_CANCELABLE, ERRORES.PEDIDO_ENTREGADO, ERRORES.COBRO_EN_PROCESO, ERRORES.REINTEGRO_RECHAZADO],
   },
 ];

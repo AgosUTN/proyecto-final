@@ -39,7 +39,7 @@ export const ERRORES = {
   COBRO_EN_PROCESO: {
     status: 409,
     code: 'VENTA_COBRO_EN_PROCESO',
-    mensaje: 'La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de cambiar el medio de pago.',
+    mensaje: 'La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.',
   },
   SIN_COBRO_EN_PROCESO: {
     status: 409,
@@ -50,5 +50,20 @@ export const ERRORES = {
     status: 409,
     code: 'VENTA_COBRO_RECHAZADO',
     mensaje: 'El procesador de pagos rechazó el cobro. Debe seleccionarse otro medio de pago o cancelarse la venta.',
+  },
+  NO_CANCELABLE: {
+    status: 409,
+    code: 'VENTA_NO_CANCELABLE',
+    mensaje: 'La venta ya fue cancelada o tiene devoluciones y no admite cancelación.',
+  },
+  PEDIDO_ENTREGADO: {
+    status: 409,
+    code: 'VENTA_PEDIDO_ENTREGADO',
+    mensaje: 'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
+  },
+  REINTEGRO_RECHAZADO: {
+    status: 409,
+    code: 'VENTA_REINTEGRO_RECHAZADO',
+    mensaje: 'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
   },
 } as const satisfies Record<string, DefinicionError>;
