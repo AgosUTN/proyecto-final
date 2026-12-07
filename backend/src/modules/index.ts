@@ -8,6 +8,7 @@ import { CanalVenta } from './canales-venta/canal-venta.entity';
 import { canalesVentaOpenApi, canalesVentaRouter } from './canales-venta/canales-venta.routes';
 import { ClienteMayorista } from './clientes-mayoristas/cliente-mayorista.entity';
 import { clientesMayoristasOpenApi, clientesMayoristasRouter } from './clientes-mayoristas/clientes-mayoristas.routes';
+import { Comprobante } from './comprobantes/comprobante.entity';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { ProductoCosto } from './productos/producto-costo.entity';
@@ -32,6 +33,9 @@ import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
 import { Usuario } from './usuarios/usuario.entity';
 import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
+import { Cuota } from './ventas/cuota.entity';
+import { LineaVenta } from './ventas/linea-venta.entity';
+import { Venta } from './ventas/venta.entity';
 
 /** Módulos de la API: una línea por módulo. `app.ts` los monta bajo `/api`. */
 export const MODULOS: Modulo[] = [
@@ -74,4 +78,8 @@ export const ENTIDADES: EntityClass<object>[] = [
   PoliticaDevolucion,
   Direccion,
   ClienteMayorista,
+  Venta,
+  LineaVenta,
+  Cuota,
+  Comprobante,
 ];
