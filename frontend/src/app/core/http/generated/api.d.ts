@@ -6476,6 +6476,408 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comprobantes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los comprobantes
+         * @description Tickets, facturas y notas de crédito, del más reciente al más antiguo salvo otra dirección. Filtros por tipo, letra, autorización, venta y rango de fechas de emisión (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria). Búsqueda (`q`) por número de comprobante, número de venta, razón social o CUIT del receptor.
+         *
+         *     Permiso requerido: `ventas:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "numero" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    tipo?: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+                    letra?: "A" | "B" | "C" | "E" | "NO_APLICA";
+                    tipoAutorizacion?: "CAE" | "CAEA" | "SIN_AUTORIZACION";
+                    ventaId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de comprobantes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/facturar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir la factura de una venta
+         * @description Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. Hasta la integración con ARCA, la factura se emite sin autorización (`SIN_AUTORIZACION`).
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FacturaAlta"];
+                };
+            };
+            responses: {
+                /** @description Factura emitida. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_VENTA_NO_FACTURABLE`: Solo es posible facturar una venta completada o entregada.
+                 *
+                 *     `COMPROBANTE_VENTA_YA_FACTURADA`: La venta ya tiene una factura emitida.
+                 *
+                 *     `COMPROBANTE_RECEPTOR_INCOMPLETO`: La factura A requiere el CUIT, la razón social y la condición frente al IVA del receptor.
+                 *
+                 *     `COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR`: El importe de la factura exige identificar al comprador con su CUIT o su documento.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/facturar-lote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir las facturas de varias ventas
+         * @description Factura cada venta con los datos del receptor que ya tiene, en el orden indicado. Las ventas que no pueden facturarse se informan en `rechazadas` con el código y el mensaje del motivo, y no impiden facturar las demás.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FacturaLote"];
+                };
+            };
+            responses: {
+                /** @description Resultado de la facturación. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["FacturacionLote"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/{id}/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el archivo de un comprobante
+         * @description PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera la primera vez que se pide y queda guardado. También lo descarga quien registra ventas (`ventas:registrar`).
+         *
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo del comprobante. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `COMPROBANTE_ARCHIVO_NO_DISPONIBLE`: No fue posible generar el archivo del comprobante. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6697,6 +7099,24 @@ export interface components {
         VentaCambioMedioPago: {
             /** @enum {string} */
             medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+        };
+        FacturaAlta: {
+            ventaId: number;
+            receptor?: {
+                /** @default null */
+                cuit: string | null;
+                /** @default null */
+                razonSocial: string | null;
+                /** @default null */
+                condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+                /** @default null */
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                /** @default null */
+                numeroDocumento: string | null;
+            };
+        };
+        FacturaLote: {
+            ventaIds: number[];
         };
         ApiError: {
             status: number;
@@ -7092,6 +7512,7 @@ export interface components {
             clienteMayoristaId: number | null;
             lineas: components["schemas"]["LineaVenta"][];
             cuotas: components["schemas"]["Cuota"][];
+            comprobantes: components["schemas"]["ComprobanteDeVenta"][];
         };
         ReceptorVenta: {
             cuit: string | null;
@@ -7125,6 +7546,56 @@ export interface components {
             fechaVencimiento: string;
             fechaPago: string | null;
             vencida: boolean;
+        };
+        ComprobanteDeVenta: {
+            id: number;
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+            /** @enum {string} */
+            letra: "A" | "B" | "C" | "E" | "NO_APLICA";
+            numeroCompleto: string;
+            denominacion: string;
+            /** Format: date-time */
+            fechaEmision: string;
+            importeTotal: number;
+            tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
+            comprobanteOriginalId: number | null;
+        };
+        ComprobanteFila: {
+            id: number;
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+            /** @enum {string} */
+            letra: "A" | "B" | "C" | "E" | "NO_APLICA";
+            puntoVenta: number;
+            numero: number;
+            numeroCompleto: string;
+            /** Format: date-time */
+            fechaEmision: string;
+            importeNeto: number;
+            importeExento: number;
+            importeIva: number;
+            importeTotal: number;
+            cuitReceptor: string | null;
+            razonSocialReceptor: string | null;
+            condicionIvaReceptor: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+            tipoDocumentoReceptor: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+            numeroDocumentoReceptor: string | null;
+            ventaId: number;
+            venta: string;
+            comprobanteOriginalId: number | null;
+            comprobanteOriginal: string | null;
+            tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
+            codigoAutorizacion: string | null;
+            fechaVencimientoAutorizacion: string | null;
+        };
+        FacturacionLote: {
+            emitidos: components["schemas"]["ComprobanteFila"][];
+            rechazadas: {
+                ventaId: number;
+                code: string;
+                mensaje: string;
+            }[];
         };
     };
     responses: never;
