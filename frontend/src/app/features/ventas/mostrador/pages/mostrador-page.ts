@@ -6,6 +6,7 @@ import {
   DestroyRef,
   ElementRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -272,6 +273,9 @@ export default class MostradorPage {
     if (this.telefono()) return 'Consulta de precios y de stock disponible.';
     const pendiente = this.pendiente();
     if (pendiente) {
+      if (this.rechazado()) {
+        return `La venta ${pendiente.numero} quedó registrada y su cobro fue rechazado.`;
+      }
       return pendiente.cobroEnProceso
         ? `La venta ${pendiente.numero} quedó registrada y su cobro está en proceso.`
         : `La venta ${pendiente.numero} quedó registrada y todavía no fue cobrada.`;
@@ -341,6 +345,11 @@ export default class MostradorPage {
   );
 
   constructor() {
+    // Con una venta registrada que espera su cobro, el ticket no admite más productos
+    effect(() => {
+      if (this.bloqueado() && !this.telefono()) this.busqueda.disable({ emitEvent: false });
+      else this.busqueda.enable({ emitEvent: false });
+    });
     this.textos
       .pipe(
         debounceTime(ESPERA_BUSQUEDA_MS),
@@ -381,6 +390,7 @@ export default class MostradorPage {
       this.consultada.set(variante);
       return;
     }
+    if (this.bloqueado()) return;
     this.errorCobro.set(null);
     this.ultima.set(null);
     if (!this.store.agregar(variante)) {

@@ -238,6 +238,11 @@ describe('MostradorPage', () => {
     expect(texto()).toContain('Venta V-00012 pendiente de cobro');
     expect(boton('Vaciar ticket')).toBeUndefined();
     expect(store.pendiente()?.cobroEnProceso).toBe(false);
+    expect(texto()).toContain('La venta V-00012 quedó registrada y su cobro fue rechazado.');
+    // El ticket de la venta registrada no admite más productos
+    expect((document.querySelector('input[role="combobox"]') as HTMLInputElement).disabled).toBe(
+      true,
+    );
 
     await pulsar('Efectivo');
     await pulsar('Cobrar con otro medio');
@@ -248,6 +253,9 @@ describe('MostradorPage', () => {
 
     expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
     expect(store.pendiente()).toBeNull();
+    expect((document.querySelector('input[role="combobox"]') as HTMLInputElement).disabled).toBe(
+      false,
+    );
   });
 
   it('cancela la venta pendiente de cobro y conserva los productos del ticket', async () => {
