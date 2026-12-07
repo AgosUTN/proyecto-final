@@ -13,7 +13,7 @@ import { Boton, Cabecera, EstadoVacio } from '@shared/ui';
       <app-estado-vacio
         icono="alerta"
         titulo="El usuario no tiene permiso para acceder a esta sección"
-        texto="Para solicitar acceso, contactar al gerente."
+        texto="Para solicitar acceso, contactar al administrador del sistema."
       >
         <a vacio-acciones appBoton="secundario" routerLink="/panel">Ir al panel</a>
       </app-estado-vacio>
