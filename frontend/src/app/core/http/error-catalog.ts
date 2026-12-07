@@ -100,7 +100,7 @@ const TEXTOS: Record<string, string> = {
   // Ventas
   VENTA_VARIANTE_INACTIVA: 'Una variante del ticket está inactiva y no puede venderse. Quitarla para continuar.',
   VENTA_PRODUCTO_SIN_PRECIO:
-    'Un producto del ticket no tiene un precio de venta vigente. Registrar su precio o quitarlo del ticket.',
+    'Un producto de la venta no tiene un precio de venta vigente. Registrar su precio o quitarlo de la venta.',
   VENTA_STOCK_INSUFICIENTE:
     'El stock disponible de una variante no alcanza para la cantidad indicada. Revisar las cantidades.',
   VENTA_TOTAL_INVALIDO: 'El total de la venta debe ser mayor que cero.',

@@ -1,0 +1,45 @@
+.venta__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.venta__buscar {
+  flex: 1;
+  min-width: 0;
+}
+
+.venta__acciones {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+// Mensaje al pie de la tabla de cuotas
+.venta__pie {
+  margin: var(--esp-3) var(--esp-4);
+}
+
+.venta__condiciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.venta__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.venta__etiqueta {
+  font: var(--t-etiqueta);
+  color: var(--carbon-900);
+}
+
+.venta__autorizar {
+  margin-top: var(--esp-2);
+}
+
+.venta__registrar {
+  width: 100%;
+  justify-content: center;
+}
