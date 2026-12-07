@@ -63,7 +63,7 @@ export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
                     soloIcono
                     type="button"
                     [disabled]="ocupado() || i === 0"
-                    [attr.aria-label]="'Mover la foto ' + (i + 1) + ' antes'"
+                    [attr.aria-label]="'Mover la foto ' + (i + 1) + ' a la posición anterior'"
                     (click)="mover(i, -1)"
                   >
                     <app-icono nombre="chevron-izquierda" />
@@ -74,7 +74,7 @@ export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
                     soloIcono
                     type="button"
                     [disabled]="ocupado() || ultima"
-                    [attr.aria-label]="'Mover la foto ' + (i + 1) + ' después'"
+                    [attr.aria-label]="'Mover la foto ' + (i + 1) + ' a la posición siguiente'"
                     (click)="mover(i, 1)"
                   >
                     <app-icono nombre="chevron-derecha" />

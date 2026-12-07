@@ -92,7 +92,7 @@
             <app-campo
               etiqueta="Código interno"
               obligatorio
-              [ayuda]="edicion() ? null : 'No se modifica después del alta.'"
+              [ayuda]="edicion() ? null : 'No se modifica una vez creado el producto.'"
               [error]="errorDe('codigoInterno')"
             >
               <input
@@ -490,8 +490,8 @@
             <p class="formulario__nota">
               {{
                 producto()
-                  ? 'El SKU lo genera el sistema. Cada variante nueva comienza con stock 0 y admite fotos después de guardar.'
-                  : 'El SKU lo genera el sistema. Cada variante comienza con stock 0 y admite fotos después de crear el producto.'
+                  ? 'El SKU lo genera el sistema. Cada variante nueva comienza con stock 0 y admite fotos una vez guardados los cambios.'
+                  : 'El SKU lo genera el sistema. Cada variante comienza con stock 0 y admite fotos una vez creado el producto.'
               }}
             </p>
           </div>

@@ -70,7 +70,7 @@ function codigoDe(error: unknown): string {
           <app-campo
             etiqueta="Código de verificación"
             obligatorio
-            ayuda="Código de 6 dígitos que muestra la aplicación después de registrar la cuenta."
+            ayuda="Código de 6 dígitos que muestra la aplicación una vez registrada la cuenta."
             [error]="errorCodigo()"
           >
             <input

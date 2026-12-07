@@ -4,7 +4,8 @@ export const ERRORES = {
   ENVIO_RECIENTE: {
     status: 429,
     code: 'CODIGO_ENVIO_RECIENTE',
-    mensaje: 'Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.',
+    mensaje:
+      'Ya se envió un código de verificación hace menos de un minuto. Es posible solicitar otro al cumplirse ese plazo.',
   },
   /** Misma respuesta para un código incorrecto, vencido, agotado o ya utilizado. */
   CODIGO_INVALIDO: {

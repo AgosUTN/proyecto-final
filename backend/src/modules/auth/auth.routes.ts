@@ -222,7 +222,7 @@ export const authOpenApi: DocRuta[] = [
     resumen: 'Activar la verificación en dos pasos',
     descripcion:
       'Confirma la activación con un código de la aplicación de autenticador. Desde ese momento, el inicio de sesión ' +
-      'exige un código después de la contraseña.',
+      'exige un código además de la contraseña.',
     body: autenticadorActivacionSchema,
     respuesta: { status: 200, descripcion: 'Verificación activada.', esquema: respuestaDatos(perfilDto) },
     errores: [
