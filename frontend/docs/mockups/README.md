@@ -34,12 +34,19 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `26-stock-escritorio.png` | Listado agrupado con detalle | Stock: filtro de nivel con cantidades, variantes agrupadas por producto y detalle compacto |
 | `27-stock-notebook.png` | Listado agrupado con detalle | Stock en una notebook de 1366 × 768 |
 | `28-stock-telefono.png` | Listado agrupado en teléfono | Stock apilado por producto, sin las columnas secundarias |
+| `50-mostrador-escritorio.png` | Punto de venta | Venta en mostrador: búsqueda, líneas editables del ticket y panel de cobro con totales, medio de pago y comprobante |
+| `51-mostrador-notebook.png` | Punto de venta | Mostrador en una notebook de 1366 × 768, con factura y datos del comprador: el cobro completo a la vista |
+| `52-mostrador-cobro-rechazado.png` | Punto de venta con error | Venta pendiente con el cobro rechazado: otro medio de pago o cancelación (CUU1.2, camino 2.a) |
+| `53-mostrador-tablet.png` | Punto de venta | Mostrador en tablet apaisada: el cobro pasa debajo del ticket, en dos columnas |
+| `54-mostrador-telefono.png` | Consulta en teléfono | Mostrador en teléfono: solo consulta de precio y stock |
 
 ## Advertencias
 
 - Los datos son ilustrativos: no se copian como datos de prueba.
 - La búsqueda global, las notificaciones y el bloque de usuario del menú lateral requieren API y autenticación;
   no se implementan hasta que existan.
-- Pantallas sin mockup propio: venta en mostrador, recepción de mercadería, evaluación de devoluciones y tienda
-  online. Requieren una propuesta visual antes de implementarse.
+- Pantallas sin mockup propio: recepción de mercadería, evaluación de devoluciones y tienda online. Requieren una
+  propuesta visual antes de implementarse.
+- Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Está pendiente de
+  aprobación.
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
