@@ -39,6 +39,7 @@ function fila(cambios: Partial<StockFilaDto> = {}): StockFilaDto {
     stockMinimoProducto: 12,
     nivel: 'BAJO',
     ultimaActualizacion: '2026-11-28T19:42:00.000Z',
+    precioVigente: 4500.5,
     ...cambios,
   };
 }
