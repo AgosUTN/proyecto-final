@@ -28,14 +28,15 @@ backend/src/
 ├─ shared/
 │  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts y eventos-venta.ts
 │  ├─ http/                     api-error.ts, error-handler.ts, validar.ts, paginacion.ts, buscar-o-fallar.ts
-│  ├─ auth/                     autenticar.ts, require-permission.ts, permisos.ts, sesion.ts (JWT y cookie)
+│  ├─ auth/                     autenticar.ts, require-permission.ts, permisos.ts, sesion.ts (JWT y cookies)
 │  ├─ openapi/                  armado del documento y publicación en /api/docs
+│  ├─ cifrado.ts                claves derivadas de JWT_SECRET, cifrado y hash con clave
 │  ├─ dinero.ts                 operaciones con montos en centavos
 │  ├─ fecha.ts                  día calendario en la zona horaria de Argentina
 │  └─ logger.ts                 configuración de pino
 └─ modules/
    ├─ index.ts                  lista de módulos y de entidades: una línea por módulo
-   ├─ auth/                     login, logout y sesión actual
+   ├─ auth/                     inicio de sesión, sesión actual y operaciones sobre la propia cuenta
    └─ <modulo>/                 un módulo por recurso (sección 2)
 
 backend/test/                   tests de Vitest y Supertest (sección 11), fuera de src/ para que tsc no los compile
@@ -376,26 +377,59 @@ utiliza.
   `secure` en producción (`NODE_ENV === 'production'`).
 - **Duración:** la define `JWT_EXPIRES_IN` (`3h`), con el formato `<número><s|m|h|d>`; vale para el token y la
   cookie, sin renovación. Al vencer, el frontend recibe 401 y redirige al login conservando la ruta.
-- Payload: `{ sub: idUsuario }`. Los permisos no viajan en el token: `autenticar` los lee del rol del usuario en
+- Payload: `{ sub: idUsuario, iat }`. Los permisos no viajan en el token: `autenticar` los lee del rol del usuario en
   cada request, de modo que un cambio de permisos o una desactivación rige de inmediato.
+- **Cierre de sesiones:** al cambiar o restablecer una contraseña se guarda `USUARIO.sesiones_validas_desde`, y
+  `autenticar` rechaza con 401 `SESION_INVALIDA` toda sesión emitida antes (`iat`). Quien cambia su propia contraseña
+  recibe una cookie nueva y conserva la sesión en curso.
 - Contraseñas con `bcrypt` (costo 10). El hash nunca sale de la base: ningún DTO lo incluye.
+- **Claves derivadas:** lo que no es la sesión se firma o se cifra con una clave propia, derivada de `JWT_SECRET` con
+  `claveDerivada(uso)` (`shared/cifrado.ts`, HKDF-SHA256): el desafío del inicio de sesión, el hash de los códigos de
+  verificación y la clave de la aplicación de autenticador (AES-256-GCM). Así, ninguno de esos valores sirve como
+  sesión ni para otro uso.
 
 ### 6.2 Endpoints
 
-| Endpoint                | Acceso                                 | Respuesta                                                            |
-| ----------------------- | -------------------------------------- | -------------------------------------------------------------------- |
-| `POST /api/auth/login`  | Público, con límite de intentos por IP | Cookie + `{ datos: UsuarioSesionDto }`                               |
-| `POST /api/auth/logout` | Público                                | 204, sin cuerpo; borra la cookie                                     |
-| `GET /api/auth/me`      | Autenticado                            | `{ datos: UsuarioSesionDto }` con `id`, `nombre`, `rol` y `permisos` |
+| Endpoint                                   | Acceso                         | Respuesta                                                            |
+| ------------------------------------------ | ------------------------------ | -------------------------------------------------------------------- |
+| `POST /api/auth/login`                     | Público, con límite por IP     | `{ datos: InicioSesionDto }`; cookie de sesión o cookie de desafío   |
+| `POST /api/auth/login/verificar`           | Cookie de desafío, con límite  | Cookie de sesión + `{ datos: UsuarioSesionDto }`                     |
+| `POST /api/auth/login/enviar-codigo`       | Cookie de desafío, con límite  | `{ datos: CodigoEnviadoDto }`                                        |
+| `POST /api/auth/logout`                    | Público                        | 204, sin cuerpo; borra las cookies                                   |
+| `GET /api/auth/me`                         | Autenticado                    | `{ datos: UsuarioSesionDto }` con `id`, `nombre`, `rol` y `permisos` |
+| `GET /api/auth/perfil`                     | Autenticado                    | `{ datos: PerfilDto }`                                               |
+| `POST /api/auth/contrasena/enviar-codigo`  | Autenticado, con límite        | `{ datos: CodigoEnviadoDto }`                                        |
+| `POST /api/auth/contrasena`                | Autenticado, con límite        | Cookie de sesión renovada + `{ datos: PerfilDto }`                   |
+| `POST /api/auth/autenticador/iniciar`      | Autenticado, con límite        | `{ datos: ClaveAutenticadorDto }` con el QR y la clave               |
+| `POST /api/auth/autenticador/activar`      | Autenticado, con límite        | `{ datos: PerfilDto }`                                               |
+| `POST /api/auth/autenticador/enviar-codigo`| Autenticado, con límite        | `{ datos: CodigoEnviadoDto }`                                        |
+| `POST /api/auth/autenticador/desactivar`   | Autenticado, con límite        | `{ datos: PerfilDto }`                                               |
 
 - El login recibe `{ nombreUsuario, contrasena }` y actualiza `ultimo_acceso` (RNS-USU-01). Ante usuario
   inexistente, inactivo, sin contraseña o con contraseña incorrecta, la respuesta es siempre la misma (401,
   `CREDENCIALES_INVALIDAS`), para no revelar qué dato falló.
-- Límite: 10 intentos fallidos por IP cada 15 minutos; los exitosos no cuentan. Al superarlo: 429,
-  `DEMASIADOS_INTENTOS`.
+- **Inicio de sesión en dos pasos.** Si el usuario activó la verificación en dos pasos, el login no emite la sesión ni
+  registra el acceso: responde `{ usuario: null, segundoFactor: true }` y emite la cookie `verificacion_pendiente`
+  (el desafío: `httpOnly`, `sameSite: 'strict'`, ruta `/api/auth`, 5 minutos). `/login/verificar` recibe
+  `{ codigo, metodo }`, con `metodo` `APLICACION` o `CORREO`, y recién entonces emite la sesión. Sin desafío válido
+  responde 401 `VERIFICACION_VENCIDA`.
+- **Códigos.** Un código incorrecto, vencido, agotado o ya utilizado responde siempre 409
+  `CODIGO_VERIFICACION_INVALIDO`, con el campo `codigo`. No es un 401 para que el frontend no lo trate como una sesión
+  vencida. Los códigos por correo los emite y los comprueba `verificacionService` (`modules/verificacion`, sin rutas):
+  6 dígitos, 10 minutos, un solo uso, 5 intentos y un minuto entre envíos (429 `CODIGO_ENVIO_RECIENTE`). Los códigos
+  de la aplicación de autenticador (TOTP: 6 dígitos cada 30 segundos, con un intervalo de tolerancia) los comprueba
+  `auth.autenticador.ts` con `otplib`; `USUARIO.autenticador_ultimo_paso` impide aceptar dos veces el mismo.
+- **Propia cuenta.** El cambio de contraseña exige la contraseña actual, una nueva distinta y un código. La
+  verificación en dos pasos se activa en dos llamadas: `iniciar` (con la contraseña) devuelve la clave como código QR
+  (`qrcode`, imagen PNG en una URL de datos) y como texto; `activar` la confirma con un código de la aplicación.
+  Un administrador la desactiva con `POST /api/usuarios/:id/desactivar-autenticador` (`usuarios:administrar`).
+- Límite: 10 solicitudes fallidas por IP cada 15 minutos; las exitosas no cuentan. El inicio de sesión y su segundo
+  paso comparten un contador (429 `DEMASIADOS_INTENTOS`); las operaciones sobre la propia cuenta tienen otro (429
+  `DEMASIADOS_INTENTOS_DE_VERIFICACION`). Los tests los reinician con `reiniciarLimitesDeIntentos`.
 - En `UsuarioSesionDto`, `nombre` es el nombre de usuario y `rol` es el nombre del rol.
-- Las rutas de `auth` son la única excepción a `requirePermission`: login y logout son públicas y `/auth/me` solo
-  exige sesión. `validar` se aplica donde la ruta recibe datos.
+- Las rutas de `auth` son la única excepción a `requirePermission`: el inicio y el cierre de sesión son públicos y las
+  demás solo exigen sesión, porque cada usuario opera sobre su propia cuenta. `validar` se aplica donde la ruta recibe
+  datos.
 
 ### 6.3 Permisos
 
@@ -517,8 +551,8 @@ servicio no escribe la auditoría a mano.
   (`ALTA`, `MODIFICACION`, `BAJA_LOGICA`, `BAJA_FISICA`) y `motivo_sistema` con el formato de RNS-AUD-04. Un registro
   por campo modificado; los registros son inmutables (RNS-AUD-03).
 - Entidades auditadas: las de RNS-AUD-02 más `Rol` y `Usuario` (decisiones de implementación, `OBJETO_AUDITORIA`).
-- Nunca se registra el hash de una contraseña: un restablecimiento queda auditado como modificación del campo, sin
-  sus valores.
+- Nunca se registra el hash de una contraseña ni la clave del autenticador: su cambio queda auditado como
+  modificación del campo, sin sus valores.
 
 **Mecanismo:**
 
@@ -606,6 +640,27 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   crédito de la venta cancelada. Pedidos registrará la creación del pedido de una venta completada.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
+### 7.9 Correo electrónico
+
+Los correos que envía el sistema (los códigos de verificación y el aviso de contraseña modificada) pasan por
+`correoService` (`modules/correo`), que expone una interfaz única, `Correo`: `enviar({ para, asunto, texto })`. Con qué
+servicio se envían lo decide la variable de entorno `SERVICIO_CORREO`:
+
+| Valor      | Servicio                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------- |
+| `simulado` | Por defecto. No se comunica con ningún servidor: cada mensaje queda en el registro del backend        |
+| `smtp`     | Servidor SMTP (`nodemailer`), con `SMTP_HOST`, `SMTP_PORT`, `SMTP_USUARIO`, `SMTP_CONTRASENA` y `CORREO_REMITENTE` |
+
+- Con `smtp`, `SMTP_HOST`, `SMTP_PORT` y `CORREO_REMITENTE` son obligatorias: si falta una, el servidor no arranca. El
+  puerto 465 usa TLS desde el inicio de la conexión; los demás, STARTTLS.
+- Para enviar por otro medio se agrega una implementación de `Correo` en `modules/correo` y su valor en
+  `SERVICIO_CORREO`. Los módulos que envían correos no cambian.
+- `enviar` responde 503 `CORREO_NO_DISPONIBLE` si el servicio falla, y registra el motivo. `avisar` es para los
+  mensajes que no condicionan la operación: si el servicio falla, solo se registra.
+- En producción, el servicio simulado deja un aviso en el log al arrancar.
+- `modules/correo` no tiene entidad, rutas ni DTOs. Los tests leen los mensajes del servicio simulado con
+  `correosSimulados()`.
+
 ---
 
 ## 8. Contrato OpenAPI
@@ -636,9 +691,11 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
 - CORS solo para `CORS_ORIGIN`, con `credentials: true`. Es la misma variable que usa `ds-api`.
 - Límite de tamaño del body (`express.json({ limit: '1mb' })`); la subida de archivos se define con su propio
   límite cuando exista.
-- Límite de intentos en `POST /api/auth/login` (`express-rate-limit`, sección 6.2).
+- Límite de intentos por IP en el inicio de sesión y en las operaciones sobre la propia cuenta
+  (`express-rate-limit`, sección 6.2).
 - Variables de entorno validadas en `config/env.ts` (por ejemplo, `JWT_SECRET` de al menos 32 caracteres; las
-  `ADMIN_*` son opcionales, sección 7.5); los secretos solo viven en `.env`, que no se versiona.
+  `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9); los
+  secretos solo viven en `.env`, que no se versiona.
 
 ---
 
@@ -664,6 +721,8 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
 | Validación    | `zod`                                                                                           |
 | Contrato      | `zod-openapi` (o equivalente compatible con la versión de Zod instalada) y `swagger-ui-express` |
 | Sesión        | `jsonwebtoken`, `bcrypt`, `cookie-parser`                                                       |
+| Verificación  | `otplib` (códigos de la aplicación de autenticador) y `qrcode` (código QR de la clave)          |
+| Correo        | `nodemailer` (envío por SMTP)                                                                   |
 | Seguridad     | `helmet`, `cors`, `express-rate-limit`                                                          |
 | Logs          | `pino`, `pino-http`; `pino-pretty` en desarrollo                                                |
 | Base de datos | `@mikro-orm/core`, `@mikro-orm/mysql`; `@mikro-orm/decorators` y `reflect-metadata` (decoradores legacy) |

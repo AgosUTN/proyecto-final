@@ -430,7 +430,7 @@ usuario para confirmar una operación sobre su cuenta.
 
 **Baja**
 
-- Los códigos de un usuario se eliminan con él. Un código se elimina al emitir otro del mismo propósito.
+- Los códigos de un usuario se eliminan con él. El código nuevo de un propósito reemplaza al anterior.
 
 ## ROL
 
