@@ -25,6 +25,12 @@ export default [
         data: { breadcrumb: 'Política de devolución' },
         loadComponent: () => import('./pages/politica-page'),
       },
+      {
+        path: 'datos-fiscales',
+        title: 'Datos fiscales',
+        data: { breadcrumb: 'Datos fiscales' },
+        loadComponent: () => import('./pages/datos-fiscales-page'),
+      },
     ],
   },
 ] satisfies Routes;

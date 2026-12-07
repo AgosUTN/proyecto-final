@@ -671,8 +671,8 @@ mantiene.
 
 Implementadas: `auth` (inicio de sesión de empleados), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago y Política de devolución: `/config/parametros`, `/config/parametros/medios-de-pago` y
-`/config/parametros/politica-de-devolucion`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
+venta, Medios de pago, Política de devolución y Datos fiscales: `/config/parametros`,
+`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion` y `/config/parametros/datos-fiscales`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`

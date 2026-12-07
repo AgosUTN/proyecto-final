@@ -84,6 +84,10 @@ const TEXTOS: Record<string, string> = {
   CLIENTE_MAYORISTA_USUARIO_NO_DISPONIBLE:
     'El usuario no existe, está inactivo o ya está asociado con otro cliente mayorista.',
 
+  // Datos fiscales
+  DATOS_FISCALES_INCOMPLETOS:
+    'El CUIT y la razón social del negocio están pendientes. Deben informarse en Parámetros, en Datos fiscales, para registrar ventas.',
+
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
   FORMATO_INVALIDO: 'El valor no tiene un formato válido.',
