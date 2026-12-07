@@ -4,7 +4,12 @@ import { Observable, map } from 'rxjs';
 import { MedioPago } from '@core/estados/nombres';
 import { Respuesta } from '@shared/data-access/api.types';
 import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
-import { ComprobanteDto, VentaDetalleDto } from './models/ventas.dto';
+import {
+  ComprobanteDto,
+  DatosFiscalesDto,
+  ReceptorDto,
+  VentaDetalleDto,
+} from './models/ventas.dto';
 
 /** Llamadas HTTP del historial de ventas. Sin lógica de pantalla. */
 @Injectable({ providedIn: 'root' })
@@ -41,10 +46,21 @@ export class VentasApi {
       .pipe(map((r) => r.datos));
   }
 
-  /** Emite la factura de una venta, con el comprador que ya tiene registrado. */
-  facturar(ventaId: number): Observable<ComprobanteDto> {
+  /** Datos fiscales del negocio: de ahí sale el importe desde el que la factura identifica al comprador. */
+  datosFiscales(): Observable<DatosFiscalesDto> {
+    return this.http.get<Respuesta<DatosFiscalesDto>>('datos-fiscales').pipe(map((r) => r.datos));
+  }
+
+  /**
+   * Emite la factura de una venta. Con `receptor`, esos datos reemplazan a los del comprador registrados en la venta;
+   * sin él, la factura sale con los que ya tiene.
+   */
+  facturar(ventaId: number, receptor?: ReceptorDto): Observable<ComprobanteDto> {
     return this.http
-      .post<Respuesta<ComprobanteDto>>('comprobantes/facturar', { ventaId })
+      .post<Respuesta<ComprobanteDto>>('comprobantes/facturar', {
+        ventaId,
+        ...(receptor ? { receptor } : {}),
+      })
       .pipe(map((r) => r.datos));
   }
 

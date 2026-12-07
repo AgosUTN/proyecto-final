@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, filter } from 'rxjs';
+import { Observable, catchError, filter, map, of, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import {
   ESTADO_FACTURACION,
@@ -50,6 +50,7 @@ import {
   ToastService,
   Totales,
 } from '@shared/ui';
+import { abrirEmitirFactura } from '../components/emitir-factura';
 import {
   ComprobanteDeVentaDto,
   CuotaDto,
@@ -74,7 +75,7 @@ const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
 /**
  * Detalle de una venta (patrón Detalle, mockup 04): líneas y totales en la columna principal; comprador, comprobantes
  * y pago en la columna lateral. Desde esta pantalla se confirma o se repite el cobro de una venta pendiente, se emite
- * su factura y se cancela, según los permisos de la sesión.
+ * su factura (con los datos del comprador, que se completan en un drawer) y se cancela, según los permisos de la sesión.
  */
 @Component({
   selector: 'app-venta-detalle-page',
@@ -310,32 +311,61 @@ export default class VentaDetallePage {
     });
   }
 
+  /**
+   * Emite la factura a pedido del cliente. La venta mayorista se factura con los datos de su cliente; en las demás, el
+   * drawer muestra los datos del comprador registrados y permite completarlos (RNS-CMP-05).
+   */
   protected emitirFactura(): void {
     const venta = this.venta();
     if (!venta || this.enCurso()) return;
-    const comprador = venta.receptor.razonSocial ?? venta.cliente ?? 'Consumidor final';
+    this.errorAccion.set(null);
+    if (venta.clienteMayoristaId === null) {
+      this.enCurso.set(true);
+      this.api
+        .datosFiscales()
+        .pipe(
+          map((fiscales) => fiscales.montoIdentificacionConsumidorFinal),
+          // Sin el importe de identificación, ese control lo hace solo la API al emitir la factura
+          catchError(() => of(null)),
+          switchMap((montoIdentificacion) => {
+            this.enCurso.set(false);
+            return abrirEmitirFactura(this.dialogo, {
+              numero: venta.numero,
+              total: venta.totalNeto,
+              receptor: venta.receptor,
+              montoIdentificacion,
+              facturar: (receptor) => this.api.facturar(venta.id, receptor),
+            });
+          }),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe(() => this.alFacturar());
+      return;
+    }
     this.dialogo
       .confirmar({
         titulo: `Emitir la factura de la venta ${venta.numero}`,
-        mensaje: `La factura se emite a nombre de ${comprador} por ${formatearArs(venta.totalNeto)}. Un comprobante emitido solo se anula con una nota de crédito.`,
+        mensaje: `La factura se emite a nombre de ${venta.receptor.razonSocial ?? venta.cliente} por ${formatearArs(venta.totalNeto)}. Un comprobante emitido solo se anula con una nota de crédito.`,
         accion: 'Emitir factura',
       })
-      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.enCurso.set(true);
-        this.errorAccion.set(null);
-        this.api
-          .facturar(venta.id)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: () => {
-              this.enCurso.set(false);
-              this.toast.exito('Factura emitida.');
-              this.detalle.reload();
-            },
-            error: (error: unknown) => this.alFallar(error),
-          });
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.enCurso.set(true);
+          return this.api.facturar(venta.id);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => this.alFacturar(),
+        error: (error: unknown) => this.alFallar(error),
       });
+  }
+
+  private alFacturar(): void {
+    this.enCurso.set(false);
+    this.toast.exito('Factura emitida.');
+    this.detalle.reload();
   }
 
   protected cancelar(): void {

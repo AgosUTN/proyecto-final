@@ -232,7 +232,8 @@ frontend/src/
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
    │  │                        canales, medios de pago, condiciones frente al IVA y tipos de comprobante)
    │  └─ ventas/               ticket.ts (líneas e importes de una venta en curso, con el mismo cálculo que la API;
-   │                           lo usan el mostrador y la venta mayorista)
+   │                           lo usan el mostrador y la venta mayorista) · receptor.ts (datos del comprador de una
+   │                           factura y sus controles; lo usan el mostrador y el detalle de venta)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -705,7 +706,7 @@ cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, co
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
 las promociones), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, comprobantes y pago, y las acciones de confirmar o repetir el cobro,
-emitir la factura y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, y
 facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendiente` hasta que se implementa.

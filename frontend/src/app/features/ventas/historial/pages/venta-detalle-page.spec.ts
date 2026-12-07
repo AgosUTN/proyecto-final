@@ -4,13 +4,14 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { BreadcrumbService } from '@core/navigation/breadcrumbs';
 import { DialogoService } from '@shared/ui';
-import { VentaDetalleDto } from '../data-access/models/ventas.dto';
+import { DatosFactura } from '../components/emitir-factura';
+import { ComprobanteDto, VentaDetalleDto } from '../data-access/models/ventas.dto';
 import VentaDetallePage from './venta-detalle-page';
 
 @Component({ template: '' })
@@ -108,6 +109,11 @@ const TODOS: Permiso[] = [
 
 async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permiso[] = TODOS) {
   const confirmar = vi.fn(() => of(true));
+  /** El drawer de la factura: se guarda lo que recibe y se cierra desde el test. */
+  const cierre = new Subject<ComprobanteDto | undefined>();
+  const abrirDrawer = vi.fn((_componente: unknown, _opciones: { data: DatosFactura }) => ({
+    closed: cierre.asObservable(),
+  }));
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
@@ -125,7 +131,7 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
         provide: AuthStore,
         useValue: { puede: (p: Permiso) => permisos.includes(p), limpiar: () => undefined },
       },
-      { provide: DialogoService, useValue: { confirmar } },
+      { provide: DialogoService, useValue: { confirmar, abrirDrawer } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -158,7 +164,19 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
       { status, statusText: 'Error' },
     ] as const;
 
-  return { backend, raiz, responder, texto, boton, pulsar, panel, rechazo, confirmar };
+  return {
+    backend,
+    raiz,
+    responder,
+    texto,
+    boton,
+    pulsar,
+    panel,
+    rechazo,
+    confirmar,
+    abrirDrawer,
+    cierre,
+  };
 }
 
 describe('VentaDetallePage', () => {
@@ -247,13 +265,34 @@ describe('VentaDetallePage', () => {
     expect(pago).toContain('Pendiente');
   });
 
-  it('emite la factura de una venta sin facturar, con confirmación previa', async () => {
-    const { backend, pulsar, responder, confirmar, panel } = await crear();
+  it('RNS-CMP-05: pide los datos del comprador al emitir la factura de una venta', async () => {
+    const { backend, pulsar, responder, confirmar, abrirDrawer, cierre, panel } = await crear();
 
     await pulsar('Emitir factura');
-    expect(confirmar).toHaveBeenCalledOnce();
+    backend
+      .expectOne('datos-fiscales')
+      .flush({ datos: { montoIdentificacionConsumidorFinal: 10_000_000 } });
+    await esperar();
+    expect(confirmar).not.toHaveBeenCalled();
+    const datos = abrirDrawer.mock.calls[0][1].data;
+    expect(datos).toMatchObject({
+      numero: 'V-00412',
+      total: 16200,
+      montoIdentificacion: 10_000_000,
+      receptor: { cuit: null, razonSocial: null },
+    });
+
+    // El drawer emite la factura con los datos que se completaron
+    const receptor = {
+      cuit: '30712345671',
+      razonSocial: 'Hotel Plaza SA',
+      condicionIva: 'RESPONSABLE_INSCRIPTO' as const,
+      tipoDocumento: null,
+      numeroDocumento: null,
+    };
+    datos.facturar(receptor).subscribe((factura) => cierre.next(factura));
     const solicitud = backend.expectOne('comprobantes/facturar');
-    expect(solicitud.request.body).toEqual({ ventaId: 412 });
+    expect(solicitud.request.body).toEqual({ ventaId: 412, receptor });
     solicitud.flush({ datos: { id: 9 } });
     await esperar();
     await responder(venta({ estadoFacturacion: 'FACTURADA' }));
@@ -261,16 +300,50 @@ describe('VentaDetallePage', () => {
     expect(panel('Comprobantes').textContent).toContain('Facturada');
   });
 
-  it('informa el rechazo de la factura sin modificar la venta', async () => {
-    const { backend, pulsar, rechazo, texto, boton } = await crear();
+  it('abre el drawer de la factura aunque no se conozca el importe de identificación', async () => {
+    const { backend, pulsar, rechazo, abrirDrawer, cierre, boton } = await crear();
 
     await pulsar('Emitir factura');
-    backend
-      .expectOne('comprobantes/facturar')
-      .flush(...rechazo('COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR'));
+    backend.expectOne('datos-fiscales').flush(...rechazo('ERROR_INTERNO', 500));
     await esperar();
 
-    expect(texto()).toContain('identific');
+    expect(abrirDrawer.mock.calls[0][1].data.montoIdentificacion).toBeNull();
+    // Al cerrar el drawer sin emitir, la venta queda como estaba
+    cierre.next(undefined);
+    await esperar();
+    expect(boton('Emitir factura')!.disabled).toBe(false);
+  });
+
+  it('factura la venta mayorista con los datos de su cliente, con confirmación previa', async () => {
+    const mayorista = venta({ clienteMayoristaId: 5, cliente: 'Restaurante La Estancia SRL' });
+    const { backend, pulsar, responder, confirmar, abrirDrawer, panel } = await crear(mayorista);
+
+    await pulsar('Emitir factura');
+    expect(abrirDrawer).not.toHaveBeenCalled();
+    expect(confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mensaje: expect.stringContaining('a nombre de Restaurante La Estancia SRL por $16.200'),
+      }),
+    );
+    const solicitud = backend.expectOne('comprobantes/facturar');
+    expect(solicitud.request.body).toEqual({ ventaId: 412 });
+    solicitud.flush({ datos: { id: 9 } });
+    await esperar();
+    await responder(venta({ ...mayorista, estadoFacturacion: 'FACTURADA' }));
+
+    expect(panel('Comprobantes').textContent).toContain('Facturada');
+  });
+
+  it('informa el rechazo de la factura de una venta mayorista sin modificarla', async () => {
+    const { backend, pulsar, rechazo, texto, boton } = await crear(
+      venta({ clienteMayoristaId: 5, cliente: 'Restaurante La Estancia SRL' }),
+    );
+
+    await pulsar('Emitir factura');
+    backend.expectOne('comprobantes/facturar').flush(...rechazo('COMPROBANTE_RECEPTOR_INCOMPLETO'));
+    await esperar();
+
+    expect(texto()).toContain('La factura A requiere');
     expect(boton('Emitir factura')).toBeDefined();
   });
 
