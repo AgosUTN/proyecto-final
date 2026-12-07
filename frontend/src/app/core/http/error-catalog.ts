@@ -173,11 +173,14 @@ function textoDeDecimales(max: number): string {
 
 /**
  * Texto del primer error de un control de formulario, para el `[error]` de `app-campo`. Contempla los validadores
- * de Angular, los propios de `shared/forms/validators` y el error `servidor` que deja `applyServerErrors`.
+ * de Angular, los propios de `shared/forms/validators`, el de `appImporte` y el error `servidor` que deja
+ * `applyServerErrors`.
  */
 export function textoDeValidacion(errores: ValidationErrors | null): string | null {
   if (!errores) return null;
   if (errores['servidor']) return textoDeError(errores['servidor'] as string);
+  // Antes que el obligatorio: un texto que no es un importe deja el control sin valor (appImporte)
+  if (errores['importe']) return 'El importe no tiene un formato válido.';
   if (errores['required']) return 'Campo obligatorio.';
   // Antes que el mínimo y el máximo: ante un valor como 100,001 se informa primero el formato
   if (errores['decimales']) return textoDeDecimales(errores['decimales'].max);

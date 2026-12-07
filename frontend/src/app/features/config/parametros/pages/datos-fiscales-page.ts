@@ -14,6 +14,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
@@ -88,6 +89,7 @@ function codigoDe(error: unknown): string {
     Pestanas,
     Campo,
     InputCampo,
+    InputImporte,
     BarraAcciones,
     Boton,
     Alerta,

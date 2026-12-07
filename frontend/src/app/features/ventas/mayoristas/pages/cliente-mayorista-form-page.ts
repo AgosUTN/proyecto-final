@@ -25,6 +25,7 @@ import { of, switchMap, timer } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { CondicionIva, NOMBRE_CONDICION_IVA } from '@core/estados/nombres';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
@@ -106,6 +107,7 @@ function codigoDe(error: unknown): string {
     SeccionFormularioPanel,
     Campo,
     InputCampo,
+    InputImporte,
     Autocompletar,
     BarraAcciones,
     Boton,

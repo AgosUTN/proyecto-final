@@ -15,6 +15,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
@@ -93,6 +94,7 @@ function codigoDe(error: unknown): string {
     SeccionFormularioPanel,
     Campo,
     InputCampo,
+    InputImporte,
     BarraAcciones,
     Boton,
     Alerta,

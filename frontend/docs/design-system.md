@@ -139,7 +139,9 @@ acciones, `app-barra-acciones`.
 - Montos y fechas en formato argentino (`es-AR`): `$1.284.600`, `14/11/2026`. Se resuelven con los
   pipes de `core/formatters` (arquitectura, sección 5.2), nunca con formato manual en la plantilla.
 - Importe en un campo editable: con separador de miles y sin el signo de pesos, que va como prefijo del campo
-  (`14.900`). Se muestra con el pipe `importe` y se lee con `leerImporte` (`core/formatters/importe.ts`).
+  (`14.900`). En un formulario reactivo se resuelve con la directiva `appImporte` (`core/formatters/importe.directive.ts`),
+  que entrega al control un número y normaliza el texto al salir del campo. En una fila editable se muestra con el pipe
+  `importe` y se lee con `leerImporte` (`core/formatters/importe.ts`).
 - CUIT con guiones: `20-12345678-6`, con el pipe `cuit`. La API lo guarda y lo devuelve con 11 dígitos.
 - Cifras en tablas: alineadas a la derecha, `tabular-nums`. Cifras destacadas: `.t-cifra`.
 

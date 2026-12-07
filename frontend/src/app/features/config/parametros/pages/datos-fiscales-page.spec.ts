@@ -78,6 +78,7 @@ describe('Datos fiscales', () => {
     expect(f.control('alicuotaIvaGeneral').value).toBe('21');
     expect(f.control('preciosIncluyenIva').checked).toBe(true);
     expect(f.control('montoMaximoTicket').value).toBe('');
+    expect(f.control('montoIdentificacionConsumidorFinal').value).toBe('10.000.000');
   });
 
   it('resume los datos cargados en la bajada, con el CUIT con guiones', async () => {

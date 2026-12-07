@@ -29,7 +29,7 @@ async function crear() {
   const fixture = TestBed.createComponent(CobrarCuota);
   await fixture.whenStable();
   const raiz = fixture.nativeElement as HTMLElement;
-  const monto = () => raiz.querySelector('input[type="number"]') as HTMLInputElement;
+  const monto = () => raiz.querySelector('input[formcontrolname="monto"]') as HTMLInputElement;
   const escribir = async (valor: string) => {
     monto().value = valor;
     monto().dispatchEvent(new Event('input'));
@@ -52,7 +52,7 @@ describe('CobrarCuota', () => {
     expect(texto()).toContain('Vencida');
     expect(texto()).toMatch(/Cobrado\s*\$15\.000/);
     expect(texto()).toMatch(/Saldo\s*\$25\.000/);
-    expect(monto().value).toBe('25000');
+    expect(monto().value).toBe('25.000');
 
     await enviar();
     expect(close).toHaveBeenCalledWith(25000);

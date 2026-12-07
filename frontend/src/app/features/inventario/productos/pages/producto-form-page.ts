@@ -26,6 +26,7 @@ import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
@@ -134,6 +135,7 @@ function numeroONulo(valor: number | null): number | null {
     SeccionFormularioPanel,
     Campo,
     InputCampo,
+    InputImporte,
     Autocompletar,
     BarraAcciones,
     Boton,

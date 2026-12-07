@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Observable, filter } from 'rxjs';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { textoDeValidacion } from '@core/http/error-catalog';
 import { maxDecimales } from '@shared/forms/validators/decimales';
 import { Boton, Campo, DialogoService, Drawer, InputCampo, Sello } from '@shared/ui';
@@ -21,7 +22,17 @@ export interface DatosCobroCuota {
  */
 @Component({
   selector: 'app-cobrar-cuota',
-  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton, Sello, ArsPipe, FechaPipe],
+  imports: [
+    ReactiveFormsModule,
+    Drawer,
+    Campo,
+    InputCampo,
+    InputImporte,
+    Boton,
+    Sello,
+    ArsPipe,
+    FechaPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer titulo="Registrar cobro">
@@ -76,10 +87,10 @@ export interface DatosCobroCuota {
         >
           <input
             appInput="num"
-            type="number"
+            appImporte
+            type="text"
             inputmode="decimal"
-            min="0.01"
-            step="0.01"
+            autocomplete="off"
             formControlName="monto"
           />
         </app-campo>

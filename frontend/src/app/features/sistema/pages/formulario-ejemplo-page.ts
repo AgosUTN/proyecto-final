@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { InputImporte } from '@core/formatters/importe.directive';
 import { textoDeValidacion } from '@core/http/error-catalog';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import {
@@ -62,6 +63,7 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
     Cabecera,
     Campo,
     InputCampo,
+    InputImporte,
     SeccionFormularioPanel,
     SeccionesFormulario,
     Segmentado,
@@ -144,7 +146,14 @@ const SECCIONES: SeccionCampos<CampoEjemplo>[] = [
           </div>
           <div class="grilla-campos">
             <app-campo etiqueta="Importe" prefijo="$" obligatorio [error]="errorDe('importe')">
-              <input appInput="num" type="number" formControlName="importe" min="0" />
+              <input
+                appInput="num"
+                appImporte
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                formControlName="importe"
+              />
             </app-campo>
             <app-campo etiqueta="Plazo" sufijo="días" obligatorio [error]="errorDe('plazo')">
               <input appInput="num" type="number" formControlName="plazo" min="0" />

@@ -229,21 +229,21 @@
               >
                 <input
                   appInput="num"
-                  type="number"
-                  formControlName="precio"
+                  appImporte
+                  type="text"
                   inputmode="decimal"
-                  min="0.01"
-                  step="0.01"
+                  autocomplete="off"
+                  formControlName="precio"
                 />
               </app-campo>
               <app-campo etiqueta="Costo" obligatorio prefijo="$" [error]="errorDe('costo')">
                 <input
                   appInput="num"
-                  type="number"
-                  formControlName="costo"
+                  appImporte
+                  type="text"
                   inputmode="decimal"
-                  min="0.01"
-                  step="0.01"
+                  autocomplete="off"
+                  formControlName="costo"
                 />
               </app-campo>
               <app-campo etiqueta="Margen">
