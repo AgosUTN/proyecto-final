@@ -286,14 +286,14 @@
               >
               <form class="mostrador__comprador formulario" [formGroup]="comprador">
                 <app-campo etiqueta="Condición frente al IVA">
-                  <select id="comprador-condicion" appInput formControlName="condicionIva">
+                  <select appInput formControlName="condicionIva">
                     @for (opcion of condiciones; track opcion[0]) {
                       <option [value]="opcion[0]">{{ opcion[1] }}</option>
                     }
                   </select>
                 </app-campo>
                 <app-campo etiqueta="Identificación" [error]="errores().identificacion ?? null">
-                  <select id="comprador-identificacion" appInput formControlName="identificacion">
+                  <select appInput formControlName="identificacion">
                     @for (opcion of identificaciones(); track opcion[0]) {
                       <option [value]="opcion[0]">{{ opcion[1] }}</option>
                     }
@@ -302,7 +302,6 @@
                 @if (!sinIdentificar()) {
                   <app-campo etiqueta="Número" obligatorio [error]="errores().numero ?? null">
                     <input
-                      id="comprador-numero"
                       appInput="num"
                       formControlName="numero"
                       autocomplete="off"

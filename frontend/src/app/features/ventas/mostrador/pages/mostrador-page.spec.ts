@@ -290,13 +290,17 @@ describe('MostradorPage', () => {
     const { backend, texto, pulsar, cambiar, agregar, abrir } = await crear();
     await agregar(variante());
     await pulsar('Factura');
-    await cambiar('#comprador-condicion', 'RESPONSABLE_INSCRIPTO');
+    await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
 
     await pulsar('Cobrar $4.500');
     expect(texto()).toContain('Campo obligatorio.');
     backend.expectNone('ventas');
 
-    await cambiar('#comprador-numero', '30-71234567-1', 'input');
+    // El campo queda asociado con su etiqueta
+    const numero = document.querySelector<HTMLInputElement>('input[formcontrolname="numero"]')!;
+    expect(document.querySelector(`label[for="${numero.id}"]`)?.textContent).toContain('Número');
+
+    await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
     await pulsar('Cobrar $4.500');
     const alta = backend.expectOne('ventas');

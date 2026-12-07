@@ -474,7 +474,9 @@ export default class MostradorPage {
       return;
     }
     if (!this.validarComprador()) {
-      this.enfocar('#comprador-numero, #comprador-identificacion');
+      this.enfocar(
+        '.mostrador__comprador [formcontrolname="numero"], .mostrador__comprador [formcontrolname="identificacion"]',
+      );
       return;
     }
     this.ultima.set(null);
@@ -712,7 +714,8 @@ export default class MostradorPage {
         evento.preventDefault();
         if (this.bloqueado()) return;
         this.compradorAbierto.update((abierto) => !abierto);
-        if (this.compradorVisible()) this.enfocar('#comprador-condicion');
+        if (this.compradorVisible())
+          this.enfocar('.mostrador__comprador [formcontrolname="condicionIva"]');
         break;
       case 'F8':
         evento.preventDefault();

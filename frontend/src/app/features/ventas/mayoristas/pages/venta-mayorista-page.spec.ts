@@ -233,7 +233,12 @@ describe('VentaMayoristaPage', () => {
     await cambiar('.linea-venta__cantidad', '10');
     await cambiar('.linea-venta__precio', '4000');
     await cambiar('.linea-venta__descuento', '10');
-    await cambiar('#venta-envio', '2500');
+    await cambiar('input[name="envio"]', '2500');
+    // El campo queda asociado con su etiqueta
+    const envio = document.querySelector<HTMLInputElement>('input[name="envio"]')!;
+    expect(document.querySelector(`label[for="${envio.id}"]`)?.textContent).toContain(
+      'Costo de envío',
+    );
     await pulsar('Efectivo');
 
     expect(texto()).toContain('Lista $4.500');
