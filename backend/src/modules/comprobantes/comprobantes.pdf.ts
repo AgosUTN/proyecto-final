@@ -5,7 +5,7 @@ import { centavosAMonto } from '../../shared/dinero';
 import { TipoDocumento } from '../../shared/tipo-documento';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
-import { EstadoLineaVenta, type LineaVenta } from '../ventas/linea-venta.entity';
+import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { numeroDeVenta } from '../ventas/numero-venta';
 import { ivaDe } from '../ventas/ventas.calculo';
 import { type Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante } from './comprobante.entity';
@@ -156,21 +156,19 @@ function renglonesDe(c: Comprobante): Renglon[] {
     return incluyen ? centavos : centavos + iva;
   };
 
-  const renglones = c.venta.lineas
-    .getItems()
-    .filter((linea) => linea.estado !== EstadoLineaVenta.CANCELADA || c.tipo === TipoComprobante.NOTA_CREDITO)
-    .map((linea): Renglon => {
-      const subtotal = mostrar(linea.subtotal, linea.alicuotaIva);
-      const bruto = mostrar(linea.precioUnitarioVendido * linea.cantidad, linea.alicuotaIva);
-      return {
-        codigo: linea.variante.codigoSku,
-        descripcion: descripcionDe(linea),
-        cantidad: String(linea.cantidad),
-        precio: importe(Math.round(bruto / linea.cantidad)),
-        descuento: linea.descuentoAplicado ? porcentaje(linea.descuentoAplicado) : '',
-        subtotal: importe(subtotal),
-      };
-    });
+  // Todas las líneas de la venta, también las de una venta cancelada: el comprobante conserva lo que se vendió
+  const renglones = c.venta.lineas.getItems().map((linea): Renglon => {
+    const subtotal = mostrar(linea.subtotal, linea.alicuotaIva);
+    const bruto = mostrar(linea.precioUnitarioVendido * linea.cantidad, linea.alicuotaIva);
+    return {
+      codigo: linea.variante.codigoSku,
+      descripcion: descripcionDe(linea),
+      cantidad: String(linea.cantidad),
+      precio: importe(Math.round(bruto / linea.cantidad)),
+      descuento: linea.descuentoAplicado ? porcentaje(linea.descuentoAplicado) : '',
+      subtotal: importe(subtotal),
+    };
+  });
   if (c.venta.totalEnvio > 0) {
     // El envío lleva la alícuota general: su IVA es el que no corresponde a las líneas
     const ivaLineas = c.venta.lineas

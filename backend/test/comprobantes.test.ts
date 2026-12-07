@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Archivo } from '../src/modules/archivos/archivo.entity';
@@ -12,6 +13,23 @@ import { cambiarFiscales, prepararEscenarioDeVentas, type EscenarioDeVentas } fr
 
 const RUTA = '/api/comprobantes';
 const RECEPTOR_INSCRIPTO = { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' };
+
+/** Texto de un PDF generado por el sistema: une los fragmentos de sus contenidos comprimidos. */
+function textoDelPdf(pdf: Buffer): string {
+  const binario = pdf.toString('latin1');
+  let texto = '';
+  for (const inicio of binario.matchAll(/stream\r?\n/g)) {
+    const desde = inicio.index + inicio[0].length;
+    let contenido: string;
+    try {
+      contenido = inflateSync(pdf.subarray(desde, binario.indexOf('endstream', desde))).toString('latin1');
+    } catch {
+      continue; // No es un contenido comprimido
+    }
+    for (const fragmento of contenido.matchAll(/<([0-9a-fA-F]+)>/g)) texto += Buffer.from(fragmento[1], 'hex').toString('latin1');
+  }
+  return texto;
+}
 
 describe('Letra y número de un comprobante', () => {
   it('la letra de la factura surge de la condición del negocio y la del receptor', () => {
@@ -347,6 +365,19 @@ describe('Comprobantes', () => {
         const respuesta = await archivo(id).expect(200);
         expect((respuesta.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
         expect((respuesta.body as Buffer).length).toBeGreaterThan(1000);
+      }
+    });
+
+    it('el PDF del ticket y de la factura de una venta cancelada conserva las líneas vendidas', async () => {
+      const { body: venta } = await e.registrar().expect(201);
+      await facturar(venta.datos.id).expect(201);
+      await con(request(contexto.app).post(`/api/ventas/${venta.datos.id}/cancelar`)).expect(200);
+
+      const comprobantes = await comprobantesDe(venta.datos.id);
+      expect(comprobantes.map((c) => c.tipo)).toEqual(['TICKET', 'FACTURA', 'NOTA_CREDITO']);
+      for (const comprobante of comprobantes) {
+        const respuesta = await archivo(comprobante.id).expect(200);
+        expect(textoDelPdf(respuesta.body as Buffer)).toContain(venta.datos.lineas[0].producto);
       }
     });
 
