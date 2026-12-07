@@ -1,20 +1,25 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, filter } from 'rxjs';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
-import { textoDeValidacion } from '@core/http/error-catalog';
-import { Boton, Campo, DialogoService, Drawer, InputCampo } from '@shared/ui';
+import { ApiError } from '@core/http/api-error';
+import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { Alerta, Boton, Campo, DialogoService, Drawer, InputCampo } from '@shared/ui';
 import { RegistroVigenciaDto } from '../data-access/models/producto-alta.dto';
+import { ProductoDetalleDto } from '../data-access/models/producto-detalle.dto';
 
 export type TipoVigencia = 'precio' | 'costo';
 
-interface DatosVigencia {
+/** Producto y operación que resuelve quien abre el drawer: el componente no llama a la API. */
+export interface DatosVigencia {
   tipo: TipoVigencia;
   producto: string;
   vigente: { valor: number; desde: string } | null;
+  registrar: (registro: RegistroVigenciaDto) => Observable<ProductoDetalleDto>;
 }
 
 /** Fecha de hoy en Argentina, `AAAA-MM-DD`, para el valor por defecto del campo. */
@@ -37,7 +42,7 @@ function instanteDesde(fecha: string): string {
 
 /**
  * Drawer para registrar un precio o un costo con su fecha de vigencia (CUU9.2, RNS-STK-15/18). El historial se conserva.
- * Cierra con el registro; quien lo abre llama a la API.
+ * Un rechazo de la API se informa en el drawer, sin perder lo cargado. Cierra con el producto actualizado.
  */
 @Component({
   selector: 'app-registrar-vigencia',
@@ -48,6 +53,7 @@ function instanteDesde(fecha: string): string {
     InputCampo,
     InputImporte,
     Boton,
+    Alerta,
     ArsPipe,
     FechaPipe,
   ],
@@ -70,6 +76,16 @@ function instanteDesde(fecha: string): string {
           }
           El valor anterior se conserva en el historial.
         </p>
+        @if (error(); as mensaje) {
+          <app-alerta
+            tono="error"
+            rol="alert"
+            [titulo]="
+              datos.tipo === 'precio' ? 'El precio no se registró.' : 'El costo no se registró.'
+            "
+            >{{ mensaje }}</app-alerta
+          >
+        }
         <app-campo
           [etiqueta]="datos.tipo === 'precio' ? 'Precio de venta' : 'Costo'"
           obligatorio
@@ -96,7 +112,7 @@ function instanteDesde(fecha: string): string {
       </form>
       <ng-container drawer-pie>
         <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
-        <button appBoton="primario" type="submit" form="form-vigencia">
+        <button appBoton="primario" type="submit" form="form-vigencia" [cargando]="guardando()">
           {{ datos.tipo === 'precio' ? 'Registrar precio' : 'Registrar costo' }}
         </button>
       </ng-container>
@@ -112,11 +128,16 @@ function instanteDesde(fecha: string): string {
 })
 export class RegistrarVigencia {
   protected readonly datos = inject<DatosVigencia>(DIALOG_DATA);
-  protected readonly ref = inject<DialogRef<RegistroVigenciaDto>>(DialogRef);
+  protected readonly ref = inject<DialogRef<ProductoDetalleDto>>(DialogRef);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly hoy = hoyEnArgentina();
   protected readonly enviado = signal(false);
+  protected readonly guardando = signal(false);
+  protected readonly error = signal<string | null>(null);
+  /** Rechazo de la API que apunta a la fecha (ya existe un registro con esa vigencia) y la fecha rechazada. */
+  private readonly fechaRechazada = signal<{ fecha: string; texto: string } | null>(null);
   protected readonly form = this.fb.group({
     valor: this.fb.control<number | null>(null, [
       Validators.required,
@@ -130,6 +151,8 @@ export class RegistrarVigencia {
     const control = this.form.controls[campo];
     if (!(control.touched || this.enviado())) return null;
     if (campo === 'valor' && control.errors?.['pattern']) return 'Hasta dos decimales.';
+    const rechazo = this.fechaRechazada();
+    if (campo === 'fecha' && rechazo?.fecha === control.value) return rechazo.texto;
     return textoDeValidacion(control.errors);
   }
 
@@ -139,20 +162,36 @@ export class RegistrarVigencia {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.guardando()) return;
     const { valor, fecha } = this.form.getRawValue();
-    this.ref.close({ valor: Number(valor), desde: instanteDesde(fecha) });
+    this.guardando.set(true);
+    this.error.set(null);
+    this.fechaRechazada.set(null);
+    this.datos
+      .registrar({ valor: Number(valor), desde: instanteDesde(fecha) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (producto) => this.ref.close(producto),
+        error: (error: unknown) => {
+          this.guardando.set(false);
+          const codigo = error instanceof ApiError ? error.code : '';
+          const enFecha = error instanceof ApiError ? error.campos?.['desde'] : undefined;
+          if (enFecha) this.fechaRechazada.set({ fecha, texto: textoDeError(enFecha) });
+          else this.error.set(textoDeError(codigo));
+        },
+      });
   }
 }
 
-/** Abre el drawer y emite el registro si se confirma. Si se cancela, no emite. */
+/** Abre el drawer y emite el producto con el valor ya registrado. Si se cancela, no emite. */
 export function abrirRegistrarVigencia(
   dialogo: DialogoService,
   datos: DatosVigencia,
-): Observable<RegistroVigenciaDto> {
+): Observable<ProductoDetalleDto> {
   return dialogo
-    .abrirDrawer<RegistrarVigencia, DatosVigencia, RegistroVigenciaDto>(RegistrarVigencia, {
+    .abrirDrawer<RegistrarVigencia, DatosVigencia, ProductoDetalleDto>(RegistrarVigencia, {
       data: datos,
       etiqueta: datos.tipo === 'precio' ? 'Registrar precio' : 'Registrar costo',
     })
-    .closed.pipe(filter((registro): registro is RegistroVigenciaDto => !!registro));
+    .closed.pipe(filter((producto): producto is ProductoDetalleDto => !!producto));
 }

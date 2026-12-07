@@ -508,21 +508,15 @@ export default class ProductoFormPage {
       tipo,
       producto: producto.nombre,
       vigente: tipo === 'precio' ? producto.precioVigente : producto.costoVigente,
+      registrar: (registro) =>
+        tipo === 'precio'
+          ? this.api.registrarPrecio(producto.id, registro)
+          : this.api.registrarCosto(producto.id, registro),
     })
-      .pipe(
-        switchMap((registro) =>
-          tipo === 'precio'
-            ? this.api.registrarPrecio(producto.id, registro)
-            : this.api.registrarCosto(producto.id, registro),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (actualizado) => {
-          this.producto.set(actualizado);
-          this.toasts.exito(tipo === 'precio' ? 'Precio registrado.' : 'Costo registrado.');
-        },
-        error: (error: unknown) => this.errorAccion.set(textoDeError(codigoDe(error))),
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((actualizado) => {
+        this.producto.set(actualizado);
+        this.toasts.exito(tipo === 'precio' ? 'Precio registrado.' : 'Costo registrado.');
       });
   }
 
