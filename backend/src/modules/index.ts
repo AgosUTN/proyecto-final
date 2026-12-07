@@ -20,6 +20,8 @@ import { productosVerificadoresUso } from './productos/productos.uso';
 import { VarianteFoto } from './productos/variante-foto.entity';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
+import { DatosFiscales } from './datos-fiscales/datos-fiscales.entity';
+import { datosFiscalesOpenApi, datosFiscalesRouter } from './datos-fiscales/datos-fiscales.routes';
 import { MedioPago } from './medios-pago/medio-pago.entity';
 import { mediosPagoOpenApi, mediosPagoRouter } from './medios-pago/medios-pago.routes';
 import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.entity';
@@ -55,6 +57,7 @@ export const MODULOS: Modulo[] = [
   { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
   { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
+  { ruta: '/datos-fiscales', router: datosFiscalesRouter, openapi: datosFiscalesOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
 ];
 
@@ -76,6 +79,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   CanalVenta,
   MedioPago,
   PoliticaDevolucion,
+  DatosFiscales,
   Direccion,
   ClienteMayorista,
   Venta,

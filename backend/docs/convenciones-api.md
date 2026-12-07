@@ -546,9 +546,10 @@ servicio no escribe la auditoría a mano.
   «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
-- **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago y la
-  política de devolución que falten, con valores iniciales que el administrador ajusta desde Parámetros. Las filas
-  existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se consultan y se editan.
+- **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
+  política de devolución y los datos fiscales que falten, con valores iniciales que el administrador ajusta desde
+  Parámetros. Las filas existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se
+  consultan y se editan.
 
 ### 7.6 Archivos
 

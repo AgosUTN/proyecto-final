@@ -8,14 +8,15 @@ import type { MedioPagoEdicionDto, MedioPagoPaginaDto } from './medios-pago.sche
 type DatosMedio = Pick<MedioPago, 'requiereProcesamiento' | 'comisionPorcentaje'>;
 
 /**
- * Valores con los que se crea cada medio al arrancar (modelo de dominio, MEDIO_PAGO). Son un punto de partida: el
- * administrador los ajusta desde Parámetros.
+ * Valores con los que se crea cada medio al arrancar (decisiones de implementación, CANAL_VENTA y MEDIO_PAGO): el
+ * cobro con débito o crédito pasa por el procesador de pagos; el de efectivo o transferencia lo confirma el empleado.
+ * Son un punto de partida: el administrador los ajusta desde Parámetros.
  */
 const VALORES_INICIALES: Record<NombreMedioPago, DatosMedio> = {
   [NombreMedioPago.EFECTIVO]: { requiereProcesamiento: false, comisionPorcentaje: 0 },
   [NombreMedioPago.DEBITO]: { requiereProcesamiento: true, comisionPorcentaje: 2 },
   [NombreMedioPago.CREDITO]: { requiereProcesamiento: true, comisionPorcentaje: 2 },
-  [NombreMedioPago.TRANSFERENCIA]: { requiereProcesamiento: true, comisionPorcentaje: 0 },
+  [NombreMedioPago.TRANSFERENCIA]: { requiereProcesamiento: false, comisionPorcentaje: 0 },
 };
 
 /** Catálogo de medios de pago (RNS-MPG-01): filas fijas, solo editables (convenciones, sección 7.5). */
