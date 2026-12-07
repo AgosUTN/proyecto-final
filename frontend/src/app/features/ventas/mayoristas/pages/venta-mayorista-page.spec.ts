@@ -258,6 +258,8 @@ describe('VentaMayoristaPage', () => {
 
     await pulsar('Pactar cuotas');
     await cambiar('.linea-venta__precio', '15000', 1);
+    // Los importes editables se muestran con separador de miles
+    expect(campos('.linea-venta__precio').map((c) => c.value)).toEqual(['4.500', '15.000']);
     expect(texto()).toContain('Falta pactar $30.000 del total de la venta.');
 
     await pulsar('Registrar venta por $45.000');

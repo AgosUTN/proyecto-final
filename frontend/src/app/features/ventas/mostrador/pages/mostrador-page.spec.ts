@@ -195,6 +195,10 @@ describe('MostradorPage', () => {
     const { backend, raiz, texto, pulsar, cambiar, agregar } = await crear();
     await agregar(variante());
     await cambiar('.linea-venta__precio', '4000');
+    // El precio editable se muestra con separador de miles
+    expect((document.querySelector('.linea-venta__precio') as HTMLInputElement).value).toBe(
+      '4.000',
+    );
     await cambiar('.linea-venta__descuento', '10');
     await cambiar('.linea-venta__cantidad', '3');
     expect(texto()).toContain('Cobrar $10.800');

@@ -15,6 +15,7 @@ import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
 import { MedioPago, NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { ImportePipe, formatearImporte, leerImporte } from '@core/formatters/importe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import {
@@ -114,6 +115,7 @@ function plural(n: number, singular: string, enPlural: string): string {
     EstadoVacio,
     Skeleton,
     ArsPipe,
+    ImportePipe,
     FechaPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -358,7 +360,7 @@ export default class VentaMayoristaPage {
 
   protected cambiarCantidad(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const cantidad = Number(campo.value);
+    const cantidad = campo.value.trim() === '' ? NaN : Number(campo.value);
     if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > CANTIDAD_MAXIMA) {
       campo.value = String(linea.cantidad);
       return;
@@ -369,22 +371,24 @@ export default class VentaMayoristaPage {
   /** Precio específico del cliente (RNS-VENTA-09). Un valor que no es un importe válido deja el precio anterior. */
   protected cambiarPrecio(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const precio = Number(campo.value);
-    if (!(precio > 0) || precio > PRECIO_MAXIMO || !conDosDecimales(precio)) {
-      campo.value = String(linea.precioUnitario);
+    const precio = leerImporte(campo.value);
+    if (precio === null || !(precio > 0) || precio > PRECIO_MAXIMO || !conDosDecimales(precio)) {
+      campo.value = formatearImporte(linea.precioUnitario);
       return;
     }
     this.cambiarLinea(linea.varianteId, { precioUnitario: precio });
+    campo.value = formatearImporte(precio);
   }
 
   protected cambiarDescuento(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const descuento = campo.value.trim() === '' ? 0 : Number(campo.value);
-    if (!(descuento >= 0) || descuento > 100 || !conDosDecimales(descuento)) {
-      campo.value = String(linea.descuento);
+    const descuento = campo.value.trim() === '' ? 0 : leerImporte(campo.value);
+    if (descuento === null || descuento > 100 || !conDosDecimales(descuento)) {
+      campo.value = formatearImporte(linea.descuento);
       return;
     }
     this.cambiarLinea(linea.varianteId, { descuento });
+    campo.value = formatearImporte(descuento);
   }
 
   protected quitar(linea: LineaTicket): void {
@@ -393,12 +397,13 @@ export default class VentaMayoristaPage {
 
   protected cambiarEnvio(evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const envio = campo.value.trim() === '' ? 0 : Number(campo.value);
-    if (!(envio >= 0) || envio > PRECIO_MAXIMO || !conDosDecimales(envio)) {
-      campo.value = String(this.envio());
+    const envio = campo.value.trim() === '' ? 0 : leerImporte(campo.value);
+    if (envio === null || envio > PRECIO_MAXIMO || !conDosDecimales(envio)) {
+      campo.value = formatearImporte(this.envio());
       return;
     }
     this.envio.set(envio);
+    campo.value = formatearImporte(envio);
   }
 
   protected elegirMedio(medio: string): void {
@@ -449,12 +454,18 @@ export default class VentaMayoristaPage {
 
   protected cambiarImporte(cuota: FilaCuota, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const importe = Number(campo.value);
-    if (!(importe > 0) || importe > PRECIO_MAXIMO || !conDosDecimales(importe)) {
-      campo.value = String(cuota.importe);
+    const importe = leerImporte(campo.value);
+    if (
+      importe === null ||
+      !(importe > 0) ||
+      importe > PRECIO_MAXIMO ||
+      !conDosDecimales(importe)
+    ) {
+      campo.value = formatearImporte(cuota.importe);
       return;
     }
     this.cambiarCuota(cuota.indice, { importe });
+    campo.value = formatearImporte(importe);
   }
 
   protected cambiarVencimiento(cuota: FilaCuota, evento: Event): void {
