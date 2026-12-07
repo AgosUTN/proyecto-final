@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AuthApi, LoginDto, UsuarioSesion } from './auth.api';
+import { AuthApi, CodigoEnviado, CodigoVerificacionDto, LoginDto, UsuarioSesion } from './auth.api';
 import { Permiso } from './permisos';
 
 /**
@@ -30,9 +30,24 @@ export class AuthStore {
     }
   }
 
-  /** Inicia la sesión. Si las credenciales no son válidas, rechaza con el `ApiError` del backend. */
-  async iniciarSesion(dto: LoginDto): Promise<void> {
-    this._usuario.set(await firstValueFrom(this.api.iniciarSesion(dto)));
+  /**
+   * Inicia la sesión. Si las credenciales no son válidas, rechaza con el `ApiError` del backend. Devuelve `true` si
+   * el usuario tiene activa la verificación en dos pasos: la sesión queda a la espera de `verificarInicio`.
+   */
+  async iniciarSesion(dto: LoginDto): Promise<boolean> {
+    const inicio = await firstValueFrom(this.api.iniciarSesion(dto));
+    if (inicio.usuario) this._usuario.set(inicio.usuario);
+    return inicio.segundoFactor;
+  }
+
+  /** Completa el inicio de sesión con el código de la aplicación de autenticador o del correo electrónico. */
+  async verificarInicio(dto: CodigoVerificacionDto): Promise<void> {
+    this._usuario.set(await firstValueFrom(this.api.verificarInicio(dto)));
+  }
+
+  /** Envía al correo electrónico del usuario el código del segundo paso. */
+  enviarCodigoDeInicio(): Promise<CodigoEnviado> {
+    return firstValueFrom(this.api.enviarCodigoDeInicio());
   }
 
   async cerrarSesion(): Promise<void> {

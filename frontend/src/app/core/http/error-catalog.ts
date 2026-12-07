@@ -25,6 +25,26 @@ const TEXTOS: Record<string, string> = {
 
   // Autenticación
   CREDENCIALES_INVALIDAS: 'El nombre de usuario o la contraseña no son válidos.',
+  VERIFICACION_VENCIDA:
+    'La verificación del inicio de sesión venció. Ingresar nuevamente el nombre de usuario y la contraseña.',
+  DEMASIADOS_INTENTOS_DE_VERIFICACION:
+    'Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.',
+
+  // Códigos de verificación y correo electrónico
+  CODIGO_VERIFICACION_INVALIDO:
+    'El código de verificación no es válido o venció. Verificar el código o solicitar uno nuevo.',
+  CODIGO_ENVIO_RECIENTE:
+    'Ya se envió un código de verificación hace menos de un minuto. Es posible solicitar otro al cumplirse ese plazo.',
+  CORREO_NO_DISPONIBLE:
+    'No fue posible enviar el correo electrónico. Intentar nuevamente en unos minutos.',
+
+  // Cuenta propia
+  CONTRASENA_ACTUAL_INVALIDA: 'La contraseña actual no es válida.',
+  CONTRASENA_SIN_CAMBIOS: 'La contraseña nueva debe ser distinta de la actual.',
+  AUTENTICADOR_YA_ACTIVO: 'La verificación en dos pasos ya está activa en la cuenta.',
+  AUTENTICADOR_NO_ACTIVO: 'La verificación en dos pasos no está activa en la cuenta.',
+  AUTENTICADOR_SIN_INICIAR:
+    'La activación de la verificación en dos pasos no fue iniciada o venció. Iniciarla nuevamente.',
 
   // Categorías
   CATEGORIA_NOMBRE_DUPLICADO: 'Ya existe una categoría con ese nombre en el mismo nivel.',
@@ -46,6 +66,7 @@ const TEXTOS: Record<string, string> = {
   USUARIO_ROL_INACTIVO:
     'El rol está inactivo y no puede asignarse. Debe reactivarse el rol o asignarse otro.',
   USUARIO_PROPIO: 'Un usuario no puede desactivar su propia cuenta.',
+  USUARIO_AUTENTICADOR_NO_ACTIVO: 'El usuario no tiene activa la verificación en dos pasos.',
   USUARIO_ULTIMO_ADMINISTRADOR:
     'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios.',
 
