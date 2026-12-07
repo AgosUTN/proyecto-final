@@ -1,0 +1,34 @@
+.perfil__texto {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--carbon-700);
+}
+
+.perfil__datos {
+  max-width: 44ch;
+  margin-top: var(--esp-4);
+  font: var(--t-cuerpo);
+}
+
+.perfil__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin-top: var(--esp-4);
+}
+
+.perfil__correo {
+  overflow-wrap: anywhere;
+}
+
+.perfil__nota {
+  margin: 0;
+  padding: var(--esp-3) var(--esp-5) var(--esp-4);
+  border-top: 1px solid var(--borde);
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.perfil__cargando {
+  padding: var(--esp-4) var(--esp-5);
+}

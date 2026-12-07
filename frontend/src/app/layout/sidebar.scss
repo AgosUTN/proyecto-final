@@ -92,22 +92,50 @@ ul {
   }
 }
 
-// Bloque del usuario al pie de la navegación
+// Bloque del usuario al pie de la navegación. Queda a la vista aunque el menú no entre en la ventana: ocupa el
+// relleno inferior del menú y se fija a su borde.
 .sidebar__usuario {
+  position: sticky;
+  bottom: calc(-1 * var(--esp-4));
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--esp-2);
   margin-top: auto;
-  padding: var(--esp-4) var(--esp-3) 0;
+  margin-bottom: calc(-1 * var(--esp-4));
+  padding: var(--esp-4) var(--esp-3);
   border-top: 1px solid var(--borde);
+  background: var(--vidrio);
 }
 
+// Enlace al perfil de la cuenta, con el mismo comportamiento que un ítem del menú.
 .sidebar__usuario-datos {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
+  margin: 0 calc(-1 * var(--esp-2));
+  padding: var(--esp-1) var(--esp-2);
+  border-radius: var(--r-sm);
+  text-decoration: none;
+  transition: background-color var(--t-rapida) var(--ease);
+
+  &:hover {
+    background: var(--hover-sobre-vidrio);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &[aria-current='page'] {
+    background: var(--superficie);
+
+    .sidebar__usuario-nombre {
+      color: var(--botella-700);
+    }
+  }
 }
 
 .sidebar__usuario-nombre {
