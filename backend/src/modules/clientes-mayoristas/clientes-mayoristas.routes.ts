@@ -5,12 +5,13 @@ import { idParamsSchema, validar } from '../../shared/http/validar';
 import { bajaDto, respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { controller } from './clientes-mayoristas.controller';
-import { clienteMayoristaDetalleDto, clienteMayoristaFilaDto } from './clientes-mayoristas.dto';
+import { clienteMayoristaDetalleDto, clienteMayoristaFilaDto, usuarioDisponibleDto } from './clientes-mayoristas.dto';
 import { ERRORES } from './clientes-mayoristas.errors';
 import {
   clienteMayoristaAltaSchema,
   clienteMayoristaEdicionSchema,
   clienteMayoristaPaginaSchema,
+  usuarioDisponiblePaginaSchema,
 } from './clientes-mayoristas.schemas';
 
 export const clientesMayoristasRouter = Router();
@@ -20,6 +21,13 @@ clientesMayoristasRouter.get(
   requirePermission('mayoristas:administrar'),
   validar({ query: clienteMayoristaPaginaSchema }),
   controller.listar,
+);
+// Antes de `/:id`, para que la ruta no se tome como un identificador. Exige el permiso que da acceso a los usuarios.
+clientesMayoristasRouter.get(
+  '/usuarios-disponibles',
+  requirePermission('usuarios:administrar'),
+  validar({ query: usuarioDisponiblePaginaSchema }),
+  controller.usuariosDisponibles,
 );
 clientesMayoristasRouter.get(
   '/:id',
@@ -68,6 +76,22 @@ export const clientesMayoristasOpenApi: DocRuta[] = [
       status: 200,
       descripcion: 'Página de clientes mayoristas.',
       esquema: respuestaPagina(clienteMayoristaFilaDto),
+    },
+  },
+  {
+    metodo: 'get',
+    ruta: '/usuarios-disponibles',
+    resumen: 'Listar los usuarios que pueden asociarse con un cliente mayorista',
+    descripcion:
+      'Usuarios activos que no están asociados con ningún cliente mayorista, activo o inactivo: los que el alta y la ' +
+      'edición aceptan como cuenta de acceso. Búsqueda por nombre de usuario o correo electrónico (`q`). El usuario ' +
+      'del cliente que se edita no figura, porque ya está asociado; el formulario lo conserva.',
+    permiso: 'usuarios:administrar',
+    query: usuarioDisponiblePaginaSchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Página de usuarios disponibles.',
+      esquema: respuestaPagina(usuarioDisponibleDto),
     },
   },
   {

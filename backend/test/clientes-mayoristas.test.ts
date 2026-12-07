@@ -242,6 +242,54 @@ describe('Clientes mayoristas', () => {
     });
   });
 
+  describe('GET /api/clientes-mayoristas/usuarios-disponibles', () => {
+    /** Sesión de quien administra clientes mayoristas y usuarios: el permiso que exige elegir una cuenta de acceso. */
+    const sesionDeGestor = async () => {
+      await crearUsuario(contexto.orm, {
+        nombreUsuario: 'gestor',
+        permisos: ['mayoristas:administrar', 'usuarios:administrar'],
+      });
+      return iniciarSesion(contexto.app, 'gestor');
+    };
+    const disponibles = (sesion: string[], consulta = '') =>
+      request(contexto.app).get(`${RUTA}/usuarios-disponibles${consulta}`).set('Cookie', sesion);
+
+    it('Decisión CLIENTE_MAYORISTA: ofrece los usuarios activos que no están asociados con un cliente', async () => {
+      const sesion = await sesionDeGestor();
+      const libre = await crearUsuario(contexto.orm, { nombreUsuario: 'libre' });
+      await crearUsuario(contexto.orm, { nombreUsuario: 'inactivo', activo: false });
+      const ocupado = await crearUsuario(contexto.orm, { nombreUsuario: 'ocupado' });
+      const deCuentaInactiva = await crearUsuario(contexto.orm, { nombreUsuario: 'anterior' });
+      await crearCliente({ cuit: '33693450239', usuarioId: ocupado.id });
+      const dadoDeBaja = await crearCliente({ cuit: '30500010912', usuarioId: deCuentaInactiva.id });
+      await desactivar(dadoDeBaja.id);
+
+      const { body } = await disponibles(sesion).expect(200);
+      const nombres = body.datos.map((u: { nombreUsuario: string }) => u.nombreUsuario);
+      expect(nombres).toEqual(['gestor', 'libre', 'prueba']);
+      expect(body).toMatchObject({ total: 3, pagina: 1, tamanio: 25 });
+
+      const busqueda = await disponibles(sesion, '?q=libre@prueba').expect(200);
+      expect(busqueda.body.datos).toEqual([{ id: libre.id, nombreUsuario: 'libre', email: 'libre@prueba.test' }]);
+    });
+
+    it('Decisión CLIENTE_MAYORISTA: el usuario vuelve a ofrecerse cuando el cliente deja de tenerlo', async () => {
+      const sesion = await sesionDeGestor();
+      const usuario = await crearUsuario(contexto.orm, { nombreUsuario: 'litoral' });
+      const { id } = await crearCliente({ usuarioId: usuario.id });
+      expect((await disponibles(sesion, '?q=litoral').expect(200)).body.datos).toEqual([]);
+
+      await editar(id, FORMULARIO).expect(200);
+      const { body } = await disponibles(sesion, '?q=litoral').expect(200);
+      expect(body.datos).toEqual([{ id: usuario.id, nombreUsuario: 'litoral', email: 'litoral@prueba.test' }]);
+    });
+
+    it('exige el permiso para administrar usuarios', async () => {
+      const { body } = await disponibles(cookie).expect(403);
+      expect(body.code).toBe('SIN_PERMISO');
+    });
+  });
+
   describe('GET /api/clientes-mayoristas/:id', () => {
     it('responde 404 NO_ENCONTRADO si el cliente no existe', async () => {
       expect((await obtener(9999).expect(404)).body.code).toBe('NO_ENCONTRADO');

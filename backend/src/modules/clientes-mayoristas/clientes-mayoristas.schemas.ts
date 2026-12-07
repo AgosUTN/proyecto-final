@@ -40,3 +40,7 @@ export const clienteMayoristaPaginaSchema = esquemaPagina({
   },
 });
 export type ClienteMayoristaPaginaDto = z.infer<typeof clienteMayoristaPaginaSchema>;
+
+/** Usuarios que el formulario puede ofrecer como cuenta de acceso de un cliente. Búsqueda por nombre o correo (`q`). */
+export const usuarioDisponiblePaginaSchema = esquemaPagina({ ordenables: ['nombreUsuario', 'email', 'id'] });
+export type UsuarioDisponiblePaginaDto = z.infer<typeof usuarioDisponiblePaginaSchema>;

@@ -736,7 +736,8 @@ usuario para confirmar una operación sobre su cuenta.
   se guarda: se infiere de las cuotas vencidas sin pagar (RNS-CLI-05).
 - La relación con `USUARIO` es opcional mientras no esté definida la sesión de cliente: el gerente da de alta clientes
   sin cuenta de acceso. Si se indica un usuario, debe existir, estar activo y no estar asociado con otro cliente
-  mayorista.
+  mayorista. El formulario ofrece solo los usuarios que cumplen esa condición
+  (`GET /api/clientes-mayoristas/usuarios-disponibles`, con `usuarios:administrar`).
 - `cuit` sigue el mismo formato y la misma validación del dígito verificador que en `PROVEEDOR`. Es único entre todos
   los clientes mayoristas, activos o inactivos: un cliente dado de baja lógica se reactiva en lugar de crearse de nuevo.
 - `razon_social`: de 1 a 150 caracteres. No es única.

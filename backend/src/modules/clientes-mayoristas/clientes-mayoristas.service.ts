@@ -13,6 +13,7 @@ import type {
   ClienteMayoristaAltaDto,
   ClienteMayoristaEdicionDto,
   ClienteMayoristaPaginaDto,
+  UsuarioDisponiblePaginaDto,
 } from './clientes-mayoristas.schemas';
 
 export type TipoBaja = 'fisica' | 'logica';
@@ -89,6 +90,17 @@ export const clientesMayoristasService = {
     if (query.provincia) where.direccionEntrega = { provincia: query.provincia };
     const consulta = { ...query, q: normalizarBusquedaCuit(query.q) };
     return paginar(em(), ClienteMayorista, consulta, { buscarEn: ['razonSocial', 'cuit'], where });
+  },
+
+  /**
+   * Decisiones de implementación, CLIENTE_MAYORISTA: usuarios que el formulario puede ofrecer, con la misma regla que
+   * valida el guardado (`usuarioAsignable`): activos y sin asociar con un cliente mayorista, activo o inactivo.
+   */
+  async usuariosDisponibles(query: UsuarioDisponiblePaginaDto) {
+    const asociados = await em().find(ClienteMayorista, { usuario: { $ne: null } }, { fields: ['usuario'] });
+    const where: FilterQuery<Usuario> = { activo: true };
+    if (asociados.length > 0) where.id = { $nin: asociados.map((cliente) => cliente.usuario!.id) };
+    return paginar(em(), Usuario, query, { buscarEn: ['nombreUsuario', 'email'], where });
   },
 
   obtener(id: number): Promise<ClienteMayorista> {

@@ -5,6 +5,7 @@ import type {
   ClienteMayoristaAltaDto,
   ClienteMayoristaEdicionDto,
   ClienteMayoristaPaginaDto,
+  UsuarioDisponiblePaginaDto,
 } from './clientes-mayoristas.schemas';
 import { clientesMayoristasService as service } from './clientes-mayoristas.service';
 
@@ -13,6 +14,12 @@ export const controller = {
     const query: ClienteMayoristaPaginaDto = res.locals.validado.query;
     const pagina = await service.listar(query);
     res.json({ ...pagina, datos: pagina.datos.map(ClienteMayoristaMapper.fila) });
+  },
+
+  async usuariosDisponibles(_req: Request, res: Response) {
+    const query: UsuarioDisponiblePaginaDto = res.locals.validado.query;
+    const pagina = await service.usuariosDisponibles(query);
+    res.json({ ...pagina, datos: pagina.datos.map(ClienteMayoristaMapper.usuarioDisponible) });
   },
 
   async obtener(_req: Request, res: Response) {

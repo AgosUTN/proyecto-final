@@ -32,3 +32,13 @@ export const clienteMayoristaDetalleDto = clienteMayoristaFilaDto
   })
   .meta({ id: 'ClienteMayoristaDetalle' });
 export type ClienteMayoristaDetalleDto = z.infer<typeof clienteMayoristaDetalleDto>;
+
+/** Usuario que puede asociarse con un cliente mayorista: lo necesario para elegirlo en el formulario. */
+export const usuarioDisponibleDto = z
+  .object({
+    id: z.number().int(),
+    nombreUsuario: z.string(),
+    email: z.string(),
+  })
+  .meta({ id: 'UsuarioDisponible' });
+export type UsuarioDisponibleDto = z.infer<typeof usuarioDisponibleDto>;

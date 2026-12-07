@@ -1,7 +1,12 @@
 import { centavosAMonto } from '../../shared/dinero';
 import { mapearDireccion } from '../../shared/direccion';
+import type { Usuario } from '../usuarios/usuario.entity';
 import type { ClienteMayorista } from './cliente-mayorista.entity';
-import type { ClienteMayoristaDetalleDto, ClienteMayoristaFilaDto } from './clientes-mayoristas.dto';
+import type {
+  ClienteMayoristaDetalleDto,
+  ClienteMayoristaFilaDto,
+  UsuarioDisponibleDto,
+} from './clientes-mayoristas.dto';
 
 export const ClienteMayoristaMapper = {
   fila: (c: ClienteMayorista): ClienteMayoristaFilaDto => ({
@@ -23,5 +28,10 @@ export const ClienteMayoristaMapper = {
     direccionFiscal: mapearDireccion(c.direccionFiscal),
     direccionEntrega: mapearDireccion(c.direccionEntrega),
     usuario: c.usuario ? { id: c.usuario.id, nombreUsuario: c.usuario.nombreUsuario } : null,
+  }),
+  usuarioDisponible: (u: Usuario): UsuarioDisponibleDto => ({
+    id: u.id,
+    nombreUsuario: u.nombreUsuario,
+    email: u.email,
   }),
 };
