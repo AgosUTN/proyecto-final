@@ -86,8 +86,8 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         id: 8,
         tipo: 'TICKET',
         letra: 'NO_APLICA',
-        numeroCompleto: '0001-00000031',
-        denominacion: 'Ticket',
+        numeroCompleto: '00001-00000031',
+        denominacion: 'Ticket 00001-00000031',
         fechaEmision: '2026-11-14T14:42:00.000Z',
         importeTotal: 16200,
         tipoAutorizacion: null,
@@ -182,7 +182,7 @@ describe('VentaDetallePage', () => {
     expect(panel('Comprador').textContent).toContain('Consumidor final, sin datos');
     expect(panel('Comprobantes').textContent).toContain('Sin facturar');
     const enlace = panel('Comprobantes').querySelector('a')!;
-    expect(enlace.textContent).toContain('Ticket 0001-00000031');
+    expect(enlace.textContent?.trim()).toBe('Ticket 00001-00000031');
     expect(enlace.getAttribute('href')).toBe('/api/comprobantes/8/archivo');
     expect(panel('Pago').textContent).toContain('Cobrado');
     expect(panel('Pago').textContent).toContain('Efectivo');

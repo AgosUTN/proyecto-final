@@ -160,9 +160,9 @@
             @for (c of v.comprobantes; track c.id) {
               <li>
                 <div class="venta__comprobante-cab">
-                  <a class="celda-principal" [href]="urlDe(c)" target="_blank" rel="noopener"
-                    >{{ c.denominacion }} {{ c.numeroCompleto }}</a
-                  >
+                  <a class="celda-principal" [href]="urlDe(c)" target="_blank" rel="noopener">{{
+                    c.denominacion
+                  }}</a>
                   <span class="num">{{ c.importeTotal | ars }}</span>
                 </div>
                 <div class="venta__comprobante-pie">
