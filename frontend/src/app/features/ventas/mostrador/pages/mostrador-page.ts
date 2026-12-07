@@ -14,18 +14,20 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, filter, map, of, switchMap } from 'rxjs';
-import {
-  CondicionIva,
-  MedioPago,
-  NOMBRE_CONDICION_IVA,
-  NOMBRE_MEDIO,
-  NOMBRE_TIPO_DOCUMENTO,
-  TipoDocumento,
-} from '@core/estados/nombres';
+import { CondicionIva, MedioPago, NOMBRE_CONDICION_IVA, NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { ImportePipe, formatearImporte, leerImporte } from '@core/formatters/importe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
+import {
+  ErroresComprador,
+  Identificacion,
+  condicionExigeCuit,
+  erroresDeReceptor,
+  identificacionesDe,
+  receptorDe,
+  validarComprador,
+} from '@core/ventas/receptor';
 import {
   CANTIDAD_MAXIMA,
   LineaTicket,
@@ -89,12 +91,6 @@ const COBRO_CON: Record<MedioPago, string> = {
   CREDITO: 'con tarjeta de crédito',
   TRANSFERENCIA: 'por transferencia',
 };
-
-/** Condiciones frente al IVA que llevan factura A: exigen CUIT y razón social (RNS-CMP-05). */
-const CONDICIONES_CON_CUIT: CondicionIva[] = ['RESPONSABLE_INSCRIPTO', 'MONOTRIBUTISTA'];
-
-/** Cómo se identifica al comprador: sin identificar, con su CUIT o con un documento. */
-type Identificacion = 'NINGUNA' | 'CUIT' | TipoDocumento;
 
 const ATAJOS: Atajo[] = [
   { tecla: 'F2', accion: 'Buscar producto' },
@@ -309,17 +305,12 @@ export default class MostradorPage {
     initialValue: this.comprador.getRawValue(),
   });
   protected readonly condiciones = Object.entries(NOMBRE_CONDICION_IVA) as [CondicionIva, string][];
+  /** La condición lleva factura A: exige CUIT y razón social (RNS-CMP-05). */
   protected readonly exigeCuit = computed(() =>
-    CONDICIONES_CON_CUIT.includes(this.datosComprador().condicionIva ?? 'CONSUMIDOR_FINAL'),
+    condicionExigeCuit(this.datosComprador().condicionIva),
   );
-  protected readonly identificaciones = computed<[Identificacion, string][]>(() =>
-    this.exigeCuit()
-      ? [['CUIT', 'CUIT']]
-      : [
-          ['NINGUNA', 'Sin identificar'],
-          ['CUIT', 'CUIT'],
-          ...(Object.entries(NOMBRE_TIPO_DOCUMENTO) as [TipoDocumento, string][]),
-        ],
+  protected readonly identificaciones = computed(() =>
+    identificacionesDe(this.datosComprador().condicionIva),
   );
   protected readonly sinIdentificar = computed(
     () => this.datosComprador().identificacion === 'NINGUNA',
@@ -327,11 +318,7 @@ export default class MostradorPage {
   protected readonly etiquetaNombre = computed(() =>
     this.exigeCuit() ? 'Razón social' : 'Nombre o razón social',
   );
-  protected readonly errores = signal<{
-    identificacion?: string;
-    numero?: string;
-    razonSocial?: string;
-  }>({});
+  protected readonly errores = signal<ErroresComprador>({});
   private readonly compradorAbierto = signal(false);
 
   /** El total supera el importe máximo del ticket: la venta queda pendiente de facturación. */
@@ -377,10 +364,7 @@ export default class MostradorPage {
 
     // La factura A va con CUIT: al elegir una condición que la lleva, la identificación pasa a ser el CUIT
     this.comprador.controls.condicionIva.valueChanges
-      .pipe(
-        filter((condicion) => CONDICIONES_CON_CUIT.includes(condicion)),
-        takeUntilDestroyed(),
-      )
+      .pipe(filter(condicionExigeCuit), takeUntilDestroyed())
       .subscribe(() => this.comprador.controls.identificacion.setValue('CUIT'));
     this.comprador.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.errores.set({}));
   }
@@ -547,41 +531,17 @@ export default class MostradorPage {
   }
 
   private receptor(): ReceptorDto | null {
-    if (!this.compradorVisible()) return null;
-    const { condicionIva, identificacion, numero, razonSocial } = this.comprador.getRawValue();
-    const nombre = razonSocial.trim();
-    if (identificacion === 'NINGUNA' && !nombre && condicionIva === 'CONSUMIDOR_FINAL') return null;
-    const conDocumento = identificacion !== 'NINGUNA' && identificacion !== 'CUIT';
-    return {
-      cuit: identificacion === 'CUIT' ? numero.replace(/\D/g, '') : null,
-      razonSocial: nombre || null,
-      condicionIva,
-      tipoDocumento: conDocumento ? identificacion : null,
-      numeroDocumento: conDocumento ? numero.trim() : null,
-    };
+    return this.compradorVisible() ? receptorDe(this.comprador.getRawValue()) : null;
   }
 
   /** Controla los datos del comprador antes de registrar la venta. Los mismos controles los repite la API. */
   private validarComprador(): boolean {
     if (!this.compradorVisible()) return true;
-    const { identificacion, numero, razonSocial } = this.comprador.getRawValue();
-    const errores: { identificacion?: string; numero?: string; razonSocial?: string } = {};
-    const valor = numero.trim();
-    if (identificacion === 'NINGUNA') {
-      if (this.requiereIdentificacion()) {
-        errores.identificacion = textoDeError('VENTA_RECEPTOR_SIN_IDENTIFICAR');
-      }
-    } else if (!valor) {
-      errores.numero = 'Campo obligatorio.';
-    } else if (identificacion === 'CUIT') {
-      if (!/^\d{2}-?\d{8}-?\d$/.test(valor)) errores.numero = 'El CUIT tiene 11 dígitos.';
-      else if (!verificadorCuitValido(valor)) {
-        errores.numero = 'El dígito verificador del CUIT no es válido. Revisar el número.';
-      }
-    } else if (!/^[0-9A-Za-z]{1,20}$/.test(valor)) {
-      errores.numero = 'Hasta 20 letras o números, sin espacios ni puntos.';
-    }
-    if (this.exigeCuit() && !razonSocial.trim()) errores.razonSocial = 'Campo obligatorio.';
+    const errores = validarComprador(this.comprador.getRawValue(), {
+      requiereIdentificacion: this.requiereIdentificacion(),
+      textoSinIdentificar: textoDeError('VENTA_RECEPTOR_SIN_IDENTIFICAR'),
+      cuitValido: verificadorCuitValido,
+    });
     this.errores.set(errores);
     return Object.keys(errores).length === 0;
   }
@@ -687,13 +647,7 @@ export default class MostradorPage {
   /** Muestra el error de la operación; si apunta a un dato del comprador, lo marca en su campo. */
   private alFallar(error: unknown): void {
     this.enCurso.set(false);
-    const campos = error instanceof ApiError ? (error.campos ?? {}) : {};
-    const errores: { identificacion?: string; numero?: string; razonSocial?: string } = {};
-    for (const [campo, codigo] of Object.entries(campos)) {
-      if (campo === 'receptor.razonSocial') errores.razonSocial = textoDeCampo(codigo);
-      else if (campo === 'receptor.condicionIva') errores.identificacion = textoDeCampo(codigo);
-      else if (campo.startsWith('receptor.')) errores.numero = textoDeCampo(codigo);
-    }
+    const errores = erroresDeReceptor(error instanceof ApiError ? error.campos : undefined);
     if (Object.keys(errores).length > 0) {
       this.compradorAbierto.set(true);
       this.errores.set(errores);
@@ -752,13 +706,4 @@ export default class MostradorPage {
   private enfocar(selector: string): void {
     setTimeout(() => this.elemento.nativeElement.querySelector<HTMLElement>(selector)?.focus());
   }
-}
-
-/** Texto de un error de campo de la API para los datos del comprador. */
-function textoDeCampo(codigo: string): string {
-  if (codigo === 'REQUERIDO') return 'Campo obligatorio.';
-  if (codigo === 'FORMATO_INVALIDO' || codigo === 'VALOR_NO_PERMITIDO') {
-    return 'El valor no tiene un formato válido.';
-  }
-  return textoDeError(codigo);
 }
