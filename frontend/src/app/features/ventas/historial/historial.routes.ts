@@ -1,18 +1,25 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core/auth/permission.guard';
 
-// Pantalla provisoria hasta implementar la feature: reemplazar loadComponent por './pages/<pagina>'.
 export default [
   {
     path: '',
-    canActivate: [permissionGuard('ventas:leer')],
-    title: 'Historial de ventas',
-    data: {
-      breadcrumb: 'Historial de ventas',
-      titulo: 'Historial de ventas',
-      descripcion:
-        'Consulta de ventas del local, la tienda online y Mercado Libre, con su detalle, comprobante y cuotas.',
-    },
-    loadComponent: () => import('@shared/ui/pagina-pendiente/pagina-pendiente'),
+    data: { breadcrumb: 'Historial de ventas' },
+    children: [
+      {
+        path: '',
+        title: 'Historial de ventas',
+        canActivate: [permissionGuard('ventas:leer')],
+        loadComponent: () => import('./pages/ventas-page'),
+      },
+      {
+        // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
+        path: ':id',
+        title: 'Venta',
+        canActivate: [permissionGuard('ventas:leer', 'ventas:registrar')],
+        data: { breadcrumb: 'Venta' },
+        loadComponent: () => import('./pages/venta-detalle-page'),
+      },
+    ],
   },
 ] satisfies Routes;

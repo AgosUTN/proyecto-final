@@ -394,7 +394,9 @@ El login no es una feature del registro: tiene su ruta propia, fuera del shell. 
 del shell, para que conserven el menú. El shell público de la tienda (features con `publica: true`) se agrega
 junto con la tienda.
 
-Las rutas internas de cada feature siguen en su `<feature>.routes.ts`:
+Las rutas internas de cada feature siguen en su `<feature>.routes.ts`. Con varios permisos,
+`permissionGuard('ventas:leer', 'ventas:registrar')` deja pasar a quien tenga al menos uno, como `requirePermission`
+en la API:
 
 ```ts
 // features/inventario/stock/stock.routes.ts
@@ -678,10 +680,13 @@ incorporan en otra etapa), `inventario/productos` (listado con filtros y accione
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas; la
-ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas) y
+ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con las ventas mayoristas),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
-las promociones). El resto muestra `PaginaPendiente` hasta que se implementa.
+las promociones) y `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago y fechas; detalle
+en `/ventas/:id` con líneas, totales, comprador, comprobantes y pago, y las acciones de confirmar o repetir el cobro,
+emitir la factura y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
@@ -689,7 +694,7 @@ las promociones). El resto muestra `PaginaPendiente` hasta que se implementa.
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
 | `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con opción de envío | CUU12.1 | `ventas:registrar` |
-| `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas, cancelación | — | `ventas:leer` |
+| `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas (mockup 04), cancelación | — | `ventas:leer`; el detalle, también `ventas:registrar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
