@@ -5504,7 +5504,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un cliente mayorista
-         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no repetirse entre los clientes mayoristas, activos o inactivos. El límite de crédito viaja con hasta dos decimales. El usuario es opcional; si se indica, debe estar activo y no estar asociado con otro cliente.
+         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no repetirse entre los clientes mayoristas, activos o inactivos. La condición frente al IVA define la letra de la factura de sus ventas. El límite de crédito viaja con hasta dos decimales. El usuario es opcional; si se indica, debe estar activo y no estar asociado con otro cliente.
          *
          *     Permiso requerido: `mayoristas:administrar`.
          */
@@ -6583,6 +6583,348 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ventas/mayoristas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una venta a un cliente mayorista
+         * @description Venta del canal VENTA_MANUAL_MAYORISTA (CUU7.4). Cada línea admite un precio específico (RNS-VENTA-09) y el envío lo define quien la registra (RNS-VENTA-15). El cliente debe estar activo, tener informada su condición frente al IVA y no tener cuotas vencidas sin pagar (RNS-CLI-05). Las cuotas son las pactadas (RNS-CUO-08) y su suma es el total de la venta (RNS-CUO-02); sin indicarlas, la venta lleva una sola cuota con el plazo de pago del cliente, que se cobra en el acto si ese plazo es cero. Lo que queda a crédito no supera el crédito disponible del cliente, salvo con `autorizaExcesoCredito` (RNS-CLI-03). La venta se completa al registrarla: descuenta el stock y queda pendiente de facturación, con el cliente como receptor.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaMayoristaAlta"];
+                };
+            };
+            responses: {
+                /** @description Venta registrada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 *
+                 *     `VENTA_CLIENTE_NO_DISPONIBLE`: El cliente mayorista no existe o está inactivo y no puede comprar.
+                 *
+                 *     `VENTA_CLIENTE_SIN_CONDICION_IVA`: El cliente mayorista no tiene informada su condición frente al IVA. Debe completarse en sus datos antes de registrar la venta.
+                 *
+                 *     `VENTA_CLIENTE_SUSPENDIDO`: El cliente mayorista tiene cuotas vencidas sin pagar y no puede comprar hasta regularizar su situación.
+                 *
+                 *     `VENTA_MEDIO_DE_PAGO_NO_ADMITIDO`: La venta mayorista no admite un medio de pago que requiere procesamiento.
+                 *
+                 *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 *
+                 *     `VENTA_TOTAL_INVALIDO`: El total de la venta debe ser mayor que cero.
+                 *
+                 *     `VENTA_CUOTAS_NO_COINCIDEN`: La suma de los importes de las cuotas no coincide con el total de la venta.
+                 *
+                 *     `VENTA_VENCIMIENTO_INVALIDO`: El vencimiento de una cuota no puede ser anterior al día de la venta ni al vencimiento de la cuota anterior.
+                 *
+                 *     `VENTA_LIMITE_DE_CREDITO_SUPERADO`: El importe a crédito de la venta supera el crédito disponible del cliente mayorista. Su registro requiere una autorización expresa.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/mayoristas/{id}/cuenta-corriente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar la cuenta corriente de un cliente mayorista
+         * @description Límite de crédito, deuda (RNS-CLI-07), crédito disponible, suspensión por mora (RNS-CLI-05) y cuotas impagas del cliente indicado en `:id`, de la que vence primero a la que vence última. Todo se calcula al consultarlo. Sus compras se listan con `GET /api/ventas?clienteMayoristaId=`.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cuenta corriente del cliente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CuentaCorrienteMayorista"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cuotas/{cuotaId}/cobrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar el cobro de una cuota
+         * @description Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda pagada con la fecha del cobro (RNS-CUO-04).
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    cuotaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CuotaCobro"];
+                };
+            };
+            responses: {
+                /** @description Venta con la cuota actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_CUOTA_NO_COBRABLE`: La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.
+                 *
+                 *     `VENTA_CUOTA_PAGADA`: La cuota ya está pagada.
+                 *
+                 *     `VENTA_COBRO_SUPERA_SALDO`: El monto cobrado supera el saldo pendiente de la cuota.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comprobantes": {
         parameters: {
             query?: never;
@@ -7143,6 +7485,8 @@ export interface components {
         ClienteMayoristaAlta: {
             razonSocial: string;
             cuit: string;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE";
             emailFacturacion: string;
             limiteCredito: number;
             plazoPagoDefault: number;
@@ -7164,6 +7508,8 @@ export interface components {
         ClienteMayoristaEdicion: {
             razonSocial: string;
             cuit: string;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE";
             emailFacturacion: string;
             limiteCredito: number;
             plazoPagoDefault: number;
@@ -7206,6 +7552,34 @@ export interface components {
         VentaCambioMedioPago: {
             /** @enum {string} */
             medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+        };
+        VentaMayoristaAlta: {
+            clienteMayoristaId: number;
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            lineas: {
+                varianteId: number;
+                cantidad: number;
+                /** @default null */
+                precioUnitario: number | null;
+                /** @default 0 */
+                descuentoAplicado: number;
+            }[];
+            /** @default 0 */
+            totalEnvio: number;
+            /** @default null */
+            cuotas: {
+                importe: number;
+                /** Format: date */
+                fechaVencimiento: string;
+                /** @default false */
+                pagada: boolean;
+            }[] | null;
+            /** @default false */
+            autorizaExcesoCredito: boolean;
+        };
+        CuotaCobro: {
+            monto: number;
         };
         FacturaAlta: {
             ventaId: number;
@@ -7556,6 +7930,7 @@ export interface components {
             /** @enum {string} */
             provinciaEntrega: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
             activo: boolean;
+            condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
             emailFacturacion: string;
             telefono: string;
             direccionFiscal: components["schemas"]["Direccion"];
@@ -7650,6 +8025,8 @@ export interface components {
             id: number;
             numeroCuota: number;
             importe: number;
+            importeCobrado: number;
+            saldo: number;
             /** Format: date */
             fechaVencimiento: string;
             fechaPago: string | null;
@@ -7668,6 +8045,32 @@ export interface components {
             importeTotal: number;
             tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
             comprobanteOriginalId: number | null;
+        };
+        CuentaCorrienteMayorista: {
+            clienteMayoristaId: number;
+            razonSocial: string;
+            cuit: string;
+            activo: boolean;
+            condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+            plazoPagoDefault: number;
+            limiteCredito: number;
+            deuda: number;
+            creditoDisponible: number;
+            suspendido: boolean;
+            cuotasPendientes: components["schemas"]["CuotaPendiente"][];
+        };
+        CuotaPendiente: {
+            id: number;
+            numeroCuota: number;
+            importe: number;
+            importeCobrado: number;
+            saldo: number;
+            /** Format: date */
+            fechaVencimiento: string;
+            vencida: boolean;
+            ventaId: number;
+            venta: string;
+            cuotasDeLaVenta: number;
         };
         ComprobanteFila: {
             id: number;

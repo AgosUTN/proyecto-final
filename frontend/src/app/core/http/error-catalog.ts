@@ -119,6 +119,23 @@ const TEXTOS: Record<string, string> = {
     'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
   VENTA_REINTEGRO_RECHAZADO:
     'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
+  VENTA_CLIENTE_NO_DISPONIBLE: 'El cliente mayorista no existe o está inactivo y no puede comprar.',
+  VENTA_CLIENTE_SIN_CONDICION_IVA:
+    'El cliente mayorista no tiene informada su condición frente al IVA. Debe completarse en sus datos antes de registrar la venta.',
+  VENTA_CLIENTE_SUSPENDIDO:
+    'El cliente mayorista tiene cuotas vencidas sin pagar y no puede comprar hasta regularizar su situación.',
+  VENTA_LIMITE_DE_CREDITO_SUPERADO:
+    'El importe a crédito de la venta supera el crédito disponible del cliente mayorista. Su registro requiere una autorización expresa.',
+  VENTA_MEDIO_DE_PAGO_NO_ADMITIDO:
+    'La venta mayorista no admite un medio de pago que requiere procesamiento.',
+  VENTA_CUOTAS_NO_COINCIDEN:
+    'La suma de los importes de las cuotas no coincide con el total de la venta.',
+  VENTA_VENCIMIENTO_INVALIDO:
+    'El vencimiento de una cuota no puede ser anterior al día de la venta ni al vencimiento de la cuota anterior.',
+  VENTA_CUOTA_NO_COBRABLE:
+    'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
+  VENTA_CUOTA_PAGADA: 'La cuota ya está pagada.',
+  VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
 
   // Comprobantes
   COMPROBANTE_VENTA_NO_FACTURABLE:

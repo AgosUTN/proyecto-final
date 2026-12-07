@@ -23,6 +23,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
+import { CondicionIva, NOMBRE_CONDICION_IVA } from '@core/estados/nombres';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
@@ -57,6 +58,7 @@ import { OPCIONES_PROVINCIA, Provincia } from '../data-access/textos';
 type CampoCliente =
   | 'razonSocial'
   | 'cuit'
+  | 'condicionIva'
   | 'emailFacturacion'
   | 'telefono'
   | 'limiteCredito'
@@ -128,6 +130,10 @@ export default class ClienteMayoristaFormPage {
   readonly id = input<string>();
 
   protected readonly provincias = OPCIONES_PROVINCIA;
+  protected readonly condicionesIva = Object.entries(NOMBRE_CONDICION_IVA) as [
+    CondicionIva,
+    string,
+  ][];
   protected readonly diasMaximos = DIAS_MAXIMOS;
   /** La lista de usuarios requiere el permiso para administrarlos; sin él, el usuario se muestra sin cambios. */
   protected readonly eligeUsuario = computed(() => this.auth.puede('usuarios:administrar'));
@@ -160,6 +166,7 @@ export default class ClienteMayoristaFormPage {
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
     cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT), validadorCuit]],
+    condicionIva: this.fb.control<CondicionIva | null>(null, Validators.required),
     direccionFiscal: this.direccion(),
     emailFacturacion: ['', [Validators.required, Validators.maxLength(254), Validators.email]],
     telefono: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(30)]],
@@ -214,6 +221,7 @@ export default class ClienteMayoristaFormPage {
           this.form.reset({
             razonSocial: cliente.razonSocial,
             cuit: formatearCuit(cliente.cuit),
+            condicionIva: cliente.condicionIva,
             direccionFiscal: this.valoresDireccion(cliente.direccionFiscal),
             emailFacturacion: cliente.emailFacturacion,
             telefono: cliente.telefono,
@@ -296,6 +304,7 @@ export default class ClienteMayoristaFormPage {
     // Los validadores garantizan los campos obligatorios
     const datos = {
       ...valores,
+      condicionIva: valores.condicionIva as CondicionIva,
       direccionFiscal: this.datosDireccion(valores.direccionFiscal),
       direccionEntrega: this.datosDireccion(valores.direccionEntrega),
       limiteCredito: valores.limiteCredito as number,
@@ -353,7 +362,7 @@ export default class ClienteMayoristaFormPage {
       {
         id: 'identificacion',
         etiqueta: 'Identificación',
-        campos: ['razonSocial', 'cuit', 'telefono', 'emailFacturacion'],
+        campos: ['razonSocial', 'cuit', 'condicionIva', 'telefono', 'emailFacturacion'],
       },
       {
         id: 'condiciones',

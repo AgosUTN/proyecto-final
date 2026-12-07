@@ -93,7 +93,7 @@ describe('Formulario de cliente mayorista', () => {
 
     expect(f.backend.match((r) => r.method === 'POST')).toHaveLength(0);
     expect(f.texto()).toContain(
-      '16 campos requieren corrección en Identificación, Condiciones y Direcciones.',
+      '17 campos requieren corrección en Identificación, Condiciones y Direcciones.',
     );
     expect(document.activeElement).toBe(f.control('razonSocial'));
   });
@@ -106,7 +106,7 @@ describe('Formulario de cliente mayorista', () => {
     await f.enviar();
 
     expect(f.pestana('Identificación').getAttribute('aria-selected')).toBe('true');
-    expect(f.pestana('Identificación').textContent).toContain('4 campos con error');
+    expect(f.pestana('Identificación').textContent).toContain('5 campos con error');
     expect(f.pestana('Condiciones').textContent).toContain('2 campos con error');
     expect(f.pestana('Direcciones').textContent).toContain('10 campos con error');
     expect(f.texto()).toContain('Sección siguiente');
@@ -116,6 +116,9 @@ describe('Formulario de cliente mayorista', () => {
     const f = await crear();
     f.escribir(f.control('razonSocial'), 'Distribuidora del Centro S.R.L.');
     f.escribir(f.control('cuit'), '20-12345678-6');
+    const condicion = f.control('condicionIva') as unknown as HTMLSelectElement;
+    condicion.selectedIndex = 2;
+    condicion.dispatchEvent(new Event('change'));
     f.escribir(f.control('telefono'), '0351 422-8100');
     f.escribir(f.control('emailFacturacion'), 'facturacion@distcentro.com.ar');
     f.escribir(f.control('limiteCredito'), '2500000');
@@ -140,6 +143,7 @@ describe('Formulario de cliente mayorista', () => {
     );
     expect(pedido.request.body).toMatchObject({
       razonSocial: 'Distribuidora del Centro S.R.L.',
+      condicionIva: 'RESPONSABLE_INSCRIPTO',
       limiteCredito: 2500000,
       plazoPagoDefault: 30,
       usuarioId: null,
