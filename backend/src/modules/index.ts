@@ -37,6 +37,7 @@ import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
 import { Usuario } from './usuarios/usuario.entity';
 import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
+import { CodigoVerificacion } from './verificacion/codigo-verificacion.entity';
 import { Cuota } from './ventas/cuota.entity';
 import { LineaVenta } from './ventas/linea-venta.entity';
 import { Venta } from './ventas/venta.entity';
@@ -76,6 +77,7 @@ export const MODULOS: Modulo[] = [
 export const ENTIDADES: EntityClass<object>[] = [
   Rol,
   Usuario,
+  CodigoVerificacion,
   Categoria,
   Proveedor,
   Producto,
