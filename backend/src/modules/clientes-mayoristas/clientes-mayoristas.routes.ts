@@ -88,8 +88,9 @@ export const clientesMayoristasOpenApi: DocRuta[] = [
     resumen: 'Crear un cliente mayorista',
     descripcion:
       'El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Debe tener un dígito verificador válido y no ' +
-      'repetirse entre los clientes mayoristas, activos o inactivos. El límite de crédito viaja con hasta dos ' +
-      'decimales. El usuario es opcional; si se indica, debe estar activo y no estar asociado con otro cliente.',
+      'repetirse entre los clientes mayoristas, activos o inactivos. La condición frente al IVA define la letra de la ' +
+      'factura de sus ventas. El límite de crédito viaja con hasta dos decimales. El usuario es opcional; si se ' +
+      'indica, debe estar activo y no estar asociado con otro cliente.',
     permiso: 'mayoristas:administrar',
     body: clienteMayoristaAltaSchema,
     respuesta: {

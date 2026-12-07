@@ -68,6 +68,7 @@ function datosDelFormulario(dto: ClienteMayoristaAltaDto | ClienteMayoristaEdici
   return {
     razonSocial: dto.razonSocial,
     cuit: dto.cuit,
+    condicionIva: dto.condicionIva,
     emailFacturacion: dto.emailFacturacion,
     limiteCredito: montoACentavos(dto.limiteCredito),
     plazoPagoDefault: dto.plazoPagoDefault,

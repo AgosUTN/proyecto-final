@@ -393,7 +393,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `direccion_fiscal` y `direccion_entrega` usan el tipo `Direccion` del modelo, con sus campos separados. Ambas son
   obligatorias y pueden coincidir.
 - Atributo nuevo `condicion_iva`, con los valores de `COMPROBANTE.condicion_iva_receptor`: define la letra de la
-  factura de sus ventas (sección `COMPROBANTE`) y se copia a cada venta del cliente (sección `VENTA`).
+  factura de sus ventas (sección `COMPROBANTE`) y se copia a cada venta del cliente (sección `VENTA`). Es obligatorio
+  en el alta y en la edición. Un cliente cargado antes de que existiera el atributo no lo tiene: se completa al
+  editarlo y, mientras falte, no se le registran ventas.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**

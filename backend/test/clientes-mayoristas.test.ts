@@ -21,6 +21,7 @@ const DIRECCION = {
 const FORMULARIO = {
   razonSocial: 'Regalería del Litoral S.R.L.',
   cuit: '20-12345678-6',
+  condicionIva: 'RESPONSABLE_INSCRIPTO',
   emailFacturacion: 'Facturas@Litoral.test',
   limiteCredito: 500000.5,
   plazoPagoDefault: 30,
@@ -76,6 +77,7 @@ describe('Clientes mayoristas', () => {
           localidadEntrega: 'Rosario',
           provinciaEntrega: 'SANTA_FE',
           activo: true,
+          condicionIva: 'RESPONSABLE_INSCRIPTO',
           emailFacturacion: 'facturas@litoral.test',
           telefono: '0341 455-1234',
           direccionFiscal: { ...DIRECCION, codigoPostal: 'S2000ABC' },
@@ -146,6 +148,7 @@ describe('Clientes mayoristas', () => {
       const { body } = await crear({
         razonSocial: '',
         cuit: '20.12345678.6',
+        condicionIva: 'INSCRIPTO',
         emailFacturacion: 'facturas',
         limiteCredito: 10.555,
         plazoPagoDefault: 366,
@@ -157,6 +160,7 @@ describe('Clientes mayoristas', () => {
       expect(body.campos).toEqual({
         razonSocial: 'DEMASIADO_CORTO',
         cuit: 'FORMATO_INVALIDO',
+        condicionIva: 'VALOR_NO_PERMITIDO',
         emailFacturacion: 'FORMATO_INVALIDO',
         limiteCredito: 'FORMATO_INVALIDO',
         plazoPagoDefault: 'FUERA_DE_RANGO',
