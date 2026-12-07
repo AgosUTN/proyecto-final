@@ -1,4 +1,4 @@
-import { httpResource } from '@angular/common/http';
+import { HttpResourceRef, httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -152,9 +152,9 @@ export default class ProductosPage {
   protected readonly errorAccion = signal<string | null>(null);
 
   protected readonly vistas = computed<OpcionPestana[]>(() => [
-    { id: 'todos', etiqueta: 'Todos', cuenta: this.conteoTodos.value()?.total ?? null },
-    { id: 'activos', etiqueta: 'Activos', cuenta: this.conteoActivos.value()?.total ?? null },
-    { id: 'inactivos', etiqueta: 'Inactivos', cuenta: this.conteoInactivos.value()?.total ?? null },
+    { id: 'todos', etiqueta: 'Todos', cuenta: this.cuenta(this.conteoTodos) },
+    { id: 'activos', etiqueta: 'Activos', cuenta: this.cuenta(this.conteoActivos) },
+    { id: 'inactivos', etiqueta: 'Inactivos', cuenta: this.cuenta(this.conteoInactivos) },
   ]);
   protected readonly vista = computed<Vista>(() => {
     const filtros = this.query().filtros ?? {};
@@ -322,6 +322,14 @@ export default class ProductosPage {
           ),
         error: (error: unknown) => this.fallarMasiva(error),
       });
+  }
+
+  /**
+   * Total de una pestaña. Queda sin cifra mientras carga o si la consulta falla: leer el valor de un recurso con error
+   * lanza, y la pantalla dejaría de mostrar el aviso de carga fallida.
+   */
+  private cuenta(conteo: HttpResourceRef<Paginado<ProductoFilaDto> | undefined>): number | null {
+    return conteo.hasValue() ? conteo.value().total : null;
   }
 
   private consultaDeConteo(vista: Vista): PageQuery {
