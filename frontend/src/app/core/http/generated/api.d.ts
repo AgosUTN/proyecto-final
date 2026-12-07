@@ -4020,7 +4020,7 @@ export interface paths {
          * Listar el stock por variante
          * @description Una fila por variante, activas e inactivas salvo que se filtre por `activo`. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
          *
-         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`.
+         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -4845,7 +4845,7 @@ export interface paths {
          * Listar los medios de pago
          * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -5271,7 +5271,7 @@ export interface paths {
          * Obtener los datos fiscales del negocio
          * @description Registro único, creado al arrancar. El CUIT y la razón social se crean vacíos; `completos` indica si ya están informados. Lo consulta también el registro de ventas.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
