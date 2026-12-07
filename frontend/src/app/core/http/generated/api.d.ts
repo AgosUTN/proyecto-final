@@ -5260,6 +5260,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datos-fiscales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener los datos fiscales del negocio
+         * @description Registro único, creado al arrancar. El CUIT y la razón social se crean vacíos; `completos` indica si ya están informados. Lo consulta también el registro de ventas.
+         *
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Datos fiscales vigentes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DatosFiscalesDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar los datos fiscales del negocio
+         * @description Recibe el formulario completo. El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Sin importe máximo del ticket, no hay umbral para proponer la factura.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatosFiscalesEdicion"];
+                };
+            };
+            responses: {
+                /** @description Datos fiscales actualizados. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DatosFiscalesDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clientes-mayoristas": {
         parameters: {
             query?: never;
@@ -5943,6 +6102,17 @@ export interface components {
         PoliticaDevolucionEdicion: {
             diasHastaSinMotivo: number;
         };
+        DatosFiscalesEdicion: {
+            cuit: string;
+            razonSocial: string;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "EXENTO";
+            puntoVenta: number;
+            alicuotaIvaGeneral: number;
+            preciosIncluyenIva: boolean;
+            montoMaximoTicket: number | null;
+            montoIdentificacionConsumidorFinal: number;
+        };
         ClienteMayoristaAlta: {
             razonSocial: string;
             cuit: string;
@@ -6267,6 +6437,20 @@ export interface components {
         };
         PoliticaDevolucionDetalle: {
             diasHastaSinMotivo: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        DatosFiscalesDetalle: {
+            cuit: string | null;
+            razonSocial: string | null;
+            /** @enum {string} */
+            condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "EXENTO";
+            puntoVenta: number;
+            alicuotaIvaGeneral: number;
+            preciosIncluyenIva: boolean;
+            montoMaximoTicket: number | null;
+            montoIdentificacionConsumidorFinal: number;
+            completos: boolean;
             /** Format: date-time */
             fechaUltimaModificacion: string;
         };
