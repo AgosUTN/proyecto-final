@@ -305,7 +305,7 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación hace menos de un minuto. Es posible solicitar otro al cumplirse ese plazo.
                  *
                  *     `DEMASIADOS_INTENTOS`: Se superó el límite de intentos de inicio de sesión. Es posible volver a intentarlo dentro de 15 minutos.
                  */
@@ -558,7 +558,7 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación hace menos de un minuto. Es posible solicitar otro al cumplirse ese plazo.
                  *
                  *     `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.
                  */
@@ -827,7 +827,7 @@ export interface paths {
         put?: never;
         /**
          * Activar la verificación en dos pasos
-         * @description Confirma la activación con un código de la aplicación de autenticador. Desde ese momento, el inicio de sesión exige un código después de la contraseña.
+         * @description Confirma la activación con un código de la aplicación de autenticador. Desde ese momento, el inicio de sesión exige un código además de la contraseña.
          *
          *     Requiere sesión iniciada.
          */
@@ -981,7 +981,7 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación. Es posible solicitar otro después de un minuto.
+                 * @description `CODIGO_ENVIO_RECIENTE`: Ya se envió un código de verificación hace menos de un minuto. Es posible solicitar otro al cumplirse ese plazo.
                  *
                  *     `DEMASIADOS_INTENTOS_DE_VERIFICACION`: Se superó el límite de intentos de verificación. Es posible volver a intentarlo dentro de 15 minutos.
                  */
