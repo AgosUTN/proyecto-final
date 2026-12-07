@@ -4020,7 +4020,7 @@ export interface paths {
          * Listar el stock por variante
          * @description Una fila por variante, activas e inactivas salvo que se filtre por `activo`. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
          *
-         *     Permiso requerido: `stock:leer`.
+         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`.
          */
         get: {
             parameters: {
