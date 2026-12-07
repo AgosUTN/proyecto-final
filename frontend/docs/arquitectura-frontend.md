@@ -791,7 +791,7 @@ implementar las features afectadas.
 | 10.4 | CUU9.1 pide «SKU» y «marca» al producto; las reglas definen `codigo_interno` en el producto, SKU por variante, y no existe la entidad Marca. Resuelta en las decisiones de implementación (`PRODUCTO`): código interno en el producto, SKU por variante y sin marca | CUU9.1 · RNS-STK-10/11 | Productos |
 | 10.5 | El flujo de CUU9.5 (ajuste de stock) está copiado de CUU9.3 y describe una promoción. Resuelta en las decisiones de implementación (`MOVIMIENTO_STOCK`): cantidad a sumar o restar y motivo obligatorio | CUU9.5 | Stock |
 | 10.6 | CUU1.1 devuelve «ubicación en depósito», que no figura en las reglas ni en el modelo de stock. Resuelta en las decisiones de implementación (`STOCK_DISPONIBLE`): la ubicación no se registra | CUU1.1 | Stock y mostrador |
-| 10.7 | «Pendiente de facturación» (CURS01, camino 3.a) no es un estado de venta en RNS-VENTA-05 | CURS01 · RNS-VENTA-05 | Mostrador e historial |
+| 10.7 | «Pendiente de facturación» (CURS01, camino 3.a) no es un estado de venta en RNS-VENTA-05. Resuelta en las decisiones de implementación (`VENTA`): la venta tiene un estado de facturación propio, independiente de su estado | CURS01 · RNS-VENTA-05 | Mostrador e historial |
 | 10.8 | El riesgo R08 menciona PostgreSQL; `docker-compose.yml` usa MySQL 8.4 | Etapa 3 · Repositorio | Backend |
 
 ---

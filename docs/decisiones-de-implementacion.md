@@ -107,6 +107,10 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `tipo_movimiento` usa los valores de RNS-MOV-06: ENTRADA_COMPRA, VENTA_MOSTRADOR, VENTA_ML, VENTA_ECOMMERCE,
   DEVOLUCIÓN, AJUSTE_INVENTARIO, PÉRDIDA y REVERSION_VENTA. El diagrama nombra AJUSTE al ajuste de inventario y no
   incluye la reversión de una venta.
+- Se agregan VENTA_REDES_SOCIALES y VENTA_MAYORISTA, con cantidad negativa: RNS-VMO-01 indica un tipo por canal y
+  RNS-MOV-06 no tiene uno para REDES_SOCIALES ni para VENTA_MANUAL_MAYORISTA. Tipo de cada canal: MOSTRADOR,
+  VENTA_MOSTRADOR; MERCADO_LIBRE, VENTA_ML; ECOMMERCE_PROPIO, VENTA_ECOMMERCE; REDES_SOCIALES, VENTA_REDES_SOCIALES;
+  VENTA_MANUAL_MAYORISTA, VENTA_MAYORISTA.
 - El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
   negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
   los movimientos de una venta cancelada.
@@ -120,11 +124,132 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   movimientos manuales de la auditoría. Prevalece RNS-AUD-05: el registro del ajuste es el propio movimiento, inmutable,
   con usuario, fecha y motivo, consultable en el historial de movimientos. No genera `OBJETO_AUDITORIA`.
 
+## VENTA
+
+**Reglas**
+
+- `estado` usa los seis valores y las transiciones de RNS-VENTA-05: PENDIENTE, COMPLETADA, ENTREGADA, CANCELADA,
+  DEVOLUCION_PARCIAL y DEVOLUCION_TOTAL. El diagrama no incluye PENDIENTE ni ENTREGADA.
+- Confirmación del cobro: con un medio de pago sin `requiere_procesamiento` (EFECTIVO y TRANSFERENCIA) la confirma el
+  empleado al registrar la venta, que se completa en el mismo acto. Con un medio que lo requiere (DEBITO y CREDITO) la
+  venta queda PENDIENTE hasta que el procesador de pagos informa el resultado, y pasa a COMPLETADA cuando el cobro se
+  aprueba (RNS-MPG-01).
+- Cobro rechazado por el procesador (CUU1.2, camino 2.a): la venta sigue PENDIENTE. Se elige otro medio de pago, que
+  reemplaza al anterior (RNS-VENTA-03), o se cancela (PENDIENTE → CANCELADA).
+- Atributo nuevo `estado_facturacion`, independiente de `estado`: FACTURADA (tiene una factura emitida),
+  PENDIENTE_FACTURACION (su factura se emite más adelante) y SIN_FACTURAR (se registró sin factura). Resuelve la venta
+  «pendiente de facturación» de CUU1.3 (camino 1.a), que no es un estado de RNS-VENTA-05.
+- Facturación diferida: la factura de una venta se emite al registrarla o más adelante, de a una venta o de a varias
+  en una misma operación (por ejemplo, todas las pendientes del día).
+- Al cargar una venta, el sistema propone PENDIENTE_FACTURACION si el total supera `monto_maximo_ticket` (sección
+  `DATOS_FISCALES`) o si se informó el CUIT del receptor, y SIN_FACTURAR en los demás casos. El empleado puede cambiar
+  la propuesta o emitir la factura en el mismo acto.
+- Una venta cuyo total supera `monto_maximo_ticket` puede registrarse sin factura. El sistema lo advierte antes de
+  registrarla.
+- Una venta SIN_FACTURAR puede facturarse más adelante, a pedido del cliente.
+- Atributos nuevos y opcionales `cuit_receptor`, `razon_social_receptor` y `condicion_iva_receptor`, con los valores
+  de `COMPROBANTE.condicion_iva_receptor`: se informan al cargar la venta y la factura los toma de ahí, aunque se emita
+  más adelante (RNS-CMP-05). En una venta mayorista se copian del cliente mayorista.
+- Atributos nuevos y opcionales `tipo_documento_receptor` (DNI, CUIL, CDI o PASAPORTE) y `numero_documento_receptor`
+  (hasta 20 caracteres): identifican al comprador que no tiene CUIT cuando la factura lo exige (sección
+  `COMPROBANTE`). Se informan los dos o ninguno, y no se informan junto con `cuit_receptor`.
+- El número de una venta es su identificador, sin atributo propio. Se muestra con el prefijo «V-» y al menos cinco
+  dígitos: «V-00412».
+- Relación nueva con 0..1 `CLIENTE_MAYORISTA`, que el diagrama no dibuja: es obligatoria en las ventas del canal
+  VENTA_MANUAL_MAYORISTA (RNS-VENTA-06 y RNS-VENTA-09) y no existe en las demás. La relación «Cliente» con `USUARIO`
+  no alcanza, porque un cliente mayorista puede no tener usuario (sección `CLIENTE_MAYORISTA`).
+- IVA: la alícuota de cada línea es la de su producto (`PRODUCTO.alicuota_iva`, atributo nuevo y opcional) y, si el
+  producto no la define, `alicuota_iva_general` (sección `DATOS_FISCALES`). Queda guardada en la línea (sección
+  `LINEA_VENTA`).
+- Con `precios_incluyen_iva` en falso, los precios son netos y `total_impuestos` se suma al total, como indica
+  RNS-VENTA-14.
+- Con `precios_incluyen_iva` en verdadero, `total_impuestos` es el IVA contenido en los precios: se informa y no se
+  suma. Reemplaza RNS-VENTA-14 en ese modo: total_neto = total_bruto − total_descuentos + total_envio.
+- El envío lleva `alicuota_iva_general`.
+- `total_descuentos` es la suma de los importes descontados en las líneas, que se calculan con el porcentaje de cada
+  una (sección `LINEA_VENTA`).
+- Redondeo: el descuento y el IVA se calculan por línea y se redondean al centavo; el medio centavo redondea hacia
+  arriba.
+- Es un evento de negocio: no se audita (RNS-AUD-05).
+
+**Baja**
+
+- No se elimina: se cancela según RNS-VENTA-16.
+
+## LINEA_VENTA
+
+**Reglas**
+
+- `estado`, sin valores en el modelo de dominio (observación abierta 2): VIGENTE, al registrarse la venta;
+  DEVOLUCION_PARCIAL o DEVOLUCION_TOTAL, cuando una devolución procesada devuelve parte o toda su cantidad; y
+  CANCELADA, cuando se cancela la venta.
+- `descuento_aplicado` es un porcentaje de 0 a 100, como indica el modelo de dominio. Reemplaza el importe descontado
+  de RNS-VENTA-08, RNS-VENTA-11 y RNS-VENTA-14: subtotal = precio_unitario_vendido × cantidad × (1 −
+  descuento_aplicado / 100).
+- Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
+  venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
+  ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.
+
 ## CANAL_VENTA y MEDIO_PAGO
 
 **Reglas**
 
 - Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
+- Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
+  TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
+  verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
+  EFECTIVO y TRANSFERENCIA.
+- Procesador de pagos simulado: hasta la integración con Mercado Pago, rechaza los cobros cuyo importe termina en
+  ,99, para poder probar el rechazo. La regla se retira con la integración.
+
+## COMPROBANTE
+
+**Reglas**
+
+- `letra` usa los valores del modelo de dominio: A, B, C, E y NO APLICA. Reemplaza las letras de RNS-CMP-03 (A, B o
+  X): el TICKET lleva NO APLICA. La letra E, de exportación, no se emite.
+- Letra de una factura, según la condición frente al IVA del negocio (sección `DATOS_FISCALES`) y la del receptor:
+  - Negocio RESPONSABLE_INSCRIPTO y receptor RESPONSABLE_INSCRIPTO o MONOTRIBUTISTA: A, con los datos del receptor
+    que exige RNS-CMP-05.
+  - Negocio RESPONSABLE_INSCRIPTO y receptor CONSUMIDOR_FINAL, EXENTO o NO_RESPONSABLE: B.
+  - Negocio MONOTRIBUTISTA o EXENTO: C, cualquiera sea el receptor.
+- La factura A se emite en cualquier canal, incluido el mostrador, cuando el comprador informa su CUIT.
+- Comprobante de una venta sin datos del receptor: TICKET hasta `monto_maximo_ticket`; por encima de ese importe,
+  factura B, o C según la condición del negocio.
+- Toda venta genera su TICKET al registrarse (RNS-VENTA-04), también cuando la factura se emite en el mismo acto: en
+  ese caso la venta tiene dos comprobantes. Imprimir el TICKET es opcional y se indica al cargar la venta.
+- Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
+  comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
+  `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).
+- Cancelación de una venta que solo tiene TICKET: se emite una NOTA_CREDITO que referencia el TICKET, con letra NO
+  APLICA. Es un comprobante interno y no se informa a ARCA. Si la venta tiene factura, la nota referencia la factura.
+- Cada nota referencia exactamente un comprobante original de la misma venta y lleva su letra; un comprobante
+  original tiene 0..N notas (RNS-CMP-02). Así se implementa la relación reflexiva (observación abierta 5 del modelo
+  de dominio).
+- NOTA_DEBITO se conserva como valor de `tipo`, pero el sistema no la emite: ningún caso de uso la genera.
+- El envío de comprobantes por correo electrónico queda fuera del alcance.
+
+## DATOS_FISCALES
+
+No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usan las ventas y los comprobantes.
+
+**Reglas**
+
+- Registro único: se crea al arrancar y solo se edita, desde Parámetros. Todos sus atributos son editables.
+- `cuit`: mismo formato y misma validación que en `PROVEEDOR`. Es el `cuit_emisor` de los comprobantes (RNS-CMP-05).
+  Se crea vacío.
+- `razon_social`: de 1 a 150 caracteres. Se crea vacía.
+- No se registran ventas mientras `cuit` o `razon_social` estén vacíos.
+- `condicion_iva`: RESPONSABLE_INSCRIPTO, MONOTRIBUTISTA o EXENTO. Define la letra de las facturas (sección
+  `COMPROBANTE`). Valor inicial: RESPONSABLE_INSCRIPTO.
+- `punto_venta`: el de los comprobantes que emite el sistema (RNS-CMP-07). Valor inicial: 1.
+- `alicuota_iva_general`: porcentaje de IVA de los productos que no definen el suyo. Valor inicial: 21.
+- `precios_incluyen_iva`: indica si los precios de venta ya contienen el IVA (sección `VENTA`). Valor inicial:
+  verdadero.
+- `monto_maximo_ticket`: importe hasta el cual una venta sin datos del receptor lleva solo TICKET. Es opcional y se
+  crea vacío: sin valor, no hay umbral y el sistema no propone facturar ni advierte por el importe.
+- `monto_identificacion_consumidor_final`: importe desde el cual ARCA exige identificar al consumidor final. Valor
+  inicial: 10.000.000.
 
 ## POLITICA_DEVOLUCION
 
@@ -224,6 +349,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `plazo_pago_default`: entero de 0 a 365 días. Cero indica pago de contado.
 - `direccion_fiscal` y `direccion_entrega` usan el tipo `Direccion` del modelo, con sus campos separados. Ambas son
   obligatorias y pueden coincidir.
+- Atributo nuevo `condicion_iva`, con los valores de `COMPROBANTE.condicion_iva_receptor`: define la letra de la
+  factura de sus ventas (sección `COMPROBANTE`) y se copia a cada venta del cliente (sección `VENTA`).
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
