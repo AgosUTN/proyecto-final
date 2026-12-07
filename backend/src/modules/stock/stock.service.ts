@@ -31,11 +31,11 @@ export interface DatosMovimiento {
 export interface VarianteConTotal {
   variante: ProductoVariante;
   totalProducto: number;
+  /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
+  precioVigente: number | null;
 }
 
 export interface DetalleStock extends VarianteConTotal {
-  /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
-  precioVigente: number | null;
   ultimosMovimientos: MovimientoStock[];
 }
 
@@ -179,10 +179,18 @@ export const stockService = {
         disponible: (direccion) => ({ stock: { cantidadDisponible: direccion } }),
       },
     });
-    const totales = await totalesPorProducto([...new Set(pagina.datos.map((v) => v.producto.id))]);
+    const productos = [...new Set(pagina.datos.map((v) => v.producto.id))];
+    const totales = await totalesPorProducto(productos);
+    const precios = await preciosVigentes(productos);
     return {
       ...pagina,
-      datos: pagina.datos.map((variante) => ({ variante, totalProducto: totales.get(variante.producto.id) ?? 0 })),
+      datos: pagina.datos.map(
+        (variante): VarianteConTotal => ({
+          variante,
+          totalProducto: totales.get(variante.producto.id) ?? 0,
+          precioVigente: precios.get(variante.producto.id) ?? null,
+        }),
+      ),
     };
   },
 

@@ -236,6 +236,7 @@ describe('Stock', () => {
         stockMinimoProducto: 12,
         nivel: 'SIN_STOCK',
         ultimaActualizacion: expect.any(String),
+        precioVigente: 4500,
       });
     });
 
@@ -314,6 +315,8 @@ describe('Stock', () => {
         .expect(200);
       const { body } = await con(request(contexto.app).get(`${RUTA}/${producto.variantes[0]!.id}`)).expect(200);
       expect(body.datos.precioVigente).toBe(4500);
+      const lista = await con(request(contexto.app).get(RUTA)).expect(200);
+      expect(lista.body.datos[0].precioVigente).toBe(4500);
     });
   });
 
