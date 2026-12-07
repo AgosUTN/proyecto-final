@@ -26,7 +26,7 @@ export class DatosFiscales extends BaseEntity {
   @Property({ type: 'integer' })
   puntoVenta!: number;
 
-  /** Porcentaje de IVA de los productos que no definen el suyo. */
+  /** Porcentaje de IVA de las ventas. */
   @Property({ type: new DecimalType('number'), precision: 5, scale: 2 })
   alicuotaIvaGeneral!: number;
 

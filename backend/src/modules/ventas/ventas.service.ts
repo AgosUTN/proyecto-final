@@ -56,8 +56,8 @@ const TIPO_MOVIMIENTO: Record<NombreCanalVenta, TipoMovimientoStock> = {
 };
 
 /**
- * Alícuota de IVA de un producto: la general del negocio (decisiones de implementación, VENTA). Cuando el producto
- * tenga su propia alícuota (`PRODUCTO.alicuota_iva`), se toma de ahí y la general queda para los que no la definan.
+ * Alícuota de IVA de una línea: la general del negocio, porque el modelo de dominio no define una por producto
+ * (decisiones de implementación, VENTA). Si el equipo la incorpora al producto, se toma de ahí.
  */
 function alicuotaDe(_producto: Producto, fiscales: DatosFiscales): number {
   return fiscales.alicuotaIvaGeneral;

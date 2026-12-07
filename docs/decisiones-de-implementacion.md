@@ -179,13 +179,12 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Relación nueva con 0..1 `CLIENTE_MAYORISTA`, que el diagrama no dibuja: es obligatoria en las ventas del canal
   VENTA_MANUAL_MAYORISTA (RNS-VENTA-06 y RNS-VENTA-09) y no existe en las demás. La relación «Cliente» con `USUARIO`
   no alcanza, porque un cliente mayorista puede no tener usuario (sección `CLIENTE_MAYORISTA`).
-- IVA: la alícuota de cada línea es la de su producto (`PRODUCTO.alicuota_iva`, atributo nuevo y opcional) y, si el
-  producto no la define, `alicuota_iva_general` (sección `DATOS_FISCALES`). Queda guardada en la línea (sección
-  `LINEA_VENTA`).
+- IVA: la alícuota de cada línea es `alicuota_iva_general` (sección `DATOS_FISCALES`), porque el modelo de dominio no
+  define una alícuota por producto. Queda guardada en la línea (sección `LINEA_VENTA`).
 - Con `precios_incluyen_iva` en falso, los precios son netos y `total_impuestos` se suma al total, como indica
   RNS-VENTA-14.
-- Con `precios_incluyen_iva` en verdadero, `total_impuestos` es el IVA contenido en los precios: se informa y no se
-  suma. Reemplaza RNS-VENTA-14 en ese modo: total_neto = total_bruto − total_descuentos + total_envio.
+- Reemplaza RNS-VENTA-14 cuando `precios_incluyen_iva` es verdadero: `total_impuestos` es el IVA contenido en los
+  precios, que se informa y no se suma, y total_neto = total_bruto − total_descuentos + total_envio.
 - El envío lleva `alicuota_iva_general`.
 - `total_descuentos` es la suma de los importes descontados en las líneas, que se calculan con el porcentaje de cada
   una (sección `LINEA_VENTA`).
@@ -243,12 +242,24 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `estado`, sin valores en el modelo de dominio (observación abierta 2): VIGENTE, al registrarse la venta;
   DEVOLUCION_PARCIAL o DEVOLUCION_TOTAL, cuando una devolución procesada devuelve parte o toda su cantidad; y
   CANCELADA, cuando se cancela la venta.
-- `descuento_aplicado` es un porcentaje de 0 a 100, como indica el modelo de dominio. Reemplaza el importe descontado
-  de RNS-VENTA-08, RNS-VENTA-11 y RNS-VENTA-14: subtotal = precio_unitario_vendido × cantidad × (1 −
+- Reemplaza RNS-VENTA-08, RNS-VENTA-11 y RNS-VENTA-14 en el importe descontado: `descuento_aplicado` es un porcentaje
+  de 0 a 100, como indica el modelo de dominio, y subtotal = precio_unitario_vendido × cantidad × (1 −
   descuento_aplicado / 100).
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
   venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
   ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.
+
+## CANAL_VENTA y MEDIO_PAGO
+
+**Reglas**
+
+- Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
+- Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
+  TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
+  verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
+  EFECTIVO y TRANSFERENCIA.
+- Procesador de pagos simulado: hasta la integración con Mercado Pago, rechaza los cobros cuyo importe termina en
+  ,99, para poder probar el rechazo. La regla se retira con la integración.
 
 ## CUOTA
 
@@ -271,24 +282,12 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Sin cuotas pactadas, la venta mayorista lleva una sola por el total, con vencimiento a `plazo_pago_default` días de
   la venta (RNS-CLI-04). Con el plazo en 0, la venta es de contado y su cuota queda pagada al registrarla (RNS-CUO-06).
 
-## CANAL_VENTA y MEDIO_PAGO
-
-**Reglas**
-
-- Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
-- Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
-  TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
-  verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
-  EFECTIVO y TRANSFERENCIA.
-- Procesador de pagos simulado: hasta la integración con Mercado Pago, rechaza los cobros cuyo importe termina en
-  ,99, para poder probar el rechazo. La regla se retira con la integración.
-
 ## COMPROBANTE
 
 **Reglas**
 
-- `letra` usa los valores del modelo de dominio: A, B, C, E y NO APLICA. Reemplaza las letras de RNS-CMP-03 (A, B o
-  X): el TICKET lleva NO APLICA. La letra E, de exportación, no se emite.
+- Reemplaza RNS-CMP-03 en las letras (A, B o X): `letra` usa los valores del modelo de dominio, que son A, B, C, E y
+  NO APLICA. El TICKET lleva NO APLICA. La letra E, de exportación, no se emite.
 - Letra de una factura, según la condición frente al IVA del negocio (sección `DATOS_FISCALES`) y la del receptor:
   - Negocio RESPONSABLE_INSCRIPTO y receptor RESPONSABLE_INSCRIPTO o MONOTRIBUTISTA: A, con los datos del receptor
     que exige RNS-CMP-05.
@@ -342,7 +341,7 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `condicion_iva`: RESPONSABLE_INSCRIPTO, MONOTRIBUTISTA o EXENTO. Define la letra de las facturas (sección
   `COMPROBANTE`). Valor inicial: RESPONSABLE_INSCRIPTO.
 - `punto_venta`: el de los comprobantes que emite el sistema (RNS-CMP-07). Valor inicial: 1.
-- `alicuota_iva_general`: porcentaje de IVA de los productos que no definen el suyo. Valor inicial: 21.
+- `alicuota_iva_general`: porcentaje de IVA de las ventas (sección `VENTA`). Valor inicial: 21.
 - `precios_incluyen_iva`: indica si los precios de venta ya contienen el IVA (sección `VENTA`). Valor inicial:
   verdadero.
 - `monto_maximo_ticket`: importe hasta el cual una venta sin datos del receptor lleva solo TICKET. Es opcional y se
