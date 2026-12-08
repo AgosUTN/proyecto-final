@@ -82,6 +82,9 @@ const TEXTOS_CAMPO: Record<string, string> = {
   limite_credito: 'Límite de crédito',
   plazo_pago_default: 'Plazo de pago en días',
   usuario_id: 'Usuario',
+  cantidad_cuotas: 'Cantidad de cuotas',
+  dias_primera_cuota: 'Días hasta la primera cuota',
+  dias_entre_cuotas: 'Días entre cuotas',
   ...camposDeDireccion('direccion_fiscal', 'Dirección fiscal'),
   ...camposDeDireccion('direccion_entrega', 'Dirección de entrega'),
 };

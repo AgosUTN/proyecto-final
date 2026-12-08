@@ -14,6 +14,7 @@ import { sinRotacionFeature } from '@features/inventario/sin-rotacion/sin-rotaci
 import { recepcionesFeature } from '@features/inventario/recepciones/recepciones.feature';
 import { ordenesFeature } from '@features/compras/ordenes/ordenes.feature';
 import { proveedoresFeature } from '@features/compras/proveedores/proveedores.feature';
+import { condicionesPagoFeature } from '@features/compras/condiciones-pago/condiciones-pago.feature';
 import { prediccionFeature } from '@features/analisis/prediccion/prediccion.feature';
 import { reportesFeature } from '@features/analisis/reportes/reportes.feature';
 import { auditoriaFeature } from '@features/auditoria/auditoria.feature';
@@ -43,6 +44,7 @@ export const FEATURES_APP: FeatureDef[] = [
   recepcionesFeature,
   ordenesFeature,
   proveedoresFeature,
+  condicionesPagoFeature,
   prediccionFeature,
   reportesFeature,
   auditoriaFeature,
