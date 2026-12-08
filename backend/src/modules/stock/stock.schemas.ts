@@ -30,6 +30,8 @@ export const movimientoPaginaSchema = esquemaPagina({
     varianteId: z.coerce.number().int().positive().optional(),
     tipo: z.enum(TipoMovimientoStock).optional(),
     usuarioId: z.coerce.number().int().positive().optional(),
+    /** Movimientos que originó una venta: su salida y, si se canceló, su reversión (RNS-MOV-08). */
+    ventaId: z.coerce.number().int().positive().optional(),
     /** Movimientos desde este instante, inclusive. */
     desde: instante,
     /** Movimientos anteriores a este instante, sin incluirlo. */

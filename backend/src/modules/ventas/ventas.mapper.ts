@@ -2,12 +2,13 @@ import { centavosAMonto } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
 import type { Comprobante } from '../comprobantes/comprobante.entity';
 import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
+import type { Usuario } from '../usuarios/usuario.entity';
 import { saldoDeCuota, type Cuota } from './cuota.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoVenta, type Venta } from './venta.entity';
 import type { SituacionDeCredito } from './ventas-mayoristas.service';
-import type { CuentaCorrienteDto, VentaDetalleDto, VentaFilaDto } from './ventas.dto';
+import type { CuentaCorrienteDto, VendedorDto, VentaDetalleDto, VentaFilaDto } from './ventas.dto';
 
 type LineaDto = VentaDetalleDto['lineas'][number];
 type CuotaDto = VentaDetalleDto['cuotas'][number];
@@ -84,6 +85,8 @@ export function mapearCuentaCorriente(s: SituacionDeCredito): CuentaCorrienteDto
 
 /** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas y los comprobantes. */
 export const VentaMapper = {
+  vendedor: (u: Usuario): VendedorDto => ({ id: u.id, nombreUsuario: u.nombreUsuario }),
+
   fila: (v: Venta): VentaFilaDto => ({
     id: v.id,
     numero: numeroDeVenta(v.id),

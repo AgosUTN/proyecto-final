@@ -8,6 +8,7 @@ import type {
   CobroCuotaDto,
   CuotaParamsDto,
   VentaAltaDto,
+  VendedorPaginaDto,
   VentaMayoristaAltaDto,
   VentaPaginaDto,
 } from './ventas.schemas';
@@ -18,6 +19,12 @@ export const controller = {
     const query: VentaPaginaDto = res.locals.validado.query;
     const pagina = await service.listar(query);
     res.json({ ...pagina, datos: pagina.datos.map(VentaMapper.fila) });
+  },
+
+  async vendedores(_req: Request, res: Response) {
+    const query: VendedorPaginaDto = res.locals.validado.query;
+    const pagina = await service.vendedores(query);
+    res.json({ ...pagina, datos: pagina.datos.map(VentaMapper.vendedor) });
   },
 
   async obtener(_req: Request, res: Response) {

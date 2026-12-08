@@ -5,12 +5,13 @@ import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
 import { controller } from './ventas.controller';
-import { cuentaCorrienteDto, ventaDetalleDto, ventaFilaDto } from './ventas.dto';
+import { cuentaCorrienteDto, vendedorDto, ventaDetalleDto, ventaFilaDto } from './ventas.dto';
 import { ERRORES } from './ventas.errors';
 import {
   cambioMedioPagoSchema,
   cobroCuotaSchema,
   cuotaParamsSchema,
+  vendedorPaginaSchema,
   ventaAltaSchema,
   ventaMayoristaAltaSchema,
   ventaPaginaSchema,
@@ -19,6 +20,13 @@ import {
 export const ventasRouter = Router();
 
 ventasRouter.get('/', requirePermission('ventas:leer'), validar({ query: ventaPaginaSchema }), controller.listar);
+// Antes de «/:id», para que «vendedores» no se tome como el identificador de una venta
+ventasRouter.get(
+  '/vendedores',
+  requirePermission('ventas:leer'),
+  validar({ query: vendedorPaginaSchema }),
+  controller.vendedores,
+);
 // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
 ventasRouter.get(
   '/:id',
@@ -81,6 +89,17 @@ export const ventasOpenApi: DocRuta[] = [
     permiso: 'ventas:leer',
     query: ventaPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de ventas.', esquema: respuestaPagina(ventaFilaDto) },
+  },
+  {
+    metodo: 'get',
+    ruta: '/vendedores',
+    resumen: 'Listar los vendedores',
+    descripcion:
+      'Usuarios que registraron al menos una venta, activos o no: las opciones del filtro por vendedor del historial. ' +
+      'Búsqueda (`q`) por nombre de usuario.',
+    permiso: 'ventas:leer',
+    query: vendedorPaginaSchema,
+    respuesta: { status: 200, descripcion: 'Página de vendedores.', esquema: respuestaPagina(vendedorDto) },
   },
   {
     metodo: 'get',

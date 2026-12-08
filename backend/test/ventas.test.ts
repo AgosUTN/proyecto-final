@@ -619,6 +619,51 @@ describe('Ventas', () => {
       expect(await ids({ desde: '2020-01-01T00:00:00-03:00' })).toHaveLength(2);
     });
 
+    it('lista como vendedores a los usuarios que registraron al menos una venta, para quien consulta el historial', async () => {
+      await crearUsuario(contexto.orm, { nombreUsuario: 'consulta', permisos: ['ventas:leer'] });
+      const consulta = await iniciarSesion(contexto.app, 'consulta');
+      const vendedores = (query: Record<string, unknown> = {}) =>
+        request(contexto.app).get(`${RUTA}/vendedores`).set('Cookie', consulta).query(query).expect(200);
+      // Sin ventas no hay vendedores: un usuario no figura por el solo hecho de existir
+      expect((await vendedores()).body).toMatchObject({ datos: [], total: 0 });
+
+      await registrar().expect(201);
+      await registrar().expect(201);
+      const { body } = await vendedores();
+      expect(body).toMatchObject({ total: 1, pagina: 1 });
+      expect(body.datos).toEqual([{ id: vendedorId, nombreUsuario: 'prueba' }]);
+      expect((await vendedores({ q: 'pru' })).body.total).toBe(1);
+      expect((await vendedores({ q: 'consulta' })).body.total).toBe(0);
+
+      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedora', permisos: ['ventas:registrar'] });
+      const vendedora = await iniciarSesion(contexto.app, 'vendedora');
+      await request(contexto.app).get(`${RUTA}/vendedores`).set('Cookie', vendedora).expect(403);
+    });
+
+    it('RNS-MOV-08: los movimientos de stock informan la venta que los originó y se filtran por ella', async () => {
+      const { body: venta } = await registrar().expect(201);
+      await registrar({ lineas: [{ varianteId: variantes[1], cantidad: 1 }] }).expect(201);
+      await crearUsuario(contexto.orm, { nombreUsuario: 'deposito', permisos: ['stock:leer'] });
+      const deposito = await iniciarSesion(contexto.app, 'deposito');
+      const movimientos = (query: Record<string, unknown>) =>
+        request(contexto.app).get('/api/stock/movimientos').set('Cookie', deposito).query(query).expect(200);
+
+      const deLaVenta = await movimientos({ ventaId: venta.datos.id });
+      expect(deLaVenta.body.total).toBe(1);
+      expect(deLaVenta.body.datos[0]).toMatchObject({
+        tipo: 'VENTA_MOSTRADOR',
+        cantidad: -2,
+        varianteId: variantes[0],
+        ventaId: venta.datos.id,
+        venta: venta.datos.numero,
+      });
+      // Los movimientos que no nacen de una venta no la informan
+      const ajustes = await movimientos({ tipo: 'AJUSTE_INVENTARIO' });
+      expect(ajustes.body.total).toBeGreaterThan(0);
+      for (const ajuste of ajustes.body.datos) expect(ajuste).toMatchObject({ ventaId: null, venta: null });
+      expect((await movimientos({ ventaId: 999999 })).body.total).toBe(0);
+    });
+
     it('el historial requiere el permiso de leer ventas; quien registra consulta la venta por su id', async () => {
       const { body } = await registrar().expect(201);
       await crearUsuario(contexto.orm, { nombreUsuario: 'vendedora', permisos: ['ventas:registrar'] });

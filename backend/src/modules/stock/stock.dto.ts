@@ -16,6 +16,10 @@ export const movimientoStockFilaDto = z
     varianteId: z.number().int().nullable(),
     codigoSku: z.string().nullable(),
     producto: z.string().nullable(),
+    /** Venta que lo originó, por su salida o por su reversión (RNS-MOV-08); `null` en los demás movimientos. */
+    ventaId: z.number().int().nullable(),
+    /** Número de esa venta: `V-00412`. */
+    venta: z.string().nullable(),
   })
   .meta({ id: 'MovimientoStockFila' });
 

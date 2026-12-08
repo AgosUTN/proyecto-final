@@ -30,6 +30,15 @@ export const ventaFilaDto = z
   .meta({ id: 'VentaFila' });
 export type VentaFilaDto = z.infer<typeof ventaFilaDto>;
 
+/** Usuario que registró al menos una venta: opción del filtro por vendedor del historial. */
+export const vendedorDto = z
+  .object({
+    id: z.number().int(),
+    nombreUsuario: z.string(),
+  })
+  .meta({ id: 'Vendedor' });
+export type VendedorDto = z.infer<typeof vendedorDto>;
+
 export const lineaVentaDto = z
   .object({
     id: z.number().int(),

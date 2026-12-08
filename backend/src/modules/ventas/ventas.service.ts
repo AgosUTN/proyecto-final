@@ -28,7 +28,13 @@ import { numeroDeVenta } from './numero-venta';
 import { EstadoFacturacion, EstadoVenta, Venta } from './venta.entity';
 import { calcularVenta, type VentaCalculada } from './ventas.calculo';
 import { ERRORES } from './ventas.errors';
-import type { CambioMedioPagoDto, ReceptorDto, VentaAltaDto, VentaPaginaDto } from './ventas.schemas';
+import type {
+  CambioMedioPagoDto,
+  ReceptorDto,
+  VendedorPaginaDto,
+  VentaAltaDto,
+  VentaPaginaDto,
+} from './ventas.schemas';
 
 /** Relaciones que necesita el mapper de una venta. */
 const POBLAR_DETALLE = [
@@ -280,6 +286,20 @@ export function crearVenta(datos: DatosDeVenta): Venta {
 
 /** Ventas (RNS-VENTA-01 a 16): registro con control de stock, cobro, cancelación y consulta. */
 export const ventasService = {
+  /**
+   * Usuarios que registraron al menos una venta, activos o no: las opciones del filtro por vendedor del historial
+   * (decisiones de implementación, VENTA). Quien consulta ventas no accede al maestro de usuarios.
+   */
+  async vendedores(query: VendedorPaginaDto) {
+    const filas: { id: number }[] = await em()
+      .getConnection()
+      .execute('select distinct vendedor_id as id from venta where vendedor_id is not null');
+    return paginar(em(), Usuario, query, {
+      buscarEn: ['nombreUsuario'],
+      where: { id: { $in: filas.map((fila) => fila.id) } },
+    });
+  },
+
   listar(query: VentaPaginaDto) {
     const where: FilterQuery<Venta> = {};
     if (query.estado !== undefined) where.estado = query.estado;

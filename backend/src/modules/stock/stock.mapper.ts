@@ -1,4 +1,5 @@
 import { centavosAMonto } from '../../shared/dinero';
+import { numeroDeVenta } from '../ventas/numero-venta';
 import type { MovimientoStock } from './movimiento-stock.entity';
 import type { MovimientoStockFilaDto, StockDetalleDto, StockFilaDto } from './stock.dto';
 import type { NivelStockVariante } from './stock.schemas';
@@ -13,7 +14,10 @@ function nivel(disponible: number, totalProducto: number, stockMinimo: number): 
   return totalProducto < stockMinimo ? 'BAJO' : null;
 }
 
-/** Requiere `variante` y `variante.producto` cargados (puede ser nula en movimientos de ventas futuras), y `usuario`. */
+/**
+ * Requiere `variante` y `variante.producto` cargados (puede ser nula en movimientos de ventas futuras), `usuario` y
+ * `lineaVenta`.
+ */
 export const MovimientoStockMapper = {
   fila: (m: MovimientoStock): MovimientoStockFilaDto => ({
     id: m.id,
@@ -25,6 +29,8 @@ export const MovimientoStockMapper = {
     varianteId: m.variante?.id ?? null,
     codigoSku: m.variante?.codigoSku ?? null,
     producto: m.variante?.producto.nombre ?? null,
+    ventaId: m.lineaVenta?.venta.id ?? null,
+    venta: m.lineaVenta ? numeroDeVenta(m.lineaVenta.venta.id) : null,
   }),
 };
 

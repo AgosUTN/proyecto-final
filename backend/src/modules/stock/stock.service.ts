@@ -40,7 +40,7 @@ export interface DetalleStock extends VarianteConTotal {
 }
 
 const POBLAR_VARIANTE = ['producto', 'producto.categoria', 'stock'] as const;
-const POBLAR_MOVIMIENTO = ['variante', 'variante.producto', 'usuario'] as const;
+const POBLAR_MOVIMIENTO = ['variante', 'variante.producto', 'usuario', 'lineaVenta'] as const;
 
 /** RNS-MOV-06: signo de la cantidad según el tipo. El ajuste de inventario admite ambos, nunca 0. */
 const SIGNO: Record<TipoMovimientoStock, 1 | -1 | 0> = {
@@ -242,6 +242,7 @@ export const stockService = {
     if (query.varianteId !== undefined) where.variante = query.varianteId;
     if (query.tipo !== undefined) where.tipo = query.tipo;
     if (query.usuarioId !== undefined) where.usuario = query.usuarioId;
+    if (query.ventaId !== undefined) where.lineaVenta = { venta: query.ventaId };
     if (query.desde || query.hasta) {
       where.fechaMovimiento = {
         ...(query.desde && { $gte: query.desde }),

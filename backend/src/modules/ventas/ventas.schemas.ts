@@ -157,6 +157,10 @@ export const cobroCuotaSchema = z
 export type CobroCuotaDto = z.infer<typeof cobroCuotaSchema>;
 
 /** Otro medio de pago para una venta pendiente cuyo cobro fue rechazado (CUU1.2, camino 2.a). */
+/** Vendedores del filtro del historial: búsqueda (`q`) por nombre de usuario. */
+export const vendedorPaginaSchema = esquemaPagina({ ordenables: ['nombreUsuario', 'id'] });
+export type VendedorPaginaDto = z.infer<typeof vendedorPaginaSchema>;
+
 export const cambioMedioPagoSchema = z
   .object({ medioPago: z.enum(NombreMedioPago) })
   .strict()

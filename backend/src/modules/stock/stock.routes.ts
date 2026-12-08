@@ -61,8 +61,8 @@ export const stockOpenApi: DocRuta[] = [
     resumen: 'Listar los movimientos de stock',
     descripcion:
       'Historial inmutable de movimientos (RNS-MOV-04), del más reciente al más antiguo salvo otra dirección. Filtros ' +
-      'por variante, tipo, usuario y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona ' +
-      'horaria); búsqueda (`q`) en el motivo, el SKU y el nombre del producto.',
+      'por variante, tipo, usuario, venta que los originó y rango de fechas (`desde` inclusive, `hasta` exclusivo, ' +
+      'ISO 8601 con zona horaria); búsqueda (`q`) en el motivo, el SKU y el nombre del producto.',
     permiso: 'stock:leer',
     query: movimientoPaginaSchema,
     respuesta: {
