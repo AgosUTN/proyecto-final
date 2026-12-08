@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { cuitSchema } from '../../shared/cuit';
 import { montoPositivoSchema, montoSchema } from '../../shared/dinero';
+import { direccionSchema } from '../../shared/direccion';
 import { esquemaPagina } from '../../shared/http/paginacion';
 import { porcentajeSchema } from '../../shared/porcentaje';
 import { TipoDocumento } from '../../shared/tipo-documento';
@@ -90,6 +91,26 @@ export const receptorSchema = z
   });
 export type ReceptorDto = z.infer<typeof receptorSchema>;
 
+/**
+ * Datos de entrega de una venta con envío (CUU12.1). Con ellos la venta lleva pedido; sin ellos, se retira en el local.
+ */
+export const entregaSchema = z
+  .object({
+    nombreDestinatario: z.string().trim().min(1).max(150),
+    /** Opcional: vacío, nulo o ausente se guarda como nulo. */
+    telefonoContacto: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^[0-9+() -]*$/)
+      .nullish()
+      .transform((valor) => valor || null),
+    direccion: direccionSchema,
+  })
+  .strict()
+  .meta({ id: 'EntregaAlta' });
+export type EntregaDto = z.infer<typeof entregaSchema>;
+
 export const ventaAltaSchema = z
   .object({
     /** RNS-VENTA-02. */
@@ -99,6 +120,8 @@ export const ventaAltaSchema = z
     lineas: z.array(lineaSchema).min(1).max(LINEAS_MAXIMAS),
     /** Envío cobrado al cliente; 0 si la venta no lleva envío o es gratuito (RNS-VENTA-12). */
     totalEnvio: montoSchema.default(0),
+    /** Venta con envío: destinatario y dirección de entrega. `null` si se retira en el local. */
+    entrega: entregaSchema.nullable().default(null),
     receptor: receptorSchema.nullable().default(null),
     /** Sin indicarlo, el sistema propone el estado según el importe y los datos del receptor. */
     estadoFacturacion: z.enum(FACTURACION_AL_REGISTRAR).optional(),

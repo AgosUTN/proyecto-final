@@ -15,7 +15,8 @@ const VALORES_INICIALES: Record<NombreCanalVenta, DatosCanal> = {
   [NombreCanalVenta.MOSTRADOR]: { comisionPorcentaje: 0, esAutomatizado: false, requiereEnvio: false },
   [NombreCanalVenta.MERCADO_LIBRE]: { comisionPorcentaje: 15, esAutomatizado: true, requiereEnvio: true },
   [NombreCanalVenta.ECOMMERCE_PROPIO]: { comisionPorcentaje: 0, esAutomatizado: true, requiereEnvio: true },
-  [NombreCanalVenta.REDES_SOCIALES]: { comisionPorcentaje: 0, esAutomatizado: false, requiereEnvio: false },
+  // CUU12.1: la venta por redes sociales se retira en el local o se envía
+  [NombreCanalVenta.REDES_SOCIALES]: { comisionPorcentaje: 0, esAutomatizado: false, requiereEnvio: true },
   [NombreCanalVenta.VENTA_MANUAL_MAYORISTA]: { comisionPorcentaje: 0, esAutomatizado: false, requiereEnvio: false },
 };
 

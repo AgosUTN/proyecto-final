@@ -1,8 +1,9 @@
 import { Collection, type Opt } from '@mikro-orm/core';
-import { Entity, Enum, Index, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
+import { Embedded, Entity, Enum, Index, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
+import { Direccion } from '../../shared/direccion';
 import { TipoDocumento } from '../../shared/tipo-documento';
 import { CanalVenta } from '../canales-venta/canal-venta.entity';
 import { ClienteMayorista } from '../clientes-mayoristas/cliente-mayorista.entity';
@@ -82,6 +83,19 @@ export class Venta extends BaseEntity {
 
   @Property({ type: 'string', length: 20, nullable: true })
   numeroDocumentoReceptor?: string | null;
+
+  /**
+   * Datos de entrega de una venta registrada con envío (CUU12.1; decisiones de implementación, VENTA). Llevan los
+   * nombres de `PEDIDO`, que los copia al crearse. Sin ellos, la venta se retira en el local y no lleva pedido.
+   */
+  @Property({ type: 'string', length: 150, nullable: true })
+  nombreDestinatario?: string | null;
+
+  @Property({ type: 'string', length: 30, nullable: true })
+  telefonoContacto?: string | null;
+
+  @Embedded(() => Direccion, { nullable: true })
+  direccionDestino?: Direccion | null;
 
   /** RNS-VENTA-02: exactamente un canal. */
   @ManyToOne(() => CanalVenta)

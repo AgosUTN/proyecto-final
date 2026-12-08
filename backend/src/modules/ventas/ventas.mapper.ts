@@ -1,4 +1,5 @@
 import { centavosAMonto } from '../../shared/dinero';
+import { mapearDireccion } from '../../shared/direccion';
 import { diaEnArgentina } from '../../shared/fecha';
 import type { Comprobante } from '../comprobantes/comprobante.entity';
 import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
@@ -120,6 +121,14 @@ export const VentaMapper = {
         tipoDocumento: v.tipoDocumentoReceptor ?? null,
         numeroDocumento: v.numeroDocumentoReceptor ?? null,
       },
+      entrega:
+        v.nombreDestinatario && v.direccionDestino
+          ? {
+              nombreDestinatario: v.nombreDestinatario,
+              telefonoContacto: v.telefonoContacto ?? null,
+              direccion: mapearDireccion(v.direccionDestino),
+            }
+          : null,
       clienteMayoristaId: v.clienteMayorista?.id ?? null,
       lineas: v.lineas.getItems().map(linea),
       cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),

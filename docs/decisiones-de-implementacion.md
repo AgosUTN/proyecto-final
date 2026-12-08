@@ -201,7 +201,16 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   reemplaza al precio vigente del producto. Sin indicarlo, rige el vigente (RNS-VENTA-10).
 - No se registra una venta con una variante o un producto inactivos, con un producto sin precio vigente ni con total
   en cero. Una variante figura en una sola línea.
-- `total_envio` mayor que 0 solo se admite si el canal tiene `requiere_envio` (RNS-VENTA-12, RNS-CAN-01).
+- Venta con envío (CUU12.1): en las ventas que registra un vendedor, la venta lleva pedido cuando se registra con sus
+  datos de entrega; sin ellos, se retira en el local. `requiere_envio` del canal indica si esos datos se admiten
+  (RNS-CAN-01). En los demás canales, la venta lleva pedido si su canal tiene `requiere_envio`.
+- Atributos nuevos y opcionales `nombre_destinatario` (hasta 150 caracteres), `telefono_contacto` (hasta 30
+  caracteres, opcional) y `direccion_destino` (tipo `Direccion`): los datos de entrega de la venta con envío. Llevan
+  los nombres de `PEDIDO`, que los copia al crearse cuando la venta se completa. El destinatario y la dirección se
+  informan juntos.
+- `total_envio` mayor que 0 solo se admite en una venta con datos de entrega (RNS-VENTA-12). El envío sin costo se
+  registra con `total_envio` en 0. Hasta que existan las tarifas de envío, el importe lo informa quien registra la
+  venta.
 - Identificación del comprador: una venta que no queda SIN_FACTURAR y cuyo total alcanza
   `monto_identificacion_consumidor_final` se registra con el CUIT o el documento del receptor.
 - Venta PENDIENTE con cobro en proceso: no descuenta stock; el stock se controla al iniciar el cobro y se descuenta
@@ -209,7 +218,7 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   PENDIENTE: se cancela, y la cancelación reintegra el cobro aprobado.
 - Mientras el cobro está en proceso no se cambia el medio de pago. Con el cobro rechazado, la referencia del cobro se
   quita de la cuota (RNS-CUO-05) y la venta admite otro medio.
-- Una venta que se completa sin pedido (canal sin `requiere_envio`) pasa a ENTREGADA en el mismo acto (RNS-VENTA-05).
+- Una venta que se completa sin pedido (regla «Venta con envío») pasa a ENTREGADA en el mismo acto (RNS-VENTA-05).
 - Venta de contado: una única cuota por `total_neto`, con vencimiento el día de la venta en la zona horaria de
   Argentina (RNS-CUO-06).
 - Venta mayorista (CUU7.4): la registra quien administra a los clientes mayoristas, siempre en el canal
@@ -233,8 +242,7 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - No se elimina: se cancela según RNS-VENTA-16.
 - Una venta PENDIENTE la cancela quien registra ventas (CUU1.2, camino 2.a). Cancelar una venta COMPLETADA o ENTREGADA
   requiere el permiso de cancelar ventas.
-- Que una venta ENTREGADA tiene Pedido lo indica `requiere_envio` de su canal (RNS-CAN-01): en ese caso no se cancela
-  y solo se revierte por devolución.
+- Una venta ENTREGADA que lleva pedido (regla «Venta con envío») no se cancela y solo se revierte por devolución.
 - Al cancelarse, todas sus líneas pasan a CANCELADA y sus cuotas se conservan.
 - Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
   la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
@@ -259,6 +267,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 **Reglas**
 
 - Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
+- Valor inicial de `requiere_envio`: verdadero en MERCADO_LIBRE, ECOMMERCE_PROPIO y REDES_SOCIALES, y falso en
+  MOSTRADOR y VENTA_MANUAL_MAYORISTA.
 - Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
   TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
   verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en

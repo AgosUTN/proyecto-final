@@ -26,6 +26,11 @@ export const ERRORES = {
     code: 'VENTA_ENVIO_NO_CORRESPONDE',
     mensaje: 'El canal de la venta no admite el cobro de un envío.',
   },
+  ENVIO_SIN_ENTREGA: {
+    status: 409,
+    code: 'VENTA_ENVIO_SIN_ENTREGA',
+    mensaje: 'El cobro de un envío requiere el destinatario y la dirección de entrega.',
+  },
   RECEPTOR_SIN_IDENTIFICAR: {
     status: 409,
     code: 'VENTA_RECEPTOR_SIN_IDENTIFICAR',

@@ -47,6 +47,21 @@ export async function cambiarFiscales(contexto: ContextoDePrueba, cambios: Parti
   await fork.flush();
 }
 
+/** Datos de entrega de una venta con envío (CUU12.1). */
+export const ENTREGA = {
+  nombreDestinatario: 'Lucía Fernández',
+  telefonoContacto: '341 555-0142',
+  direccion: {
+    calle: 'San Martín',
+    numero: '1450',
+    piso: '3',
+    departamento: 'B',
+    codigoPostal: '2000',
+    localidad: 'Rosario',
+    provincia: 'SANTA_FE',
+  },
+} as const;
+
 export async function cambiarCanal(
   contexto: ContextoDePrueba,
   nombre: NombreCanalVenta,

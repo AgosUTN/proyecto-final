@@ -13,7 +13,7 @@ import { estaEnUso } from '../src/shared/db/uso';
 import { ApiError } from '../src/shared/http/api-error';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
-import { cambiarCanal, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
+import { cambiarCanal, ENTREGA, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
 
 describe('Cancelación de ventas', () => {
   const contexto = usarContextoDePrueba();
@@ -107,7 +107,7 @@ describe('Cancelación de ventas', () => {
 
     it('RNS-VENTA-16: cancela la venta completada cuyo pedido no fue despachado', async () => {
       await cambiarCanal(contexto, NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
-      const { body: venta } = await e.registrar({ canal: 'REDES_SOCIALES', totalEnvio: 1500 }).expect(201);
+      const { body: venta } = await e.registrar({ canal: 'REDES_SOCIALES', totalEnvio: 1500, entrega: ENTREGA }).expect(201);
       expect(venta.datos.estado).toBe('COMPLETADA');
       const { body } = await cancelar(venta.datos.id).expect(200);
       expect(body.datos.estado).toBe('CANCELADA');
@@ -116,7 +116,7 @@ describe('Cancelación de ventas', () => {
 
     it('RNS-VENTA-16: no cancela la venta entregada con pedido', async () => {
       await cambiarCanal(contexto, NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
-      const { body: venta } = await e.registrar({ canal: 'REDES_SOCIALES' }).expect(201);
+      const { body: venta } = await e.registrar({ canal: 'REDES_SOCIALES', entrega: ENTREGA }).expect(201);
       await fijarEstado(venta.datos.id, EstadoVenta.ENTREGADA);
       const { body } = await cancelar(venta.datos.id).expect(409);
       expect(body.code).toBe('VENTA_PEDIDO_ENTREGADO');

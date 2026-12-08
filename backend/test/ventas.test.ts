@@ -22,6 +22,7 @@ import { registrarManejadorDeVenta } from '../src/shared/db/eventos-venta';
 import { diaEnArgentina } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
+import { ENTREGA } from './apoyo/ventas';
 
 const RUTA = '/api/ventas';
 
@@ -253,14 +254,53 @@ describe('Ventas', () => {
       expect(body.datos).toMatchObject({ estado: 'ENTREGADA' });
     });
 
-    it('RNS-VENTA-05 y RNS-CAN-01: si el canal requiere envío, la venta cobrada queda completada', async () => {
+    it('RNS-VENTA-05 y CUU12.1: la venta con envío lleva pedido y, cobrada, queda completada con sus datos de entrega', async () => {
       await canal(NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
-      const { body } = await registrar({ canal: 'REDES_SOCIALES', totalEnvio: 1500 }).expect(201);
+      const { body } = await registrar({ canal: 'REDES_SOCIALES', totalEnvio: 1500, entrega: ENTREGA }).expect(201);
       expect(body.datos).toMatchObject({
         estado: 'COMPLETADA',
         canal: 'REDES_SOCIALES',
         totalEnvio: 1500,
         totalNeto: 10500,
+        entrega: ENTREGA,
+      });
+    });
+
+    it('CUU12.1: la venta por redes sociales sin envío se retira en el local y queda entregada', async () => {
+      await canal(NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
+      const { body } = await registrar({ canal: 'REDES_SOCIALES' }).expect(201);
+      expect(body.datos).toMatchObject({ estado: 'ENTREGADA', canal: 'REDES_SOCIALES', totalEnvio: 0, entrega: null });
+    });
+
+    it('RNS-VENTA-12: admite el envío gratuito y guarda el teléfono vacío como nulo', async () => {
+      await canal(NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
+      const entrega = { ...ENTREGA, telefonoContacto: '' };
+      const { body } = await registrar({ canal: 'REDES_SOCIALES', entrega }).expect(201);
+      expect(body.datos).toMatchObject({ estado: 'COMPLETADA', totalEnvio: 0, totalNeto: 9000 });
+      expect(body.datos.entrega).toMatchObject({ nombreDestinatario: 'Lucía Fernández', telefonoContacto: null });
+    });
+
+    it('RNS-VENTA-12: rechaza un importe de envío sin los datos de entrega', async () => {
+      await canal(NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
+      const { body } = await registrar({ canal: 'REDES_SOCIALES', totalEnvio: 1500 }).expect(409);
+      expect(body).toMatchObject({ code: 'VENTA_ENVIO_SIN_ENTREGA', campos: { entrega: 'VENTA_ENVIO_SIN_ENTREGA' } });
+    });
+
+    it('RNS-CAN-01: rechaza los datos de entrega en un canal que no admite envíos', async () => {
+      const { body } = await registrar({ entrega: ENTREGA }).expect(409);
+      expect(body).toMatchObject({
+        code: 'VENTA_ENVIO_NO_CORRESPONDE',
+        campos: { entrega: 'VENTA_ENVIO_NO_CORRESPONDE' },
+      });
+    });
+
+    it('CUU12.1: exige el destinatario y una dirección de entrega completa', async () => {
+      await canal(NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
+      const entrega = { nombreDestinatario: ' ', direccion: { ...ENTREGA.direccion, codigoPostal: '20' } };
+      const { body } = await registrar({ canal: 'REDES_SOCIALES', entrega }).expect(400);
+      expect(body.campos).toMatchObject({
+        'entrega.nombreDestinatario': 'DEMASIADO_CORTO',
+        'entrega.direccion.codigoPostal': 'FORMATO_INVALIDO',
       });
     });
 

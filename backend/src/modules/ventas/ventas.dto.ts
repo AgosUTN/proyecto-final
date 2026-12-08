@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CondicionIva } from '../../shared/condicion-iva';
+import { direccionDto } from '../../shared/direccion';
 import { TipoDocumento } from '../../shared/tipo-documento';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { LetraComprobante, TipoAutorizacion, TipoComprobante } from '../comprobantes/comprobante.entity';
@@ -108,6 +109,15 @@ export const comprobanteDeVentaDto = z
   })
   .meta({ id: 'ComprobanteDeVenta' });
 
+/** Datos de entrega de una venta con envío. */
+export const entregaDto = z
+  .object({
+    nombreDestinatario: z.string(),
+    telefonoContacto: z.string().nullable(),
+    direccion: direccionDto,
+  })
+  .meta({ id: 'EntregaDeVenta' });
+
 export const ventaDetalleDto = ventaFilaDto
   .extend({
     /** Suma de precio por cantidad de las líneas (RNS-VENTA-14). */
@@ -121,6 +131,8 @@ export const ventaDetalleDto = ventaFilaDto
     /** La venta está pendiente y su cobro espera la respuesta del procesador de pagos. */
     cobroEnProceso: z.boolean(),
     receptor: receptorDto,
+    /** Destinatario y dirección de una venta con envío; `null` si se retira en el local o no lleva pedido. */
+    entrega: entregaDto.nullable(),
     clienteMayoristaId: z.number().int().nullable(),
     lineas: z.array(lineaVentaDto),
     cuotas: z.array(cuotaDto),

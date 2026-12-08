@@ -3,6 +3,7 @@ import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { notificarEventoDeVenta } from '../../shared/db/eventos-venta';
 import { em } from '../../shared/db/orm';
 import { montoACentavos } from '../../shared/dinero';
+import { Direccion } from '../../shared/direccion';
 import { diaEnArgentina } from '../../shared/fecha';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
@@ -28,8 +29,10 @@ import { numeroDeVenta } from './numero-venta';
 import { EstadoFacturacion, EstadoVenta, Venta } from './venta.entity';
 import { calcularVenta, type VentaCalculada } from './ventas.calculo';
 import { ERRORES } from './ventas.errors';
+import { CANALES_DE_VENTA_MANUAL } from './ventas.schemas';
 import type {
   CambioMedioPagoDto,
+  EntregaDto,
   ReceptorDto,
   VendedorPaginaDto,
   VentaAltaDto,
@@ -134,7 +137,7 @@ export async function completar(venta: Venta, opciones: { cuotasPactadas?: boole
     }
   }
   // RNS-VENTA-05: sin pedido, la venta se entrega en el mismo acto en que se completa (RNS-CAN-01)
-  venta.estado = venta.canal.requiereEnvio ? EstadoVenta.COMPLETADA : EstadoVenta.ENTREGADA;
+  venta.estado = llevaPedido(venta) ? EstadoVenta.COMPLETADA : EstadoVenta.ENTREGADA;
   await em().flush();
   await notificarEventoDeVenta('COMPLETADA', venta.id);
 }
@@ -158,6 +161,16 @@ async function cobrar(venta: Venta): Promise<void> {
   // RNS-CUO-05
   cuota.referenciaPagoExterna = cobro.referencia;
   await em().flush();
+}
+
+/**
+ * Si la venta lleva pedido (decisiones de implementación, VENTA). En las que registra un vendedor, mostrador y redes
+ * sociales, lo decide cada venta: lleva pedido la que se registró con sus datos de entrega (CUU12.1). En las demás lo
+ * indica `requiere_envio` de su canal (RNS-CAN-01).
+ */
+export function llevaPedido(venta: Venta): boolean {
+  const manual = (CANALES_DE_VENTA_MANUAL as readonly NombreCanalVenta[]).includes(venta.canal.nombre);
+  return manual ? !!venta.nombreDestinatario : venta.canal.requiereEnvio;
 }
 
 /** Estados desde los que una venta pasa a CANCELADA (RNS-VENTA-05). */
@@ -239,6 +252,7 @@ interface DatosDeVenta {
   medioPago: MedioPago;
   estadoFacturacion: EstadoFacturacion;
   receptor: ReceptorDto | null;
+  entrega?: EntregaDto | null;
   clienteMayorista?: ClienteMayorista;
 }
 
@@ -250,7 +264,7 @@ export function crearVenta(datos: DatosDeVenta): Venta {
   const vendedorId = contextoSesion.usuarioId();
   if (vendedorId === null) throw new Error('El registro de una venta manual requiere una sesión (RNS-VENTA-06).');
 
-  const { calculo, receptor } = datos;
+  const { calculo, receptor, entrega } = datos;
   const venta = em().create(Venta, {
     totalBruto: calculo.totalBruto,
     totalDescuentos: calculo.totalDescuentos,
@@ -264,6 +278,9 @@ export function crearVenta(datos: DatosDeVenta): Venta {
     condicionIvaReceptor: receptor?.condicionIva ?? null,
     tipoDocumentoReceptor: receptor?.tipoDocumento ?? null,
     numeroDocumentoReceptor: receptor?.numeroDocumento ?? null,
+    nombreDestinatario: entrega?.nombreDestinatario ?? null,
+    telefonoContacto: entrega?.telefonoContacto ?? null,
+    direccionDestino: entrega ? Object.assign(new Direccion(), entrega.direccion) : null,
     canal: datos.canal,
     medioPago: datos.medioPago,
     vendedor: em().getReference(Usuario, vendedorId),
@@ -351,10 +368,12 @@ export const ventasService = {
       // RNS-VENTA-02 y RNS-VENTA-03: exactamente un canal y un medio de pago
       const canal = await em().findOneOrFail(CanalVenta, { nombre: dto.canal });
       const medioPago = await em().findOneOrFail(MedioPago, { nombre: dto.medioPago });
-      // RNS-VENTA-12: sin pedido, el envío es 0
-      if (dto.totalEnvio > 0 && !canal.requiereEnvio) {
-        throw new ApiError(ERRORES.ENVIO_NO_CORRESPONDE, { campo: 'totalEnvio' });
+      // RNS-CAN-01: el envío se admite en un canal con `requiere_envio`
+      if ((dto.entrega || dto.totalEnvio > 0) && !canal.requiereEnvio) {
+        throw new ApiError(ERRORES.ENVIO_NO_CORRESPONDE, { campo: dto.entrega ? 'entrega' : 'totalEnvio' });
       }
+      // RNS-VENTA-12: sin pedido, el envío es 0. La venta lleva pedido cuando informa sus datos de entrega (CUU12.1)
+      if (dto.totalEnvio > 0 && !dto.entrega) throw new ApiError(ERRORES.ENVIO_SIN_ENTREGA, { campo: 'entrega' });
 
       const lineas = await prepararLineas(dto.lineas, fiscales);
       const calculo = calcularImportes(lineas, montoACentavos(dto.totalEnvio), fiscales);
@@ -373,7 +392,7 @@ export const ventasService = {
       }
 
       // RNS-VENTA-06: en mostrador y en redes sociales el vendedor es obligatorio y no hay cliente
-      const venta = crearVenta({ lineas, calculo, canal, medioPago, estadoFacturacion, receptor });
+      const venta = crearVenta({ lineas, calculo, canal, medioPago, estadoFacturacion, receptor, entrega: dto.entrega });
       // RNS-CUO-01, RNS-CUO-02 y RNS-CUO-06: venta de contado, una única cuota por el total con vencimiento el día de la venta
       em().create(Cuota, {
         venta,
@@ -403,7 +422,7 @@ export const ventasService = {
       const cobrada = venta.estado !== EstadoVenta.PENDIENTE;
       if (cobrada && !permisos.cancelaVentasCobradas) throw new ApiError(ERRORES_GENERALES.SIN_PERMISO);
       // RNS-VENTA-16: la venta entregada solo se cancela si no tiene pedido (RNS-CAN-01)
-      if (venta.estado === EstadoVenta.ENTREGADA && venta.canal.requiereEnvio) {
+      if (venta.estado === EstadoVenta.ENTREGADA && llevaPedido(venta)) {
         throw new ApiError(ERRORES.PEDIDO_ENTREGADO);
       }
 
