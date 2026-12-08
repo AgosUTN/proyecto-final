@@ -1,3 +1,12 @@
+@use 'mixins' as m;
+
+// La columna del cobro tiene el ancho de la del mostrador, para que los cuatro medios de pago entren en una fila
+.redes {
+  @include m.desde(lg) {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
 .redes__aviso {
   margin-bottom: var(--esp-3);
 }
