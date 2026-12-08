@@ -1,14 +1,19 @@
 import pdfmake from 'pdfmake';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { toDataURL } from 'qrcode';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { centavosAMonto } from '../../shared/dinero';
+import { diaEnArgentina } from '../../shared/fecha';
 import { TipoDocumento } from '../../shared/tipo-documento';
+import { codigoDeComprobante, documentoDelReceptor } from '../arca/codigos';
+import { direccionDelQr } from '../arca/qr';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { numeroDeVenta } from '../ventas/numero-venta';
 import { ivaDe } from '../ventas/ventas.calculo';
 import { type Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante } from './comprobante.entity';
+import { preciosIncluyenIva as preciosDeVentaIncluyenIva } from './comprobantes.alicuotas';
 import { denominacionDeComprobante, numeroDeComprobante } from './numero-comprobante';
 
 /**
@@ -31,6 +36,8 @@ pdfmake.setLocalAccessPolicy((ruta) => FUENTES_ESTANDAR.has(ruta));
 export interface EmisorDeComprobante {
   razonSocial: string;
   condicionIva: CondicionIva;
+  /** Los códigos de autorización son de prueba y no tienen validez fiscal: simulador u homologación de ARCA. */
+  autorizacionDePrueba?: boolean;
 }
 
 const ZONA = 'America/Argentina/Buenos_Aires';
@@ -96,14 +103,46 @@ function identificacionDe(c: Comprobante): string | null {
   return null;
 }
 
-/** Leyenda sobre la validez del comprobante (RNS-CMP-06). */
-function leyendaDe(c: Comprobante): string {
-  if (c.letra === LetraComprobante.NO_APLICA) return 'Comprobante interno. No válido como factura.';
-  if (c.tipoAutorizacion && c.tipoAutorizacion !== TipoAutorizacion.SIN_AUTORIZACION && c.codigoAutorizacion) {
-    const vencimiento = c.fechaVencimientoAutorizacion ? ` · Vencimiento ${diaCorto(c.fechaVencimientoAutorizacion)}` : '';
-    return `${c.tipoAutorizacion} ${c.codigoAutorizacion}${vencimiento}`;
-  }
-  return 'Comprobante sin autorización de ARCA. Sin validez fiscal.';
+/** Un comprobante está autorizado cuando tiene el código que otorgó ARCA. */
+function estaAutorizado(c: Comprobante): boolean {
+  return Boolean(c.tipoAutorizacion && c.tipoAutorizacion !== TipoAutorizacion.SIN_AUTORIZACION && c.codigoAutorizacion);
+}
+
+/** Leyendas sobre la validez del comprobante (RNS-CMP-06), una por renglón. */
+function leyendasDe(c: Comprobante, emisor: EmisorDeComprobante): string[] {
+  if (c.letra === LetraComprobante.NO_APLICA) return ['Comprobante interno. No válido como factura.'];
+  if (!estaAutorizado(c)) return ['Comprobante pendiente de autorización de ARCA. Sin validez fiscal.'];
+  return [
+    `${c.tipoAutorizacion} N.º ${c.codigoAutorizacion}`,
+    ...(c.fechaVencimientoAutorizacion
+      ? [`Fecha de vencimiento del ${c.tipoAutorizacion}: ${diaCorto(c.fechaVencimientoAutorizacion)}`]
+      : []),
+    emisor.autorizacionDePrueba ? 'Autorización de prueba. Sin validez fiscal.' : 'Comprobante autorizado por ARCA.',
+  ];
+}
+
+/**
+ * Código QR de un comprobante autorizado, como imagen en una URL de datos: lleva a ARCA con los datos del comprobante.
+ * `null` si el comprobante no está autorizado.
+ */
+async function codigoQrDe(c: Comprobante): Promise<string | null> {
+  const tipo = codigoDeComprobante(c.tipo, c.letra);
+  if (!estaAutorizado(c) || tipo === null) return null;
+  const direccion = direccionDelQr({
+    fecha: diaEnArgentina(c.fechaEmision),
+    cuitEmisor: c.cuitEmisor,
+    puntoVenta: c.puntoVenta,
+    tipo,
+    numero: c.numero,
+    importeTotal: c.importeTotal,
+    documento: documentoDelReceptor({
+      cuit: c.cuitReceptor ?? null,
+      tipoDocumento: c.tipoDocumentoReceptor ?? null,
+      numeroDocumento: c.numeroDocumentoReceptor ?? null,
+    }),
+    codigoAutorizacion: c.codigoAutorizacion ?? '',
+  });
+  return toDataURL(direccion, { errorCorrectionLevel: 'M', margin: 0, width: 240 });
 }
 
 /**
@@ -114,10 +153,9 @@ function esPorElTotal(c: Comprobante): boolean {
   return c.importeTotal === c.venta.totalNeto;
 }
 
-/** Los precios de una venta incluyen el IVA si su total no lo suma (decisiones de implementación, VENTA). */
+/** Los precios de la venta del comprobante incluyen el IVA (decisiones de implementación, VENTA). */
 function preciosIncluyenIva(c: Comprobante): boolean {
-  const { venta } = c;
-  return venta.totalNeto === venta.totalBruto - venta.totalDescuentos + venta.totalEnvio;
+  return preciosDeVentaIncluyenIva(c.venta);
 }
 
 interface Renglon {
@@ -201,8 +239,8 @@ function totalesDe(c: Comprobante): [string, string][] {
 
 const celda = (text: string, extra: Record<string, unknown> = {}): TableCell => ({ text, ...extra });
 
-/** Factura o nota en hoja A4. */
-function hojaDe(c: Comprobante, emisor: EmisorDeComprobante): TDocumentDefinitions {
+/** Factura o nota en hoja A4. El código QR de un comprobante autorizado va al pie, junto a su CAE. */
+function hojaDe(c: Comprobante, emisor: EmisorDeComprobante, codigoQr: string | null): TDocumentDefinitions {
   const identificacion = identificacionDe(c);
   const renglones = renglonesDe(c);
   const totales = totalesDe(c);
@@ -303,7 +341,16 @@ function hojaDe(c: Comprobante, emisor: EmisorDeComprobante): TDocumentDefinitio
         },
       ],
     },
-    { text: leyendaDe(c), margin: [0, 24, 0, 0], alignment: 'center' },
+    codigoQr
+      ? {
+          margin: [0, 24, 0, 0],
+          columnGap: 12,
+          columns: [
+            { width: 84, image: codigoQr, fit: [84, 84] },
+            { width: '*', margin: [0, 22, 0, 0], stack: leyendasDe(c, emisor).map((text) => ({ text })) },
+          ],
+        }
+      : { stack: leyendasDe(c, emisor).map((text) => ({ text })), margin: [0, 24, 0, 0], alignment: 'center' },
   ];
 
   return {
@@ -361,7 +408,7 @@ function tiraDe(c: Comprobante, emisor: EmisorDeComprobante): TDocumentDefinitio
     { text: `Medio de pago: ${MEDIO[c.venta.medioPago.nombre]}`, margin: [0, 3, 0, 0] },
     ...(c.venta.vendedor ? [{ text: `Atención: ${c.venta.vendedor.nombreUsuario}` }] : []),
     separador,
-    { text: leyendaDe(c), alignment: 'center' },
+    { stack: leyendasDe(c, emisor).map((text) => ({ text })), alignment: 'center' },
   ];
 
   return {
@@ -376,10 +423,12 @@ function tiraDe(c: Comprobante, emisor: EmisorDeComprobante): TDocumentDefinitio
 /**
  * Genera el PDF de un comprobante. Requiere cargados la venta con su canal, su medio de pago, su vendedor y sus líneas
  * con variante y producto, y el comprobante original en las notas. El ticket y sus notas van en tira de 80 mm; las
- * facturas y sus notas, en hoja A4.
+ * facturas y sus notas, en hoja A4, con su código QR si ARCA las autorizó.
  */
-export function generarPdf(comprobante: Comprobante, emisor: EmisorDeComprobante): Promise<Buffer> {
+export async function generarPdf(comprobante: Comprobante, emisor: EmisorDeComprobante): Promise<Buffer> {
   const definicion =
-    comprobante.letra === LetraComprobante.NO_APLICA ? tiraDe(comprobante, emisor) : hojaDe(comprobante, emisor);
+    comprobante.letra === LetraComprobante.NO_APLICA
+      ? tiraDe(comprobante, emisor)
+      : hojaDe(comprobante, emisor, await codigoQrDe(comprobante));
   return pdfmake.createPdf(definicion).getBuffer();
 }

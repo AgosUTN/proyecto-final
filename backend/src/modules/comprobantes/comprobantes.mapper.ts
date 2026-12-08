@@ -30,5 +30,6 @@ export const ComprobanteMapper = {
     tipoAutorizacion: c.tipoAutorizacion ?? null,
     codigoAutorizacion: c.codigoAutorizacion ?? null,
     fechaVencimientoAutorizacion: c.fechaVencimientoAutorizacion ?? null,
+    motivoRechazoAutorizacion: c.motivoRechazoAutorizacion ?? null,
   }),
 };

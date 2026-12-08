@@ -1,4 +1,3 @@
-import { inflateSync } from 'node:zlib';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Archivo } from '../src/modules/archivos/archivo.entity';
@@ -9,27 +8,11 @@ import { Venta } from '../src/modules/ventas/venta.entity';
 import { CondicionIva } from '../src/shared/condicion-iva';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
+import { textoDelPdf } from './apoyo/pdf';
 import { cambiarFiscales, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
 
 const RUTA = '/api/comprobantes';
 const RECEPTOR_INSCRIPTO = { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' };
-
-/** Texto de un PDF generado por el sistema: une los fragmentos de sus contenidos comprimidos. */
-function textoDelPdf(pdf: Buffer): string {
-  const binario = pdf.toString('latin1');
-  let texto = '';
-  for (const inicio of binario.matchAll(/stream\r?\n/g)) {
-    const desde = inicio.index + inicio[0].length;
-    let contenido: string;
-    try {
-      contenido = inflateSync(pdf.subarray(desde, binario.indexOf('endstream', desde))).toString('latin1');
-    } catch {
-      continue; // No es un contenido comprimido
-    }
-    for (const fragmento of contenido.matchAll(/<([0-9a-fA-F]+)>/g)) texto += Buffer.from(fragmento[1], 'hex').toString('latin1');
-  }
-  return texto;
-}
 
 describe('Letra y número de un comprobante', () => {
   it('la letra de la factura surge de la condición del negocio y la del receptor', () => {
@@ -93,6 +76,8 @@ describe('Comprobantes', () => {
           fechaEmision: expect.any(String),
           importeTotal: 9000,
           tipoAutorizacion: null,
+          codigoAutorizacion: null,
+          motivoRechazoAutorizacion: null,
           comprobanteOriginalId: null,
         },
       ]);
@@ -157,9 +142,11 @@ describe('Comprobantes', () => {
         venta: venta.datos.numero,
         cuitReceptor: null,
         comprobanteOriginalId: null,
-        // Hasta la integración con ARCA
-        tipoAutorizacion: 'SIN_AUTORIZACION',
-        codigoAutorizacion: null,
+        // RNS-CMP-06: ARCA autoriza la factura al emitirla (acá, el simulador)
+        tipoAutorizacion: 'CAE',
+        codigoAutorizacion: expect.stringMatching(/^\d{14}$/),
+        fechaVencimientoAutorizacion: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        motivoRechazoAutorizacion: null,
       });
 
       const { body: consulta } = await e.obtener(venta.datos.id).expect(200);
@@ -260,9 +247,9 @@ describe('Comprobantes', () => {
         expect.objectContaining({ ventaId: primera.datos.id, letra: 'B', numero: 2 }),
       ]);
       expect(body.datos.rechazadas).toEqual([
-        { ventaId: segunda.datos.id, code: 'COMPROBANTE_VENTA_YA_FACTURADA', mensaje: expect.any(String) },
-        { ventaId: pendiente.datos.id, code: 'COMPROBANTE_VENTA_NO_FACTURABLE', mensaje: expect.any(String) },
-        { ventaId: 999_999, code: 'NO_ENCONTRADO', mensaje: expect.any(String) },
+        { ventaId: segunda.datos.id, code: 'COMPROBANTE_VENTA_YA_FACTURADA', mensaje: expect.any(String), detalle: null },
+        { ventaId: pendiente.datos.id, code: 'COMPROBANTE_VENTA_NO_FACTURABLE', mensaje: expect.any(String), detalle: null },
+        { ventaId: 999_999, code: 'NO_ENCONTRADO', mensaje: expect.any(String), detalle: null },
       ]);
       const venta = await contexto.orm.em.fork().findOneOrFail(Venta, primera.datos.id);
       expect(venta.estadoFacturacion).toBe('FACTURADA');
@@ -298,7 +285,7 @@ describe('Comprobantes', () => {
       await notaDeCredito(venta.datos.id);
       const comprobantes = await comprobantesDe(venta.datos.id);
       const nota = comprobantes.at(-1)!;
-      expect(nota).toMatchObject({ tipo: 'NOTA_CREDITO', letra: 'B', tipoAutorizacion: 'SIN_AUTORIZACION' });
+      expect(nota).toMatchObject({ tipo: 'NOTA_CREDITO', letra: 'B', tipoAutorizacion: 'CAE' });
       expect(nota.comprobanteOriginal?.id).toBe(factura.datos.id);
 
       const { body } = await e.obtener(venta.datos.id).expect(200);
@@ -407,7 +394,8 @@ describe('Comprobantes', () => {
         (await listar(query)).body.datos.map((c: { id: number }) => c.id);
       expect(await ids({ tipo: 'FACTURA' })).toEqual([factura.datos.id]);
       expect(await ids({ letra: 'NO_APLICA' })).toHaveLength(2);
-      expect(await ids({ tipoAutorizacion: 'SIN_AUTORIZACION' })).toEqual([factura.datos.id]);
+      expect(await ids({ tipoAutorizacion: 'CAE' })).toEqual([factura.datos.id]);
+      expect(await ids({ tipoAutorizacion: 'SIN_AUTORIZACION' })).toEqual([]);
       expect(await ids({ ventaId: primera.datos.id })).toEqual([primera.datos.comprobantes[0].id]);
       expect(await ids({ q: 'pérez' })).toHaveLength(2);
       expect(await ids({ q: segunda.datos.numero })).toHaveLength(2);

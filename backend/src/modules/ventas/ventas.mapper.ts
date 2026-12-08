@@ -66,6 +66,8 @@ function comprobante(c: Comprobante): ComprobanteDto {
     fechaEmision: c.fechaEmision.toISOString(),
     importeTotal: centavosAMonto(c.importeTotal),
     tipoAutorizacion: c.tipoAutorizacion ?? null,
+    codigoAutorizacion: c.codigoAutorizacion ?? null,
+    motivoRechazoAutorizacion: c.motivoRechazoAutorizacion ?? null,
     comprobanteOriginalId: c.comprobanteOriginal?.id ?? null,
   };
 }

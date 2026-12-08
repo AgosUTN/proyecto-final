@@ -339,6 +339,8 @@ Todas las respuestas de error tienen la forma que espera el frontend (`ApiError`
 - `mensaje` es formal e impersonal. Nunca incluye detalles internos (SQL, stack, nombres de tablas).
 - `campos` solo aparece en errores de validación o cuando una regla de negocio apunta a un campo
   (por ejemplo, `{ "nombre": "CATEGORIA_NOMBRE_DUPLICADO" }`). Si no hay campos, la propiedad se omite.
+- `detalle` solo aparece cuando un servicio externo informó algo sobre el error, como el motivo de un rechazo de
+  ARCA (sección 7.11). Es el texto del servicio, sin modificar.
 
 ### 5.2 Manejador central
 
@@ -678,6 +680,36 @@ de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verific
   pantalla lo proponga.
 - Los tests registran un proveedor con `registrarProveedorDeDescuentos` y lo quitan al terminar.
 
+### 7.11 Autorización de comprobantes ante ARCA
+
+Las facturas y sus notas se autorizan ante ARCA a través de `arcaService` (`modules/arca`), que expone una interfaz
+única, `AutorizadorComprobantes`: `autorizar(solicitud)` resuelve con el CAE y su vencimiento, o con el motivo del
+rechazo. Con qué servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
+
+| Valor          | Servicio                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| `simulado`     | Por defecto. No se comunica con ARCA: otorga un código de prueba, sin validez fiscal                  |
+| `homologacion` | Servicios web de prueba de ARCA (WSAA y WSFEv1). Sus códigos no tienen validez fiscal                 |
+| `produccion`   | Servicios web de ARCA. Es el único valor que emite comprobantes con validez fiscal                    |
+
+- Con `homologacion` y `produccion`, `ARCA_CERTIFICADO` y `ARCA_CLAVE_PRIVADA` son obligatorias: si falta una, el
+  servidor no arranca. Cada una lleva el archivo PEM codificado en base64, en una sola línea. El CUIT con el que se
+  opera es el de los datos fiscales del negocio y debe ser el del certificado.
+- El pedido de acceso se firma con `node-forge` (CMS con SHA-256). La credencial que otorga ARCA rige doce horas y se
+  guarda cifrada en la tabla `acceso_arca`, con `emAparte()` (`shared/db/orm.ts`): fuera de la transacción en curso,
+  para que no se pierda si la operación se revierte. Los mensajes SOAP se arman y se leen sin dependencias.
+- Una implementación falla si no obtiene la respuesta de ARCA: `arcaService` registra el motivo y lanza
+  `ArcaNoDisponible`. El servicio de comprobantes deja entonces el comprobante pendiente o responde 503
+  `COMPROBANTE_ARCA_NO_DISPONIBLE`, según el caso (decisiones de implementación, `COMPROBANTE`).
+- Un rechazo de ARCA responde 409 `COMPROBANTE_AUTORIZACION_RECHAZADA`, con el motivo en `detalle` (sección 5.1).
+- La solicitud se hace con los datos fiscales bloqueados, como toda emisión (sección 7.3), para que ARCA reciba los
+  comprobantes en el orden de su numeración. La espera máxima de una respuesta es de 15 segundos.
+- `modules/arca` no tiene rutas ni DTOs. Reúne también los códigos de ARCA (`codigos.ts`) y la dirección del código QR
+  (`qr.ts`), que usa el PDF del comprobante.
+- En el simulador, un importe terminado en ,97 se rechaza y la primera solicitud de uno terminado en ,98 queda sin
+  respuesta. Los tests reinician ese estado con `reiniciarArcaSimulado` y simulan otras respuestas con
+  `vi.spyOn(arcaSimulado, 'autorizar')`.
+
 ---
 
 ## 8. Contrato OpenAPI
@@ -711,8 +743,9 @@ de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verific
 - Límite de intentos por IP en el inicio de sesión y en las operaciones sobre la propia cuenta
   (`express-rate-limit`, sección 6.2).
 - Variables de entorno validadas en `config/env.ts` (por ejemplo, `JWT_SECRET` de al menos 32 caracteres; las
-  `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9); los
-  secretos solo viven en `.env`, que no se versiona.
+  `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9; las
+  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11); los secretos solo viven en `.env`, que no se
+  versiona.
 
 ---
 
@@ -744,6 +777,7 @@ de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verific
 | Logs          | `pino`, `pino-http`; `pino-pretty` en desarrollo                                                |
 | Base de datos | `@mikro-orm/core`, `@mikro-orm/mysql`; `@mikro-orm/decorators` y `reflect-metadata` (decoradores legacy) |
 | Documentos    | `pdfmake` (PDF de comprobantes)                                                                 |
+| ARCA          | `node-forge` (firma del pedido de acceso)                                                       |
 | Tests         | `vitest`, `supertest`                                                                           |
 | Tipos         | `@types/*` de los paquetes que no incluyen sus propios tipos                                    |
 

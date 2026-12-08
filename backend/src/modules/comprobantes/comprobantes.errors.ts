@@ -36,4 +36,19 @@ export const ERRORES = {
     code: 'COMPROBANTE_ARCHIVO_NO_DISPONIBLE',
     mensaje: 'No fue posible generar el archivo del comprobante.',
   },
+  NO_REQUIERE_AUTORIZACION: {
+    status: 409,
+    code: 'COMPROBANTE_NO_REQUIERE_AUTORIZACION',
+    mensaje: 'El comprobante no requiere la autorización de ARCA.',
+  },
+  AUTORIZACION_RECHAZADA: {
+    status: 409,
+    code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+    mensaje: 'ARCA rechazó la autorización del comprobante.',
+  },
+  ARCA_NO_DISPONIBLE: {
+    status: 503,
+    code: 'COMPROBANTE_ARCA_NO_DISPONIBLE',
+    mensaje: 'ARCA no respondió la solicitud de autorización. El comprobante queda pendiente.',
+  },
 } as const satisfies Record<string, DefinicionError>;

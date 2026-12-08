@@ -334,12 +334,37 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   alícuota 0 y `importe_neto`, el resto de `total_neto` menos `total_impuestos`.
 - Numeración (RNS-CMP-07): el número siguiente es el mayor emitido más uno para el punto de venta, el tipo y la letra.
   Las notas con letra NO APLICA llevan su propia numeración.
-- `tipo_autorizacion`: el TICKET y sus notas no lo llevan (RNS-CMP-06). Hasta la integración con ARCA, las facturas
-  y sus notas se emiten con SIN_AUTORIZACION y su archivo lo indica.
+- `tipo_autorizacion`: el TICKET y sus notas no lo llevan (RNS-CMP-06). Las facturas y sus notas llevan CAE desde que
+  ARCA las autoriza; hasta entonces llevan SIN_AUTORIZACION, que indica un comprobante pendiente de autorización, y su
+  archivo lo aclara. CAEA se conserva como valor, pero el sistema no lo solicita.
+- Autorización al emitir: la factura o la nota se presenta ante ARCA en el momento de su emisión.
+    - Si ARCA la autoriza, queda con su `codigo_autorizacion` y su `fecha_vencimiento_autorizacion`.
+    - Si ARCA no responde, se emite igual y queda pendiente. La venta queda facturada.
+    - Si ARCA la rechaza, no se emite: su número no se consume, la venta sigue sin factura y se informa el motivo que
+      dio ARCA. Una venta no se cancela si ARCA rechaza su nota de crédito.
+- Orden de autorización (RNS-CMP-07): ARCA autoriza cada numeración en orden. Un comprobante emitido mientras hay
+  otro pendiente con un número anterior de su punto de venta, tipo y letra queda pendiente, sin presentarse. Una nota
+  se presenta después de su comprobante original.
+- Reintento: quien registra ventas solicita de nuevo la autorización de un comprobante pendiente. Antes se autorizan,
+  en orden, los pendientes anteriores de su numeración y, en una nota, su comprobante original.
+    - Un comprobante que se autoriza un día posterior al de su emisión toma ese día como `fecha_emision`.
+    - Si ARCA lo rechaza, sigue pendiente y conserva el motivo en el atributo nuevo y opcional
+      `motivo_rechazo_autorizacion`, de hasta 500 caracteres, que se borra cuando ARCA lo autoriza.
+- Numeración ante ARCA: el punto de venta es de uso exclusivo del sistema. Antes de solicitar el CAE se consulta el
+  último número que ARCA autorizó. Si el número del comprobante ya está autorizado con el mismo importe y el mismo
+  receptor, se toma su CAE: es una solicitud anterior cuya respuesta se perdió. Si la numeración no coincide, se
+  informa como un rechazo.
+- Se autorizan comprobantes en pesos y por el concepto de productos.
+- Servicio de autorización: el simulado no se comunica con ARCA y otorga un código de prueba; los otros dos usan el
+  entorno de homologación o el de producción de ARCA. Los códigos del simulador y los de homologación no tienen
+  validez fiscal, y el archivo del comprobante lo indica.
+- Reglas provisorias del simulador, para probar los demás resultados: rechaza los comprobantes cuyo importe termina
+  en ,97 y no responde la primera solicitud de los que terminan en ,98, que el reintento autoriza.
 - Nota de crédito parcial (devolución): sus importes neto, exento e IVA son proporcionales a los del comprobante
   original. La nota por el saldo lleva lo que resta de cada uno, de modo que las notas suman exactamente el original.
-- `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El TICKET y sus notas van en tira
-  de 80 mm; las facturas y sus notas, en hoja A4. La letra A muestra los importes sin IVA y lo discrimina al pie; las
+- `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El de un comprobante pendiente se
+  genera de nuevo cuando ARCA lo autoriza; el de un comprobante autorizado lleva su CAE, el vencimiento del CAE y el
+  código QR que exige ARCA. El TICKET y sus notas van en tira de 80 mm; las facturas y sus notas, en hoja A4. La letra A muestra los importes sin IVA y lo discrimina al pie; las
   demás, con el IVA incluido y el IVA contenido al pie.
 - Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
   comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales

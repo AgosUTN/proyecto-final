@@ -121,6 +121,10 @@ export const comprobanteDeVentaDto = z
     fechaEmision: z.iso.datetime(),
     importeTotal: z.number(),
     tipoAutorizacion: z.enum(TipoAutorizacion).nullable(),
+    /** Código que otorgó ARCA al autorizar el comprobante. */
+    codigoAutorizacion: z.string().nullable(),
+    /** Motivo con el que ARCA rechazó la autorización de un comprobante que sigue pendiente. */
+    motivoRechazoAutorizacion: z.string().nullable(),
     /** Solo en las notas: el comprobante al que se asocian. */
     comprobanteOriginalId: z.number().int().nullable(),
   })

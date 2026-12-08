@@ -1,5 +1,6 @@
 import type { EntityClass } from '@mikro-orm/core';
 import type { Modulo } from '../shared/http/modulo';
+import { AccesoArca } from './arca/acceso-arca.entity';
 import { Archivo } from './archivos/archivo.entity';
 import { auditoriaOpenApi, auditoriaRouter } from './auditoria/auditoria.routes';
 import { ObjetoAuditoria } from './auditoria/objeto-auditoria.entity';
@@ -88,6 +89,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   StockDisponible,
   MovimientoStock,
   Archivo,
+  AccesoArca,
   ObjetoAuditoria,
   CanalVenta,
   MedioPago,

@@ -22,12 +22,17 @@ export const controller = {
     res.json({ datos: { emitidos: emitidos.map(ComprobanteMapper.fila), rechazadas } });
   },
 
+  async autorizar(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: ComprobanteMapper.fila(await service.autorizar(id)) });
+  },
+
   async archivo(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     const archivo = await service.obtenerArchivo(id);
-    // El archivo de un comprobante no cambia una vez generado
+    // El archivo no cambia una vez generado, salvo el de un comprobante pendiente, que cambia cuando ARCA lo autoriza
     res
-      .set('Cache-Control', 'private, max-age=86400')
+      .set('Cache-Control', archivo.definitivo ? 'private, max-age=86400' : 'no-store')
       .set('Content-Disposition', `inline; filename="${archivo.nombre}"`)
       .type(archivo.tipo)
       .send(archivo.contenido);

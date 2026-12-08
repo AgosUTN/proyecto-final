@@ -29,6 +29,12 @@ comprobantesRouter.post(
   validar({ body: facturaLoteSchema }),
   controller.facturarLote,
 );
+comprobantesRouter.post(
+  '/:id/autorizar',
+  requirePermission('ventas:registrar'),
+  validar({ params: idParamsSchema }),
+  controller.autorizar,
+);
 // Quien registra una venta descarga su ticket, aunque no tenga acceso al historial
 comprobantesRouter.get(
   '/:id/archivo',
@@ -58,8 +64,9 @@ export const comprobantesOpenApi: DocRuta[] = [
       'Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del ' +
       'cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente ' +
       'al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, ' +
-      'correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. Hasta la integración con ' +
-      'ARCA, la factura se emite sin autorización (`SIN_AUTORIZACION`).',
+      'correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. La autorización de ARCA ' +
+      'se solicita en el acto: si ARCA no responde, la factura queda pendiente (`SIN_AUTORIZACION`); si la rechaza, ' +
+      'no se emite y el error informa el motivo en `detalle`.',
     permiso: 'ventas:registrar',
     body: facturaAltaSchema,
     respuesta: { status: 201, descripcion: 'Factura emitida.', esquema: respuestaDatos(comprobanteFilaDto) },
@@ -68,6 +75,7 @@ export const comprobantesOpenApi: DocRuta[] = [
       ERRORES.VENTA_YA_FACTURADA,
       ERRORES.RECEPTOR_INCOMPLETO,
       ERRORES.RECEPTOR_SIN_IDENTIFICAR,
+      ERRORES.AUTORIZACION_RECHAZADA,
       ERRORES_FISCALES.INCOMPLETOS,
     ],
   },
@@ -83,12 +91,33 @@ export const comprobantesOpenApi: DocRuta[] = [
     respuesta: { status: 200, descripcion: 'Resultado de la facturación.', esquema: respuestaDatos(facturacionLoteDto) },
   },
   {
+    metodo: 'post',
+    ruta: '/:id/autorizar',
+    resumen: 'Solicitar la autorización de un comprobante pendiente',
+    descripcion:
+      'Solicita a ARCA la autorización de una factura o de una nota que quedó pendiente (`SIN_AUTORIZACION`). ARCA ' +
+      'autoriza cada numeración en orden: antes se autorizan los comprobantes pendientes anteriores del mismo punto ' +
+      'de venta, tipo y letra, y el comprobante original de una nota. Un comprobante que se autoriza un día posterior ' +
+      'al de su emisión toma ese día como fecha de emisión. Si el comprobante ya está autorizado, se devuelve sin ' +
+      'cambios. Un rechazo de ARCA queda en `motivoRechazoAutorizacion` del comprobante rechazado.',
+    permiso: 'ventas:registrar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Comprobante autorizado.', esquema: respuestaDatos(comprobanteFilaDto) },
+    errores: [
+      ERRORES.NO_REQUIERE_AUTORIZACION,
+      ERRORES.AUTORIZACION_RECHAZADA,
+      ERRORES.ARCA_NO_DISPONIBLE,
+      ERRORES_FISCALES.INCOMPLETOS,
+    ],
+  },
+  {
     metodo: 'get',
     ruta: '/:id/archivo',
     resumen: 'Obtener el archivo de un comprobante',
     descripcion:
       'PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera ' +
-      'la primera vez que se pide y queda guardado. También lo descarga quien registra ventas (`ventas:registrar`).',
+      'la primera vez que se pide y queda guardado; el de un comprobante pendiente se genera de nuevo cuando ARCA lo ' +
+      'autoriza, con su CAE y su código QR. También lo descarga quien registra ventas (`ventas:registrar`).',
     permiso: ['ventas:leer', 'ventas:registrar'],
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Archivo del comprobante.', binaria: ['application/pdf'] },

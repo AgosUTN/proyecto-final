@@ -119,4 +119,11 @@ export class Comprobante extends BaseEntity {
   /** Fecha sin hora, como `2026-12-31`. */
   @Property({ type: 'date', nullable: true })
   fechaVencimientoAutorizacion?: string | null;
+
+  /**
+   * Motivo con el que ARCA rechazó la autorización de un comprobante pendiente (decisiones de implementación,
+   * COMPROBANTE). Se borra cuando ARCA lo autoriza.
+   */
+  @Property({ type: 'string', length: 500, nullable: true })
+  motivoRechazoAutorizacion?: string | null;
 }

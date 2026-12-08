@@ -1,15 +1,19 @@
 import { LockMode, NotFoundError, type FilterQuery } from '@mikro-orm/mysql';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { em } from '../../shared/db/orm';
+import { diaEnArgentina } from '../../shared/fecha';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { archivosService } from '../archivos/archivos.service';
+import { ArcaNoDisponible, type ResultadoAutorizacion, type SolicitudAutorizacion } from '../arca/arca';
+import { arcaService } from '../arca/arca.service';
 import type { DatosFiscalesCompletos } from '../datos-fiscales/datos-fiscales.service';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import { EstadoLineaVenta } from '../ventas/linea-venta.entity';
 import { EstadoFacturacion, EstadoVenta, Venta } from '../ventas/venta.entity';
 import { ventasService } from '../ventas/ventas.service';
 import { Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante } from './comprobante.entity';
+import { alicuotasDe } from './comprobantes.alicuotas';
 import { ERRORES } from './comprobantes.errors';
 import { generarPdf } from './comprobantes.pdf';
 import type { ComprobantePaginaDto, FacturaAltaDto, FacturaLoteDto } from './comprobantes.schemas';
@@ -45,6 +49,8 @@ interface Importes {
 export interface ArchivoDeComprobante {
   contenido: Buffer;
   tipo: string;
+  /** `false` en un comprobante pendiente de autorización: su archivo cambia cuando ARCA lo autoriza. */
+  definitivo: boolean;
   /** Nombre sugerido para la descarga: `factura-b-00001-00000012.pdf`. */
   nombre: string;
 }
@@ -114,12 +120,165 @@ async function emitir(
     condicionIvaReceptor: venta.condicionIvaReceptor ?? null,
     tipoDocumentoReceptor: venta.tipoDocumentoReceptor ?? null,
     numeroDocumentoReceptor: venta.numeroDocumentoReceptor ?? null,
-    // RNS-CMP-06: el ticket y sus notas no llevan autorización; las facturas y sus notas quedan sin autorizar hasta
-    // la integración con ARCA
+    // RNS-CMP-06: el ticket y sus notas no llevan autorización; las facturas y sus notas quedan pendientes hasta
+    // que ARCA las autoriza (`autorizarAlEmitir`)
     tipoAutorizacion: letra === LetraComprobante.NO_APLICA ? null : TipoAutorizacion.SIN_AUTORIZACION,
   });
   await em().flush();
   return comprobante;
+}
+
+/** Largo máximo del motivo de rechazo que se conserva. */
+const LARGO_DEL_MOTIVO = 500;
+
+/** RNS-CMP-06: ARCA autoriza las facturas y sus notas. El ticket y sus notas no llevan autorización. */
+const llevaAutorizacion = (c: Comprobante) => c.letra !== LetraComprobante.NO_APLICA;
+
+/** Comprobante que ARCA todavía no autorizó. */
+const estaPendiente = (c: Comprobante) =>
+  llevaAutorizacion(c) && c.tipoAutorizacion === TipoAutorizacion.SIN_AUTORIZACION;
+
+/** Datos del comprobante para solicitar su autorización, con la fecha con la que se lo presenta. */
+async function solicitudDe(c: Comprobante, fecha: string): Promise<SolicitudAutorizacion> {
+  await em().populate(c, ['venta.lineas', 'comprobanteOriginal']);
+  const original = c.comprobanteOriginal;
+  return {
+    cuitEmisor: c.cuitEmisor,
+    puntoVenta: c.puntoVenta,
+    tipo: c.tipo,
+    letra: c.letra,
+    numero: c.numero,
+    fecha,
+    importeNeto: c.importeNeto,
+    importeExento: c.importeExento,
+    importeIva: c.importeIva,
+    importeTotal: c.importeTotal,
+    alicuotas: alicuotasDe(c),
+    receptor: {
+      cuit: c.cuitReceptor ?? null,
+      tipoDocumento: c.tipoDocumentoReceptor ?? null,
+      numeroDocumento: c.numeroDocumentoReceptor ?? null,
+      condicionIva: c.condicionIvaReceptor ?? CondicionIva.CONSUMIDOR_FINAL,
+    },
+    asociado: original
+      ? {
+          tipo: original.tipo,
+          letra: original.letra,
+          puntoVenta: original.puntoVenta,
+          numero: original.numero,
+          fecha: diaEnArgentina(original.fechaEmision),
+        }
+      : null,
+  };
+}
+
+/** Descarta el archivo guardado de un comprobante, para que se genere de nuevo con sus datos actuales. */
+async function descartarArchivo(c: Comprobante): Promise<void> {
+  if (!c.archivoPdf) return;
+  await archivosService.eliminar(c.archivoPdf);
+  c.archivoPdf = null;
+}
+
+/** Deja en el comprobante la autorización que otorgó ARCA. */
+async function registrarAutorizacion(c: Comprobante, autorizacion: ResultadoAutorizacion & { aprobado: true }) {
+  c.tipoAutorizacion = TipoAutorizacion.CAE;
+  c.codigoAutorizacion = autorizacion.codigo;
+  c.fechaVencimientoAutorizacion = autorizacion.vencimiento;
+  c.motivoRechazoAutorizacion = null;
+  await descartarArchivo(c);
+  await em().flush();
+}
+
+/**
+ * ARCA autoriza cada numeración en orden y una nota, después de su comprobante original. Indica si el comprobante
+ * tiene delante otro pendiente: en ese caso no se presenta hasta que se autorice aquel.
+ */
+async function esperaAOtro(c: Comprobante): Promise<boolean> {
+  if (c.comprobanteOriginal && estaPendiente(c.comprobanteOriginal)) return true;
+  const anteriores = await em().count(Comprobante, {
+    puntoVenta: c.puntoVenta,
+    tipo: c.tipo,
+    letra: c.letra,
+    numero: { $lt: c.numero },
+    tipoAutorizacion: TipoAutorizacion.SIN_AUTORIZACION,
+  });
+  return anteriores > 0;
+}
+
+/**
+ * Solicita a ARCA la autorización de una factura o de una nota recién emitida, dentro de la transacción que la emite
+ * (decisiones de implementación, COMPROBANTE):
+ * - Si ARCA la autoriza, queda con su CAE.
+ * - Si ARCA no responde, o si hay un comprobante anterior pendiente, queda pendiente (`SIN_AUTORIZACION`).
+ * - Si ARCA la rechaza, el comprobante no se emite: la operación se revierte y el error informa el motivo.
+ */
+async function autorizarAlEmitir(c: Comprobante): Promise<void> {
+  if (!llevaAutorizacion(c) || (await esperaAOtro(c))) return;
+  let resultado: ResultadoAutorizacion;
+  try {
+    resultado = await arcaService.autorizar(await solicitudDe(c, diaEnArgentina(c.fechaEmision)));
+  } catch (error) {
+    if (error instanceof ArcaNoDisponible) return;
+    throw error;
+  }
+  if (!resultado.aprobado) throw new ApiError(ERRORES.AUTORIZACION_RECHAZADA, { detalle: resultado.motivo });
+  await registrarAutorizacion(c, resultado);
+}
+
+/**
+ * Solicita la autorización de un comprobante pendiente, en su propia transacción. Bloquea los datos fiscales, como
+ * toda emisión, para que ARCA reciba las solicitudes en el orden de la numeración. Un comprobante que se autoriza un
+ * día posterior al de su emisión toma ese día como fecha de emisión: ARCA no admite fechas anteriores a la del último
+ * comprobante autorizado. Un rechazo queda guardado en el comprobante.
+ */
+async function autorizarPendiente(id: number): Promise<void> {
+  const rechazo = await em().transactional(async () => {
+    await fiscalesBloqueados();
+    const c = await em().findOneOrFail(Comprobante, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+    if (!estaPendiente(c)) return null;
+    const hoy = diaEnArgentina();
+    let resultado: ResultadoAutorizacion;
+    try {
+      resultado = await arcaService.autorizar(await solicitudDe(c, hoy));
+    } catch (error) {
+      if (error instanceof ArcaNoDisponible) throw new ApiError(ERRORES.ARCA_NO_DISPONIBLE);
+      throw error;
+    }
+    if (!resultado.aprobado) {
+      c.motivoRechazoAutorizacion = resultado.motivo.slice(0, LARGO_DEL_MOTIVO);
+      await em().flush();
+      return resultado.motivo;
+    }
+    if (diaEnArgentina(c.fechaEmision) !== hoy) c.fechaEmision = new Date();
+    await registrarAutorizacion(c, resultado);
+    return null;
+  });
+  if (rechazo !== null) throw new ApiError(ERRORES.AUTORIZACION_RECHAZADA, { detalle: rechazo });
+}
+
+/**
+ * Autoriza, en el orden de su numeración, los comprobantes pendientes hasta el indicado. Antes de una nota autoriza su
+ * comprobante original, con los pendientes que este tenga delante.
+ */
+async function autorizarEnOrden(hasta: Comprobante, vistos = new Set<number>()): Promise<void> {
+  const pendientes = await em().find(
+    Comprobante,
+    {
+      puntoVenta: hasta.puntoVenta,
+      tipo: hasta.tipo,
+      letra: hasta.letra,
+      numero: { $lte: hasta.numero },
+      tipoAutorizacion: TipoAutorizacion.SIN_AUTORIZACION,
+    },
+    { orderBy: { numero: 'asc' }, populate: ['comprobanteOriginal'], refresh: true },
+  );
+  for (const pendiente of pendientes) {
+    if (vistos.has(pendiente.id)) continue;
+    vistos.add(pendiente.id);
+    const original = pendiente.comprobanteOriginal;
+    if (original && estaPendiente(original)) await autorizarEnOrden(original, vistos);
+    await autorizarPendiente(pendiente.id);
+  }
 }
 
 /** Comprobantes (RNS-CMP-01 a 07): ticket, factura y nota de crédito de una venta, con su archivo PDF. */
@@ -210,6 +369,8 @@ export const comprobantesService = {
 
       const factura = await emitir(venta, fiscales, { tipo: TipoComprobante.FACTURA, letra, ...importesDe(venta) });
       await ventasService.marcarFacturada(venta);
+      // Último paso de la transacción: si ARCA autoriza, lo que resta es confirmarla
+      await autorizarAlEmitir(factura);
       return factura.id;
     });
     return em().findOneOrFail(Comprobante, { id }, { populate: [...POBLAR_FILA], refresh: true });
@@ -221,14 +382,14 @@ export const comprobantesService = {
    */
   async facturarLote(dto: FacturaLoteDto) {
     const emitidos: Comprobante[] = [];
-    const rechazadas: { ventaId: number; code: string; mensaje: string }[] = [];
+    const rechazadas: { ventaId: number; code: string; mensaje: string; detalle: string | null }[] = [];
     for (const ventaId of dto.ventaIds) {
       try {
         emitidos.push(await comprobantesService.facturar({ ventaId }));
       } catch (error) {
         const motivo = error instanceof NotFoundError ? new ApiError(ERRORES_GENERALES.NO_ENCONTRADO) : error;
         if (!(motivo instanceof ApiError)) throw error;
-        rechazadas.push({ ventaId, code: motivo.code, mensaje: motivo.message });
+        rechazadas.push({ ventaId, code: motivo.code, mensaje: motivo.message, detalle: motivo.detalle ?? null });
       }
     }
     return { emitidos, rechazadas };
@@ -274,13 +435,26 @@ export const comprobantesService = {
       }
 
       const fiscales = await fiscalesBloqueados();
-      return emitir(venta, fiscales, {
+      const nota = await emitir(venta, fiscales, {
         tipo: TipoComprobante.NOTA_CREDITO,
         letra: original.letra,
         original,
         ...importes,
       });
+      await autorizarAlEmitir(nota);
+      return nota;
     });
+  },
+
+  /**
+   * Solicita a ARCA la autorización de una factura o de una nota pendiente, con los comprobantes pendientes que deben
+   * autorizarse antes (RNS-CMP-06 y 07). Si ya está autorizada, la devuelve sin cambios.
+   */
+  async autorizar(id: number): Promise<Comprobante> {
+    const comprobante = await em().findOneOrFail(Comprobante, { id });
+    if (!llevaAutorizacion(comprobante)) throw new ApiError(ERRORES.NO_REQUIERE_AUTORIZACION);
+    await autorizarEnOrden(comprobante);
+    return em().findOneOrFail(Comprobante, { id }, { populate: [...POBLAR_FILA], refresh: true });
   },
 
   /**
@@ -291,9 +465,10 @@ export const comprobantesService = {
     return em().transactional(async () => {
       const comprobante = await em().findOneOrFail(Comprobante, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
       const nombre = `${denominacionDeComprobante(comprobante).toLowerCase().replace(/\s+/g, '-').replace('é', 'e')}.pdf`;
+      const definitivo = !estaPendiente(comprobante);
       if (comprobante.archivoPdf) {
         const guardado = await archivosService.obtener(comprobante.archivoPdf);
-        if (guardado) return { ...guardado, nombre };
+        if (guardado) return { ...guardado, nombre, definitivo };
       }
 
       await em().populate(comprobante, [...POBLAR_PDF]);
@@ -302,11 +477,12 @@ export const comprobantesService = {
       const contenido = await generarPdf(comprobante, {
         razonSocial: fiscales.razonSocial,
         condicionIva: fiscales.condicionIva,
+        autorizacionDePrueba: arcaService.dePrueba,
       });
       const { clave } = await archivosService.guardar(contenido, 'application/pdf');
       comprobante.archivoPdf = clave;
       await em().flush();
-      return { contenido, tipo: 'application/pdf', nombre };
+      return { contenido, tipo: 'application/pdf', nombre, definitivo };
     });
   },
 };

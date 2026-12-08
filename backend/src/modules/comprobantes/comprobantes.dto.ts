@@ -35,6 +35,8 @@ export const comprobanteFilaDto = z
     codigoAutorizacion: z.string().nullable(),
     /** Fecha sin hora, `AAAA-MM-DD`. */
     fechaVencimientoAutorizacion: z.string().nullable(),
+    /** Motivo con el que ARCA rechazó la autorización de un comprobante que sigue pendiente. */
+    motivoRechazoAutorizacion: z.string().nullable(),
   })
   .meta({ id: 'ComprobanteFila' });
 export type ComprobanteFilaDto = z.infer<typeof comprobanteFilaDto>;
@@ -49,6 +51,8 @@ export const facturacionLoteDto = z
         /** Código del error que impidió facturarla. */
         code: z.string(),
         mensaje: z.string(),
+        /** Lo que informó ARCA, si el motivo es un rechazo suyo. */
+        detalle: z.string().nullable(),
       }),
     ),
   })

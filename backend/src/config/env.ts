@@ -51,14 +51,28 @@ const variables = z.object({
   SMTP_CONTRASENA: opcional(z.string().min(1)),
   /** Dirección que figura como remitente de los correos: `sistema@empresa.com` o `Nombre <sistema@empresa.com>`. */
   CORREO_REMITENTE: opcional(z.string().trim().min(3).max(320)),
+  /** Con qué servicio se autorizan las facturas y sus notas ante ARCA (convenciones, sección 7.11). */
+  SERVICIO_ARCA: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['simulado', 'homologacion', 'produccion']).default('simulado'),
+  ),
+  /** Certificado y clave privada del negocio ante ARCA: el archivo PEM, codificado en base64. Obligatorios sin el simulador. */
+  ARCA_CERTIFICADO: opcional(z.base64().min(1)),
+  ARCA_CLAVE_PRIVADA: opcional(z.base64().min(1)),
 });
 
-/** Con `SERVICIO_CORREO=smtp`, el servidor, el puerto y el remitente son obligatorios. */
+/**
+ * Con `SERVICIO_CORREO=smtp`, el servidor, el puerto y el remitente son obligatorios. Con `SERVICIO_ARCA` distinto de
+ * `simulado`, el certificado y la clave privada.
+ */
 const esquemaEnv = variables.superRefine((valores, contexto) => {
-  if (valores.SERVICIO_CORREO !== 'smtp') return;
-  for (const variable of ['SMTP_HOST', 'SMTP_PORT', 'CORREO_REMITENTE'] as const) {
+  const obligatorias: (keyof typeof valores)[] = [
+    ...(valores.SERVICIO_CORREO === 'smtp' ? (['SMTP_HOST', 'SMTP_PORT', 'CORREO_REMITENTE'] as const) : []),
+    ...(valores.SERVICIO_ARCA !== 'simulado' ? (['ARCA_CERTIFICADO', 'ARCA_CLAVE_PRIVADA'] as const) : []),
+  ];
+  for (const variable of obligatorias) {
     if (valores[variable] === undefined) {
-      contexto.addIssue({ code: 'custom', path: [variable], message: 'Obligatoria con SERVICIO_CORREO=smtp.' });
+      contexto.addIssue({ code: 'custom', path: [variable], message: 'Obligatoria con el servicio configurado.' });
     }
   }
 });
@@ -70,7 +84,7 @@ const DESCRIPCION_POR_CODIGO: Record<string, string> = {
   too_small: 'valor demasiado corto o pequeño',
   invalid_format: 'formato inválido',
   invalid_value: 'valor no permitido',
-  custom: 'obligatoria con el servicio de correo configurado',
+  custom: 'obligatoria con el servicio configurado',
 };
 
 function cargarEnv(): Env {

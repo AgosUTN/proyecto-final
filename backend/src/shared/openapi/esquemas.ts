@@ -7,6 +7,8 @@ export const apiErrorSchema = z
     code: z.string(),
     mensaje: z.string(),
     campos: z.record(z.string(), z.string()).optional(),
+    /** Lo que informó un servicio externo sobre el error, como el motivo de un rechazo de ARCA. */
+    detalle: z.string().optional(),
   })
   .meta({ id: 'ApiError' });
 

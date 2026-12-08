@@ -50,6 +50,11 @@ services:
       SMTP_USUARIO: ${SMTP_USUARIO:-}
       SMTP_CONTRASENA: ${SMTP_CONTRASENA:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+      # ARCA: «simulado» (por defecto) otorga códigos de prueba; «homologacion» y «produccion» usan sus servicios,
+      # con el certificado y la clave privada del negocio (archivo PEM codificado en base64)
+      SERVICIO_ARCA: ${SERVICIO_ARCA:-}
+      ARCA_CERTIFICADO: ${ARCA_CERTIFICADO:-}
+      ARCA_CLAVE_PRIVADA: ${ARCA_CLAVE_PRIVADA:-}
       DS_API_URL: http://ds-api:8000
     command: [
         "./node_modules/.bin/nodemon",
