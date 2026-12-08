@@ -41,7 +41,7 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `54-mostrador-telefono.png` | Consulta en teléfono | Mostrador en teléfono: solo consulta de precio y stock |
 | `55-historial-escritorio.png` | Listado con filtros | Historial de ventas: filtros por estado, facturación, canal, medio de pago y fechas |
 | `56-historial-telefono.png` | Listado en teléfono | Historial de ventas apilado como lista |
-| `57-facturacion-comprobantes-escritorio.png` | Listado con pestañas de ruta | Facturación: comprobantes emitidos con su receptor, su venta y su autorización de ARCA |
+| `57-facturacion-comprobantes-escritorio.png` | Listado con pestañas de ruta | Facturación: comprobantes emitidos con su receptor, su venta y su autorización de ARCA (autorizado con su CAE, pendiente, rechazado con su motivo o sin autorización requerida) |
 | `58-facturacion-pendientes-escritorio.png` | Listado con acción masiva | Facturación: ventas pendientes de facturación, con selección y emisión en lote |
 | `59-facturacion-telefono.png` | Listado en teléfono | Comprobantes apilados como lista |
 | `60-datos-fiscales-escritorio.png` | Formulario de un registro | Parámetros: datos fiscales del negocio |
@@ -56,6 +56,33 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `69-venta-mayorista-credito.png` | Punto de venta con advertencia | Venta que supera el crédito disponible: autorización expresa antes de registrarla (RNS-CLI-03) |
 | `70-venta-mayorista-tablet.png` | Punto de venta sobre el detalle | Venta mayorista en tablet: líneas y cuotas a todo el ancho, crédito y venta debajo |
 | `71-venta-mayorista-telefono.png` | Punto de venta en teléfono | Venta mayorista en teléfono: una tarjeta por línea |
+| `90-redes-sociales-escritorio.png` | Punto de venta sobre el detalle | Venta por redes sociales con envío a domicilio: líneas con la promoción vigente, destinatario, dirección y costo de envío, y cobro en la columna lateral |
+| `91-redes-sociales-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales en una notebook de 1366 × 768, con retiro en el local, factura y datos del comprador |
+| `92-redes-sociales-tablet.png` | Punto de venta sobre el detalle | Venta por redes sociales en tablet: líneas y entrega a todo el ancho, cobro debajo |
+| `93-redes-sociales-telefono.png` | Punto de venta en teléfono | Venta por redes sociales en teléfono: una tarjeta por línea |
+| `94-redes-sociales-venta-registrada.png` | Punto de venta con confirmación | Venta registrada con envío pendiente de despacho: acceso al comprobante y a la venta |
+| `95-venta-detalle-envio-escritorio.png` | Detalle con columna lateral | Venta por redes sociales: líneas, totales con envío, movimientos de stock, comprador, entrega y factura autorizada por ARCA con su CAE |
+| `96-venta-detalle-rechazo-arca.png` | Detalle con columna lateral | Venta con una factura rechazada por ARCA: motivo informado y reintento de la autorización |
+| `97-venta-detalle-telefono.png` | Detalle en teléfono | Detalle de venta en teléfono: líneas y movimientos apilados, paneles debajo |
+| `98-sesion-codigo-escritorio.png` | Inicio de sesión | Segundo paso del inicio de sesión: código de la aplicación de autenticador |
+| `99-sesion-codigo-correo.png` | Inicio de sesión | Segundo paso con un código enviado por correo electrónico |
+| `100-sesion-codigo-telefono.png` | Inicio de sesión en teléfono | Segundo paso del inicio de sesión en teléfono |
+| `101-perfil-escritorio.png` | Detalle de un registro | Perfil: contraseña y verificación en dos pasos sin activar |
+| `102-perfil-notebook.png` | Detalle de un registro | Perfil en una notebook de 1366 × 768 |
+| `103-perfil-telefono.png` | Detalle en teléfono | Perfil en teléfono |
+| `104-perfil-cambiar-contrasena.png` | Drawer de acción | Cambio de la propia contraseña: contraseña actual, nueva, repetición y código de verificación por correo electrónico |
+| `105-perfil-activar-contrasena.png` | Drawer de acción | Activación de la verificación en dos pasos: confirmación con la contraseña |
+| `106-perfil-activar-qr.png` | Drawer de acción | Activación de la verificación en dos pasos: código QR, clave para ingreso manual y código de la aplicación |
+| `107-perfil-activar-qr-notebook.png` | Drawer de acción | Código QR de la activación en una notebook de 1366 × 768 |
+| `108-perfil-activar-qr-telefono.png` | Drawer de acción en teléfono | Código QR de la activación en teléfono |
+| `109-perfil-activa-escritorio.png` | Detalle de un registro | Perfil con la verificación en dos pasos activa |
+| `110-perfil-activa-telefono.png` | Detalle en teléfono | Perfil con la verificación activa en teléfono |
+| `111-perfil-activa-desactivar.png` | Drawer de acción | Desactivación de la verificación en dos pasos: contraseña y código |
+| `112-perfil-activa-cambiar-contrasena.png` | Drawer de acción | Cambio de contraseña con la verificación activa: código de la aplicación o del correo electrónico |
+| `113-usuarios-verificacion.png` | Listado con menú de acciones | Usuarios: columna de la verificación en dos pasos y su desactivación por un administrador |
+| `114-usuarios-verificacion-telefono.png` | Listado en teléfono | Usuarios apilados como lista, con el estado de la verificación |
+| `115-perfil-menu-alto.png` | Estructura | Menú lateral completo con el bloque del usuario fijo al pie, acceso al perfil |
+| `116-perfil-menu-telefono.png` | Estructura en teléfono | Menú lateral como drawer en teléfono, con el bloque del usuario al pie |
 
 ## Advertencias
 
@@ -64,8 +91,9 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
   no se implementan hasta que existan.
 - Pantallas sin mockup propio: recepción de mercadería, evaluación de devoluciones y tienda online. Requieren una
   propuesta visual antes de implementarse.
-- Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Está pendiente de
-  aprobación.
-- Los mockups 55 a 71 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una API
-  simulada.
+- Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Aprobada el
+  08/12/2026.
+- Los mockups 55 a 71 y 90 a 116 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
+  API simulada. Los mockups 55 a 59 se actualizaron con la autorización de ARCA y la venta por redes sociales.
+- Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
