@@ -4494,7 +4494,7 @@ export interface paths {
                     orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "USUARIO";
+                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "USUARIO";
                     idEntidad?: number;
                     usuarioId?: number;
                     accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -5799,6 +5799,372 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/condiciones-de-pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las condiciones de pago
+         * @description Búsqueda por nombre (`q`). Las condiciones inactivas se omiten salvo con `incluirInactivos=true`. «Contado» se crea al arrancar.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "nombre" | "cantidadCuotas" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    incluirInactivos?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de condiciones de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CondicionPagoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Crear una condición de pago
+         * @description Cuotas de 1 a 36 y días hasta la primera cuota de 0 a 365. Los días entre cuotas van de 1 a 365 con más de una cuota y valen 0 con una sola; si no se cumple, `diasEntreCuotas` responde `FUERA_DE_RANGO`. El nombre es único, sin distinguir mayúsculas ni tildes.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CondicionPagoAlta"];
+                };
+            };
+            responses: {
+                /** @description Condición de pago creada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CondicionPagoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CONDICION_PAGO_NOMBRE_DUPLICADO`: Ya existe una condición de pago con ese nombre. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/condiciones-de-pago/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una condición de pago
+         * @description Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la condición de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CondicionPagoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar una condición de pago
+         * @description Recibe el formulario completo, incluido `activo`: la condición no se elimina. Cuotas de 1 a 36 y días hasta la primera cuota de 0 a 365. Los días entre cuotas van de 1 a 365 con más de una cuota y valen 0 con una sola; si no se cumple, `diasEntreCuotas` responde `FUERA_DE_RANGO`. El nombre es único, sin distinguir mayúsculas ni tildes. La edición no afecta a las órdenes ni a las facturas ya registradas, que guardaron sus valores.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CondicionPagoEdicion"];
+                };
+            };
+            responses: {
+                /** @description Condición de pago actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CondicionPagoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CONDICION_PAGO_NOMBRE_DUPLICADO`: Ya existe una condición de pago con ese nombre. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5974,6 +6340,19 @@ export interface components {
             direccionFiscal: components["schemas"]["DireccionAlta"];
             direccionEntrega: components["schemas"]["DireccionAlta"];
             usuarioId: number | null;
+        };
+        CondicionPagoAlta: {
+            nombre: string;
+            cantidadCuotas: number;
+            diasPrimeraCuota: number;
+            diasEntreCuotas: number;
+        };
+        CondicionPagoEdicion: {
+            nombre: string;
+            cantidadCuotas: number;
+            diasPrimeraCuota: number;
+            diasEntreCuotas: number;
+            activo: boolean;
         };
         ApiError: {
             status: number;
@@ -6225,7 +6604,7 @@ export interface components {
             usuarioId: number;
             usuario: string;
             /** @enum {string} */
-            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "USUARIO";
+            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "USUARIO";
             idEntidad: number;
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -6309,6 +6688,24 @@ export interface components {
             localidad: string;
             /** @enum {string} */
             provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+        };
+        CondicionPagoFila: {
+            id: number;
+            nombre: string;
+            cantidadCuotas: number;
+            diasPrimeraCuota: number;
+            diasEntreCuotas: number;
+            activo: boolean;
+        };
+        CondicionPagoDetalle: {
+            id: number;
+            nombre: string;
+            cantidadCuotas: number;
+            diasPrimeraCuota: number;
+            diasEntreCuotas: number;
+            activo: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
         };
     };
     responses: never;

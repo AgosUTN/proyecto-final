@@ -4,6 +4,7 @@ import { crearApp } from './app';
 import { env } from './config/env';
 import { ENTIDADES } from './modules';
 import { canalesVentaService } from './modules/canales-venta/canales-venta.service';
+import { condicionesPagoService } from './modules/condiciones-pago/condiciones-pago.service';
 import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
 import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
 import { usuariosService } from './modules/usuarios/usuarios.service';
@@ -30,13 +31,15 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
 
 /**
  * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago y política de devolución
- * (convenciones, sección 7.5). Las filas existentes no se modifican.
+ * (convenciones, sección 7.5), y la condición de pago «Contado» (decisiones de implementación, CONDICION_PAGO). Las
+ * filas existentes no se modifican.
  */
 async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
   const creados = await RequestContext.create(orm.em, async () => ({
     canales: await canalesVentaService.asegurarCatalogo(),
     medios: await mediosPagoService.asegurarCatalogo(),
     politica: await politicaDevolucionService.asegurarRegistro(),
+    contado: await condicionesPagoService.asegurarContado(),
   }));
   if (creados.canales || creados.medios || creados.politica) {
     logger.info(
@@ -44,6 +47,7 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
         `${creados.politica ? ' y la política de devolución' : ''}.`,
     );
   }
+  if (creados.contado) logger.info('Se creó la condición de pago «Contado».');
 }
 
 async function main() {
