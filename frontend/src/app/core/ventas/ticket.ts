@@ -7,6 +7,9 @@ type Variante = components['schemas']['StockFila'];
 export const CANTIDAD_MAXIMA = 100_000;
 export const PRECIO_MAXIMO = 9_999_999_999.99;
 
+/** Promoción vigente para una variante y una cantidad (contrato: `DescuentoVigente`). */
+export type Promocion = NonNullable<components['schemas']['DescuentoVigente']['descuento']>;
+
 /** Línea de la venta en curso (ticket del mostrador o venta mayorista). Los importes, en pesos. */
 export interface LineaTicket {
   varianteId: number;
@@ -21,8 +24,12 @@ export interface LineaTicket {
   /** Precio por unidad de esta venta: el de lista o uno puntual (RNS-ROL-01). */
   precioUnitario: number;
   cantidad: number;
-  /** Porcentaje de descuento, de 0 a 100. */
+  /** Porcentaje de descuento, de 0 a 100: el que se indicó o, sin indicarlo, el de la promoción vigente. */
   descuento: number;
+  /** Promoción vigente para la variante y la cantidad de la línea, si la hay. */
+  promocion: Promocion | null;
+  /** El descuento lo indicó quien registra la venta: reemplaza a la promoción (decisiones, LINEA_VENTA). */
+  descuentoIndicado: boolean;
 }
 
 /** Reglas fiscales que definen los importes de la venta (decisiones de implementación, VENTA). */
@@ -82,8 +89,69 @@ export function agregarVariante(
       precioUnitario: precio,
       cantidad: 1,
       descuento: 0,
+      promocion: null,
+      descuentoIndicado: false,
     },
   ];
+}
+
+/** Precio que se envía a la API: el puntual o, si la línea conserva el de lista, ninguno. */
+export function precioPuntualDe(linea: LineaTicket): number | null {
+  return linea.precioUnitario === linea.precioLista ? null : linea.precioUnitario;
+}
+
+/** Descuento que se envía a la API: el indicado o, para que rija la promoción vigente, ninguno. */
+export function descuentoIndicadoDe(linea: LineaTicket): number | null {
+  return linea.descuentoIndicado ? linea.descuento : null;
+}
+
+/**
+ * Lleva a la línea la promoción que informó la API para una cantidad y un precio. Si la línea cambió mientras tanto, la
+ * respuesta se descarta. La promoción define el descuento de la línea salvo que se haya indicado otro.
+ */
+export function aplicarPromocion(
+  lineas: readonly LineaTicket[],
+  consulta: { varianteId: number; cantidad: number; precioUnitario: number },
+  promocion: Promocion | null,
+): LineaTicket[] {
+  return lineas.map((linea) => {
+    if (
+      linea.varianteId !== consulta.varianteId ||
+      linea.cantidad !== consulta.cantidad ||
+      linea.precioUnitario !== consulta.precioUnitario
+    ) {
+      return linea;
+    }
+    return {
+      ...linea,
+      promocion,
+      descuento: linea.descuentoIndicado ? linea.descuento : (promocion?.porcentaje ?? 0),
+    };
+  });
+}
+
+/** Indica el descuento de una línea, que reemplaza a su promoción. Con `null`, vuelve a regir la promoción. */
+export function indicarDescuento(
+  lineas: readonly LineaTicket[],
+  varianteId: number,
+  descuento: number | null,
+): LineaTicket[] {
+  return lineas.map((linea) => {
+    if (linea.varianteId !== varianteId) return linea;
+    return descuento === null
+      ? { ...linea, descuentoIndicado: false, descuento: linea.promocion?.porcentaje ?? 0 }
+      : { ...linea, descuentoIndicado: true, descuento };
+  });
+}
+
+/** Texto de la promoción de una línea: la que rige o la que reemplazó el descuento indicado. */
+export function textoDePromocion(linea: LineaTicket): string | null {
+  const promocion = linea.promocion;
+  if (!promocion) return null;
+  const porcentaje = promocion.porcentaje.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  return linea.descuentoIndicado
+    ? `Promoción «${promocion.nombre}» de ${porcentaje} % reemplazada por el descuento indicado`
+    : `Promoción «${promocion.nombre}» de ${porcentaje} %`;
 }
 
 const aCentavos = (pesos: number) => Math.round(pesos * 100);

@@ -4,7 +4,13 @@ import { Observable, map } from 'rxjs';
 import { MedioPago } from '@core/estados/nombres';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
-import { ComprobanteDto, VarianteDto, VentaAltaDto, VentaDto } from './models/redes-sociales.dto';
+import {
+  ComprobanteDto,
+  DescuentoVigenteDto,
+  VarianteDto,
+  VentaAltaDto,
+  VentaDto,
+} from './models/redes-sociales.dto';
 
 /** Cantidad de variantes que ofrece la búsqueda. */
 const RESULTADOS_DE_BUSQUEDA = 12;
@@ -43,6 +49,19 @@ export class RedesSocialesApi {
       filtros: { activo: 'true' },
     });
     return this.http.get<Paginado<VarianteDto>>('stock', { params }).pipe(map((r) => r.datos));
+  }
+
+  /** Promoción vigente para una variante y una cantidad. Sin precio, rige el precio vigente del producto. */
+  descuentoVigente(
+    varianteId: number,
+    cantidad: number,
+    precioUnitario: number | null,
+  ): Observable<DescuentoVigenteDto> {
+    const params: Record<string, number> = { varianteId, cantidad };
+    if (precioUnitario !== null) params['precioUnitario'] = precioUnitario;
+    return this.http
+      .get<Respuesta<DescuentoVigenteDto>>('ventas/descuento-vigente', { params })
+      .pipe(map((r) => r.datos));
   }
 
   registrar(dto: VentaAltaDto): Observable<VentaDto> {

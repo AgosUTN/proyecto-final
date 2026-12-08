@@ -135,6 +135,9 @@
               >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
             ></span
           >
+          @if (textoDePromocion(l); as promocion) {
+            <span class="celda-secundaria">{{ promocion }}</span>
+          }
         </ng-template>
 
         <ng-template appCelda="cantidad" let-l>

@@ -1,7 +1,13 @@
 import { Injectable, signal } from '@angular/core';
 import { MedioPago } from '@core/estados/nombres';
 import { VarianteDto, VentaDto } from './models/mostrador.dto';
-import { LineaTicket, agregarVariante } from '@core/ventas/ticket';
+import {
+  LineaTicket,
+  Promocion,
+  agregarVariante,
+  aplicarPromocion,
+  indicarDescuento,
+} from '@core/ventas/ticket';
 
 export type ComprobanteElegido = 'TICKET' | 'FACTURA';
 
@@ -34,11 +40,24 @@ export class TicketStore {
 
   cambiar(
     varianteId: number,
-    cambios: Partial<Pick<LineaTicket, 'cantidad' | 'precioUnitario' | 'descuento'>>,
+    cambios: Partial<Pick<LineaTicket, 'cantidad' | 'precioUnitario'>>,
   ): void {
     this._lineas.update((lineas) =>
       lineas.map((l) => (l.varianteId === varianteId ? { ...l, ...cambios } : l)),
     );
+  }
+
+  /** Indica el descuento de una línea, que reemplaza a su promoción. Con `null`, vuelve a regir la promoción. */
+  indicarDescuento(varianteId: number, descuento: number | null): void {
+    this._lineas.update((lineas) => indicarDescuento(lineas, varianteId, descuento));
+  }
+
+  /** Lleva a la línea la promoción que informó la API para esa cantidad y ese precio. */
+  aplicarPromocion(
+    consulta: { varianteId: number; cantidad: number; precioUnitario: number },
+    promocion: Promocion | null,
+  ): void {
+    this._lineas.update((lineas) => aplicarPromocion(lineas, consulta, promocion));
   }
 
   quitar(varianteId: number): void {

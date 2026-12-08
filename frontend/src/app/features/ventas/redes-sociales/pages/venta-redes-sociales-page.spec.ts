@@ -137,6 +137,27 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
   await esperar();
   const raiz = harness.routeNativeElement as HTMLElement;
 
+  /** Promoción con la que responde la API a las consultas de las líneas; sin indicarla, ninguna. */
+  let promocion: { nombre: string; porcentaje: number; desde: number } | null = null;
+  const fijarPromocion = (nueva: typeof promocion) => (promocion = nueva);
+  /** Responde las consultas pendientes de la promoción vigente de cada línea. */
+  const responderPromociones = async () => {
+    for (const consulta of backend.match((r) => r.url === 'ventas/descuento-vigente')) {
+      const cantidad = Number(consulta.request.params.get('cantidad'));
+      consulta.flush({
+        datos: {
+          varianteId: Number(consulta.request.params.get('varianteId')),
+          cantidad,
+          descuento:
+            promocion && cantidad >= promocion.desde
+              ? { nombre: promocion.nombre, porcentaje: promocion.porcentaje }
+              : null,
+        },
+      });
+    }
+    await esperar();
+  };
+
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
   const boton = (nombre: string) =>
     [...raiz.querySelectorAll('button')].find((b) => b.textContent?.includes(nombre)) as
@@ -150,6 +171,7 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     campo.value = valor;
     campo.dispatchEvent(new Event(evento, { bubbles: true }));
     await esperar();
+    await responderPromociones();
   };
   /** Busca una variante y la agrega a la venta, como lo hace la persona. */
   const agregar = async (v: VarianteDto = variante()) => {
@@ -164,6 +186,7 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     await esperar();
     (document.querySelector('[role="option"]') as HTMLElement).click();
     await esperar();
+    await responderPromociones();
   };
   /** Completa el destinatario, la dirección y el costo del envío. */
   const completarEnvio = async (costo = '1500') => {
@@ -181,7 +204,18 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     await cambiar('[formcontrolname="totalEnvio"]', costo);
   };
 
-  return { backend, raiz, abrir, texto, boton, pulsar, cambiar, agregar, completarEnvio };
+  return {
+    backend,
+    raiz,
+    abrir,
+    texto,
+    boton,
+    pulsar,
+    cambiar,
+    agregar,
+    completarEnvio,
+    fijarPromocion,
+  };
 }
 
 describe('VentaRedesSocialesPage', () => {
@@ -202,7 +236,7 @@ describe('VentaRedesSocialesPage', () => {
     expect(alta.request.body).toEqual({
       canal: 'REDES_SOCIALES',
       medioPago: 'TRANSFERENCIA',
-      lineas: [{ varianteId: 3, cantidad: 1, precioUnitario: null, descuentoAplicado: 0 }],
+      lineas: [{ varianteId: 3, cantidad: 1, precioUnitario: null, descuentoAplicado: null }],
       totalEnvio: 0,
       entrega: null,
       receptor: null,
@@ -280,6 +314,21 @@ describe('VentaRedesSocialesPage', () => {
 
     expect(texto()).toContain('Los datos ingresados no son válidos. Revisar los campos marcados.');
     expect(texto()).toContain('Registrar venta por $6.000');
+  });
+
+  it('propone la promoción vigente de la línea, que el descuento indicado reemplaza', async () => {
+    const { backend, texto, pulsar, cambiar, agregar, fijarPromocion } = await crear();
+    fijarPromocion({ nombre: 'Semana de la cristalería', porcentaje: 15, desde: 1 });
+    await agregar();
+    expect(texto()).toContain('Promoción «Semana de la cristalería» de 15 %');
+    expect(texto()).toContain('Registrar venta por $3.825');
+
+    await cambiar('.linea-venta__descuento', '10', 'change');
+    expect(texto()).toContain('reemplazada por el descuento indicado');
+    await pulsar('Registrar venta por $4.050');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.lineas[0].descuentoAplicado).toBe(10);
+    alta.flush({ datos: venta({ totalNeto: 4050 }) });
   });
 
   it('si el canal no admite envíos, solo ofrece el retiro en el local', async () => {

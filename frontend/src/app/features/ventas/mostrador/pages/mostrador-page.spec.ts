@@ -110,6 +110,27 @@ async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto
   await esperar();
   const raiz = harness.routeNativeElement as HTMLElement;
 
+  /** Promoción con la que responde la API a las consultas de las líneas; sin indicarla, ninguna. */
+  let promocion: { nombre: string; porcentaje: number; desde: number } | null = null;
+  const fijarPromocion = (nueva: typeof promocion) => (promocion = nueva);
+  /** Responde las consultas pendientes de la promoción vigente de cada línea. */
+  const responderPromociones = async () => {
+    for (const consulta of backend.match((r) => r.url === 'ventas/descuento-vigente')) {
+      const cantidad = Number(consulta.request.params.get('cantidad'));
+      consulta.flush({
+        datos: {
+          varianteId: Number(consulta.request.params.get('varianteId')),
+          cantidad,
+          descuento:
+            promocion && cantidad >= promocion.desde
+              ? { nombre: promocion.nombre, porcentaje: promocion.porcentaje }
+              : null,
+        },
+      });
+    }
+    await esperar();
+  };
+
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
   const boton = (nombre: string) =>
     [...raiz.querySelectorAll('button')].find((b) => b.textContent?.includes(nombre)) as
@@ -123,6 +144,7 @@ async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto
     campo.value = valor;
     campo.dispatchEvent(new Event(evento, { bubbles: true }));
     await esperar();
+    await responderPromociones();
   };
   const tecla = async (key: string) => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -133,7 +155,20 @@ async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto
     await esperar();
   };
 
-  return { backend, store, raiz, abrir, texto, boton, pulsar, cambiar, tecla, agregar };
+  return {
+    backend,
+    store,
+    raiz,
+    abrir,
+    texto,
+    boton,
+    pulsar,
+    cambiar,
+    tecla,
+    agregar,
+    fijarPromocion,
+    responderPromociones,
+  };
 }
 
 describe('MostradorPage', () => {
@@ -162,6 +197,13 @@ describe('MostradorPage', () => {
     expect(opcion.textContent).toContain('$4.500 · 4 disponibles');
     opcion.click();
     await esperar();
+    // Al agregar la línea consulta su promoción vigente, con el precio de lista
+    const promocion = backend.expectOne((r) => r.url === 'ventas/descuento-vigente');
+    expect(promocion.request.params.get('varianteId')).toBe('3');
+    expect(promocion.request.params.get('cantidad')).toBe('1');
+    expect(promocion.request.params.has('precioUnitario')).toBe(false);
+    promocion.flush({ datos: { varianteId: 3, cantidad: 1, descuento: null } });
+    await esperar();
 
     expect(store.lineas()).toHaveLength(1);
     expect(texto()).toContain('Ticket en curso con 1 producto y 1 unidad.');
@@ -179,7 +221,7 @@ describe('MostradorPage', () => {
     expect(alta.request.body).toEqual({
       canal: 'MOSTRADOR',
       medioPago: 'EFECTIVO',
-      lineas: [{ varianteId: 3, cantidad: 2, precioUnitario: null, descuentoAplicado: 0 }],
+      lineas: [{ varianteId: 3, cantidad: 2, precioUnitario: null, descuentoAplicado: null }],
       totalEnvio: 0,
       receptor: null,
     });
@@ -214,6 +256,53 @@ describe('MostradorPage', () => {
       { varianteId: 3, cantidad: 3, precioUnitario: 4000, descuentoAplicado: 10 },
     ]);
     alta.flush({ datos: venta({ totalNeto: 10800 }) });
+  });
+
+  it('propone la promoción vigente de la línea y deja que la aplique la API', async () => {
+    const { backend, texto, pulsar, cambiar, agregar, fijarPromocion, raiz } = await crear();
+    fijarPromocion({ nombre: 'Semana de la cristalería', porcentaje: 15, desde: 2 });
+    await agregar(variante());
+    await cambiar('.linea-venta__cantidad', '2');
+
+    expect(texto()).toContain('Promoción «Semana de la cristalería» de 15 %');
+    expect((raiz.querySelector('.linea-venta__descuento') as HTMLInputElement).value).toBe('15');
+    expect(texto()).toContain('Cobrar $7.650');
+
+    // Con una unidad, la línea deja de alcanzar la promoción
+    await cambiar('.linea-venta__cantidad', '1');
+    expect(texto()).not.toContain('Promoción');
+    expect(texto()).toContain('Cobrar $4.500');
+
+    await cambiar('.linea-venta__cantidad', '2');
+    await pulsar('Cobrar $7.650');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.lineas).toEqual([
+      { varianteId: 3, cantidad: 2, precioUnitario: null, descuentoAplicado: null },
+    ]);
+    alta.flush({ datos: venta({ totalNeto: 7650 }) });
+  });
+
+  it('el descuento indicado reemplaza a la promoción y, al borrarlo, la promoción vuelve a regir', async () => {
+    const { backend, texto, pulsar, cambiar, agregar, fijarPromocion, raiz } = await crear();
+    fijarPromocion({ nombre: 'Semana de la cristalería', porcentaje: 15, desde: 1 });
+    await agregar(variante());
+    await cambiar('.linea-venta__cantidad', '2');
+    await cambiar('.linea-venta__descuento', '5');
+
+    expect(texto()).toContain(
+      'Promoción «Semana de la cristalería» de 15 % reemplazada por el descuento indicado',
+    );
+    expect(texto()).toContain('Cobrar $8.550');
+
+    await cambiar('.linea-venta__descuento', '');
+    expect((raiz.querySelector('.linea-venta__descuento') as HTMLInputElement).value).toBe('15');
+    expect(texto()).toContain('Cobrar $7.650');
+
+    await cambiar('.linea-venta__descuento', '0');
+    await pulsar('Cobrar $9.000');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.lineas[0].descuentoAplicado).toBe(0);
+    alta.flush({ datos: venta() });
   });
 
   it('CUU1.2, camino 2.a: ante el cobro rechazado, cobra la venta pendiente con otro medio', async () => {

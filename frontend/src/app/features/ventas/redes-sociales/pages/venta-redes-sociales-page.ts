@@ -47,9 +47,14 @@ import {
   LineaTicket,
   PRECIO_MAXIMO,
   agregarVariante,
+  aplicarPromocion,
   atributosDe,
   calcularTicket,
   conDosDecimales,
+  descuentoIndicadoDe,
+  indicarDescuento,
+  precioPuntualDe,
+  textoDePromocion,
 } from '@core/ventas/ticket';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { applyServerErrors } from '@shared/forms/server-errors';
@@ -221,6 +226,7 @@ export default class VentaRedesSocialesPage {
   ];
   protected readonly claveFila = (linea: LineaTicket) => linea.varianteId;
   protected readonly descripcionFila = (linea: LineaTicket) => linea.producto;
+  protected readonly textoDePromocion = textoDePromocion;
 
   // --- Entrega (CUU12.1) -----------------------------------------------------------------------
   protected readonly opcionesEntrega: OpcionSegmentado[] = [
@@ -461,13 +467,36 @@ export default class VentaRedesSocialesPage {
     this.ultima.set(null);
     const lineas = agregarVariante(this.lineas(), variante);
     this.errorVenta.set(lineas ? null : textoDeError('VENTA_PRODUCTO_SIN_PRECIO'));
-    if (lineas) this.lineas.set(lineas);
+    if (!lineas) return;
+    this.lineas.set(lineas);
+    this.consultarPromocion(variante.varianteId);
+  }
+
+  /**
+   * Consulta la promoción vigente de una línea para su cantidad y su precio. Si la consulta falla, la línea queda como
+   * está: la promoción la aplica la API al registrar la venta.
+   */
+  private consultarPromocion(varianteId: number): void {
+    const linea = this.lineas().find((l) => l.varianteId === varianteId);
+    if (!linea) return;
+    const consulta = { varianteId, cantidad: linea.cantidad, precioUnitario: linea.precioUnitario };
+    this.api
+      .descuentoVigente(varianteId, linea.cantidad, precioPuntualDe(linea))
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((vigente) => {
+        if (vigente) {
+          this.lineas.update((lineas) => aplicarPromocion(lineas, consulta, vigente.descuento));
+        }
+      });
   }
 
   // --- Líneas ----------------------------------------------------------------------------------
   private cambiarLinea(
     varianteId: number,
-    cambios: Partial<Pick<LineaTicket, 'cantidad' | 'precioUnitario' | 'descuento'>>,
+    cambios: Partial<Pick<LineaTicket, 'cantidad' | 'precioUnitario'>>,
   ): void {
     this.lineas.update((lineas) =>
       lineas.map((l) => (l.varianteId === varianteId ? { ...l, ...cambios } : l)),
@@ -482,6 +511,7 @@ export default class VentaRedesSocialesPage {
       return;
     }
     this.cambiarLinea(linea.varianteId, { cantidad });
+    this.consultarPromocion(linea.varianteId);
   }
 
   /** Precio puntual de la línea (RNS-ROL-01). Un valor que no es un importe válido deja el precio anterior. */
@@ -494,16 +524,23 @@ export default class VentaRedesSocialesPage {
     }
     this.cambiarLinea(linea.varianteId, { precioUnitario: precio });
     campo.value = formatearImporte(precio);
+    this.consultarPromocion(linea.varianteId);
   }
 
+  /** Descuento indicado, que reemplaza a la promoción. Con el campo vacío, vuelve a regir la promoción de la línea. */
   protected cambiarDescuento(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const descuento = campo.value.trim() === '' ? 0 : leerImporte(campo.value);
+    if (campo.value.trim() === '') {
+      this.lineas.update((lineas) => indicarDescuento(lineas, linea.varianteId, null));
+      campo.value = formatearImporte(linea.promocion?.porcentaje ?? 0);
+      return;
+    }
+    const descuento = leerImporte(campo.value);
     if (descuento === null || descuento > 100 || !conDosDecimales(descuento)) {
       campo.value = formatearImporte(linea.descuento);
       return;
     }
-    this.cambiarLinea(linea.varianteId, { descuento });
+    this.lineas.update((lineas) => indicarDescuento(lineas, linea.varianteId, descuento));
     campo.value = formatearImporte(descuento);
   }
 
@@ -612,8 +649,8 @@ export default class VentaRedesSocialesPage {
       lineas: this.lineas().map((l) => ({
         varianteId: l.varianteId,
         cantidad: l.cantidad,
-        precioUnitario: l.precioUnitario === l.precioLista ? null : l.precioUnitario,
-        descuentoAplicado: l.descuento,
+        precioUnitario: precioPuntualDe(l),
+        descuentoAplicado: descuentoIndicadoDe(l),
       })),
       totalEnvio: this.totalEnvio(),
       entrega: this.datosDeEntrega(),

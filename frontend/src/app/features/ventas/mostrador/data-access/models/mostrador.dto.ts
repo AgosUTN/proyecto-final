@@ -20,3 +20,6 @@ export type MedioPagoDto = components['schemas']['MedioPagoFila'];
 
 /** Datos fiscales del negocio (contrato: `DatosFiscalesDetalle`). */
 export type DatosFiscalesDto = components['schemas']['DatosFiscalesDetalle'];
+
+/** Promoción vigente para una variante y una cantidad (contrato: `DescuentoVigente`). */
+export type DescuentoVigenteDto = components['schemas']['DescuentoVigente'];

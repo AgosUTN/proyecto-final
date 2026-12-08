@@ -234,7 +234,7 @@ frontend/src/
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
    │  │                        canales, medios de pago, condiciones frente al IVA, tipos de comprobante, tipos de
    │  │                        movimiento de stock y provincias)
-   │  └─ ventas/               ticket.ts (líneas e importes de una venta en curso, con el mismo cálculo que la API;
+   │  └─ ventas/               ticket.ts (líneas, promoción e importes de una venta en curso, con el mismo cálculo que la API;
    │                           lo usan el mostrador, la venta por redes sociales y la venta mayorista) · receptor.ts
    │                           (datos del comprador de una factura y sus controles; lo usan el mostrador, la venta
    │                           por redes sociales y el detalle de venta)
@@ -707,8 +707,9 @@ en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, s
 cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
-rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
-las promociones), `ventas/redes-sociales` (venta registrada a mano con la misma tabla de líneas del mostrador, retiro
+rechazado, ticket o factura con los datos del comprador y atajos de teclado; cada línea propone la promoción vigente
+para su cantidad, que el descuento indicado reemplaza), `ventas/redes-sociales` (venta registrada a mano con la misma
+tabla de líneas y las mismas promociones del mostrador, retiro
 en el local o envío con el destinatario, la dirección y el costo que se informan a mano, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta

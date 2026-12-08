@@ -36,6 +36,9 @@ import {
   atributosDe,
   calcularTicket,
   conDosDecimales,
+  descuentoIndicadoDe,
+  precioPuntualDe,
+  textoDePromocion,
 } from '@core/ventas/ticket';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { verificadorCuitValido } from '@shared/forms/validators/cuit';
@@ -204,6 +207,7 @@ export default class MostradorPage {
   /** Variante consultada en teléfono. */
   protected readonly consultada = signal<VarianteDto | null>(null);
   protected readonly atributosDe = atributosDe;
+  protected readonly textoDePromocion = textoDePromocion;
 
   // --- Ticket ------------------------------------------------------------------------------
   protected readonly columnas: ColumnaTabla<LineaTicket>[] = [
@@ -391,7 +395,28 @@ export default class MostradorPage {
     this.ultima.set(null);
     if (!this.store.agregar(variante)) {
       this.errorCobro.set(textoDeError('VENTA_PRODUCTO_SIN_PRECIO'));
+      return;
     }
+    this.consultarPromocion(variante.varianteId);
+  }
+
+  /**
+   * Consulta la promoción vigente de una línea para su cantidad y su precio. Si la consulta falla, la línea queda como
+   * está: la promoción la aplica la API al registrar la venta.
+   */
+  private consultarPromocion(varianteId: number): void {
+    const linea = this.store.lineas().find((l) => l.varianteId === varianteId);
+    if (!linea) return;
+    const consulta = { varianteId, cantidad: linea.cantidad, precioUnitario: linea.precioUnitario };
+    this.api
+      .descuentoVigente(varianteId, linea.cantidad, precioPuntualDe(linea))
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((vigente) => {
+        if (vigente) this.store.aplicarPromocion(consulta, vigente.descuento);
+      });
   }
 
   // --- Líneas ----------------------------------------------------------------------------------
@@ -403,6 +428,7 @@ export default class MostradorPage {
       return;
     }
     this.store.cambiar(linea.varianteId, { cantidad });
+    this.consultarPromocion(linea.varianteId);
   }
 
   /** Precio puntual de la línea (RNS-ROL-01). Un valor que no es un importe válido deja el precio anterior. */
@@ -415,16 +441,23 @@ export default class MostradorPage {
     }
     this.store.cambiar(linea.varianteId, { precioUnitario: precio });
     campo.value = formatearImporte(precio);
+    this.consultarPromocion(linea.varianteId);
   }
 
+  /** Descuento indicado, que reemplaza a la promoción. Con el campo vacío, vuelve a regir la promoción de la línea. */
   protected cambiarDescuento(linea: LineaTicket, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
-    const descuento = campo.value.trim() === '' ? 0 : leerImporte(campo.value);
+    if (campo.value.trim() === '') {
+      this.store.indicarDescuento(linea.varianteId, null);
+      campo.value = formatearImporte(linea.promocion?.porcentaje ?? 0);
+      return;
+    }
+    const descuento = leerImporte(campo.value);
     if (descuento === null || descuento > 100 || !conDosDecimales(descuento)) {
       campo.value = formatearImporte(linea.descuento);
       return;
     }
-    this.store.cambiar(linea.varianteId, { descuento });
+    this.store.indicarDescuento(linea.varianteId, descuento);
     campo.value = formatearImporte(descuento);
   }
 
@@ -518,8 +551,8 @@ export default class MostradorPage {
       lineas: this.store.lineas().map((l) => ({
         varianteId: l.varianteId,
         cantidad: l.cantidad,
-        precioUnitario: l.precioUnitario === l.precioLista ? null : l.precioUnitario,
-        descuentoAplicado: l.descuento,
+        precioUnitario: precioPuntualDe(l),
+        descuentoAplicado: descuentoIndicadoDe(l),
       })),
       totalEnvio: 0,
       receptor: this.receptor(),
