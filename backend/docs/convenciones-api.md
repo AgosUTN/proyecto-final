@@ -26,7 +26,7 @@ backend/src/
 ├─ config/
 │  └─ env.ts                    variables de entorno validadas con Zod; si falta una, el servidor no arranca
 ├─ shared/
-│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts y eventos-venta.ts
+│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts, eventos-venta.ts y descuentos.ts
 │  ├─ http/                     api-error.ts, error-handler.ts, validar.ts, paginacion.ts, buscar-o-fallar.ts
 │  ├─ auth/                     autenticar.ts, require-permission.ts, permisos.ts, sesion.ts (JWT y cookies)
 │  ├─ openapi/                  armado del documento y publicación en /api/docs
@@ -660,6 +660,23 @@ servicio se envían lo decide la variable de entorno `SERVICIO_CORREO`:
 - En producción, el servicio simulado deja un aviso en el log al arrancar.
 - `modules/correo` no tiene entidad, rutas ni DTOs. Los tests leen los mensajes del servicio simulado con
   `correosSimulados()`.
+
+### 7.10 Descuentos vigentes
+
+El descuento que rige para una línea de venta lo informa el módulo que administra las promociones, sin que el módulo
+de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verificadores de uso (sección 7.2):
+
+- El módulo declara su proveedor (`{ modulo, vigentes(consultas) }`) y lo agrega en su línea de `modules/index.ts`
+  (`proveedorDescuentos`). `crearApp` lo registra al arrancar. Hay un solo proveedor; sin él, ninguna línea tiene un
+  descuento vigente.
+- `vigentes` recibe las líneas (`varianteId`, `cantidad` y `precioUnitario` en centavos) y devuelve, en el mismo
+  orden, `{ nombre, porcentaje }` o `null`. El porcentaje es de la línea, de 0 a 100 con hasta dos decimales; un valor
+  fuera de ese rango es un error del proveedor y la operación no se realiza.
+- El servicio de ventas lo consulta con `descuentosVigentes(consultas)` dentro de la transacción de la venta, solo por
+  las líneas que no indican un descuento (decisiones de implementación, `LINEA_VENTA`).
+- `GET /api/ventas/descuento-vigente` (`ventas:registrar`) informa el de una línea que se está cargando, para que la
+  pantalla lo proponga.
+- Los tests registran un proveedor con `registrarProveedorDeDescuentos` y lo quitan al terminar.
 
 ---
 

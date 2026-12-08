@@ -4,6 +4,7 @@ import { ClienteMayorista } from '../src/modules/clientes-mayoristas/cliente-may
 import { MovimientoStock, TipoMovimientoStock } from '../src/modules/stock/movimiento-stock.entity';
 import { Cuota } from '../src/modules/ventas/cuota.entity';
 import { Venta } from '../src/modules/ventas/venta.entity';
+import { registrarProveedorDeDescuentos } from '../src/shared/db/descuentos';
 import { diaEnArgentina, sumarDias } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
@@ -290,6 +291,22 @@ describe('Ventas mayoristas', () => {
         condicionIvaReceptor: 'RESPONSABLE_INSCRIPTO',
         importeTotal: 16000,
       });
+    });
+  });
+
+  describe('Descuentos vigentes', () => {
+    it('la venta mayorista no aplica las promociones: lleva solo el descuento que se indica', async () => {
+      const quitar = registrarProveedorDeDescuentos({
+        modulo: 'prueba',
+        vigentes: async (lineas) => lineas.map(() => ({ nombre: 'Semana de la cristalería', porcentaje: 15 })),
+      });
+      try {
+        const { body } = await registrar().expect(201);
+        expect(body.datos.totalDescuentos).toBe(0);
+        for (const linea of body.datos.lineas) expect(linea.descuentoAplicado).toBe(0);
+      } finally {
+        quitar();
+      }
     });
   });
 

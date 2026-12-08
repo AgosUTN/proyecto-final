@@ -40,6 +40,23 @@ export const vendedorDto = z
   .meta({ id: 'Vendedor' });
 export type VendedorDto = z.infer<typeof vendedorDto>;
 
+/** Descuento vigente de una línea: la promoción que rige para la variante y la cantidad consultadas. */
+export const descuentoVigenteDto = z
+  .object({
+    varianteId: z.number().int(),
+    cantidad: z.number().int(),
+    /** `null` si ninguna promoción alcanza a la línea. */
+    descuento: z
+      .object({
+        nombre: z.string(),
+        /** Porcentaje de la línea, de 0 a 100. */
+        porcentaje: z.number(),
+      })
+      .nullable(),
+  })
+  .meta({ id: 'DescuentoVigente' });
+export type DescuentoVigenteDto = z.infer<typeof descuentoVigenteDto>;
+
 export const lineaVentaDto = z
   .object({
     id: z.number().int(),

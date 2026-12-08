@@ -258,6 +258,16 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Reemplaza RNS-VENTA-08, RNS-VENTA-11 y RNS-VENTA-14 en el importe descontado: `descuento_aplicado` es un porcentaje
   de 0 a 100, como indica el modelo de dominio, y subtotal = precio_unitario_vendido × cantidad × (1 −
   descuento_aplicado / 100).
+- Descuento vigente (`DESCUENTO`): en la venta en mostrador y por redes sociales, la línea que no indica un descuento
+  lleva el vigente de su variante para esa cantidad; si no lo hay, ninguno. El descuento que indica quien registra la
+  venta reemplaza al vigente, también cuando indica 0: no se suman. La venta mayorista no aplica descuentos vigentes:
+  lleva el precio específico y el descuento que se indican (RNS-VENTA-09).
+- El descuento vigente lo informa el módulo que administra las promociones, como porcentaje de la línea, de 0 a 100
+  con hasta dos decimales: es lo que guarda `descuento_aplicado`. Un descuento de monto fijo se expresa como porcentaje
+  del precio por unidad de la línea. Si varios alcanzan a una línea, ese módulo elige cuál rige (RNS-DESC-07). Mientras
+  ese módulo no exista, ninguna línea tiene un descuento vigente.
+- La línea no guarda qué promoción originó su descuento: `LINEA_VENTA` no tiene una relación con `DESCUENTO` en el
+  modelo de dominio.
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
   venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
   ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.

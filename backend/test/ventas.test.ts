@@ -18,6 +18,7 @@ import { LineaVenta } from '../src/modules/ventas/linea-venta.entity';
 import { Venta } from '../src/modules/ventas/venta.entity';
 import { calcularVenta } from '../src/modules/ventas/ventas.calculo';
 import { proponerFacturacion } from '../src/modules/ventas/ventas.service';
+import { registrarProveedorDeDescuentos, type ConsultaDescuento } from '../src/shared/db/descuentos';
 import { registrarManejadorDeVenta } from '../src/shared/db/eventos-venta';
 import { diaEnArgentina } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
@@ -612,6 +613,134 @@ describe('Ventas', () => {
       await registrar().expect(500);
       expect(await contexto.orm.em.fork().count(Venta)).toBe(0);
       expect(await disponible(variantes[0]!)).toBe(10);
+    });
+  });
+
+  describe('Descuentos vigentes', () => {
+    /** Promoción de prueba: 15 % desde dos unidades de la primera variante. Guarda las consultas que recibe. */
+    const consultas: ConsultaDescuento[] = [];
+    const conPromocion = () => {
+      consultas.length = 0;
+      quitar.push(
+        registrarProveedorDeDescuentos({
+          modulo: 'prueba',
+          vigentes: async (lineas) => {
+            consultas.push(...lineas);
+            return lineas.map((linea) =>
+              linea.varianteId === variantes[0] && linea.cantidad >= 2
+                ? { nombre: 'Semana de la cristalería', porcentaje: 15 }
+                : null,
+            );
+          },
+        }),
+      );
+    };
+    const vigente = (query: Record<string, unknown>) =>
+      con(request(contexto.app).get(`${RUTA}/descuento-vigente`)).query(query);
+
+    it('sin un módulo de promociones, la línea que no indica un descuento no lleva ninguno', async () => {
+      const { body } = await registrar().expect(201);
+      expect(body.datos.lineas[0].descuentoAplicado).toBe(0);
+      expect(body.datos).toMatchObject({ totalDescuentos: 0, totalNeto: 9000 });
+      const consulta = await vigente({ varianteId: variantes[0], cantidad: 2 }).expect(200);
+      expect(consulta.body.datos).toEqual({ varianteId: variantes[0], cantidad: 2, descuento: null });
+    });
+
+    it('la línea que no indica un descuento lleva el vigente de su variante para esa cantidad', async () => {
+      conPromocion();
+      const { body } = await registrar({
+        lineas: [
+          { varianteId: variantes[0], cantidad: 2 },
+          { varianteId: variantes[1], cantidad: 1 },
+        ],
+      }).expect(201);
+      // 2 × 4.500 con 15 % = 7.650; la otra variante no tiene promoción
+      expect(body.datos.lineas.map((l: { descuentoAplicado: number }) => l.descuentoAplicado)).toEqual([15, 0]);
+      expect(body.datos).toMatchObject({ totalBruto: 13500, totalDescuentos: 1350, totalNeto: 12150 });
+      // El proveedor recibe el precio por unidad en centavos
+      expect(consultas).toEqual([
+        { varianteId: variantes[0], cantidad: 2, precioUnitario: 450_000 },
+        { varianteId: variantes[1], cantidad: 1, precioUnitario: 450_000 },
+      ]);
+      // La línea guarda el porcentaje, congelado con la venta (RNS-VENTA-11)
+      const linea = await contexto.orm.em.fork().findOneOrFail(LineaVenta, { variante: variantes[0] });
+      expect(linea).toMatchObject({ descuentoAplicado: 15, subtotal: 765_000 });
+    });
+
+    it('la cantidad que no alcanza el mínimo de la promoción no lleva descuento', async () => {
+      conPromocion();
+      const { body } = await registrar({ lineas: [{ varianteId: variantes[0], cantidad: 1 }] }).expect(201);
+      expect(body.datos.lineas[0].descuentoAplicado).toBe(0);
+    });
+
+    it('el descuento que indica quien registra la venta reemplaza al vigente', async () => {
+      conPromocion();
+      const manual = await registrar({
+        lineas: [{ varianteId: variantes[0], cantidad: 2, descuentoAplicado: 5 }],
+      }).expect(201);
+      expect(manual.body.datos.lineas[0].descuentoAplicado).toBe(5);
+      expect(manual.body.datos.totalNeto).toBe(8550);
+      // Indicar 0 quita la promoción de la línea
+      const sinDescuento = await registrar({
+        lineas: [{ varianteId: variantes[0], cantidad: 2, descuentoAplicado: 0 }],
+      }).expect(201);
+      expect(sinDescuento.body.datos.lineas[0].descuentoAplicado).toBe(0);
+      // Por una línea con descuento indicado no se consulta la promoción
+      expect(consultas).toEqual([]);
+    });
+
+    it('el precio puntual de la línea es el que recibe el módulo de promociones', async () => {
+      conPromocion();
+      const { body } = await registrar({
+        lineas: [{ varianteId: variantes[0], cantidad: 2, precioUnitario: 4000 }],
+      }).expect(201);
+      expect(consultas).toEqual([{ varianteId: variantes[0], cantidad: 2, precioUnitario: 400_000 }]);
+      expect(body.datos.totalNeto).toBe(6800);
+    });
+
+    it('GET /descuento-vigente informa la promoción de una línea que se está cargando', async () => {
+      conPromocion();
+      const { body } = await vigente({ varianteId: variantes[0], cantidad: 3 }).expect(200);
+      expect(body.datos).toEqual({
+        varianteId: variantes[0],
+        cantidad: 3,
+        descuento: { nombre: 'Semana de la cristalería', porcentaje: 15 },
+      });
+      expect((await vigente({ varianteId: variantes[0], cantidad: 1 }).expect(200)).body.datos.descuento).toBeNull();
+      await vigente({ varianteId: variantes[0], cantidad: 3, precioUnitario: 3999.5 }).expect(200);
+      expect(consultas.at(-1)).toEqual({ varianteId: variantes[0], cantidad: 3, precioUnitario: 399_950 });
+    });
+
+    it('GET /descuento-vigente valida la línea y exige el permiso de registrar ventas', async () => {
+      const invalida = await vigente({ varianteId: variantes[0], cantidad: 0 }).expect(400);
+      expect(invalida.body).toMatchObject({ code: 'VALIDACION', campos: { cantidad: 'FUERA_DE_RANGO' } });
+      await vigente({ varianteId: 999999, cantidad: 1 }).expect(404);
+      await crearUsuario(contexto.orm, { nombreUsuario: 'consulta', permisos: ['ventas:leer'] });
+      const consulta = await iniciarSesion(contexto.app, 'consulta');
+      await request(contexto.app)
+        .get(`${RUTA}/descuento-vigente`)
+        .set('Cookie', consulta)
+        .query({ varianteId: variantes[0], cantidad: 1 })
+        .expect(403);
+    });
+
+    it('una variante inactiva no tiene descuento vigente', async () => {
+      conPromocion();
+      await contexto.orm.em.fork().nativeUpdate(ProductoVariante, { id: variantes[0] }, { activo: false });
+      const { body } = await vigente({ varianteId: variantes[0], cantidad: 2 }).expect(200);
+      expect(body.datos.descuento).toBeNull();
+      expect(consultas).toEqual([]);
+    });
+
+    it('un porcentaje fuera de rango del módulo de promociones impide registrar la venta', async () => {
+      quitar.push(
+        registrarProveedorDeDescuentos({
+          modulo: 'prueba',
+          vigentes: async (lineas) => lineas.map(() => ({ nombre: 'Promoción inválida', porcentaje: 120 })),
+        }),
+      );
+      await registrar().expect(500);
+      expect(await contexto.orm.em.fork().count(Venta)).toBe(0);
     });
   });
 

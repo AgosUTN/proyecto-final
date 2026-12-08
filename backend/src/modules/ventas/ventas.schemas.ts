@@ -36,8 +36,11 @@ const lineaSchema = z
     cantidad: z.number().int().min(1).max(CANTIDAD_MAXIMA),
     /** Precio puntual por unidad (RNS-ROL-01). Sin indicarlo, rige el precio vigente del producto. */
     precioUnitario: montoPositivoSchema.nullable().default(null),
-    /** Porcentaje de descuento, de 0 a 100. */
-    descuentoAplicado: porcentajeSchema.default(0),
+    /**
+     * Porcentaje de descuento que indica quien registra la venta, de 0 a 100: reemplaza al descuento vigente. Sin
+     * indicarlo, rige el descuento vigente de la variante para esa cantidad o, si no lo hay, ninguno.
+     */
+    descuentoAplicado: porcentajeSchema.nullable().default(null),
   })
   .strict();
 
@@ -180,6 +183,14 @@ export const cobroCuotaSchema = z
 export type CobroCuotaDto = z.infer<typeof cobroCuotaSchema>;
 
 /** Otro medio de pago para una venta pendiente cuyo cobro fue rechazado (CUU1.2, camino 2.a). */
+/** Línea por la que se consulta el descuento vigente. Sin precio, rige el precio vigente del producto. */
+export const descuentoVigenteQuerySchema = z.object({
+  varianteId: z.coerce.number().int().positive(),
+  cantidad: z.coerce.number().int().min(1).max(CANTIDAD_MAXIMA),
+  precioUnitario: z.coerce.number().pipe(montoPositivoSchema).optional(),
+});
+export type DescuentoVigenteQueryDto = z.infer<typeof descuentoVigenteQuerySchema>;
+
 /** Vendedores del filtro del historial: búsqueda (`q`) por nombre de usuario. */
 export const vendedorPaginaSchema = esquemaPagina({ ordenables: ['nombreUsuario', 'id'] });
 export type VendedorPaginaDto = z.infer<typeof vendedorPaginaSchema>;

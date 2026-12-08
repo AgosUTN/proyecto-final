@@ -5,12 +5,19 @@ import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
 import { controller } from './ventas.controller';
-import { cuentaCorrienteDto, vendedorDto, ventaDetalleDto, ventaFilaDto } from './ventas.dto';
+import {
+  cuentaCorrienteDto,
+  descuentoVigenteDto,
+  vendedorDto,
+  ventaDetalleDto,
+  ventaFilaDto,
+} from './ventas.dto';
 import { ERRORES } from './ventas.errors';
 import {
   cambioMedioPagoSchema,
   cobroCuotaSchema,
   cuotaParamsSchema,
+  descuentoVigenteQuerySchema,
   vendedorPaginaSchema,
   ventaAltaSchema,
   ventaMayoristaAltaSchema,
@@ -26,6 +33,12 @@ ventasRouter.get(
   requirePermission('ventas:leer'),
   validar({ query: vendedorPaginaSchema }),
   controller.vendedores,
+);
+ventasRouter.get(
+  '/descuento-vigente',
+  requirePermission('ventas:registrar'),
+  validar({ query: descuentoVigenteQuerySchema }),
+  controller.descuentoVigente,
 );
 // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
 ventasRouter.get(
@@ -100,6 +113,22 @@ export const ventasOpenApi: DocRuta[] = [
     permiso: 'ventas:leer',
     query: vendedorPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de vendedores.', esquema: respuestaPagina(vendedorDto) },
+  },
+  {
+    metodo: 'get',
+    ruta: '/descuento-vigente',
+    resumen: 'Consultar el descuento vigente de una línea',
+    descripcion:
+      'Promoción que rige para una variante y una cantidad: la que aplica la venta si la línea no indica otro ' +
+      'descuento. Sin `precioUnitario`, se considera el precio vigente del producto. Responde `descuento: null` si ' +
+      'ninguna promoción alcanza a la línea.',
+    permiso: 'ventas:registrar',
+    query: descuentoVigenteQuerySchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Descuento vigente de la línea.',
+      esquema: respuestaDatos(descuentoVigenteDto),
+    },
   },
   {
     metodo: 'get',

@@ -8,6 +8,7 @@ import { RequestContext, type MikroORM } from '@mikro-orm/mysql';
 import { env } from './config/env';
 import { MODULOS } from './modules';
 import { autenticar } from './shared/auth/autenticar';
+import { registrarProveedorDeDescuentos } from './shared/db/descuentos';
 import { registrarManejadoresDeVenta } from './shared/db/eventos-venta';
 import { registrarVerificadoresDeUso } from './shared/db/uso';
 import { errorHandler, rutaInexistente } from './shared/http/error-handler';
@@ -58,6 +59,9 @@ export function crearApp(orm: MikroORM): Express {
   publicarDocumentacion(app, crearDocumento(gruposDocumentados()));
   registrarVerificadoresDeUso(MODULOS.flatMap((modulo) => modulo.verificadoresUso ?? []));
   registrarManejadoresDeVenta(MODULOS.flatMap((modulo) => modulo.manejadoresVenta ?? []));
+  for (const modulo of MODULOS) {
+    if (modulo.proveedorDescuentos) registrarProveedorDeDescuentos(modulo.proveedorDescuentos);
+  }
   // La autenticación se aplica una sola vez a cada módulo no público; los permisos, en cada ruta.
   for (const modulo of MODULOS) {
     app.use(`/api${modulo.ruta}`, ...(modulo.publico ? [] : [autenticar]), modulo.router);

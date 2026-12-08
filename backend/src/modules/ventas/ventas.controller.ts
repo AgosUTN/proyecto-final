@@ -7,6 +7,7 @@ import type {
   CambioMedioPagoDto,
   CobroCuotaDto,
   CuotaParamsDto,
+  DescuentoVigenteQueryDto,
   VentaAltaDto,
   VendedorPaginaDto,
   VentaMayoristaAltaDto,
@@ -25,6 +26,12 @@ export const controller = {
     const query: VendedorPaginaDto = res.locals.validado.query;
     const pagina = await service.vendedores(query);
     res.json({ ...pagina, datos: pagina.datos.map(VentaMapper.vendedor) });
+  },
+
+  async descuentoVigente(_req: Request, res: Response) {
+    const query: DescuentoVigenteQueryDto = res.locals.validado.query;
+    const descuento = await service.descuentoVigente(query);
+    res.json({ datos: VentaMapper.descuentoVigente(query, descuento) });
   },
 
   async obtener(_req: Request, res: Response) {

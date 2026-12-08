@@ -1,5 +1,6 @@
 import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
 import { contextoSesion } from '../../shared/auth/contexto-sesion';
+import { descuentosVigentes, type DescuentoVigente } from '../../shared/db/descuentos';
 import { notificarEventoDeVenta } from '../../shared/db/eventos-venta';
 import { em } from '../../shared/db/orm';
 import { montoACentavos } from '../../shared/dinero';
@@ -32,6 +33,7 @@ import { ERRORES } from './ventas.errors';
 import { CANALES_DE_VENTA_MANUAL } from './ventas.schemas';
 import type {
   CambioMedioPagoDto,
+  DescuentoVigenteQueryDto,
   EntregaDto,
   ReceptorDto,
   VendedorPaginaDto,
@@ -203,9 +205,15 @@ export interface LineaPreparada {
 
 /**
  * Resuelve las líneas de una venta que se registra: variantes y productos activos, y el precio de cada una, que es el
- * vigente del producto o el que indica quien la registra (RNS-VENTA-10; RNS-ROL-01 y RNS-VENTA-09).
+ * vigente del producto o el que indica quien la registra (RNS-VENTA-10; RNS-ROL-01 y RNS-VENTA-09). Con
+ * `conDescuentos`, la línea que no indica un descuento lleva el vigente de su variante para esa cantidad; el descuento
+ * que indica quien registra la venta lo reemplaza (decisiones de implementación, LINEA_VENTA).
  */
-export async function prepararLineas(lineas: VentaAltaDto['lineas'], fiscales: DatosFiscales): Promise<LineaPreparada[]> {
+export async function prepararLineas(
+  lineas: VentaAltaDto['lineas'],
+  fiscales: DatosFiscales,
+  opciones: { conDescuentos: boolean } = { conDescuentos: false },
+): Promise<LineaPreparada[]> {
   const encontradas = await em().find(
     ProductoVariante,
     { id: { $in: lineas.map((linea) => linea.varianteId) } },
@@ -214,7 +222,7 @@ export async function prepararLineas(lineas: VentaAltaDto['lineas'], fiscales: D
   const variantes = new Map(encontradas.map((variante) => [variante.id, variante]));
   const precios = await preciosVigentes([...new Set(encontradas.map((variante) => variante.producto.id))]);
 
-  return lineas.map((linea, indice) => {
+  const resueltas = lineas.map((linea, indice) => {
     const variante = variantes.get(linea.varianteId);
     if (!variante?.activo || !variante.producto.activo) {
       throw new ApiError(ERRORES.VARIANTE_INACTIVA, { campo: `lineas.${indice}.varianteId` });
@@ -224,14 +232,27 @@ export async function prepararLineas(lineas: VentaAltaDto['lineas'], fiscales: D
     if (precioUnitario === undefined) {
       throw new ApiError(ERRORES.PRODUCTO_SIN_PRECIO, { campo: `lineas.${indice}.varianteId` });
     }
-    return {
-      variante,
-      cantidad: linea.cantidad,
-      precioUnitario,
-      descuentoAplicado: linea.descuentoAplicado,
-      alicuotaIva: alicuotaDe(variante.producto, fiscales),
-    };
+    return { variante, cantidad: linea.cantidad, precioUnitario, descuentoIndicado: linea.descuentoAplicado };
   });
+
+  // Solo se consulta por las líneas sin un descuento indicado: el que indica quien registra la venta lo reemplaza
+  const sinIndicar = opciones.conDescuentos ? resueltas.filter((linea) => linea.descuentoIndicado === null) : [];
+  const vigentes = await descuentosVigentes(
+    sinIndicar.map((linea) => ({
+      varianteId: linea.variante.id,
+      cantidad: linea.cantidad,
+      precioUnitario: linea.precioUnitario,
+    })),
+  );
+  const vigenteDe = new Map(sinIndicar.map((linea, indice) => [linea, vigentes[indice]]));
+
+  return resueltas.map((linea) => ({
+    variante: linea.variante,
+    cantidad: linea.cantidad,
+    precioUnitario: linea.precioUnitario,
+    descuentoAplicado: linea.descuentoIndicado ?? vigenteDe.get(linea)?.porcentaje ?? 0,
+    alicuotaIva: alicuotaDe(linea.variante.producto, fiscales),
+  }));
 }
 
 /** Importes de una venta que se registra, con el IVA según los datos fiscales (decisiones de implementación, VENTA). */
@@ -317,6 +338,24 @@ export const ventasService = {
     });
   },
 
+  /**
+   * Descuento vigente de una línea que se está cargando: lo que la venta aplicará si no se indica otro descuento. Una
+   * variante inactiva o sin precio no tiene descuento, porque no puede venderse.
+   */
+  async descuentoVigente(query: DescuentoVigenteQueryDto): Promise<DescuentoVigente | null> {
+    const variante = await buscarOFallar(ProductoVariante, query.varianteId, { populate: ['producto'] });
+    if (!variante.activo || !variante.producto.activo) return null;
+    const precioUnitario =
+      query.precioUnitario !== undefined
+        ? montoACentavos(query.precioUnitario)
+        : (await preciosVigentes([variante.producto.id])).get(variante.producto.id);
+    if (precioUnitario === undefined) return null;
+    const [vigente] = await descuentosVigentes([
+      { varianteId: variante.id, cantidad: query.cantidad, precioUnitario },
+    ]);
+    return vigente ?? null;
+  },
+
   listar(query: VentaPaginaDto) {
     const where: FilterQuery<Venta> = {};
     if (query.estado !== undefined) where.estado = query.estado;
@@ -375,7 +414,7 @@ export const ventasService = {
       // RNS-VENTA-12: sin pedido, el envío es 0. La venta lleva pedido cuando informa sus datos de entrega (CUU12.1)
       if (dto.totalEnvio > 0 && !dto.entrega) throw new ApiError(ERRORES.ENVIO_SIN_ENTREGA, { campo: 'entrega' });
 
-      const lineas = await prepararLineas(dto.lineas, fiscales);
+      const lineas = await prepararLineas(dto.lineas, fiscales, { conDescuentos: true });
       const calculo = calcularImportes(lineas, montoACentavos(dto.totalEnvio), fiscales);
 
       const receptor = dto.receptor;

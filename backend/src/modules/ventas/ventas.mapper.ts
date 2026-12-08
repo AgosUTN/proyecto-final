@@ -1,3 +1,4 @@
+import type { DescuentoVigente } from '../../shared/db/descuentos';
 import { centavosAMonto } from '../../shared/dinero';
 import { mapearDireccion } from '../../shared/direccion';
 import { diaEnArgentina } from '../../shared/fecha';
@@ -9,7 +10,13 @@ import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoVenta, type Venta } from './venta.entity';
 import type { SituacionDeCredito } from './ventas-mayoristas.service';
-import type { CuentaCorrienteDto, VendedorDto, VentaDetalleDto, VentaFilaDto } from './ventas.dto';
+import type {
+  CuentaCorrienteDto,
+  DescuentoVigenteDto,
+  VendedorDto,
+  VentaDetalleDto,
+  VentaFilaDto,
+} from './ventas.dto';
 
 type LineaDto = VentaDetalleDto['lineas'][number];
 type CuotaDto = VentaDetalleDto['cuotas'][number];
@@ -87,6 +94,15 @@ export function mapearCuentaCorriente(s: SituacionDeCredito): CuentaCorrienteDto
 /** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas y los comprobantes. */
 export const VentaMapper = {
   vendedor: (u: Usuario): VendedorDto => ({ id: u.id, nombreUsuario: u.nombreUsuario }),
+
+  descuentoVigente: (
+    linea: { varianteId: number; cantidad: number },
+    descuento: DescuentoVigente | null,
+  ): DescuentoVigenteDto => ({
+    varianteId: linea.varianteId,
+    cantidad: linea.cantidad,
+    descuento: descuento && { nombre: descuento.nombre, porcentaje: descuento.porcentaje },
+  }),
 
   fila: (v: Venta): VentaFilaDto => ({
     id: v.id,
