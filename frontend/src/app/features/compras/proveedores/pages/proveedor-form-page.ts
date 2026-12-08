@@ -252,6 +252,9 @@ export default class ProveedorFormPage {
       condicionTributaria: valores.condicionTributaria as CondicionTributaria,
       plazoEntregaDias: valores.plazoEntregaDias as number,
       montoMinimoCompra: valores.montoMinimoCompra as number,
+      // Provisorio hasta sumar los campos al formulario: la edición conserva los valores guardados
+      tasaInteresMoraAnual: this.proveedor()?.tasaInteresMoraAnual ?? 0,
+      condicionPagoHabitualId: this.proveedor()?.condicionPagoHabitual?.id ?? null,
     };
     const id = this.idProveedor();
     const solicitud = id ? this.api.actualizar(id, datos) : this.api.crear(datos);

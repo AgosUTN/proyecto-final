@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CondicionPago } from '../src/modules/condiciones-pago/condicion-pago.entity';
 import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { registrarVerificadorDeUso } from '../src/shared/db/uso';
 import { usarContextoDePrueba } from './apoyo/contexto';
@@ -17,6 +18,8 @@ const FORMULARIO = {
   metodosPago: ['TRANSFERENCIA', 'CHEQUE'],
   condicionTributaria: 'IVA',
   montoMinimoCompra: 150000.5,
+  tasaInteresMoraAnual: 36.5,
+  condicionPagoHabitualId: null,
 };
 
 describe('Proveedores', () => {
@@ -71,6 +74,8 @@ describe('Proveedores', () => {
           email: 'ventas@cristaleria.test',
           telefono: '011 4555-1234',
           metodosPago: ['TRANSFERENCIA', 'CHEQUE'],
+          tasaInteresMoraAnual: 36.5,
+          condicionPagoHabitual: null,
         },
       });
     });
@@ -169,6 +174,8 @@ describe('Proveedores', () => {
         metodosPago: [],
         condicionTributaria: 'RESPONSABLE_INSCRIPTO',
         montoMinimoCompra: 10.555,
+        tasaInteresMoraAnual: 100.5,
+        condicionPagoHabitualId: 'Contado',
       }).expect(400);
       expect(body.campos).toEqual({
         razonSocial: 'DEMASIADO_CORTO',
@@ -178,6 +185,8 @@ describe('Proveedores', () => {
         metodosPago: 'DEMASIADO_CORTO',
         condicionTributaria: 'VALOR_NO_PERMITIDO',
         montoMinimoCompra: 'FORMATO_INVALIDO',
+        tasaInteresMoraAnual: 'FUERA_DE_RANGO',
+        condicionPagoHabitualId: 'FORMATO_INVALIDO',
       });
 
       const limites = await crear({
@@ -385,6 +394,7 @@ describe('Proveedores', () => {
       await crearProveedor();
       expect(await motivos({ accion: 'ALTA' })).toEqual([
         'ALTA_activo_FROM_NULL_TO_true',
+        'ALTA_condicion_pago_habitual_id_FROM_NULL_TO_NULL',
         'ALTA_condicion_tributaria_FROM_NULL_TO_IVA',
         'ALTA_cuit_FROM_NULL_TO_20123456786',
         'ALTA_email_FROM_NULL_TO_ventas@cristaleria.test',
@@ -392,6 +402,7 @@ describe('Proveedores', () => {
         'ALTA_monto_minimo_compra_FROM_NULL_TO_150000.50',
         'ALTA_plazo_entrega_dias_FROM_NULL_TO_5',
         'ALTA_razon_social_FROM_NULL_TO_Cristalería del Sur S.A.',
+        'ALTA_tasa_interes_mora_anual_FROM_NULL_TO_36.5',
         'ALTA_telefono_FROM_NULL_TO_011 4555-1234',
       ]);
     });
@@ -412,7 +423,7 @@ describe('Proveedores', () => {
       const { id } = await crearProveedor();
       await eliminar(id).expect(200);
       const registros = await motivos({ accion: 'BAJA_FISICA', idEntidad: String(id) });
-      expect(registros).toHaveLength(9);
+      expect(registros).toHaveLength(11);
       expect(registros).toContain('BAJA_FISICA_monto_minimo_compra_FROM_150000.50_TO_NULL');
       expect(registros).toContain('BAJA_FISICA_cuit_FROM_20123456786_TO_NULL');
     });
@@ -424,6 +435,141 @@ describe('Proveedores', () => {
       await request(contexto.app).post(`${RUTA}/${id}/reactivar`).set('Cookie', cookie).expect(200);
       expect(await motivos({ accion: 'BAJA_LOGICA' })).toEqual(['BAJA_LOGICA_activo_FROM_true_TO_false']);
       expect(await motivos({ accion: 'MODIFICACION' })).toEqual(['MODIFICACION_activo_FROM_false_TO_true']);
+    });
+  });
+
+  describe('Tasa de interés por mora', () => {
+    it('Decisión PROVEEDOR: admite 0 y 100, y guarda hasta dos decimales', async () => {
+      const cero = await crearProveedor({ tasaInteresMoraAnual: 0 });
+      expect((await obtener(cero.id).expect(200)).body.datos.tasaInteresMoraAnual).toBe(0);
+      const cien = await crearProveedor({ cuit: '20111111112', tasaInteresMoraAnual: 100 });
+      expect((await obtener(cien.id).expect(200)).body.datos.tasaInteresMoraAnual).toBe(100);
+      const decimales = await crearProveedor({ cuit: '30712345671', tasaInteresMoraAnual: 12.34 });
+      expect((await obtener(decimales.id).expect(200)).body.datos.tasaInteresMoraAnual).toBe(12.34);
+    });
+
+    it('Decisión PROVEEDOR: rechaza tres decimales, valores fuera de rango y la tasa faltante', async () => {
+      const casos: [unknown, string][] = [
+        [12.345, 'FORMATO_INVALIDO'],
+        [-0.01, 'FUERA_DE_RANGO'],
+        [100.01, 'FUERA_DE_RANGO'],
+        ['5', 'FORMATO_INVALIDO'],
+        [null, 'REQUERIDO'],
+      ];
+      for (const [tasaInteresMoraAnual, codigo] of casos) {
+        const { body } = await crear({ ...FORMULARIO, tasaInteresMoraAnual }).expect(400);
+        expect(body.campos).toEqual({ tasaInteresMoraAnual: codigo });
+      }
+    });
+
+    it('Decisión PROVEEDOR: la edición cambia la tasa', async () => {
+      const { id } = await crearProveedor();
+      const { body } = await editar(id, { ...FORMULARIO, tasaInteresMoraAnual: 48 }).expect(200);
+      expect(body.datos.tasaInteresMoraAnual).toBe(48);
+    });
+  });
+
+  describe('Condición de pago habitual', () => {
+    const crearCondicion = async (nombre: string, activo = true) => {
+      const em = contexto.orm.em.fork();
+      const condicion = em.create(CondicionPago, {
+        nombre,
+        cantidadCuotas: 3,
+        diasPrimeraCuota: 30,
+        diasEntreCuotas: 30,
+        activo,
+      });
+      await em.flush();
+      return condicion.id;
+    };
+    const desactivarCondicion = (id: number) =>
+      contexto.orm.em.fork().nativeUpdate(CondicionPago, { id }, { activo: false });
+
+    it('Decisión PROVEEDOR: asigna una condición activa en el alta y la devuelve resumida', async () => {
+      const condicionId = await crearCondicion('3 cuotas a 30 días');
+      const { body } = await crear({ ...FORMULARIO, condicionPagoHabitualId: condicionId }).expect(201);
+      expect(body.datos.condicionPagoHabitual).toEqual({ id: condicionId, nombre: '3 cuotas a 30 días' });
+      const detalle = await obtener(body.datos.id).expect(200);
+      expect(detalle.body.datos.condicionPagoHabitual).toEqual({ id: condicionId, nombre: '3 cuotas a 30 días' });
+    });
+
+    it('Decisión PROVEEDOR: cambia la condición en la edición', async () => {
+      const primera = await crearCondicion('Contado');
+      const segunda = await crearCondicion('3 cuotas a 30 días');
+      const { id } = await crearProveedor({ condicionPagoHabitualId: primera });
+      const { body } = await editar(id, { ...FORMULARIO, condicionPagoHabitualId: segunda }).expect(200);
+      expect(body.datos.condicionPagoHabitual).toEqual({ id: segunda, nombre: '3 cuotas a 30 días' });
+    });
+
+    it('Decisión PROVEEDOR: rechaza una condición inactiva en el alta y en la edición', async () => {
+      const inactiva = await crearCondicion('Vieja', false);
+      const esperado = {
+        status: 409,
+        code: 'PROVEEDOR_CONDICION_PAGO_NO_DISPONIBLE',
+        mensaje: 'La condición de pago no existe o está inactiva.',
+        campos: { condicionPagoHabitualId: 'PROVEEDOR_CONDICION_PAGO_NO_DISPONIBLE' },
+      };
+      expect((await crear({ ...FORMULARIO, condicionPagoHabitualId: inactiva }).expect(409)).body).toEqual(esperado);
+      const { id } = await crearProveedor();
+      expect((await editar(id, { ...FORMULARIO, condicionPagoHabitualId: inactiva }).expect(409)).body).toEqual(esperado);
+      expect(await contexto.orm.em.fork().count(Proveedor, {})).toBe(1);
+    });
+
+    it('Decisión PROVEEDOR: rechaza una condición inexistente', async () => {
+      const { body } = await crear({ ...FORMULARIO, condicionPagoHabitualId: 999999 }).expect(409);
+      expect(body.code).toBe('PROVEEDOR_CONDICION_PAGO_NO_DISPONIBLE');
+    });
+
+    it('valida el formato del id y exige el campo', async () => {
+      const cero = await crear({ ...FORMULARIO, condicionPagoHabitualId: 0 }).expect(400);
+      expect(cero.body.campos).toEqual({ condicionPagoHabitualId: 'FUERA_DE_RANGO' });
+      const { condicionPagoHabitualId: _, ...sinCondicion } = FORMULARIO;
+      const faltante = await crear(sinCondicion).expect(400);
+      expect(faltante.body.campos).toEqual({ condicionPagoHabitualId: 'REQUERIDO' });
+    });
+
+    it('quita la condición con null', async () => {
+      const condicionId = await crearCondicion('Contado');
+      const { id } = await crearProveedor({ condicionPagoHabitualId: condicionId });
+      const { body } = await editar(id, { ...FORMULARIO, condicionPagoHabitualId: null }).expect(200);
+      expect(body.datos.condicionPagoHabitual).toBeNull();
+      const guardado = await contexto.orm.em.fork().findOneOrFail(Proveedor, id);
+      expect(guardado.condicionPagoHabitual).toBeNull();
+    });
+
+    it('Decisión PROVEEDOR: una condición desactivada después de asignarla no impide editar el proveedor', async () => {
+      const condicionId = await crearCondicion('3 cuotas a 30 días');
+      const { id } = await crearProveedor({ condicionPagoHabitualId: condicionId });
+      await desactivarCondicion(condicionId);
+
+      const { body } = await editar(id, {
+        ...FORMULARIO,
+        razonSocial: 'Cristalería del Sur S.R.L.',
+        condicionPagoHabitualId: condicionId,
+      }).expect(200);
+      expect(body.datos).toMatchObject({
+        razonSocial: 'Cristalería del Sur S.R.L.',
+        condicionPagoHabitual: { id: condicionId, nombre: '3 cuotas a 30 días' },
+      });
+
+      // Quitada, ya no puede volver a asignarse mientras siga inactiva
+      await editar(id, { ...FORMULARIO, condicionPagoHabitualId: null }).expect(200);
+      await editar(id, { ...FORMULARIO, condicionPagoHabitualId: condicionId }).expect(409);
+    });
+
+    it('RNS-AUD-02: audita la tasa y la condición habitual como el resto del proveedor', async () => {
+      const condicionId = await crearCondicion('Contado');
+      const { id } = await crearProveedor();
+      await editar(id, { ...FORMULARIO, tasaInteresMoraAnual: 40, condicionPagoHabitualId: condicionId }).expect(200);
+      const { body } = await request(contexto.app)
+        .get('/api/auditoria')
+        .set('Cookie', cookie)
+        .query({ entidad: 'PROVEEDOR', accion: 'MODIFICACION', tamanio: 100 })
+        .expect(200);
+      expect((body.datos as { motivoSistema: string }[]).map((fila) => fila.motivoSistema).sort()).toEqual([
+        `MODIFICACION_condicion_pago_habitual_id_FROM_NULL_TO_${condicionId}`,
+        'MODIFICACION_tasa_interes_mora_anual_FROM_36.5_TO_40',
+      ]);
     });
   });
 

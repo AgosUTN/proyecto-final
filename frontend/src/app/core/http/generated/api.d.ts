@@ -2046,7 +2046,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un proveedor
-         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Un formato o un dígito verificador incorrectos responden `VALIDACION`; el CUIT no se repite entre los proveedores, activos o inactivos. Los métodos de pago son uno o más códigos, sin repetir. El monto mínimo de compra viaja con hasta dos decimales.
+         * @description El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Un formato o un dígito verificador incorrectos responden `VALIDACION`; el CUIT no se repite entre los proveedores, activos o inactivos. Los métodos de pago son uno o más códigos, sin repetir. El monto mínimo de compra viaja con hasta dos decimales. La tasa de mora anual es un porcentaje de 0 a 100 con hasta dos decimales. La condición de pago habitual es opcional (`null`) y, si se indica, debe existir y estar activa.
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2105,7 +2105,11 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT. */
+                /**
+                 * @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT.
+                 *
+                 *     `PROVEEDOR_CONDICION_PAGO_NO_DISPONIBLE`: La condición de pago no existe o está inactiva.
+                 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2222,7 +2226,7 @@ export interface paths {
         };
         /**
          * Editar un proveedor
-         * @description Recibe el formulario completo, con las mismas reglas del alta. El estado se cambia con eliminar y reactivar.
+         * @description Recibe el formulario completo, con las mismas reglas del alta. Una condición de pago habitual que se desactivó después de asignarla se conserva si no cambia. El estado se cambia con eliminar y reactivar.
          *
          *     Permiso requerido: `proveedores:gestionar`.
          */
@@ -2292,7 +2296,11 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT. */
+                /**
+                 * @description `PROVEEDOR_CUIT_DUPLICADO`: Ya existe un proveedor, activo o inactivo, con ese CUIT.
+                 *
+                 *     `PROVEEDOR_CONDICION_PAGO_NO_DISPONIBLE`: La condición de pago no existe o está inactiva.
+                 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6217,6 +6225,8 @@ export interface components {
             /** @enum {string} */
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
+            tasaInteresMoraAnual: number;
+            condicionPagoHabitualId: number | null;
         };
         ProveedorEdicion: {
             razonSocial: string;
@@ -6228,6 +6238,8 @@ export interface components {
             /** @enum {string} */
             condicionTributaria: "IVA" | "MONOTRIBUTO" | "EXENTO";
             montoMinimoCompra: number;
+            tasaInteresMoraAnual: number;
+            condicionPagoHabitualId: number | null;
         };
         ProductoOrdenFotos: {
             ids: number[];
@@ -6446,6 +6458,11 @@ export interface components {
             email: string;
             telefono: string;
             metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
+            tasaInteresMoraAnual: number;
+            condicionPagoHabitual: {
+                id: number;
+                nombre: string;
+            } | null;
         };
         ProductoHistorial: {
             precios: {

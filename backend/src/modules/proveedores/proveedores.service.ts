@@ -7,6 +7,8 @@ import { montoACentavos } from '../../shared/dinero';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar } from '../../shared/http/paginacion';
+import { redondearPorcentaje } from '../../shared/porcentaje';
+import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
 import { MetodoPagoProveedor, Proveedor } from './proveedor.entity';
 import { ERRORES } from './proveedores.errors';
 import type { ProveedorAltaDto, ProveedorEdicionDto, ProveedorPaginaDto } from './proveedores.schemas';
@@ -18,6 +20,20 @@ async function validarCuitUnico(cuit: string, exceptoId?: number): Promise<void>
   const where: FilterQuery<Proveedor> = { cuit };
   if (exceptoId !== undefined) where.id = { $ne: exceptoId };
   if ((await em().count(Proveedor, where)) > 0) throw new ApiError(ERRORES.CUIT_DUPLICADO, { campo: 'cuit' });
+}
+
+/**
+ * Decisiones de implementación, PROVEEDOR: la condición de pago habitual es opcional y debe estar activa. La regla se
+ * aplica al asignarla: si el proveedor ya la tenía y se desactivó después, la edición la conserva.
+ */
+async function condicionAsignable(id: number | null, actual: CondicionPago | null = null): Promise<CondicionPago | null> {
+  if (id === null) return null;
+  if (actual?.id === id) return actual;
+  const condicion = await em().findOne(CondicionPago, { id });
+  if (!condicion || !condicion.activo) {
+    throw new ApiError(ERRORES.CONDICION_PAGO_NO_DISPONIBLE, { campo: 'condicionPagoHabitualId' });
+  }
+  return condicion;
 }
 
 /**
@@ -45,8 +61,11 @@ function textoDeMetodos(metodos: MetodoPagoProveedor[]): string {
     .join(',');
 }
 
-/** Datos del formulario, con los métodos de pago como texto y el monto mínimo en centavos. */
-function datosDelFormulario(dto: ProveedorAltaDto | ProveedorEdicionDto) {
+/**
+ * Datos del formulario, con los métodos de pago como texto, el monto mínimo en centavos y la condición habitual ya
+ * validada.
+ */
+function datosDelFormulario(dto: ProveedorAltaDto | ProveedorEdicionDto, condicionPagoHabitual: CondicionPago | null) {
   return {
     razonSocial: dto.razonSocial,
     cuit: dto.cuit,
@@ -56,6 +75,8 @@ function datosDelFormulario(dto: ProveedorAltaDto | ProveedorEdicionDto) {
     metodosPago: textoDeMetodos(dto.metodosPago),
     condicionTributaria: dto.condicionTributaria,
     montoMinimoCompra: montoACentavos(dto.montoMinimoCompra),
+    tasaInteresMoraAnual: redondearPorcentaje(dto.tasaInteresMoraAnual),
+    condicionPagoHabitual,
   };
 }
 
@@ -83,12 +104,13 @@ export const proveedoresService = {
   },
 
   obtener(id: number): Promise<Proveedor> {
-    return buscarOFallar(Proveedor, id);
+    return buscarOFallar(Proveedor, id, { populate: ['condicionPagoHabitual'] });
   },
 
   async crear(dto: ProveedorAltaDto): Promise<Proveedor> {
     await validarCuitUnico(dto.cuit);
-    const proveedor = em().create(Proveedor, datosDelFormulario(dto));
+    const condicion = await condicionAsignable(dto.condicionPagoHabitualId);
+    const proveedor = em().create(Proveedor, datosDelFormulario(dto, condicion));
     await guardar();
     return proveedor;
   },
@@ -96,7 +118,8 @@ export const proveedoresService = {
   async actualizar(id: number, dto: ProveedorEdicionDto): Promise<Proveedor> {
     const proveedor = await this.obtener(id);
     await validarCuitUnico(dto.cuit, proveedor.id);
-    Object.assign(proveedor, datosDelFormulario(dto));
+    const condicion = await condicionAsignable(dto.condicionPagoHabitualId, proveedor.condicionPagoHabitual);
+    Object.assign(proveedor, datosDelFormulario(dto, condicion));
     await guardar();
     return proveedor;
   },

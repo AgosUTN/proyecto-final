@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { cuitSchema } from '../../shared/cuit';
 import { montoSchema } from '../../shared/dinero';
 import { esquemaPagina, filtroInactivos } from '../../shared/http/paginacion';
+import { porcentajeSchema } from '../../shared/porcentaje';
 import { CondicionTributaria, MetodoPagoProveedor } from './proveedor.entity';
 
 const campos = {
@@ -18,6 +19,10 @@ const campos = {
   condicionTributaria: z.enum(CondicionTributaria),
   /** Con hasta dos decimales. Cero indica que no hay mínimo (RNS-OC-09). */
   montoMinimoCompra: montoSchema,
+  /** Tasa nominal anual de mora: de 0 a 100, con hasta dos decimales (RNS-CPG-05). */
+  tasaInteresMoraAnual: porcentajeSchema,
+  /** Id de la condición de pago habitual, o `null` para no tener ninguna. Si se asigna, debe estar activa. */
+  condicionPagoHabitualId: z.number().int().positive().nullable(),
 };
 
 export const proveedorAltaSchema = z.object(campos).strict().meta({ id: 'ProveedorAlta' });

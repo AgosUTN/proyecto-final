@@ -137,6 +137,8 @@ describe('Clientes mayoristas', () => {
           metodosPago: ['EFECTIVO'],
           condicionTributaria: 'IVA',
           montoMinimoCompra: 0,
+          tasaInteresMoraAnual: 0,
+          condicionPagoHabitualId: null,
         })
         .expect(201);
       await crear(FORMULARIO).expect(201);

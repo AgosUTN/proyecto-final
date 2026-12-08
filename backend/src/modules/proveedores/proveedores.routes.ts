@@ -76,23 +76,26 @@ export const proveedoresOpenApi: DocRuta[] = [
     descripcion:
       'El CUIT se acepta con o sin guiones y se guarda con 11 dígitos. Un formato o un dígito verificador incorrectos ' +
       'responden `VALIDACION`; el CUIT no se repite entre los proveedores, activos o inactivos. Los métodos de pago ' +
-      'son uno o más códigos, sin repetir. El monto mínimo de compra viaja con hasta dos decimales.',
+      'son uno o más códigos, sin repetir. El monto mínimo de compra viaja con hasta dos decimales. La tasa de mora ' +
+      'anual es un porcentaje de 0 a 100 con hasta dos decimales. La condición de pago habitual es opcional (`null`) ' +
+      'y, si se indica, debe existir y estar activa.',
     permiso: 'proveedores:gestionar',
     body: proveedorAltaSchema,
     respuesta: { status: 201, descripcion: 'Proveedor creado.', esquema: respuestaDatos(proveedorDetalleDto) },
-    errores: [ERRORES.CUIT_DUPLICADO],
+    errores: [ERRORES.CUIT_DUPLICADO, ERRORES.CONDICION_PAGO_NO_DISPONIBLE],
   },
   {
     metodo: 'put',
     ruta: '/:id',
     resumen: 'Editar un proveedor',
     descripcion:
-      'Recibe el formulario completo, con las mismas reglas del alta. El estado se cambia con eliminar y reactivar.',
+      'Recibe el formulario completo, con las mismas reglas del alta. Una condición de pago habitual que se ' +
+      'desactivó después de asignarla se conserva si no cambia. El estado se cambia con eliminar y reactivar.',
     permiso: 'proveedores:gestionar',
     params: idParamsSchema,
     body: proveedorEdicionSchema,
     respuesta: { status: 200, descripcion: 'Proveedor actualizado.', esquema: respuestaDatos(proveedorDetalleDto) },
-    errores: [ERRORES.CUIT_DUPLICADO],
+    errores: [ERRORES.CUIT_DUPLICADO, ERRORES.CONDICION_PAGO_NO_DISPONIBLE],
   },
   {
     metodo: 'delete',
