@@ -24,6 +24,8 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly campos?: Record<string, string>;
+  /** Lo que informó un servicio externo sobre el error, como el motivo de un rechazo de ARCA. */
+  readonly detalle?: string;
 
   constructor(cuerpo: CuerpoApiError) {
     super(cuerpo.mensaje);
@@ -31,6 +33,7 @@ export class ApiError extends Error {
     this.status = cuerpo.status;
     this.code = cuerpo.code;
     if (cuerpo.campos) this.campos = cuerpo.campos;
+    if (cuerpo.detalle) this.detalle = cuerpo.detalle;
   }
 
   static desde(respuesta: HttpErrorResponse): ApiError {

@@ -17,7 +17,7 @@ import { ESTADO_VENTA } from '@core/estados/estados';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { Paginado } from '@shared/data-access/api.types';
 import { pageQueryDesdeUrl } from '@shared/data-access/page-query';
 import { conInstantes, rangoInvalido } from '@shared/data-access/rango-fechas';
@@ -56,6 +56,8 @@ interface Rechazo {
 /** Resultado de la última facturación en lote, que se informa sobre el listado. */
 interface Resultado {
   emitidas: number;
+  /** Facturas emitidas que ARCA no llegó a autorizar. */
+  sinAutorizar: number;
   rechazos: Rechazo[];
 }
 
@@ -247,11 +249,14 @@ export default class PendientesPage {
           this.procesando.set(false);
           this.resultado.set({
             emitidas: lotes.reduce((suma, lote) => suma + lote.emitidos.length, 0),
+            sinAutorizar: lotes
+              .flatMap((lote) => lote.emitidos)
+              .filter((factura) => factura.tipoAutorizacion === 'SIN_AUTORIZACION').length,
             rechazos: lotes
               .flatMap((lote) => lote.rechazadas)
               .map((r) => ({
                 venta: numeros.get(r.ventaId) ?? `N.º ${r.ventaId}`,
-                motivo: textoDeError(r.code),
+                motivo: textoDeErrorConDetalle(r.code, r.detalle),
               })),
           });
           this.seleccion.set([]);

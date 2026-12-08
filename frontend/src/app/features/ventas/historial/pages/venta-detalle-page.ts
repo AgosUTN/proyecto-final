@@ -33,7 +33,7 @@ import { domicilioDe, localidadDe } from '@core/formatters/direccion';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
@@ -56,6 +56,7 @@ import {
 import { abrirEmitirFactura } from '../components/emitir-factura';
 import {
   ComprobanteDeVentaDto,
+  ComprobanteDto,
   CuotaDto,
   LineaVentaDto,
   MovimientoDeVentaDto,
@@ -260,7 +261,7 @@ export default class VentaDetallePage {
 
   // --- Comprobantes ----------------------------------------------------------------------------
   protected readonly autorizacionDe = (c: ComprobanteDeVentaDto) =>
-    estadoDeAutorizacion(c.tipoAutorizacion);
+    estadoDeAutorizacion(c.tipoAutorizacion, c.motivoRechazoAutorizacion);
 
   protected urlDe(comprobante: ComprobanteDeVentaDto): string {
     return this.api.urlDeComprobante(comprobante.id);
@@ -310,6 +311,8 @@ export default class VentaDetallePage {
   );
   /** Con el cobro rechazado, quien registra ventas la cobra con otro medio de pago. */
   protected readonly puedeCobrar = computed(() => this.registra() && this.cobroRechazado());
+  /** Quien registra ventas solicita de nuevo la autorización de un comprobante pendiente. */
+  protected readonly puedeAutorizar = this.registra;
   protected readonly puedeFacturar = computed(() => {
     const venta = this.venta();
     return (
@@ -383,7 +386,7 @@ export default class VentaDetallePage {
           }),
           takeUntilDestroyed(this.destroyRef),
         )
-        .subscribe(() => this.alFacturar());
+        .subscribe((factura) => this.alFacturar(factura));
       return;
     }
     this.dialogo
@@ -401,15 +404,44 @@ export default class VentaDetallePage {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => this.alFacturar(),
+        next: (factura) => this.alFacturar(factura),
         error: (error: unknown) => this.alFallar(error),
       });
   }
 
-  private alFacturar(): void {
+  /** La factura que ARCA no llegó a responder se emite igual y queda pendiente de autorización. */
+  private alFacturar(factura: ComprobanteDto | undefined): void {
     this.enCurso.set(false);
-    this.toast.exito('Factura emitida.');
+    if (factura?.tipoAutorizacion === 'SIN_AUTORIZACION') {
+      this.toast.info('Factura emitida. Queda pendiente de autorización de ARCA.');
+    } else {
+      this.toast.exito('Factura emitida.');
+    }
     this.detalle.reload();
+  }
+
+  /**
+   * Solicita de nuevo a ARCA la autorización de un comprobante pendiente. La venta se consulta otra vez también ante
+   * un error: la API pudo autorizar un comprobante anterior o registrar el motivo de un rechazo.
+   */
+  protected reintentarAutorizacion(comprobante: ComprobanteDeVentaDto): void {
+    if (this.enCurso()) return;
+    this.enCurso.set(true);
+    this.errorAccion.set(null);
+    this.api
+      .autorizarComprobante(comprobante.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.enCurso.set(false);
+          this.toast.exito('Comprobante autorizado.');
+          this.detalle.reload();
+        },
+        error: (error: unknown) => {
+          this.alFallar(error);
+          this.detalle.reload();
+        },
+      });
   }
 
   protected cancelar(): void {
@@ -459,6 +491,8 @@ export default class VentaDetallePage {
       this.detalle.reload();
       return;
     }
-    this.errorAccion.set(textoDeError(codigo));
+    this.errorAccion.set(
+      textoDeErrorConDetalle(codigo, error instanceof ApiError ? error.detalle : null),
+    );
   }
 }

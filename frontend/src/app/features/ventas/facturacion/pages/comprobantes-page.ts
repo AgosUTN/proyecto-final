@@ -7,18 +7,22 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { AuthStore } from '@core/auth/auth.store';
 import { Estado, estadoDeAutorizacion } from '@core/estados/estados';
 import { NOMBRE_TIPO_COMPROBANTE, NOMBRE_TIPO_DOCUMENTO } from '@core/estados/nombres';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { CuitPipe } from '@core/formatters/cuit.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { Paginado } from '@shared/data-access/api.types';
 import { pageQueryDesdeUrl } from '@shared/data-access/page-query';
 import { conInstantes, rangoInvalido } from '@shared/data-access/rango-fechas';
 import {
+  AccionMenu,
+  AccionesFila,
   Alerta,
   Boton,
   Cabecera,
@@ -26,11 +30,13 @@ import {
   ColumnaTabla,
   EstadoVacio,
   InputCampo,
+  MenuAcciones,
   OrdenTabla,
   Paginador,
   Pestanas,
   Sello,
   Tabla,
+  ToastService,
 } from '@shared/ui';
 import { FacturacionApi } from '../data-access/facturacion.api';
 import { ComprobanteFilaDto } from '../data-access/models/facturacion.dto';
@@ -46,7 +52,7 @@ type Filtro = (typeof FILTROS)[number];
 const AUTORIZACIONES: [NonNullable<ComprobanteFilaDto['tipoAutorizacion']>, string][] = [
   ['CAE', 'Autorizados con CAE'],
   ['CAEA', 'Autorizados con CAEA'],
-  ['SIN_AUTORIZACION', 'Sin autorización de ARCA'],
+  ['SIN_AUTORIZACION', 'Pendientes de autorización'],
 ];
 
 function codigoDe(error: unknown): string {
@@ -55,7 +61,8 @@ function codigoDe(error: unknown): string {
 
 /**
  * Comprobantes emitidos (patrón Listado, mockup 02): tickets, facturas y notas, del más reciente al más antiguo, con
- * su receptor, su venta y su autorización de ARCA. Cada comprobante abre su PDF. Los filtros viven en la URL.
+ * su receptor, su venta y su autorización de ARCA. Cada comprobante abre su PDF. Los filtros viven en la URL. La
+ * autorización de un comprobante pendiente se solicita de nuevo desde su fila.
  */
 @Component({
   selector: 'app-comprobantes-page',
@@ -65,6 +72,8 @@ function codigoDe(error: unknown): string {
     Pestanas,
     Tabla,
     CeldaTabla,
+    AccionesFila,
+    MenuAcciones,
     Paginador,
     EstadoVacio,
     Alerta,
@@ -81,6 +90,8 @@ function codigoDe(error: unknown): string {
 })
 export default class ComprobantesPage {
   private readonly api = inject(FacturacionApi);
+  private readonly auth = inject(AuthStore);
+  private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -141,7 +152,32 @@ export default class ComprobantesPage {
       : '';
   protected readonly urlDe = (c: ComprobanteFilaDto) => this.api.urlDeComprobante(c.id);
   protected readonly autorizacionDe = (c: ComprobanteFilaDto): Estado =>
-    estadoDeAutorizacion(c.tipoAutorizacion);
+    estadoDeAutorizacion(c.tipoAutorizacion, c.motivoRechazoAutorizacion);
+
+  /** Comprobante cuya autorización se está solicitando. */
+  protected readonly autorizando = signal<number | null>(null);
+  protected readonly errorAccion = signal<string | null>(null);
+
+  /** Quien registra ventas solicita de nuevo la autorización de un comprobante pendiente. */
+  protected readonly acciones = computed(
+    () =>
+      new Map<number, AccionMenu[]>(
+        this.auth.puede('ventas:registrar')
+          ? this.filas()
+              .filter((c) => c.tipoAutorizacion === 'SIN_AUTORIZACION')
+              .map((c) => [
+                c.id,
+                [
+                  {
+                    etiqueta: 'Reintentar autorización',
+                    deshabilitada: this.autorizando() !== null,
+                    alHacer: () => this.autorizar(c),
+                  },
+                ],
+              ])
+          : [],
+      ),
+  );
 
   protected readonly bajada = computed(() => {
     if (!this.lista.hasValue() || this.rangoInvalido()) return null;
@@ -189,5 +225,35 @@ export default class ComprobantesPage {
 
   protected ordenar(orden: OrdenTabla | null): void {
     if (orden) this.query.actualizar({ orden: orden.clave, direccion: orden.direccion });
+  }
+
+  /**
+   * Solicita a ARCA la autorización del comprobante. El listado se consulta de nuevo también ante un error: la API
+   * pudo autorizar comprobantes anteriores o registrar el motivo de un rechazo.
+   */
+  private autorizar(comprobante: ComprobanteFilaDto): void {
+    if (this.autorizando() !== null) return;
+    this.autorizando.set(comprobante.id);
+    this.errorAccion.set(null);
+    this.api
+      .autorizar(comprobante.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.autorizando.set(null);
+          this.toasts.exito('Comprobante autorizado.');
+          this.lista.reload();
+        },
+        error: (error: unknown) => {
+          this.autorizando.set(null);
+          this.errorAccion.set(
+            textoDeErrorConDetalle(
+              codigoDe(error),
+              error instanceof ApiError ? error.detalle : null,
+            ),
+          );
+          this.lista.reload();
+        },
+      });
   }
 }

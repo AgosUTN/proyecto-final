@@ -22,10 +22,15 @@
   @if (r.emitidas > 0) {
     <app-alerta
       class="facturacion__resultado"
-      tono="exito"
+      [tono]="r.sinAutorizar > 0 ? 'adv' : 'exito'"
       rol="status"
       [titulo]="r.emitidas === 1 ? '1 factura emitida.' : r.emitidas + ' facturas emitidas.'"
     >
+      @if (r.sinAutorizar === 1) {
+        1 factura queda pendiente de autorización de ARCA.
+      } @else if (r.sinAutorizar > 1) {
+        {{ r.sinAutorizar }} facturas quedan pendientes de autorización de ARCA.
+      }
       Los comprobantes se consultan en la pestaña Comprobantes.
     </app-alerta>
   }

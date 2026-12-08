@@ -93,6 +93,14 @@
     </div>
   }
 
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="facturacion__aviso">
+      <app-alerta tono="error" rol="alert" titulo="El comprobante no se autorizó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
   <ng-template appCelda="numero" let-c>
     <a class="celda-principal num" [href]="urlDe(c)" target="_blank" rel="noopener">{{
       denominacionDe(c)
@@ -134,6 +142,17 @@
         >{{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}, vencimiento
         {{ c.fechaVencimientoAutorizacion | fecha }}</span
       >
+    } @else if (c.motivoRechazoAutorizacion) {
+      <span class="celda-secundaria">{{ c.motivoRechazoAutorizacion }}</span>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-c>
+    @if (acciones().get(c.id); as accionesDeFila) {
+      <app-menu-acciones
+        [etiqueta]="'Acciones de ' + denominacionDe(c)"
+        [acciones]="accionesDeFila"
+      />
     }
   </ng-template>
 

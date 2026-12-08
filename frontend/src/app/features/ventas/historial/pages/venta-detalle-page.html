@@ -277,6 +277,28 @@
                     }}</app-sello>
                   }
                 </div>
+                @if (c.tipoAutorizacion === 'SIN_AUTORIZACION') {
+                  @if (c.motivoRechazoAutorizacion; as motivo) {
+                    <p class="venta__comprobante-nota t-peq">{{ motivo }}</p>
+                  }
+                  @if (puedeAutorizar()) {
+                    <div class="venta__comprobante-accion">
+                      <button
+                        appBoton="terciario"
+                        tamanio="sm"
+                        type="button"
+                        [disabled]="enCurso()"
+                        (click)="reintentarAutorizacion(c)"
+                      >
+                        Reintentar autorización
+                      </button>
+                    </div>
+                  }
+                } @else if (c.codigoAutorizacion) {
+                  <p class="venta__comprobante-nota t-peq t-sec num">
+                    {{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}
+                  </p>
+                }
               </li>
             }
           </ul>

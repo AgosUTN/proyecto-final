@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { errorInterceptor } from '@core/http/error.interceptor';
+import { ToastService } from '@shared/ui';
 import { ComprobanteFilaDto } from '../data-access/models/facturacion.dto';
 import ComprobantesPage from './comprobantes-page';
 
@@ -46,6 +47,7 @@ function comprobante(cambios: Partial<ComprobanteFilaDto> = {}): ComprobanteFila
     tipoAutorizacion: null,
     codigoAutorizacion: null,
     fechaVencimientoAutorizacion: null,
+    motivoRechazoAutorizacion: null,
     ...cambios,
   };
 }
@@ -79,7 +81,8 @@ const FILAS: ComprobanteFilaDto[] = [
   }),
 ];
 
-async function crear(url = '/ventas/facturacion') {
+async function crear(url = '/ventas/facturacion', permisos: string[] | null = null) {
+  const exito = vi.fn();
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -90,7 +93,14 @@ async function crear(url = '/ventas/facturacion') {
       ]),
       provideHttpClient(withInterceptors([errorInterceptor])),
       provideHttpClientTesting(),
-      { provide: AuthStore, useValue: { puede: () => true, limpiar: () => undefined } },
+      {
+        provide: AuthStore,
+        useValue: {
+          puede: (permiso: string) => permisos === null || permisos.includes(permiso),
+          limpiar: () => undefined,
+        },
+      },
+      { provide: ToastService, useValue: { exito } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -117,7 +127,18 @@ async function crear(url = '/ventas/facturacion') {
     await esperar();
   };
 
-  return { backend, raiz, responder, texto, filas, cambiar };
+  /** Abre el menú de acciones de un comprobante y devuelve sus opciones. */
+  const menuDe = async (denominacion: string) => {
+    const boton = raiz.querySelector<HTMLButtonElement>(
+      `[aria-label="Acciones de ${denominacion}"]`,
+    );
+    if (!boton) return null;
+    boton.click();
+    await esperar();
+    return [...document.querySelectorAll<HTMLButtonElement>('.menu-acciones button')];
+  };
+
+  return { backend, raiz, responder, texto, filas, cambiar, menuDe, exito };
 }
 
 describe('ComprobantesPage', () => {
@@ -145,7 +166,7 @@ describe('ComprobantesPage', () => {
     expect(nota).toContain('Nota de crédito B 0001-00000003');
     expect(nota).toContain('Anula Factura B 0001-00000007');
     expect(nota).toContain('DNI 30111222');
-    expect(nota).toContain('Sin autorización de ARCA');
+    expect(nota).toContain('Pendiente de autorización');
     expect(texto()).toContain('3 comprobantes emitidos');
 
     const enlaces = [...raiz.querySelectorAll('tbody tr:first-child a')];
@@ -167,6 +188,73 @@ describe('ComprobantesPage', () => {
     expect(porAutorizacion.request.params.get('tipoAutorizacion')).toBe('SIN_AUTORIZACION');
     expect(porAutorizacion.request.params.get('tipo')).toBe('FACTURA');
     expect(TestBed.inject(Router).url).toContain('tipoAutorizacion=SIN_AUTORIZACION');
+  });
+
+  it('decisión COMPROBANTE: solicita de nuevo la autorización de un comprobante pendiente', async () => {
+    const { backend, responder, menuDe, exito, filas } = await crear();
+    await responder();
+
+    expect(await menuDe('Factura A 0001-00000012')).toBeNull();
+    const [reintentar] = (await menuDe('Nota de crédito B 0001-00000003'))!;
+    expect(reintentar.textContent).toContain('Reintentar autorización');
+    reintentar.click();
+    await esperar();
+
+    const autorizada = comprobante({
+      ...FILAS[2],
+      tipoAutorizacion: 'CAE',
+      codigoAutorizacion: '90080100000003',
+      fechaVencimientoAutorizacion: '2026-11-24',
+    });
+    const solicitud = backend.expectOne('comprobantes/10/autorizar');
+    expect(solicitud.request.method).toBe('POST');
+    solicitud.flush({ datos: autorizada });
+    await esperar();
+
+    expect(exito).toHaveBeenCalledWith('Comprobante autorizado.');
+    await responder([FILAS[0], FILAS[1], autorizada]);
+    expect(filas()[2]).toContain('Autorizado por ARCA');
+    expect(filas()[2]).toContain('CAE 90080100000003, vencimiento 24/11/2026');
+  });
+
+  it('decisión COMPROBANTE: informa el motivo con el que ARCA rechazó la autorización', async () => {
+    const { backend, responder, menuDe, exito, filas, texto } = await crear();
+    await responder();
+
+    const [reintentar] = (await menuDe('Nota de crédito B 0001-00000003'))!;
+    reintentar.click();
+    await esperar();
+    backend.expectOne('comprobantes/10/autorizar').flush(
+      {
+        status: 409,
+        code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+        mensaje: 'ARCA rechazó la autorización del comprobante.',
+        detalle: '10015: El campo DocNro es inválido',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await esperar();
+
+    expect(exito).not.toHaveBeenCalled();
+    expect(texto()).toContain('El comprobante no se autorizó.');
+    expect(texto()).toContain(
+      'ARCA rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».',
+    );
+    // El listado se consulta de nuevo: la API registró el motivo en el comprobante
+    await responder([
+      FILAS[0],
+      FILAS[1],
+      comprobante({ ...FILAS[2], motivoRechazoAutorizacion: '10015: El campo DocNro es inválido' }),
+    ]);
+    expect(filas()[2]).toContain('Rechazado por ARCA');
+    expect(filas()[2]).toContain('10015: El campo DocNro es inválido');
+  });
+
+  it('sin el permiso de registrar ventas no ofrece reintentar la autorización', async () => {
+    const { responder, menuDe } = await crear('/ventas/facturacion', ['ventas:leer']);
+    await responder();
+
+    expect(await menuDe('Nota de crédito B 0001-00000003')).toBeNull();
   });
 
   it('lleva a las ventas pendientes de facturación desde las pestañas', async () => {

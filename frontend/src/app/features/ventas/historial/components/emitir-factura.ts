@@ -14,7 +14,7 @@ import { Observable, filter } from 'rxjs';
 import { CondicionIva, NOMBRE_CONDICION_IVA } from '@core/estados/nombres';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import {
   ErroresComprador,
   Receptor,
@@ -183,7 +183,11 @@ export class EmitirFactura {
           const codigo = error instanceof ApiError ? error.code : '';
           const campos = erroresDeReceptor(error instanceof ApiError ? error.campos : undefined);
           if (codigo === SIN_IDENTIFICAR) campos.identificacion = textoDeError(codigo);
-          if (!this.marcar(campos)) this.error.set(textoDeError(codigo));
+          if (!this.marcar(campos)) {
+            this.error.set(
+              textoDeErrorConDetalle(codigo, error instanceof ApiError ? error.detalle : null),
+            );
+          }
         },
       });
   }

@@ -173,6 +173,10 @@ const TEXTOS: Record<string, string> = {
     'El importe de la nota de crédito supera el saldo del comprobante original.',
   COMPROBANTE_ARCHIVO_NO_DISPONIBLE:
     'El archivo del comprobante no está disponible. Intentar nuevamente en unos minutos.',
+  COMPROBANTE_NO_REQUIERE_AUTORIZACION: 'El comprobante no requiere la autorización de ARCA.',
+  COMPROBANTE_AUTORIZACION_RECHAZADA: 'ARCA rechazó la autorización del comprobante.',
+  COMPROBANTE_ARCA_NO_DISPONIBLE:
+    'ARCA no respondió la solicitud de autorización. El comprobante sigue pendiente y es posible reintentarla.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';
@@ -180,6 +184,15 @@ const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevame
 /** Texto de un código de error de la API. */
 export function textoDeError(code: string): string {
   return TEXTOS[code] ?? TEXTO_GENERICO;
+}
+
+/**
+ * Texto de un código de error con lo que informó un servicio externo, si lo informó (`detalle` del error): «ARCA
+ * rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».»
+ */
+export function textoDeErrorConDetalle(code: string, detalle: string | null | undefined): string {
+  const texto = textoDeError(code);
+  return detalle ? `${texto} Motivo informado «${detalle}».` : texto;
 }
 
 const FORMATO_LIMITE = new Intl.NumberFormat('es-AR');

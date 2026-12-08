@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Respuesta } from '@shared/data-access/api.types';
 import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
-import { FacturacionLoteDto } from './models/facturacion.dto';
+import { ComprobanteFilaDto, FacturacionLoteDto } from './models/facturacion.dto';
 
 /** Cantidad máxima de ventas que la API factura en una misma operación. */
 export const VENTAS_POR_LOTE = 50;
@@ -36,6 +36,16 @@ export class FacturacionApi {
   facturarLote(ventaIds: number[]): Observable<FacturacionLoteDto> {
     return this.http
       .post<Respuesta<FacturacionLoteDto>>('comprobantes/facturar-lote', { ventaIds })
+      .pipe(map((r) => r.datos));
+  }
+
+  /**
+   * Solicita a ARCA la autorización de un comprobante pendiente. Antes se autorizan los pendientes anteriores de su
+   * numeración.
+   */
+  autorizar(comprobanteId: number): Observable<ComprobanteFilaDto> {
+    return this.http
+      .post<Respuesta<ComprobanteFilaDto>>(`comprobantes/${comprobanteId}/autorizar`, {})
       .pipe(map((r) => r.datos));
   }
 

@@ -156,6 +156,37 @@ describe('PendientesPage', () => {
     expect(casillas().some((c) => c.checked)).toBe(false);
   });
 
+  it('decisión COMPROBANTE: informa las facturas pendientes de autorización y el motivo de un rechazo de ARCA', async () => {
+    const { backend, marcar, pulsar, responder, texto } = await crear();
+
+    await marcar(0, 1, 2);
+    await pulsar('Emitir facturas');
+    backend.expectOne('comprobantes/facturar-lote').flush({
+      datos: {
+        emitidos: [
+          { id: 20, tipoAutorizacion: 'CAE' },
+          { id: 21, tipoAutorizacion: 'SIN_AUTORIZACION' },
+        ],
+        rechazadas: [
+          {
+            ventaId: 412,
+            code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+            mensaje: 'ARCA rechazó la autorización del comprobante.',
+            detalle: '10015: El campo DocNro es inválido',
+          },
+        ],
+      },
+    });
+    await esperar();
+    await responder([FILAS[2]]);
+
+    expect(texto()).toContain('2 facturas emitidas.');
+    expect(texto()).toContain('1 factura queda pendiente de autorización de ARCA.');
+    expect(texto()).toContain(
+      'ARCA rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».',
+    );
+  });
+
   it('factura una sola venta con el texto en singular', async () => {
     const { backend, marcar, pulsar, responder, texto, confirmar } = await crear();
 

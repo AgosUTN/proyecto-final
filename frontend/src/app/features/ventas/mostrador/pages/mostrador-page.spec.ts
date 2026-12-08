@@ -415,6 +415,54 @@ describe('MostradorPage', () => {
     expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
   });
 
+  it('decisión COMPROBANTE: avisa que la factura queda pendiente de autorización de ARCA', async () => {
+    const { backend, texto, pulsar, cambiar, agregar } = await crear();
+    await agregar(variante());
+    await pulsar('Factura');
+    await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
+    await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
+    await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await pulsar('Cobrar $4.500');
+    backend.expectOne('ventas').flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
+    await esperar();
+    backend
+      .expectOne('comprobantes/facturar')
+      .flush({ datos: { id: 9, tipo: 'FACTURA', tipoAutorizacion: 'SIN_AUTORIZACION' } });
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+    expect(texto()).toContain(
+      'La factura queda pendiente de autorización de ARCA, que se solicita de nuevo desde Facturación.',
+    );
+  });
+
+  it('decisión COMPROBANTE: informa el motivo con el que ARCA rechazó la factura de la venta', async () => {
+    const { backend, texto, pulsar, cambiar, agregar } = await crear();
+    await agregar(variante());
+    await pulsar('Factura');
+    await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
+    await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
+    await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await pulsar('Cobrar $4.500');
+    backend.expectOne('ventas').flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
+    await esperar();
+    backend.expectOne('comprobantes/facturar').flush(
+      {
+        status: 409,
+        code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+        mensaje: 'ARCA rechazó la autorización del comprobante.',
+        detalle: '10015: El campo DocNro es inválido',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+    expect(texto()).toContain(
+      'La factura no se emitió. ARCA rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».',
+    );
+  });
+
   it('desde el importe que fija ARCA, pide identificar al comprador antes de registrar la venta', async () => {
     const { backend, texto, pulsar, agregar } = await crear({
       fiscales: fiscales({ montoMaximoTicket: 1000, montoIdentificacionConsumidorFinal: 4000 }),

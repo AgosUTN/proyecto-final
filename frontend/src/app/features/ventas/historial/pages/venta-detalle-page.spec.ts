@@ -9,7 +9,7 @@ import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { BreadcrumbService } from '@core/navigation/breadcrumbs';
-import { DialogoService } from '@shared/ui';
+import { DialogoService, ToastService } from '@shared/ui';
 import { DatosFactura } from '../components/emitir-factura';
 import {
   ComprobanteDto,
@@ -98,11 +98,40 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         fechaEmision: '2026-11-14T14:42:00.000Z',
         importeTotal: 16200,
         tipoAutorizacion: null,
+        codigoAutorizacion: null,
+        motivoRechazoAutorizacion: null,
         comprobanteOriginalId: null,
       },
     ],
     ...cambios,
   };
+}
+
+/** Venta facturada, con su factura pendiente de autorización de ARCA salvo que se indique otra cosa. */
+function facturada(
+  cambios: Partial<VentaDetalleDto> = {},
+  factura: Partial<VentaDetalleDto['comprobantes'][number]> = {},
+): VentaDetalleDto {
+  return venta({
+    estadoFacturacion: 'FACTURADA',
+    comprobantes: [
+      {
+        id: 9,
+        tipo: 'FACTURA',
+        letra: 'B',
+        numeroCompleto: '00001-00000012',
+        denominacion: 'Factura B 00001-00000012',
+        fechaEmision: '2026-11-14T14:45:00.000Z',
+        importeTotal: 16200,
+        tipoAutorizacion: 'SIN_AUTORIZACION',
+        codigoAutorizacion: null,
+        motivoRechazoAutorizacion: null,
+        comprobanteOriginalId: null,
+        ...factura,
+      },
+    ],
+    ...cambios,
+  });
 }
 
 function movimiento(cambios: Partial<MovimientoDeVentaDto> = {}): MovimientoDeVentaDto {
@@ -379,6 +408,91 @@ describe('VentaDetallePage', () => {
 
     expect(texto()).toContain('La factura A requiere');
     expect(boton('Emitir factura')).toBeDefined();
+  });
+
+  it('decisión COMPROBANTE: avisa que la factura emitida queda pendiente de autorización de ARCA', async () => {
+    const mayorista = venta({ clienteMayoristaId: 5, cliente: 'Restaurante La Estancia SRL' });
+    const { backend, pulsar, responder, panel } = await crear(mayorista);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+
+    await pulsar('Emitir factura');
+    backend
+      .expectOne('comprobantes/facturar')
+      .flush({ datos: { id: 9, tipoAutorizacion: 'SIN_AUTORIZACION' } });
+    await esperar();
+    await responder(facturada({ clienteMayoristaId: 5, cliente: 'Restaurante La Estancia SRL' }));
+
+    expect(info).toHaveBeenCalledWith('Factura emitida. Queda pendiente de autorización de ARCA.');
+    expect(panel('Comprobantes').textContent).toContain('Pendiente de autorización');
+  });
+
+  it('decisión COMPROBANTE: solicita de nuevo la autorización de un comprobante pendiente', async () => {
+    const { backend, pulsar, responder, panel } = await crear(facturada());
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+
+    await pulsar('Reintentar autorización');
+    const solicitud = backend.expectOne('comprobantes/9/autorizar');
+    expect(solicitud.request.method).toBe('POST');
+    solicitud.flush({ datos: { id: 9, tipoAutorizacion: 'CAE' } });
+    await esperar();
+    await responder(
+      facturada({}, { tipoAutorizacion: 'CAE', codigoAutorizacion: '90060100000012' }),
+    );
+
+    expect(exito).toHaveBeenCalledWith('Comprobante autorizado.');
+    const comprobantes = panel('Comprobantes').textContent!.replace(/\s+/g, ' ');
+    expect(comprobantes).toContain('Autorizado por ARCA');
+    expect(comprobantes).toContain('CAE 90060100000012');
+    expect(comprobantes).not.toContain('Reintentar autorización');
+  });
+
+  it('decisión COMPROBANTE: informa el motivo con el que ARCA rechazó la autorización', async () => {
+    const { backend, pulsar, responder, panel, texto, boton } = await crear(facturada());
+
+    await pulsar('Reintentar autorización');
+    backend.expectOne('comprobantes/9/autorizar').flush(
+      {
+        status: 409,
+        code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+        mensaje: 'ARCA rechazó la autorización del comprobante.',
+        detalle: '10015: El campo DocNro es inválido',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await esperar();
+    // La venta se consulta de nuevo: la API registró el motivo en el comprobante
+    await responder(
+      facturada({}, { motivoRechazoAutorizacion: '10015: El campo DocNro es inválido' }),
+    );
+
+    expect(texto()).toContain(
+      'ARCA rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».',
+    );
+    const comprobantes = panel('Comprobantes').textContent!.replace(/\s+/g, ' ');
+    expect(comprobantes).toContain('Rechazado por ARCA');
+    expect(comprobantes).toContain('10015: El campo DocNro es inválido');
+    expect(boton('Reintentar autorización')!.disabled).toBe(false);
+  });
+
+  it('decisión COMPROBANTE: informa que ARCA no respondió y conserva el comprobante pendiente', async () => {
+    const { backend, pulsar, responder, rechazo, texto, boton } = await crear(facturada());
+
+    await pulsar('Reintentar autorización');
+    backend
+      .expectOne('comprobantes/9/autorizar')
+      .flush(...rechazo('COMPROBANTE_ARCA_NO_DISPONIBLE', 503));
+    await esperar();
+    await responder(facturada());
+
+    expect(texto()).toContain('ARCA no respondió la solicitud de autorización.');
+    expect(boton('Reintentar autorización')).toBeDefined();
+  });
+
+  it('sin permiso para registrar ventas no ofrece reintentar la autorización', async () => {
+    const { boton, panel } = await crear(facturada(), ['ventas:leer']);
+
+    expect(panel('Comprobantes').textContent).toContain('Pendiente de autorización');
+    expect(boton('Reintentar autorización')).toBeUndefined();
   });
 
   it('RNS-VENTA-16: cancela una venta cobrada con el permiso de cancelación', async () => {

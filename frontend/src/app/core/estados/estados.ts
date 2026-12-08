@@ -29,11 +29,16 @@ export const ESTADO_FACTURACION: Record<Venta['estadoFacturacion'], Estado> = {
 };
 
 /**
- * Autorización de un comprobante ante ARCA (RNS-CMP-06). Los tickets y las notas internas no la requieren (`null`); una
- * factura sin autorización todavía no tiene CAE.
+ * Autorización de un comprobante ante ARCA (RNS-CMP-06). Los tickets y las notas internas no la requieren (`null`). Una
+ * factura o una nota sin autorización está pendiente: ARCA todavía no respondió o, si hay un motivo, la rechazó.
  */
-export function estadoDeAutorizacion(tipo: Comprobante['tipoAutorizacion']): Estado {
+export function estadoDeAutorizacion(
+  tipo: Comprobante['tipoAutorizacion'],
+  motivoRechazo: string | null = null,
+): Estado {
   if (tipo === null) return { texto: 'No requiere autorización', tono: 'neutro' };
-  if (tipo === 'SIN_AUTORIZACION') return { texto: 'Sin autorización de ARCA', tono: 'adv' };
-  return { texto: 'Autorizado por ARCA', tono: 'exito' };
+  if (tipo !== 'SIN_AUTORIZACION') return { texto: 'Autorizado por ARCA', tono: 'exito' };
+  return motivoRechazo
+    ? { texto: 'Rechazado por ARCA', tono: 'error' }
+    : { texto: 'Pendiente de autorización', tono: 'adv' };
 }

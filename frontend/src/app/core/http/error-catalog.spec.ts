@@ -1,4 +1,4 @@
-import { textoDeError, textoDeValidacion } from './error-catalog';
+import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from './error-catalog';
 
 describe('Catálogo de errores', () => {
   it('devuelve el texto de un código conocido', () => {
@@ -27,6 +27,24 @@ describe('Catálogo de errores', () => {
   it('devuelve un texto genérico para un código desconocido', () => {
     expect(textoDeError('CODIGO_NUEVO')).toBe(
       'No fue posible completar la operación. Intentar nuevamente.',
+    );
+  });
+
+  it('agrega al texto del código lo que informó el servicio externo, si lo informó', () => {
+    expect(
+      textoDeErrorConDetalle(
+        'COMPROBANTE_AUTORIZACION_RECHAZADA',
+        '10015: El campo DocNro es inválido',
+      ),
+    ).toBe(
+      'ARCA rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».',
+    );
+    expect(textoDeErrorConDetalle('COMPROBANTE_ARCA_NO_DISPONIBLE', null)).toBe(
+      textoDeError('COMPROBANTE_ARCA_NO_DISPONIBLE'),
+    );
+    expect(textoDeError('COMPROBANTE_ARCA_NO_DISPONIBLE')).not.toBe(textoDeError('CODIGO_NUEVO'));
+    expect(textoDeError('COMPROBANTE_NO_REQUIERE_AUTORIZACION')).not.toBe(
+      textoDeError('CODIGO_NUEVO'),
     );
   });
 

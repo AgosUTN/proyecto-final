@@ -400,4 +400,50 @@ describe('VentaRedesSocialesPage', () => {
     await pulsar('Abrir comprobante');
     expect(abrir).toHaveBeenCalledWith('/api/comprobantes/21/archivo', '_blank', 'noopener');
   });
+
+  it('decisión COMPROBANTE: avisa que la factura queda pendiente de autorización de ARCA', async () => {
+    const { backend, texto, pulsar, agregar, cambiar } = await crear();
+    await agregar();
+    await pulsar('Factura');
+    await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
+    await cambiar('[formcontrolname="numero"]', '30-71234567-1');
+    await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await pulsar('Registrar venta por $4.500');
+    backend.expectOne('ventas').flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
+    await esperar();
+    backend
+      .expectOne('comprobantes/facturar')
+      .flush({ datos: { id: 21, tipo: 'FACTURA', tipoAutorizacion: 'SIN_AUTORIZACION' } });
+    await esperar();
+
+    expect(texto()).toContain(
+      'La factura queda pendiente de autorización de ARCA, que se solicita de nuevo desde Facturación.',
+    );
+  });
+
+  it('decisión COMPROBANTE: informa el motivo con el que ARCA rechazó la factura de la venta', async () => {
+    const { backend, texto, pulsar, agregar, cambiar } = await crear();
+    await agregar();
+    await pulsar('Factura');
+    await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
+    await cambiar('[formcontrolname="numero"]', '30-71234567-1');
+    await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await pulsar('Registrar venta por $4.500');
+    backend.expectOne('ventas').flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
+    await esperar();
+    backend.expectOne('comprobantes/facturar').flush(
+      {
+        status: 409,
+        code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+        mensaje: 'ARCA rechazó la autorización del comprobante.',
+        detalle: '10015: El campo DocNro es inválido',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await esperar();
+
+    expect(texto()).toContain(
+      'ARCA rechazó la autorización del comprobante. Motivo informado «10015: El campo DocNro es inválido».',
+    );
+  });
 });

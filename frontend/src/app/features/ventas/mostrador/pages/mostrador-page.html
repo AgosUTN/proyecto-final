@@ -72,12 +72,16 @@
   @if (ultima(); as venta) {
     <app-alerta
       class="mostrador__aviso"
-      [tono]="venta.errorFactura ? 'adv' : 'exito'"
+      [tono]="venta.errorFactura || venta.facturaPendiente ? 'adv' : 'exito'"
       rol="status"
       [titulo]="'Venta ' + venta.numero + ' registrada por ' + (venta.total | ars) + '.'"
     >
       @if (venta.errorFactura) {
         La factura no se emitió. {{ venta.errorFactura }} Es posible emitirla desde Facturación.
+      }
+      @if (venta.facturaPendiente) {
+        La factura queda pendiente de autorización de ARCA, que se solicita de nuevo desde
+        Facturación.
       }
       <span class="mostrador__enlaces">
         @if (venta.comprobanteId !== null) {

@@ -31,7 +31,7 @@ import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { ImportePipe, formatearImporte, leerImporte } from '@core/formatters/importe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from '@core/http/error-catalog';
 import {
   ErroresComprador,
   Identificacion,
@@ -124,6 +124,8 @@ interface UltimaVenta {
   comprobanteId: number | null;
   /** Texto del error si la venta quedó registrada y su factura no se emitió. */
   errorFactura: string | null;
+  /** ARCA no respondió: la factura se emitió y queda pendiente de autorización. */
+  facturaPendiente: boolean;
 }
 
 function codigoDe(error: unknown): string {
@@ -774,6 +776,7 @@ export default class VentaRedesSocialesPage {
         conEnvio: venta.entrega !== null,
         comprobanteId: factura?.id ?? ticket?.id ?? null,
         errorFactura,
+        facturaPendiente: factura?.tipoAutorizacion === 'SIN_AUTORIZACION',
       });
       this.toasts.exito(`Venta ${venta.numero} registrada.`);
       this.pendiente.set(null);
@@ -791,7 +794,14 @@ export default class VentaRedesSocialesPage {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (factura) => cerrar(factura, null),
-        error: (error: unknown) => cerrar(null, textoDeError(codigoDe(error))),
+        error: (error: unknown) =>
+          cerrar(
+            null,
+            textoDeErrorConDetalle(
+              codigoDe(error),
+              error instanceof ApiError ? error.detalle : null,
+            ),
+          ),
       });
   }
 

@@ -62,6 +62,24 @@ describe('Interceptors HTTP', () => {
     });
   });
 
+  it('conserva en el ApiError lo que informó un servicio externo sobre el error', async () => {
+    const respuesta = firstValueFrom(http.post('comprobantes/9/autorizar', {}));
+    backend.expectOne('/api/comprobantes/9/autorizar').flush(
+      {
+        status: 409,
+        code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+        mensaje: 'x',
+        detalle: '10015: El campo DocNro es inválido',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    const error = await respuesta.catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      code: 'COMPROBANTE_AUTORIZACION_RECHAZADA',
+      detalle: '10015: El campo DocNro es inválido',
+    });
+  });
+
   it('informa SIN_CONEXION si la solicitud no llega al servidor', async () => {
     const respuesta = firstValueFrom(http.get('categorias'));
     backend.expectOne('/api/categorias').error(new ProgressEvent('error'));

@@ -92,6 +92,13 @@ export class VentasApi {
       .pipe(map((r) => r.datos));
   }
 
+  /** Solicita a ARCA la autorización de un comprobante pendiente de la venta. */
+  autorizarComprobante(comprobanteId: number): Observable<ComprobanteDto> {
+    return this.http
+      .post<Respuesta<ComprobanteDto>>(`comprobantes/${comprobanteId}/autorizar`, {})
+      .pipe(map((r) => r.datos));
+  }
+
   /** Dirección del PDF de un comprobante, para abrirlo en otra pestaña. */
   urlDeComprobante(comprobanteId: number): string {
     return `/api/comprobantes/${comprobanteId}/archivo`;

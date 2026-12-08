@@ -75,6 +75,17 @@
   margin-top: var(--esp-1);
 }
 
+.venta__comprobante-nota {
+  margin: var(--esp-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.venta__comprobante-accion {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--esp-2);
+}
+
 .venta__cuotas {
   border-top: 1px solid var(--borde);
 

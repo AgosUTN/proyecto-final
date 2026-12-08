@@ -77,9 +77,11 @@ externas que figuran en la tabla.** Mercado Pago se incorpora al final (sección
 | Envíos con Andreani | CUU2.2 |
 
 Integraciones externas dentro del alcance: Mercado Pago (sección 5.13), Mercado Libre, ARCA y Andreani. Mientras
-una integración no esté implementada, su función se resuelve dentro del sistema (comprobantes sin CAE, seguimiento
-de envíos manual) y las pantallas quedan preparadas para mostrar sus datos: CAE y estado de autorización en los
-comprobantes, canal Mercado Libre en las ventas, operador y seguimiento en los pedidos.
+una integración no esté implementada, su función se resuelve dentro del sistema (seguimiento de envíos manual) y las
+pantallas quedan preparadas para mostrar sus datos: canal Mercado Libre en las ventas, operador y seguimiento en los
+pedidos. La autorización de comprobantes ante ARCA está implementada: el backend la resuelve con un servicio simulado
+o con los servicios web de ARCA, según su configuración (convenciones de la API, sección 7.11), y las pantallas no
+cambian entre uno y otro.
 
 Fuera de alcance: OCR, Tiendanube, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
 resuelven dentro del sistema: documentos cargados a mano y avisos visibles en la aplicación. El correo electrónico se
@@ -534,6 +536,7 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;                     // 'CATEGORIA_NOMBRE_DUPLICADO', 'VALIDACION'…
   readonly campos?: Record<string, string>;  // errores por campo: { nombre: 'CATEGORIA_NOMBRE_DUPLICADO' }
+  readonly detalle?: string;                 // lo que informó un servicio externo: el motivo de un rechazo de ARCA
   // message: el mensaje técnico del backend; la interfaz usa el catálogo
 }
 ```
@@ -552,7 +555,8 @@ Una solicitud que no llega al servidor se convierte en `ApiError` con status 0 y
 | Sin permiso (403) o ruta inexistente | Página `/sin-permiso` o «Página no encontrada» |
 
 Los textos salen de `core/http/error-catalog.ts` (`code → texto`) y cumplen las reglas de redacción de
-`CLAUDE.md`: formales, impersonales y sin coloquialismos.
+`CLAUDE.md`: formales, impersonales y sin coloquialismos. Cuando el error trae `detalle`,
+`textoDeErrorConDetalle(code, detalle)` lo agrega al texto del catálogo, entre comillas y sin modificarlo.
 
 ### 5.8 Datos y estado
 
@@ -714,10 +718,11 @@ en el local o envío con el destinatario, la dirección y el costo que se inform
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, y cancelar la venta; las devoluciones y el pedido se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente y cancelar la venta; las devoluciones y el pedido se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
-`/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, y
-facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendiente` hasta que se implementa.
+`/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
+solicita de nuevo desde la fila de un comprobante pendiente y muestra el motivo de un rechazo, y facturación en lote
+de las ventas seleccionadas, que informa las facturas pendientes de autorización). El resto muestra `PaginaPendiente` hasta que se implementa.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
@@ -729,7 +734,7 @@ facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendi
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
-| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión, `ventas:registrar` |
+| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA y el reintento de la autorización pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
