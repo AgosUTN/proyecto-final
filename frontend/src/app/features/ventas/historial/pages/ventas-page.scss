@@ -7,6 +7,11 @@
   flex: 0 1 176px;
 }
 
+// El filtro de vendedores necesita más ancho para mostrar completa su opción inicial
+.ventas__selector--ancho {
+  flex-basis: 200px;
+}
+
 .ventas__fecha {
   display: inline-flex;
   gap: var(--esp-2);

@@ -85,7 +85,7 @@
     <label class="sr-only" for="filtro-vendedor">Filtrar por vendedor</label>
     <select
       id="filtro-vendedor"
-      class="ventas__selector"
+      class="ventas__selector ventas__selector--ancho"
       appInput
       [value]="filtro('vendedorId')"
       (change)="filtrar('vendedorId', $event)"
