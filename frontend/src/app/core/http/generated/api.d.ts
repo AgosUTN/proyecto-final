@@ -8699,6 +8699,7 @@ export interface components {
             }[];
             /** @default 0 */
             totalEnvio: number;
+            entrega?: components["schemas"]["EntregaAlta"] | null;
             /** @default null */
             receptor: {
                 /** @default null */
@@ -8714,6 +8715,11 @@ export interface components {
             } | null;
             /** @enum {string} */
             estadoFacturacion?: "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+        };
+        EntregaAlta: {
+            nombreDestinatario: string;
+            telefonoContacto?: string | null;
+            direccion: components["schemas"]["DireccionAlta"];
         };
         VentaCambioMedioPago: {
             /** @enum {string} */
@@ -9188,6 +9194,7 @@ export interface components {
             preciosIncluyenIva: boolean;
             cobroEnProceso: boolean;
             receptor: components["schemas"]["ReceptorVenta"];
+            entrega: components["schemas"]["EntregaDeVenta"] | null;
             clienteMayoristaId: number | null;
             lineas: components["schemas"]["LineaVenta"][];
             cuotas: components["schemas"]["Cuota"][];
@@ -9199,6 +9206,11 @@ export interface components {
             condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
             tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
             numeroDocumento: string | null;
+        };
+        EntregaDeVenta: {
+            nombreDestinatario: string;
+            telefonoContacto: string | null;
+            direccion: components["schemas"]["Direccion"];
         };
         LineaVenta: {
             id: number;
