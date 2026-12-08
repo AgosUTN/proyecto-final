@@ -8255,7 +8255,7 @@ export interface paths {
         put?: never;
         /**
          * Emitir la factura de una venta
-         * @description Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. Hasta la integración con ARCA, la factura se emite sin autorización (`SIN_AUTORIZACION`).
+         * @description Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. La autorización de ARCA se solicita en el acto: si ARCA no responde, la factura queda pendiente (`SIN_AUTORIZACION`); si la rechaza, no se emite y el error informa el motivo en `detalle`.
          *
          *     Permiso requerido: `ventas:registrar`.
          */
@@ -8322,6 +8322,8 @@ export interface paths {
                  *     `COMPROBANTE_RECEPTOR_INCOMPLETO`: La factura A requiere el CUIT, la razón social y la condición frente al IVA del receptor.
                  *
                  *     `COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR`: El importe de la factura exige identificar al comprador con su CUIT o su documento.
+                 *
+                 *     `COMPROBANTE_AUTORIZACION_RECHAZADA`: ARCA rechazó la autorización del comprobante.
                  *
                  *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
                  */
@@ -8455,6 +8457,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comprobantes/{id}/autorizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solicitar la autorización de un comprobante pendiente
+         * @description Solicita a ARCA la autorización de una factura o de una nota que quedó pendiente (`SIN_AUTORIZACION`). ARCA autoriza cada numeración en orden: antes se autorizan los comprobantes pendientes anteriores del mismo punto de venta, tipo y letra, y el comprobante original de una nota. Un comprobante que se autoriza un día posterior al de su emisión toma ese día como fecha de emisión. Si el comprobante ya está autorizado, se devuelve sin cambios. Un rechazo de ARCA queda en `motivoRechazoAutorizacion` del comprobante rechazado.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Comprobante autorizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_NO_REQUIERE_AUTORIZACION`: El comprobante no requiere la autorización de ARCA.
+                 *
+                 *     `COMPROBANTE_AUTORIZACION_RECHAZADA`: ARCA rechazó la autorización del comprobante.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `COMPROBANTE_ARCA_NO_DISPONIBLE`: ARCA no respondió la solicitud de autorización. El comprobante queda pendiente. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comprobantes/{id}/archivo": {
         parameters: {
             query?: never;
@@ -8464,7 +8580,7 @@ export interface paths {
         };
         /**
          * Obtener el archivo de un comprobante
-         * @description PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera la primera vez que se pide y queda guardado. También lo descarga quien registra ventas (`ventas:registrar`).
+         * @description PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera la primera vez que se pide y queda guardado; el de un comprobante pendiente se genera de nuevo cuando ARCA lo autoriza, con su CAE y su código QR. También lo descarga quien registra ventas (`ventas:registrar`).
          *
          *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
          */
@@ -8861,6 +8977,7 @@ export interface components {
             campos?: {
                 [key: string]: string;
             };
+            detalle?: string;
         };
         InicioSesion: {
             usuario: components["schemas"]["UsuarioSesion"] | null;
@@ -9335,6 +9452,8 @@ export interface components {
             fechaEmision: string;
             importeTotal: number;
             tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
+            codigoAutorizacion: string | null;
+            motivoRechazoAutorizacion: string | null;
             comprobanteOriginalId: number | null;
         };
         Vendedor: {
@@ -9402,6 +9521,7 @@ export interface components {
             tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
             codigoAutorizacion: string | null;
             fechaVencimientoAutorizacion: string | null;
+            motivoRechazoAutorizacion: string | null;
         };
         FacturacionLote: {
             emitidos: components["schemas"]["ComprobanteFila"][];
@@ -9409,6 +9529,7 @@ export interface components {
                 ventaId: number;
                 code: string;
                 mensaje: string;
+                detalle: string | null;
             }[];
         };
     };
