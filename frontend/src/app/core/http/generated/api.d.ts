@@ -5144,7 +5144,7 @@ export interface paths {
         };
         /**
          * Listar los movimientos de stock
-         * @description Historial inmutable de movimientos (RNS-MOV-04), del más reciente al más antiguo salvo otra dirección. Filtros por variante, tipo, usuario y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria); búsqueda (`q`) en el motivo, el SKU y el nombre del producto.
+         * @description Historial inmutable de movimientos (RNS-MOV-04), del más reciente al más antiguo salvo otra dirección. Filtros por variante, tipo, usuario, venta que los originó y rango de fechas (`desde` inclusive, `hasta` exclusivo, ISO 8601 con zona horaria); búsqueda (`q`) en el motivo, el SKU y el nombre del producto.
          *
          *     Permiso requerido: `stock:leer`.
          */
@@ -5159,6 +5159,7 @@ export interface paths {
                     varianteId?: number;
                     tipo?: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
                     usuarioId?: number;
+                    ventaId?: number;
                     desde?: string;
                     hasta?: string;
                 };
@@ -7210,6 +7211,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ventas/vendedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los vendedores
+         * @description Usuarios que registraron al menos una venta, activos o no: las opciones del filtro por vendedor del historial. Búsqueda (`q`) por nombre de usuario.
+         *
+         *     Permiso requerido: `ventas:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "nombreUsuario" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de vendedores. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Vendedor"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ventas/{id}": {
         parameters: {
             query?: never;
@@ -8921,6 +9010,8 @@ export interface components {
             varianteId: number | null;
             codigoSku: string | null;
             producto: string | null;
+            ventaId: number | null;
+            venta: string | null;
         };
         StockDetalle: {
             varianteId: number;
@@ -9150,6 +9241,10 @@ export interface components {
             importeTotal: number;
             tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
             comprobanteOriginalId: number | null;
+        };
+        Vendedor: {
+            id: number;
+            nombreUsuario: string;
         };
         CuentaCorrienteMayorista: {
             clienteMayoristaId: number;
