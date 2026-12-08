@@ -111,7 +111,7 @@
   </ng-template>
 
   <ng-template appCelda="fecha" let-c>
-    <span class="num">{{ c.fechaEmision | fecha: 'hora' }}</span>
+    <span class="num sin-corte">{{ c.fechaEmision | fecha: 'hora' }}</span>
   </ng-template>
 
   <ng-template appCelda="receptor" let-c>
@@ -128,7 +128,7 @@
   </ng-template>
 
   <ng-template appCelda="venta" let-c>
-    <a class="num" [routerLink]="['/ventas', c.ventaId]">{{ c.venta }}</a>
+    <a class="num sin-corte" [routerLink]="['/ventas', c.ventaId]">{{ c.venta }}</a>
   </ng-template>
 
   <ng-template appCelda="total" let-c>
@@ -138,9 +138,11 @@
   <ng-template appCelda="autorizacion" let-c>
     <app-sello [tono]="autorizacionDe(c).tono">{{ autorizacionDe(c).texto }}</app-sello>
     @if (c.codigoAutorizacion) {
-      <span class="celda-secundaria num"
-        >{{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}, vencimiento
-        {{ c.fechaVencimientoAutorizacion | fecha }}</span
+      <span class="celda-secundaria num sin-corte"
+        >{{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}</span
+      >
+      <span class="celda-secundaria num sin-corte"
+        >Vencimiento {{ c.fechaVencimientoAutorizacion | fecha }}</span
       >
     } @else if (c.motivoRechazoAutorizacion) {
       <span class="celda-secundaria">{{ c.motivoRechazoAutorizacion }}</span>

@@ -162,7 +162,8 @@ describe('ComprobantesPage', () => {
     expect(factura).toContain('CUIT 30-71234567-8');
     expect(factura).toContain('Autorizado por ARCA');
     // RNS-CMP-06: el CAE y su vencimiento, que es un día calendario
-    expect(factura).toContain('CAE 76451238902217, vencimiento 24/11/2026');
+    expect(factura).toContain('CAE 76451238902217');
+    expect(factura).toContain('Vencimiento 24/11/2026');
     expect(nota).toContain('Nota de crédito B 0001-00000003');
     expect(nota).toContain('Anula Factura B 0001-00000007');
     expect(nota).toContain('DNI 30111222');
@@ -214,7 +215,8 @@ describe('ComprobantesPage', () => {
     expect(exito).toHaveBeenCalledWith('Comprobante autorizado.');
     await responder([FILAS[0], FILAS[1], autorizada]);
     expect(filas()[2]).toContain('Autorizado por ARCA');
-    expect(filas()[2]).toContain('CAE 90080100000003, vencimiento 24/11/2026');
+    expect(filas()[2]).toContain('CAE 90080100000003');
+    expect(filas()[2]).toContain('Vencimiento 24/11/2026');
   });
 
   it('decisión COMPROBANTE: informa el motivo con el que ARCA rechazó la autorización', async () => {
