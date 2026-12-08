@@ -124,10 +124,74 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Formulario con columna principal | `21-producto-escritorio.png` a `25-producto-fotos.png` | Formulario con `pestanas="telefono"` y `distribucion="principal"`: datos generales a la izquierda, una sección `columna` con bloques breves a la derecha y una sección `ancha` con una fila editable por elemento (variantes), que pasa a tarjetas cuando no entra. Las fotos se administran en un drawer |
 | Detalle | `04-venta-detalle.png` | `app-cabecera` con `app-sello` + columna principal + columna lateral de paneles de datos |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |
+| Selector de referencia | `29` a `31`, `38` | Campo de un registro de otra entidad: autocompletado, lupa con la lista completa en un modal y «Ver» con la ficha en solo lectura (sección «Referencias a otros registros») |
+| Ficha en solo lectura | `32`, `33`, `39`, `40`, `45` | El formulario de alta en modo lectura, en su página (`:id/ver`) o en un modal desde «Ver» (sección «Ver y solo lectura») |
+| Cabecera, líneas y totales | `34` a `37`, `40` a `45` | Cabecera en `.grilla-campos`, una fila editable por línea que pasa a tarjetas y pie con totales y controles del documento (sección «Documentos con líneas») |
 
 La columna lateral del detalle todavía no es un componente: se incorpora a `shared/ui` con la primera feature
 que la use, y desde entonces todas las demás la reutilizan. Las pestañas del formulario ya son
-`app-secciones-formulario` y la barra de acciones, `app-barra-acciones`.
+`app-secciones-formulario` y la barra de acciones, `app-barra-acciones`. Lo mismo vale para el selector de referencia,
+la lista completa, la ficha en un modal, el modo lectura y la fila editable de líneas: se incorporan a `shared/ui`
+con la primera feature que los use.
+
+## Referencias a otros registros
+
+Mockups `29` a `31`, `38` y `39`.
+
+- Todo campo que elige un registro de otra entidad, sea maestro o no, usa el selector de referencia. Los catálogos
+  fijos y los enums (condición tributaria, provincia, estado de una línea) siguen como `select` o segmentado.
+- Autocompletado: busca por código y por nombre (SKU o nombre, CUIT o razón social, número de orden) y muestra hasta
+  cinco coincidencias, con lo escrito resaltado. Al pie, «Abrir la lista completa» con la cantidad total.
+- Lupa dentro del control, a la derecha: abre la lista completa en un modal con búsqueda, filtros propios del
+  formulario, grilla compacta con las columnas que identifican al registro y paginación del servidor cuando el maestro
+  la necesita. Pie: resumen, Cancelar, Ver y Seleccionar. Doble clic o Enter eligen la fila; Escape cierra y el foco
+  vuelve al campo. En teléfono ocupa la pantalla completa, como lista con «Ver» por fila.
+- Solo se ofrecen registros activos y, si el formulario lo restringe, los que corresponden (las variantes de los
+  productos del proveedor). Los que una regla del formulario impide elegir (una variante que ya está en la orden) se
+  muestran deshabilitados, con un sello que dice por qué.
+- «Ver» junto a la etiqueta, cuando hay un valor elegido y el usuario tiene permiso para ver esa entidad: abre la
+  ficha del registro en solo lectura en un modal, sin salir del formulario ni perder lo cargado. Un solo nivel: dentro
+  de esa ficha, las referencias no muestran «Ver».
+- En una fila de líneas, el selector va en tamaño chico y con la etiqueta oculta; el campo muestra el nombre y debajo
+  va el código.
+- Con varios valores (proveedores del producto, órdenes de una recepción, remitos de una factura), cada elegido se
+  agrega como chip debajo del campo.
+
+## Ver y solo lectura
+
+Mockups `32`, `33`, `39`, `40` y `45`.
+
+- En los listados de maestros, «Ver» es la primera acción del menú de fila, con el permiso del listado. Abre la ruta
+  `:id/ver`; `:id` sigue siendo la edición.
+- En los maestros que se editan en un drawer (condiciones de pago, medios de pago, canales de venta), «Ver» abre el
+  mismo drawer en solo lectura, con «Cerrar» y, con permiso de edición, «Editar».
+- La ficha en solo lectura es el mismo formulario de alta:
+    - título con el nombre del registro y su sello de estado;
+    - controles con fondo `--arena` y texto `--carbon-900`, no el aspecto deshabilitado;
+    - sin asteriscos ni ayudas de carga; de las casillas, solo las marcadas;
+    - montos y cifras con su formato, nunca el número crudo de un campo numérico;
+    - barra con «Volver» y, con permiso de edición, «Editar <entidad>» como acción principal.
+- Un formulario sin permiso de edición (producto sin `productos:editar`) se muestra igual.
+- Los documentos emitidos (orden de compra, recepción, factura) no se editan: su vista es la ficha en solo lectura.
+  Las acciones de negocio (cancelar, anular, registrar una nota de crédito) van en la cabecera solo si el estado las
+  permite; si no, la bajada dice por qué.
+
+## Documentos con líneas
+
+Mockups `34` a `37` y `40` a `45`.
+
+- Cabecera: los datos del documento en `.grilla-campos`. Lo que se copia de otro registro (condición de pago, interés
+  por mora) se muestra en solo lectura, con su origen en la ayuda.
+- Líneas: una fila editable por línea, con controles de 32 px y las etiquetas solo para lectores de pantalla; cuando
+  no entran, pasan a tarjetas (como las variantes del producto). Las líneas pueden agruparse bajo una fila de grupo
+  (las órdenes de una recepción). Las cifras derivadas (stock, desvío, subtotal) van alineadas a la derecha; los avisos
+  de una línea, debajo de ella.
+- Pie de las líneas: a la izquierda, «Agregar línea» y qué se puede agregar; a la derecha, los totales, con el total
+  en `.t-cifra`, y los controles del documento (mínimo de compra, tolerancias, cuotas que va a generar).
+- Un documento que supera una tolerancia muestra en la línea el máximo admitido, un aviso y el campo «Motivo de la
+  aprobación», y la acción principal pasa a «Registrar con aprobación». Sin el permiso, el aviso lo explica y el
+  documento no se registra.
+- En teléfono, una pestaña por sección (`pestanas="telefono"`).
 
 ## Formatos
 
@@ -144,4 +208,6 @@ Se definen en cada feature (`<feature>.feature.ts`, arquitectura 5.4). Lo visual
 - La primera miga es el grupo de la feature, no navegable. Las migas siguientes salen de
   `data.breadcrumb` de cada ruta (`core/navigation/breadcrumbs.ts`): un texto o una función
   (`(r) => \`Venta ${r.data['venta'].numero}\``). La última miga es la página actual y no es navegable.
+- En una ficha en solo lectura (`:id/ver`), la última miga es el nombre del registro.
+- En teléfono solo se muestran las dos últimas migas, sin separador antes de la primera.
 - El título de la pestaña sale de `title` de cada ruta: «Productos | Champagne Florentina».

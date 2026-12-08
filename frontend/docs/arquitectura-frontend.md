@@ -578,8 +578,10 @@ export class ProductosApi {
 ### 5.9 Formularios
 
 - **Formularios reactivos tipados** con `NonNullableFormBuilder`. Sin `!` para leer valores.
-- **Un solo `form-page` por entidad** para alta y edición: si la ruta trae `:id`, carga el registro y cambia el
-  título y la acción («Crear producto» / «Guardar cambios»).
+- **Un solo `form-page` por entidad** para alta, edición y consulta: si la ruta trae `:id`, carga el registro y cambia el
+  título y la acción («Crear producto» / «Guardar cambios»); en `:id/ver`, o sin permiso de edición, lo muestra en
+  solo lectura (`design-system.md`, «Ver y solo lectura»). El cuerpo del formulario es reutilizable fuera de su página,
+  para la ficha que abre «Ver» en un modal: no se escribe un segundo formulario para consultar.
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
 - **Disposición** según el patrón Formulario de `design-system.md`: pestañas por sección (`app-secciones-formulario`),
@@ -698,6 +700,7 @@ ficha con cuenta corriente, las ventas y el cobro de cuotas se incorporan con la
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
 | `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
 | `compras/ordenes` | `/compras/ordenes` | Sugerencias, borrador, emisión en PDF, seguimiento | CUU5.1, 5.2 | `compras:gestionar` |
+| `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
 | `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |
 | `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |
 | `analisis/prediccion` | `/analisis/prediccion` | Pronóstico con nivel de confianza | CUU11.2 | `analisis:leer` |

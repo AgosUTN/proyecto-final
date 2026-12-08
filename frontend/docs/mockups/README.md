@@ -46,14 +46,23 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `38-orden-compra-seleccion-variante.png` | Selector de referencia en una línea | Lista completa de variantes con filtros; las que ya figuran en la orden no se pueden elegir |
 | `39-orden-compra-ver-proveedor.png` | Ver desde un formulario | Ficha del proveedor en un modal, sin salir de la orden. Un solo nivel: desde la ficha no se abre otra |
 | `40-orden-compra-solo-lectura.png` | Cabecera, líneas y totales en solo lectura | Orden emitida: condiciones copiadas, pedido, recibido y facturado por línea, y sus remitos y facturas |
+| `41-recepcion-nueva.png` | Recepción de mercadería | Remito contra una o más órdenes: líneas agrupadas por orden, una por variante y estado, diferencias con el remito y resumen de lo que entra al stock y lo que queda para resolver |
+| `42-recepcion-tolerancia.png` | Documento que supera una tolerancia | La línea indica el máximo que admite la orden; se registra con el permiso para aprobar tolerancias y un motivo |
+| `43-recepcion-telefono.png` | Recepción en teléfono | Pestañas Remito y Líneas; tarjetas compactas y la variante dividida por estado |
+| `44-factura-proveedor-nueva.png` | Factura de proveedor | Datos fiscales, asociación con la orden o los remitos, control de precio, cantidad y total contra la orden, importes fiscales y las cuotas que generará |
+| `45-factura-proveedor-observada.png` | Documento observado | Imputación por línea contra el remito, la diferencia que la observa y las acciones para resolverla |
 
 ## Advertencias
 
 - Los datos son ilustrativos: no se copian como datos de prueba.
 - La búsqueda global, las notificaciones y el bloque de usuario del menú lateral requieren API y autenticación;
   no se implementan hasta que existan.
-- Pantallas sin mockup propio: venta en mostrador, recepción de mercadería, evaluación de devoluciones y tienda
-  online. Requieren una propuesta visual antes de implementarse.
+- Pantallas sin mockup propio: venta en mostrador, evaluación de devoluciones y tienda online. Requieren una propuesta
+  visual antes de implementarse.
+- Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
+  crédito (44, con el tipo «Nota de crédito»); detalle de una recepción y resolución de sus incidencias (40 en solo
+  lectura y drawer de acción 13); cuenta corriente del proveedor (26, con las cuotas agrupadas por factura) con
+  registrar pago y reclamo en drawers de acción (13 y 14); tolerancias de compra en parámetros (11).
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
 - 29 a 40 se armaron sobre la aplicación con datos simulados. El selector de referencia, la lista completa, la ficha
   en un modal y el modo lectura todavía no son componentes de `src/app/shared/ui`: se incorporan con la primera feature

@@ -508,7 +508,7 @@ Item recibido en una recepción. Diferencia cantidad recibida vs solicitada.
 | `cantidad_recibida` | Integer | sí |  |
 | `diferencia` | Integer | sí | Derivado: recibida - solicitada |
 | `estado_producto` | Enum | sí | CONFORME \| DAÑADO \| INCORRECTO |
-| `observaciones_linea` | Text | sí |  |
+| `observaciones_linea` | Text | no |  |
 | `fecha_entrega_comprometida` | Date | no |  |
 | `resolucion` | Enum | no | ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR, ACEPTADO |
 
