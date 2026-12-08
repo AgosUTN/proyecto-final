@@ -24,15 +24,17 @@ import {
   NOMBRE_CONDICION_IVA,
   NOMBRE_MEDIO,
   NOMBRE_TIPO_DOCUMENTO,
+  NOMBRE_TIPO_MOVIMIENTO,
 } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
+import { cantidadConSigno } from '@core/formatters/cantidad';
 import { CuitPipe } from '@core/formatters/cuit.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
-import { Respuesta } from '@shared/data-access/api.types';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
   Alerta,
   Boton,
@@ -55,6 +57,7 @@ import {
   ComprobanteDeVentaDto,
   CuotaDto,
   LineaVentaDto,
+  MovimientoDeVentaDto,
   VentaDetalleDto,
 } from '../data-access/models/ventas.dto';
 import { VentasApi } from '../data-access/ventas.api';
@@ -74,7 +77,7 @@ const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
 
 /**
  * Detalle de una venta (patrón Detalle, mockup 04): líneas y totales en la columna principal; comprador, comprobantes
- * y pago en la columna lateral. Desde esta pantalla se confirma o se repite el cobro de una venta pendiente, se emite
+ * y pago en la columna lateral. Quien consulta el stock ve, debajo de las líneas, los movimientos que originó la venta. Desde esta pantalla se confirma o se repite el cobro de una venta pendiente, se emite
  * su factura (con los datos del comprador, que se completan en un drawer) y se cancela, según los permisos de la sesión.
  */
 @Component({
@@ -198,6 +201,44 @@ export default class VentaDetallePage {
     if (!venta?.preciosIncluyenIva) return null;
     return `Precios con IVA incluido. IVA contenido: ${formatearArs(venta.totalImpuestos)}`;
   });
+
+  // --- Movimientos de stock --------------------------------------------------------------------
+  /** Los movimientos que originó la venta se muestran a quien consulta el stock (RNS-MOV-08). */
+  protected readonly veMovimientos = computed(() => this.auth.puede('stock:leer'));
+  private readonly estadoVenta = computed(() => this.venta()?.estado ?? null);
+
+  protected readonly movimientos = httpResource<Paginado<MovimientoDeVentaDto>>(() => {
+    // Se vuelven a consultar cuando la venta cambia de estado: al cobrarse descuenta stock y al cancelarse lo repone
+    const estado = this.estadoVenta();
+    return this.veMovimientos() && estado ? this.api.movimientosUrl(Number(this.id())) : undefined;
+  });
+  protected readonly filasMovimientos = computed(() =>
+    this.movimientos.hasValue() ? this.movimientos.value().datos : [],
+  );
+  protected readonly errorMovimientos = computed(() =>
+    this.movimientos.error() ? textoDeError(codigoDe(this.movimientos.error())) : null,
+  );
+  protected readonly resumenMovimientos = computed(() => {
+    if (!this.movimientos.hasValue()) return null;
+    const total = this.movimientos.value().total;
+    if (total === 0) return null;
+    return total === 1 ? '1 movimiento' : `${total.toLocaleString('es-AR')} movimientos`;
+  });
+
+  protected readonly columnasMovimientos: ColumnaTabla<MovimientoDeVentaDto>[] = [
+    { clave: 'fecha', encabezado: 'Fecha' },
+    { clave: 'variante', encabezado: 'Producto', principal: true },
+    { clave: 'tipo', encabezado: 'Movimiento', valor: (m) => NOMBRE_TIPO_MOVIMIENTO[m.tipo] },
+    { clave: 'cantidad', encabezado: 'Cantidad', alinear: 'fin' },
+    {
+      clave: 'usuario',
+      encabezado: 'Usuario',
+      secundaria: true,
+      valor: (m) => m.usuario ?? 'Automático',
+    },
+  ];
+  protected readonly claveMovimiento = (m: MovimientoDeVentaDto) => m.id;
+  protected readonly cantidadConSigno = cantidadConSigno;
 
   // --- Comprador -------------------------------------------------------------------------------
   protected readonly condiciones = NOMBRE_CONDICION_IVA;

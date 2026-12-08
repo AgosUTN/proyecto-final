@@ -27,6 +27,18 @@
   }
 }
 
+.venta__movimientos-cab {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+}
+
+// Salida de stock de un movimiento de la venta
+.venta__salida {
+  color: var(--error);
+}
+
 .venta__sin-datos {
   margin: 0;
   padding: var(--esp-4) var(--esp-5);

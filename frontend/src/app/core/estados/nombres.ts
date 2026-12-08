@@ -3,11 +3,13 @@ import { components } from '@core/http/generated/api';
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type Receptor = NonNullable<components['schemas']['VentaAlta']['receptor']>;
+type Movimiento = components['schemas']['MovimientoStockFila'];
 
 export type CanalVenta = Venta['canal'];
 export type MedioPago = Venta['medioPago'];
 export type CondicionIva = NonNullable<Receptor['condicionIva']>;
 export type TipoDocumento = NonNullable<Receptor['tipoDocumento']>;
+export type TipoMovimiento = Movimiento['tipo'];
 
 /** Texto de interfaz de cada canal de venta (el contrato envía el valor del enum). */
 export const NOMBRE_CANAL: Record<CanalVenta, string> = {
@@ -49,4 +51,18 @@ export const NOMBRE_TIPO_COMPROBANTE: Record<Comprobante['tipo'], string> = {
   NOTA_CREDITO: 'Nota de crédito',
   NOTA_DEBITO: 'Nota de débito',
   TICKET: 'Ticket',
+};
+
+/** Nombre de cada tipo de movimiento de stock (RNS-MOV-06). */
+export const NOMBRE_TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
+  ENTRADA_COMPRA: 'Entrada por compra',
+  VENTA_MOSTRADOR: 'Venta en mostrador',
+  VENTA_ML: 'Venta en Mercado Libre',
+  VENTA_ECOMMERCE: 'Venta en la tienda online',
+  VENTA_REDES_SOCIALES: 'Venta por redes sociales',
+  VENTA_MAYORISTA: 'Venta mayorista',
+  DEVOLUCION: 'Devolución',
+  AJUSTE_INVENTARIO: 'Ajuste de inventario',
+  PERDIDA: 'Pérdida',
+  REVERSION_VENTA: 'Reversión de venta',
 };

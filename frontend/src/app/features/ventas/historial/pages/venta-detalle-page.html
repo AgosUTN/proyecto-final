@@ -109,6 +109,72 @@
           />
         </div>
       </app-tabla>
+
+      @if (veMovimientos()) {
+        <app-tabla
+          etiqueta="Movimientos de stock de la venta"
+          densidad="compacta"
+          [columnas]="columnasMovimientos"
+          [filas]="filasMovimientos()"
+          [claveFila]="claveMovimiento"
+          [cargando]="movimientos.isLoading() && !movimientos.hasValue()"
+        >
+          <div tabla-herramientas class="panel__cab">
+            <h2 class="panel__titulo">Movimientos de stock</h2>
+            @if (resumenMovimientos(); as resumen) {
+              <span class="venta__movimientos-cab">
+                <span class="panel__meta">{{ resumen }}</span>
+                <a
+                  appBoton="terciario"
+                  tamanio="sm"
+                  routerLink="/inventario/stock/movimientos"
+                  [queryParams]="{ ventaId: v.id }"
+                  >Ver en el historial de stock</a
+                >
+              </span>
+            }
+          </div>
+
+          <ng-template appCelda="fecha" let-m>
+            <span class="num sin-corte">{{ m.fecha | fecha: 'hora' }}</span>
+          </ng-template>
+
+          <ng-template appCelda="variante" let-m>
+            <span class="celda-principal">{{ m.producto }}</span>
+            <span class="celda-secundaria num">{{ m.codigoSku }}</span>
+          </ng-template>
+
+          <ng-template appCelda="cantidad" let-m>
+            <span class="num" [class.venta__salida]="m.cantidad < 0">{{
+              cantidadConSigno(m.cantidad)
+            }}</span>
+          </ng-template>
+
+          @if (errorMovimientos(); as mensaje) {
+            <app-estado-vacio
+              tabla-vacia
+              icono="alerta"
+              titulo="No fue posible cargar los movimientos"
+              [texto]="mensaje"
+            >
+              <button
+                vacio-acciones
+                appBoton="secundario"
+                type="button"
+                (click)="movimientos.reload()"
+              >
+                Reintentar
+              </button>
+            </app-estado-vacio>
+          } @else {
+            <app-estado-vacio
+              tabla-vacia
+              titulo="Sin movimientos de stock"
+              texto="El stock de los productos se descuenta al confirmarse el cobro de la venta."
+            />
+          }
+        </app-tabla>
+      }
     </div>
 
     <div class="detalle__lateral">

@@ -1,18 +1,10 @@
+import { NOMBRE_TIPO_MOVIMIENTO } from '@core/estados/nombres';
 import { NivelStock, StockFilaDto, TipoMovimientoStock } from './models/stock.dto';
 
-/** Nombre de cada tipo de movimiento (RNS-MOV-06). */
-export const TEXTOS_TIPO_MOVIMIENTO: Record<TipoMovimientoStock, string> = {
-  ENTRADA_COMPRA: 'Entrada por compra',
-  VENTA_MOSTRADOR: 'Venta en mostrador',
-  VENTA_ML: 'Venta en Mercado Libre',
-  VENTA_ECOMMERCE: 'Venta en la tienda online',
-  VENTA_REDES_SOCIALES: 'Venta por redes sociales',
-  VENTA_MAYORISTA: 'Venta mayorista',
-  DEVOLUCION: 'Devolución',
-  AJUSTE_INVENTARIO: 'Ajuste de inventario',
-  PERDIDA: 'Pérdida',
-  REVERSION_VENTA: 'Reversión de venta',
-};
+export { cantidadConSigno } from '@core/formatters/cantidad';
+
+/** Nombre de cada tipo de movimiento (RNS-MOV-06). Vive en `core`, porque también lo usa el detalle de venta. */
+export const TEXTOS_TIPO_MOVIMIENTO: Record<TipoMovimientoStock, string> = NOMBRE_TIPO_MOVIMIENTO;
 
 export interface SelloNivel {
   texto: string;
@@ -24,13 +16,6 @@ export function selloDeNivel(nivel: NivelStock | null): SelloNivel {
   if (nivel === 'SIN_STOCK') return { texto: 'Sin stock', tono: 'error' };
   if (nivel === 'BAJO') return { texto: 'Stock bajo', tono: 'adv' };
   return { texto: 'Con stock', tono: 'exito' };
-}
-
-/** Cantidad con su signo: `+12`, `−2` (signo menos tipográfico). */
-export function cantidadConSigno(cantidad: number): string {
-  const valor = Math.abs(cantidad).toLocaleString('es-AR');
-  if (cantidad > 0) return `+${valor}`;
-  return cantidad < 0 ? `−${valor}` : '0';
 }
 
 /** Color, material y tamaño presentes en la variante: `Ámbar · Vidrio · 350 ml`. */

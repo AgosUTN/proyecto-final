@@ -11,7 +11,11 @@ import { errorInterceptor } from '@core/http/error.interceptor';
 import { BreadcrumbService } from '@core/navigation/breadcrumbs';
 import { DialogoService } from '@shared/ui';
 import { DatosFactura } from '../components/emitir-factura';
-import { ComprobanteDto, VentaDetalleDto } from '../data-access/models/ventas.dto';
+import {
+  ComprobanteDto,
+  MovimientoDeVentaDto,
+  VentaDetalleDto,
+} from '../data-access/models/ventas.dto';
 import VentaDetallePage from './venta-detalle-page';
 
 @Component({ template: '' })
@@ -100,6 +104,23 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
   };
 }
 
+function movimiento(cambios: Partial<MovimientoDeVentaDto> = {}): MovimientoDeVentaDto {
+  return {
+    id: 90,
+    fecha: '2026-11-14T14:42:00.000Z',
+    tipo: 'VENTA_MOSTRADOR',
+    cantidad: -3,
+    motivo: null,
+    usuario: 'lgomez',
+    varianteId: 3,
+    codigoSku: 'CRI-077-AMB-350',
+    producto: 'Copa de vino',
+    ventaId: 412,
+    venta: 'V-00412',
+    ...cambios,
+  };
+}
+
 const TODOS: Permiso[] = [
   'ventas:leer',
   'ventas:registrar',
@@ -121,6 +142,7 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
           { path: 'ventas', component: Vacio },
           { path: 'ventas/:id', component: VentaDetallePage, data: { breadcrumb: 'Venta' } },
           { path: 'ventas/mayoristas/:id', component: Vacio },
+          { path: 'inventario/stock/movimientos', component: Vacio },
           { path: 'login', component: Vacio },
         ],
         withComponentInputBinding(),
@@ -158,6 +180,15 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
     [...raiz.querySelectorAll('app-panel')].find(
       (p) => p.querySelector('h2')?.textContent?.trim() === titulo,
     ) as HTMLElement;
+  /** Responde los movimientos de stock de la venta, que solo consulta quien tiene el permiso de stock. */
+  const responderMovimientos = async (datos: MovimientoDeVentaDto[]) => {
+    const solicitud = backend.expectOne((r) => r.url === 'stock/movimientos');
+    solicitud.flush({ datos, total: datos.length, pagina: 1, tamanio: 100 });
+    await esperar();
+    return solicitud;
+  };
+  const tablaMovimientos = () =>
+    raiz.querySelector('app-tabla[etiqueta="Movimientos de stock de la venta"]') as HTMLElement;
   const rechazo = (codigo: string, status = 409) =>
     [
       { status, code: codigo, mensaje: 'Rechazo.' },
@@ -173,6 +204,8 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
     pulsar,
     panel,
     rechazo,
+    responderMovimientos,
+    tablaMovimientos,
     confirmar,
     abrirDrawer,
     cierre,
@@ -438,6 +471,93 @@ describe('VentaDetallePage', () => {
     expect(texto()).not.toContain('El cobro fue rechazado.');
     expect(texto()).toContain('Transferencia');
     expect(raiz.querySelector('#otro-medio')).toBeNull();
+  });
+
+  it('RNS-MOV-08: muestra los movimientos de stock de la venta a quien consulta el stock', async () => {
+    const { responderMovimientos, tablaMovimientos } = await crear(venta(), [
+      'ventas:leer',
+      'stock:leer',
+    ]);
+    const solicitud = await responderMovimientos([movimiento()]);
+
+    const params = solicitud.request.params;
+    expect(params.get('ventaId')).toBe('412');
+    expect(params.get('orden')).toBe('fecha');
+    expect(params.get('direccion')).toBe('asc');
+    const contenido = tablaMovimientos().textContent!.replace(/\s+/g, ' ');
+    expect(contenido).toContain('1 movimiento');
+    expect(tablaMovimientos().querySelector('a')?.getAttribute('href')).toBe(
+      '/inventario/stock/movimientos?ventaId=412',
+    );
+    const fila = tablaMovimientos().querySelector('tbody tr')!.textContent!.replace(/\s+/g, ' ');
+    expect(fila).toContain('14/11/2026 11:42');
+    expect(fila).toContain('Copa de vino');
+    expect(fila).toContain('CRI-077-AMB-350');
+    expect(fila).toContain('Venta en mostrador');
+    expect(fila).toContain('−3');
+    expect(fila).toContain('lgomez');
+  });
+
+  it('RNS-MOV-08: vuelve a consultar los movimientos al cancelarse la venta y muestra la reversión', async () => {
+    const { backend, pulsar, responderMovimientos, tablaMovimientos } = await crear(venta(), [
+      ...TODOS,
+      'stock:leer',
+    ]);
+    await responderMovimientos([movimiento()]);
+
+    await pulsar('Cancelar venta');
+    backend.expectOne('ventas/412/cancelar').flush({ datos: venta({ estado: 'CANCELADA' }) });
+    await esperar();
+    await responderMovimientos([
+      movimiento(),
+      movimiento({ id: 91, tipo: 'REVERSION_VENTA', cantidad: 3, usuario: 'gerencia' }),
+    ]);
+
+    const filas = [...tablaMovimientos().querySelectorAll('tbody tr')].map((f) =>
+      f.textContent!.replace(/\s+/g, ' '),
+    );
+    expect(filas).toHaveLength(2);
+    expect(filas[1]).toContain('Reversión de venta');
+    expect(filas[1]).toContain('+3');
+    expect(tablaMovimientos().textContent).toContain('2 movimientos');
+  });
+
+  it('informa que la venta pendiente de cobro todavía no descontó stock', async () => {
+    const { responderMovimientos, tablaMovimientos } = await crear(
+      venta({ estado: 'PENDIENTE', medioPago: 'DEBITO', cobroEnProceso: true }),
+      ['ventas:leer', 'stock:leer'],
+    );
+    await responderMovimientos([]);
+
+    expect(tablaMovimientos().textContent).toContain('Sin movimientos de stock');
+    expect(tablaMovimientos().textContent).toContain(
+      'El stock de los productos se descuenta al confirmarse el cobro de la venta.',
+    );
+  });
+
+  it('informa el error al cargar los movimientos, sin afectar el resto de la venta, y permite reintentar', async () => {
+    const { backend, raiz, rechazo, responderMovimientos, tablaMovimientos, panel } = await crear(
+      venta(),
+      ['ventas:leer', 'stock:leer'],
+    );
+    backend.expectOne((r) => r.url === 'stock/movimientos').flush(...rechazo('ERROR_INTERNO', 500));
+    await esperar();
+
+    expect(tablaMovimientos().textContent).toContain('No fue posible cargar los movimientos');
+    expect(panel('Pago').textContent).toContain('Cobrado');
+    const reintentar = [...raiz.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Reintentar',
+    )!;
+    reintentar.click();
+    await esperar();
+    await responderMovimientos([movimiento()]);
+    expect(tablaMovimientos().querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('no consulta ni muestra los movimientos de stock sin el permiso de consultar el stock', async () => {
+    const { tablaMovimientos } = await crear();
+
+    expect(tablaMovimientos()).toBeNull();
   });
 
   it('informa que la venta no existe', async () => {
