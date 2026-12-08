@@ -34,6 +34,18 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `26-stock-escritorio.png` | Listado agrupado con detalle | Stock: filtro de nivel con cantidades, variantes agrupadas por producto y detalle compacto |
 | `27-stock-notebook.png` | Listado agrupado con detalle | Stock en una notebook de 1366 × 768 |
 | `28-stock-telefono.png` | Listado agrupado en teléfono | Stock apilado por producto, sin las columnas secundarias |
+| `29-selector-autocompletar.png` | Selector de referencia | Campo que referencia a otro registro: autocompletado por código o nombre, lupa para la lista completa y «Ver» junto a la etiqueta cuando hay un valor elegido |
+| `30-selector-lista-completa.png` | Selector de referencia: lista completa | Modal con búsqueda y grilla reducida del maestro, solo registros activos; Cancelar, Ver y Seleccionar |
+| `31-selector-telefono.png` | Selector de referencia en teléfono | Autocompletado, lista completa a pantalla completa con «Ver» por fila y ficha en solo lectura |
+| `32-proveedores-accion-ver.png` | Listado con acción Ver | Menú de cada fila: Ver, Editar y la baja. Rige para todos los listados de maestros |
+| `33-proveedor-solo-lectura.png` | Ficha en solo lectura | El formulario de alta con los valores en solo lectura, sin ayudas de carga ni casillas sin marcar; «Editar» en la barra |
+| `34-orden-compra-nueva.png` | Cabecera, líneas y totales | Orden de compra: cabecera con selectores de referencia, una fila editable por línea con su selector de variante y pie con los totales |
+| `35-orden-compra-errores.png` | Cabecera, líneas y totales con errores | Errores por línea, mínimo de compra del proveedor no alcanzado y aviso en la barra |
+| `36-orden-compra-notebook.png` | Cabecera, líneas y totales | Orden de compra en una notebook de 1366 × 768 |
+| `37-orden-compra-telefono.png` | Cabecera, líneas y totales en teléfono | Pestañas Orden y Líneas; las líneas pasan a tarjetas |
+| `38-orden-compra-seleccion-variante.png` | Selector de referencia en una línea | Lista completa de variantes con filtros; las que ya figuran en la orden no se pueden elegir |
+| `39-orden-compra-ver-proveedor.png` | Ver desde un formulario | Ficha del proveedor en un modal, sin salir de la orden. Un solo nivel: desde la ficha no se abre otra |
+| `40-orden-compra-solo-lectura.png` | Cabecera, líneas y totales en solo lectura | Orden emitida: condiciones copiadas, pedido, recibido y facturado por línea, y sus remitos y facturas |
 
 ## Advertencias
 
@@ -43,3 +55,6 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 - Pantallas sin mockup propio: venta en mostrador, recepción de mercadería, evaluación de devoluciones y tienda
   online. Requieren una propuesta visual antes de implementarse.
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
+- 29 a 40 se armaron sobre la aplicación con datos simulados. El selector de referencia, la lista completa, la ficha
+  en un modal y el modo lectura todavía no son componentes de `src/app/shared/ui`: se incorporan con la primera feature
+  que los use.
