@@ -1,0 +1,73 @@
+.redes__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.redes__enlaces {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+  margin-left: var(--esp-2);
+  vertical-align: middle;
+}
+
+.redes__buscar {
+  flex: 1;
+  min-width: 0;
+}
+
+.redes__entrega {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.redes__modalidad {
+  align-self: flex-start;
+}
+
+.redes__nota {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.redes__nota--adv {
+  color: var(--adv);
+}
+
+.redes__cobro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.redes__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.redes__grupo-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  min-height: 28px;
+  font: var(--t-etiqueta);
+  color: var(--carbon-900);
+}
+
+.redes__comprador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--esp-3);
+
+  .ocupa-todo {
+    grid-column: 1 / -1;
+  }
+}
+
+.redes__registrar {
+  width: 100%;
+  justify-content: center;
+}

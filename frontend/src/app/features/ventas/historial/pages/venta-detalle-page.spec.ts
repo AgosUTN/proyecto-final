@@ -57,6 +57,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
       numeroDocumento: null,
     },
     clienteMayoristaId: null,
+    entrega: null,
     lineas: [
       {
         id: 1,
@@ -558,6 +559,42 @@ describe('VentaDetallePage', () => {
     const { tablaMovimientos } = await crear();
 
     expect(tablaMovimientos()).toBeNull();
+  });
+
+  it('CUU12.1: muestra el destinatario y la dirección de una venta con envío', async () => {
+    const { panel } = await crear(
+      venta({
+        estado: 'COMPLETADA',
+        canal: 'REDES_SOCIALES',
+        totalEnvio: 1500,
+        entrega: {
+          nombreDestinatario: 'Lucía Fernández',
+          telefonoContacto: '341 555-0101',
+          direccion: {
+            calle: 'San Martín',
+            numero: '1450',
+            piso: '3',
+            departamento: 'B',
+            codigoPostal: '2000',
+            localidad: 'Rosario',
+            provincia: 'SANTA_FE',
+          },
+        },
+      }),
+    );
+
+    const entrega = panel('Entrega').textContent ?? '';
+    expect(entrega).toContain('Lucía Fernández');
+    expect(entrega).toContain('341 555-0101');
+    expect(entrega).toContain('San Martín 1450, piso 3, departamento B');
+    expect(entrega).toContain('2000 Rosario, Santa Fe');
+    expect(entrega).toContain('$1.500');
+  });
+
+  it('una venta sin envío no muestra el panel de entrega', async () => {
+    const { panel } = await crear();
+
+    expect(panel('Entrega')).toBeUndefined();
   });
 
   it('informa que la venta no existe', async () => {

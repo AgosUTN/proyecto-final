@@ -24,7 +24,7 @@ export const ERRORES = {
   ENVIO_NO_CORRESPONDE: {
     status: 409,
     code: 'VENTA_ENVIO_NO_CORRESPONDE',
-    mensaje: 'El canal de la venta no admite el cobro de un envío.',
+    mensaje: 'El canal de la venta no admite envíos.',
   },
   ENVIO_SIN_ENTREGA: {
     status: 409,

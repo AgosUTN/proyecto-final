@@ -125,7 +125,9 @@ const TEXTOS: Record<string, string> = {
   VENTA_STOCK_INSUFICIENTE:
     'El stock disponible de una variante no alcanza para la cantidad indicada. Revisar las cantidades.',
   VENTA_TOTAL_INVALIDO: 'El total de la venta debe ser mayor que cero.',
-  VENTA_ENVIO_NO_CORRESPONDE: 'El canal de la venta no admite el cobro de un envío.',
+  VENTA_ENVIO_NO_CORRESPONDE: 'El canal de la venta no admite envíos.',
+  VENTA_ENVIO_SIN_ENTREGA:
+    'El cobro de un envío requiere el destinatario y la dirección de entrega.',
   VENTA_RECEPTOR_SIN_IDENTIFICAR:
     'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
   VENTA_ESTADO_INVALIDO: 'El estado de la venta no admite la operación.',

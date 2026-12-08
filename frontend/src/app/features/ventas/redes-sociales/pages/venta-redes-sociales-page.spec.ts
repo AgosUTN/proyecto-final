@@ -1,0 +1,354 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthStore } from '@core/auth/auth.store';
+import { errorInterceptor } from '@core/http/error.interceptor';
+import { VarianteDto, VentaDto } from '../data-access/models/redes-sociales.dto';
+import VentaRedesSocialesPage from './venta-redes-sociales-page';
+
+@Component({ template: '' })
+class Vacio {}
+
+/** Deja correr la navegación y los efectos sin esperar las solicitudes pendientes. */
+const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
+  return {
+    varianteId: 3,
+    productoId: 1,
+    producto: 'Copa de vino',
+    codigoSku: 'CRI-077-AMB-350',
+    color: 'Ámbar',
+    material: null,
+    tamanio: '350 ml',
+    categoria: 'Cristalería',
+    activo: true,
+    disponible: 4,
+    reservada: 0,
+    pendiente: 0,
+    totalProducto: 4,
+    stockMinimoProducto: 0,
+    nivel: null,
+    ultimaActualizacion: '2026-11-28T19:42:00.000Z',
+    precioVigente: 4500,
+    ...cambios,
+  };
+}
+
+function venta(cambios: Partial<VentaDto> = {}): VentaDto {
+  return {
+    id: 12,
+    numero: 'V-00012',
+    estado: 'ENTREGADA',
+    totalNeto: 4500,
+    cobroEnProceso: false,
+    entrega: null,
+    comprobantes: [{ id: 8, tipo: 'TICKET' }],
+    ...cambios,
+  } as VentaDto;
+}
+
+const ENTREGA = {
+  nombreDestinatario: 'Lucía Fernández',
+  telefonoContacto: '341 555-0101',
+  direccion: {
+    calle: 'San Martín',
+    numero: '1450',
+    piso: '3',
+    departamento: null,
+    codigoPostal: '2000',
+    localidad: 'Rosario',
+    provincia: 'SANTA_FE',
+  },
+};
+
+async function crear(opciones: { requiereEnvio?: boolean } = {}) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([
+        { path: 'ventas/redes-sociales', component: VentaRedesSocialesPage },
+        { path: 'ventas/:id', component: Vacio },
+        { path: 'login', component: Vacio },
+      ]),
+      provideHttpClient(withInterceptors([errorInterceptor])),
+      provideHttpClientTesting(),
+      { provide: AuthStore, useValue: { puede: () => true, limpiar: () => undefined } },
+    ],
+  });
+  const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+  const backend = TestBed.inject(HttpTestingController);
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl('/ventas/redes-sociales');
+  await esperar();
+  backend.expectOne('datos-fiscales').flush({
+    datos: {
+      cuit: '30712345671',
+      razonSocial: 'Bazar de prueba S.R.L.',
+      condicionIva: 'RESPONSABLE_INSCRIPTO',
+      puntoVenta: 1,
+      alicuotaIvaGeneral: 21,
+      preciosIncluyenIva: true,
+      montoMaximoTicket: null,
+      montoIdentificacionConsumidorFinal: 10_000_000,
+      completos: true,
+      fechaUltimaModificacion: '2026-11-28T19:42:00.000Z',
+    },
+  });
+  backend
+    .expectOne((r) => r.url === 'medios-de-pago')
+    .flush({
+      datos: [
+        { id: 1, nombre: 'EFECTIVO', requiereProcesamiento: false, comisionPorcentaje: 0 },
+        { id: 2, nombre: 'DEBITO', requiereProcesamiento: true, comisionPorcentaje: 0 },
+        { id: 3, nombre: 'CREDITO', requiereProcesamiento: true, comisionPorcentaje: 0 },
+        { id: 4, nombre: 'TRANSFERENCIA', requiereProcesamiento: false, comisionPorcentaje: 0 },
+      ],
+      total: 4,
+      pagina: 1,
+      tamanio: 100,
+    });
+  backend
+    .expectOne((r) => r.url === 'canales-de-venta')
+    .flush({
+      datos: [
+        {
+          id: 1,
+          nombre: 'MOSTRADOR',
+          comisionPorcentaje: 0,
+          esAutomatizado: false,
+          requiereEnvio: false,
+        },
+        {
+          id: 4,
+          nombre: 'REDES_SOCIALES',
+          comisionPorcentaje: 0,
+          esAutomatizado: false,
+          requiereEnvio: opciones.requiereEnvio ?? true,
+        },
+      ],
+      total: 2,
+      pagina: 1,
+      tamanio: 100,
+    });
+  await esperar();
+  await esperar();
+  const raiz = harness.routeNativeElement as HTMLElement;
+
+  const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
+  const boton = (nombre: string) =>
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent?.includes(nombre)) as
+      HTMLButtonElement | undefined;
+  const pulsar = async (nombre: string) => {
+    boton(nombre)!.click();
+    await esperar();
+  };
+  const cambiar = async (selector: string, valor: string, evento = 'input') => {
+    const campo = raiz.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
+    campo.value = valor;
+    campo.dispatchEvent(new Event(evento, { bubbles: true }));
+    await esperar();
+  };
+  /** Busca una variante y la agrega a la venta, como lo hace la persona. */
+  const agregar = async (v: VarianteDto = variante()) => {
+    const buscador = raiz.querySelector('input[role="combobox"]') as HTMLInputElement;
+    buscador.focus();
+    buscador.value = 'copa';
+    buscador.dispatchEvent(new Event('input', { bubbles: true }));
+    await esperar(300);
+    backend
+      .expectOne((r) => r.url === 'stock')
+      .flush({ datos: [v], total: 1, pagina: 1, tamanio: 12 });
+    await esperar();
+    (document.querySelector('[role="option"]') as HTMLElement).click();
+    await esperar();
+  };
+  /** Completa el destinatario, la dirección y el costo del envío. */
+  const completarEnvio = async (costo = '1500') => {
+    await pulsar('Envío a domicilio');
+    await cambiar('[formcontrolname="nombreDestinatario"]', ENTREGA.nombreDestinatario);
+    await cambiar('[formcontrolname="telefonoContacto"]', ENTREGA.telefonoContacto);
+    await cambiar('[formcontrolname="calle"]', ENTREGA.direccion.calle);
+    await cambiar('[formcontrolname="numero"]', ENTREGA.direccion.numero);
+    await cambiar('[formcontrolname="piso"]', ENTREGA.direccion.piso);
+    await cambiar('[formcontrolname="codigoPostal"]', ENTREGA.direccion.codigoPostal);
+    await cambiar('[formcontrolname="localidad"]', ENTREGA.direccion.localidad);
+    const provincia = raiz.querySelector('[formcontrolname="provincia"]') as HTMLSelectElement;
+    provincia.selectedIndex = [...provincia.options].findIndex((o) => o.text === 'Santa Fe');
+    provincia.dispatchEvent(new Event('change', { bubbles: true }));
+    await cambiar('[formcontrolname="totalEnvio"]', costo);
+  };
+
+  return { backend, raiz, abrir, texto, boton, pulsar, cambiar, agregar, completarEnvio };
+}
+
+describe('VentaRedesSocialesPage', () => {
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    vi.restoreAllMocks();
+  });
+
+  it('CUU12.1: registra una venta con retiro en el local, sin datos de entrega', async () => {
+    const { backend, texto, pulsar, agregar, raiz } = await crear();
+    expect(texto()).toContain('La venta no tiene productos.');
+    await agregar();
+    expect(texto()).toContain('Venta en curso con 1 producto y 1 unidad, con retiro en el local.');
+    expect(raiz.querySelector('[formcontrolname="nombreDestinatario"]')).toBeNull();
+
+    await pulsar('Registrar venta por $4.500');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body).toEqual({
+      canal: 'REDES_SOCIALES',
+      medioPago: 'TRANSFERENCIA',
+      lineas: [{ varianteId: 3, cantidad: 1, precioUnitario: null, descuentoAplicado: 0 }],
+      totalEnvio: 0,
+      entrega: null,
+      receptor: null,
+    });
+    alta.flush({ datos: venta() });
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+    expect(texto()).not.toContain('El envío queda pendiente de despacho.');
+    expect(texto()).toContain('La venta no tiene productos.');
+  });
+
+  it('CUU12.1: registra una venta con envío, con su destinatario, su dirección y su costo', async () => {
+    const { backend, texto, pulsar, agregar, completarEnvio, raiz } = await crear();
+    await agregar();
+    await completarEnvio();
+    expect(texto()).toContain('con envío a domicilio.');
+    expect(texto()).toContain('Envío$1.500');
+
+    await pulsar('Registrar venta por $6.000');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.totalEnvio).toBe(1500);
+    expect(alta.request.body.entrega).toEqual(ENTREGA);
+    alta.flush({
+      datos: venta({ estado: 'COMPLETADA', totalNeto: 6000, entrega: ENTREGA as never }),
+    });
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $6.000.');
+    expect(texto()).toContain('El envío queda pendiente de despacho.');
+    // La pantalla queda lista para la venta siguiente, con retiro en el local
+    expect(raiz.querySelector('[formcontrolname="nombreDestinatario"]')).toBeNull();
+  });
+
+  it('un envío sin costo se registra con sus datos de entrega', async () => {
+    const { backend, pulsar, agregar, completarEnvio } = await crear();
+    await agregar();
+    await completarEnvio('0');
+
+    await pulsar('Registrar venta por $4.500');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.totalEnvio).toBe(0);
+    expect(alta.request.body.entrega.nombreDestinatario).toBe('Lucía Fernández');
+    alta.flush({ datos: venta({ estado: 'COMPLETADA', entrega: ENTREGA as never }) });
+  });
+
+  it('con envío, exige el destinatario y la dirección antes de registrar la venta', async () => {
+    const { backend, texto, pulsar, agregar, cambiar } = await crear();
+    await agregar();
+    await pulsar('Envío a domicilio');
+    await cambiar('[formcontrolname="codigoPostal"]', '20');
+
+    await pulsar('Registrar venta por $4.500');
+    backend.expectNone('ventas');
+    expect(texto()).toContain('Campo obligatorio.');
+    expect(texto()).toContain('Ingresar 4 dígitos o el código postal argentino de 8 caracteres.');
+  });
+
+  it('marca en su campo el error de la entrega que informa la API', async () => {
+    const { backend, texto, pulsar, agregar, completarEnvio } = await crear();
+    await agregar();
+    await completarEnvio();
+
+    await pulsar('Registrar venta por $6.000');
+    backend.expectOne('ventas').flush(
+      {
+        status: 400,
+        code: 'VALIDACION',
+        mensaje: 'Datos inválidos.',
+        campos: { 'entrega.direccion.localidad': 'DEMASIADO_LARGO' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await esperar();
+
+    expect(texto()).toContain('Los datos ingresados no son válidos. Revisar los campos marcados.');
+    expect(texto()).toContain('Registrar venta por $6.000');
+  });
+
+  it('si el canal no admite envíos, solo ofrece el retiro en el local', async () => {
+    const { texto, boton } = await crear({ requiereEnvio: false });
+    expect(boton('Envío a domicilio')).toBeUndefined();
+    expect(texto()).toContain(
+      'El envío a domicilio se habilita en Configuración, Parámetros, Canales de venta.',
+    );
+  });
+
+  it('ante el cobro rechazado, cobra la venta pendiente con otro medio', async () => {
+    const { backend, texto, pulsar, agregar, boton } = await crear();
+    await agregar();
+    await pulsar('Débito');
+    await pulsar('Registrar venta por $4.500');
+    backend.expectOne('ventas').flush({
+      datos: venta({ estado: 'PENDIENTE', cobroEnProceso: true, comprobantes: [] }),
+    });
+    await esperar();
+    backend
+      .expectOne('ventas/12/confirmar-cobro')
+      .flush(
+        { status: 409, code: 'VENTA_COBRO_RECHAZADO', mensaje: 'Rechazado.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await esperar();
+
+    expect(texto()).toContain('El cobro fue rechazado.');
+    expect(texto()).toContain(
+      'La venta V-00012 quedó registrada y su cobro con tarjeta de débito fue rechazado.',
+    );
+    expect(boton('Efectivo')?.getAttribute('aria-pressed')).toBe('true');
+    expect((document.querySelector('input[role="combobox"]') as HTMLInputElement).disabled).toBe(
+      true,
+    );
+
+    await pulsar('Cobrar con otro medio');
+    const cambio = backend.expectOne('ventas/12/cambiar-medio-de-pago');
+    expect(cambio.request.body).toEqual({ medioPago: 'EFECTIVO' });
+    cambio.flush({ datos: venta() });
+    await esperar();
+
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+  });
+
+  it('RNS-CMP-05: la factura exige los datos del comprador y se emite al registrar la venta', async () => {
+    const { backend, texto, pulsar, agregar, cambiar, abrir } = await crear();
+    await agregar();
+    await pulsar('Factura');
+    await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
+
+    await pulsar('Registrar venta por $4.500');
+    backend.expectNone('ventas');
+    expect(texto()).toContain('Campo obligatorio.');
+
+    await cambiar('[formcontrolname="numero"]', '30-71234567-1');
+    await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await pulsar('Registrar venta por $4.500');
+    const alta = backend.expectOne('ventas');
+    expect(alta.request.body.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
+    expect(alta.request.body.receptor.cuit).toBe('30712345671');
+    alta.flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
+    await esperar();
+    const factura = backend.expectOne('comprobantes/facturar');
+    expect(factura.request.body).toEqual({ ventaId: 12 });
+    factura.flush({ datos: { id: 21, tipo: 'FACTURA' } });
+    await esperar();
+
+    await pulsar('Abrir comprobante');
+    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/21/archivo', '_blank', 'noopener');
+  });
+});

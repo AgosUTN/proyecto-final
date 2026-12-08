@@ -1,0 +1,447 @@
+<app-cabecera compacta titulo="Venta por redes sociales" [bajada]="bajada()">
+  @if (pendiente(); as venta) {
+    <app-sello cabecera-junto tono="adv">Venta {{ venta.numero }} pendiente de cobro</app-sello>
+  }
+</app-cabecera>
+
+@if (errorFiscales(); as mensaje) {
+  <app-alerta
+    class="redes__aviso"
+    tono="error"
+    titulo="No fue posible cargar los datos del negocio."
+  >
+    {{ mensaje }}
+    <button appBoton="terciario" tamanio="sm" type="button" (click)="fiscales.reload()">
+      Reintentar
+    </button>
+  </app-alerta>
+} @else if (fiscalesIncompletos()) {
+  <app-alerta
+    class="redes__aviso"
+    tono="adv"
+    titulo="Los datos fiscales del negocio están incompletos."
+  >
+    El registro de ventas requiere el CUIT y la razón social del negocio, que se informan en
+    Configuración, Parámetros.
+  </app-alerta>
+}
+
+@if (ultima(); as venta) {
+  <app-alerta
+    class="redes__aviso"
+    [tono]="venta.errorFactura ? 'adv' : 'exito'"
+    rol="status"
+    [titulo]="'Venta ' + venta.numero + ' registrada por ' + (venta.total | ars) + '.'"
+  >
+    @if (venta.conEnvio) {
+      El envío queda pendiente de despacho.
+    }
+    @if (venta.errorFactura) {
+      La factura no se emitió. {{ venta.errorFactura }} Es posible emitirla desde Facturación.
+    }
+    <span class="redes__enlaces">
+      @if (venta.comprobanteId !== null) {
+        <button
+          appBoton="terciario"
+          tamanio="sm"
+          type="button"
+          (click)="abrirComprobante(venta.comprobanteId!)"
+        >
+          Abrir comprobante
+        </button>
+      }
+      <a appBoton="terciario" tamanio="sm" [routerLink]="['/ventas', venta.id]">Ver venta</a>
+    </span>
+  </app-alerta>
+}
+
+<div class="detalle detalle--amplio">
+  <div class="detalle__principal">
+    <app-tabla
+      etiqueta="Productos de la venta"
+      [columnas]="columnas"
+      [filas]="lineas()"
+      [claveFila]="claveFila"
+      [descripcionFila]="descripcionFila"
+      densidad="compacta"
+    >
+      <div tabla-herramientas class="tabla-herramientas">
+        <app-campo
+          class="redes__buscar"
+          etiqueta="Buscar un producto por nombre, código interno o SKU"
+          etiquetaOculta
+        >
+          <app-autocompletar
+            placeholder="Buscar por producto, código o SKU"
+            [formControl]="busqueda"
+            [opciones]="opciones()"
+            [cargando]="buscando()"
+            (busqueda)="buscar($event)"
+            (seleccion)="elegir($event)"
+          />
+        </app-campo>
+      </div>
+
+      <ng-template appCelda="producto" let-l>
+        <span class="celda-principal">{{ l.producto }}</span>
+        <span class="celda-secundaria num"
+          >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
+          <span [class.linea-venta__falta-texto]="!bloqueado() && l.cantidad > l.disponible"
+            >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
+          ></span
+        >
+      </ng-template>
+
+      <ng-template appCelda="cantidad" let-l>
+        <span [class.linea-venta__falta]="!bloqueado() && l.cantidad > l.disponible">
+          <input
+            class="linea-venta__cantidad"
+            appInput="num"
+            tamanio="sm"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            [attr.aria-label]="'Cantidad de ' + l.producto"
+            [value]="l.cantidad"
+            [disabled]="bloqueado()"
+            (change)="cambiarCantidad(l, $event)"
+          />
+        </span>
+      </ng-template>
+
+      <ng-template appCelda="precio" let-l>
+        <span class="campo__control campo__control--prefijo">
+          <span class="campo__prefijo" aria-hidden="true">$</span>
+          <input
+            class="linea-venta__precio"
+            appInput="num"
+            tamanio="sm"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            [attr.aria-label]="'Precio unitario de ' + l.producto"
+            [value]="l.precioUnitario | importe"
+            [disabled]="bloqueado()"
+            (change)="cambiarPrecio(l, $event)"
+          />
+        </span>
+      </ng-template>
+
+      <ng-template appCelda="descuento" let-l>
+        <span class="campo__control campo__control--sufijo">
+          <input
+            class="linea-venta__descuento"
+            appInput="num"
+            tamanio="sm"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            [attr.aria-label]="'Porcentaje de descuento de ' + l.producto"
+            [value]="l.descuento | importe"
+            [disabled]="bloqueado()"
+            (change)="cambiarDescuento(l, $event)"
+          />
+          <span class="campo__sufijo" aria-hidden="true">%</span>
+        </span>
+      </ng-template>
+
+      <ng-template appCelda="subtotal" let-l>
+        <span class="num celda-principal">{{ subtotales().get(l.varianteId) | ars }}</span>
+      </ng-template>
+
+      <ng-template appAccionesFila let-l>
+        <button
+          appBoton="neutro"
+          tamanio="sm"
+          soloIcono
+          type="button"
+          [attr.aria-label]="'Quitar ' + l.producto"
+          [disabled]="bloqueado()"
+          (click)="quitar(l)"
+        >
+          <app-icono nombre="cerrar" [tamanio]="16" />
+        </button>
+      </ng-template>
+
+      <app-estado-vacio
+        tabla-vacia
+        titulo="La venta no tiene productos"
+        texto="Buscar un producto por nombre, código o SKU para agregarlo."
+      />
+    </app-tabla>
+
+    <app-panel titulo="Entrega">
+      <div class="redes__entrega formulario" [formGroup]="envio">
+        @if (sinEnvio()) {
+          <p class="redes__nota">
+            La venta se entrega en el local. El envío a domicilio se habilita en Configuración,
+            Parámetros, Canales de venta.
+          </p>
+        } @else {
+          <app-segmentado
+            class="redes__modalidad"
+            etiqueta="Forma de entrega"
+            [opciones]="opcionesEntrega"
+            [valor]="modalidad()"
+            (valorChange)="elegirEntrega($event)"
+          />
+        }
+
+        @if (conEnvio()) {
+          <div class="grilla-campos" formGroupName="entrega">
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Destinatario"
+              obligatorio
+              [error]="errorDe(entrega.controls.nombreDestinatario)"
+            >
+              <input
+                appInput
+                formControlName="nombreDestinatario"
+                maxlength="150"
+                autocomplete="off"
+              />
+            </app-campo>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Teléfono de contacto"
+              [error]="
+                errorDe(
+                  entrega.controls.telefonoContacto,
+                  'Ingresar solo dígitos, espacios, paréntesis, guiones y el signo más.'
+                )
+              "
+            >
+              <input
+                appInput
+                type="tel"
+                formControlName="telefonoContacto"
+                maxlength="30"
+                autocomplete="off"
+              />
+            </app-campo>
+          </div>
+
+          <div class="grilla-campos" formGroupName="entrega">
+            <ng-container formGroupName="direccion">
+              <app-campo
+                class="ocupa-3"
+                etiqueta="Calle"
+                obligatorio
+                [error]="errorDe(direccion.controls.calle)"
+              >
+                <input appInput formControlName="calle" maxlength="100" autocomplete="off" />
+              </app-campo>
+              <app-campo etiqueta="Número" obligatorio [error]="errorDe(direccion.controls.numero)">
+                <input appInput formControlName="numero" maxlength="10" autocomplete="off" />
+              </app-campo>
+              <app-campo etiqueta="Piso" [error]="errorDe(direccion.controls.piso)">
+                <input appInput formControlName="piso" maxlength="10" autocomplete="off" />
+              </app-campo>
+              <app-campo etiqueta="Departamento" [error]="errorDe(direccion.controls.departamento)">
+                <input appInput formControlName="departamento" maxlength="10" autocomplete="off" />
+              </app-campo>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Código postal"
+                obligatorio
+                ayuda="4 dígitos o CPA."
+                [error]="
+                  errorDe(
+                    direccion.controls.codigoPostal,
+                    'Ingresar 4 dígitos o el código postal argentino de 8 caracteres.'
+                  )
+                "
+              >
+                <input
+                  appInput
+                  formControlName="codigoPostal"
+                  maxlength="8"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </app-campo>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Localidad"
+                obligatorio
+                [error]="errorDe(direccion.controls.localidad)"
+              >
+                <input appInput formControlName="localidad" maxlength="100" autocomplete="off" />
+              </app-campo>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Provincia"
+                obligatorio
+                [error]="errorDe(direccion.controls.provincia)"
+              >
+                <select appInput formControlName="provincia">
+                  <option [ngValue]="null" disabled>Seleccionar</option>
+                  @for (opcion of provincias; track opcion[0]) {
+                    <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
+                  }
+                </select>
+              </app-campo>
+            </ng-container>
+          </div>
+
+          <div class="grilla-campos">
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Costo de envío"
+              prefijo="$"
+              obligatorio
+              ayuda="Con 0, el envío no tiene costo para el comprador."
+              [error]="errorDe(envio.controls.totalEnvio)"
+            >
+              <input
+                appInput="num"
+                appImporte
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                formControlName="totalEnvio"
+              />
+            </app-campo>
+          </div>
+        }
+      </div>
+    </app-panel>
+  </div>
+
+  <div class="detalle__lateral">
+    <app-panel titulo="Cobro" [meta]="pendiente() ? 'Venta ' + pendiente()!.numero : resumen()">
+      <div class="redes__cobro">
+        @if (rechazado()) {
+          <app-alerta tono="error" rol="alert" titulo="El cobro fue rechazado.">
+            Seleccionar otro medio de pago o cancelar la venta.
+          </app-alerta>
+        } @else if (cobroEnProceso() && !enCurso()) {
+          <app-alerta tono="info" rol="status" titulo="El cobro está en proceso.">
+            Confirmar el cobro cuando el procesador de pagos informe su resultado.
+          </app-alerta>
+        }
+        @if (errorVenta(); as mensaje) {
+          <app-alerta tono="error" rol="alert">{{ mensaje }}</app-alerta>
+        }
+
+        <div class="redes__grupo">
+          <app-totales [renglones]="renglones()" [total]="total() | ars" [nota]="notaTotales()" />
+          @if (superaTicket() && !bloqueado() && comprobante() === 'TICKET') {
+            <p class="redes__nota redes__nota--adv">
+              El total supera el importe máximo del ticket. La venta queda pendiente de facturación.
+            </p>
+          }
+        </div>
+
+        @if (!cobroEnProceso()) {
+          <div class="redes__grupo">
+            <span class="redes__grupo-cab">Medio de pago</span>
+            <app-segmentado
+              etiqueta="Medio de pago"
+              completo
+              [opciones]="opcionesMedio()"
+              [valor]="medioPago() ?? ''"
+              (valorChange)="elegirMedio($event)"
+            />
+          </div>
+        }
+
+        @if (!bloqueado()) {
+          <div class="redes__grupo">
+            <span class="redes__grupo-cab">Comprobante</span>
+            <app-segmentado
+              etiqueta="Comprobante"
+              completo
+              [opciones]="opcionesComprobante"
+              [valor]="comprobante()"
+              (valorChange)="elegirComprobante($event)"
+            />
+          </div>
+
+          <div class="redes__grupo">
+            <span class="redes__grupo-cab"
+              >Datos del comprador
+              @if (!compradorExigido()) {
+                <button
+                  appBoton="terciario"
+                  tamanio="sm"
+                  type="button"
+                  (click)="alternarComprador()"
+                >
+                  {{ compradorAbierto() ? 'Quitar' : 'Informar' }}
+                </button>
+              }
+            </span>
+            @if (compradorVisible()) {
+              <form class="redes__comprador formulario" [formGroup]="comprador">
+                <app-campo etiqueta="Condición frente al IVA">
+                  <select appInput formControlName="condicionIva">
+                    @for (opcion of condiciones; track opcion[0]) {
+                      <option [value]="opcion[0]">{{ opcion[1] }}</option>
+                    }
+                  </select>
+                </app-campo>
+                <app-campo etiqueta="Identificación" [error]="errores().identificacion ?? null">
+                  <select appInput formControlName="identificacion">
+                    @for (opcion of identificaciones(); track opcion[0]) {
+                      <option [value]="opcion[0]">{{ opcion[1] }}</option>
+                    }
+                  </select>
+                </app-campo>
+                @if (!sinIdentificar()) {
+                  <app-campo etiqueta="Número" obligatorio [error]="errores().numero ?? null">
+                    <input
+                      appInput="num"
+                      formControlName="numero"
+                      autocomplete="off"
+                      maxlength="20"
+                    />
+                  </app-campo>
+                }
+                <app-campo
+                  [class.ocupa-todo]="sinIdentificar()"
+                  [etiqueta]="etiquetaNombre()"
+                  [obligatorio]="exigeCuit()"
+                  [error]="errores().razonSocial ?? null"
+                >
+                  <input
+                    appInput
+                    formControlName="razonSocial"
+                    autocomplete="off"
+                    maxlength="150"
+                  />
+                </app-campo>
+              </form>
+            } @else {
+              <p class="redes__nota">El ticket se emite a un consumidor final sin identificar.</p>
+            }
+          </div>
+        }
+
+        <button
+          class="redes__registrar"
+          appBoton="primario"
+          tamanio="lg"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="!puedeRegistrar() || enCurso()"
+          (click)="registrar()"
+        >
+          {{ textoRegistrar() }}
+        </button>
+        @if (pendiente() && !cobroEnProceso()) {
+          <button
+            class="redes__registrar"
+            appBoton="secundario"
+            type="button"
+            [disabled]="enCurso()"
+            (click)="cancelarVenta()"
+          >
+            Cancelar venta
+          </button>
+        }
+      </div>
+    </app-panel>
+  </div>
+</div>

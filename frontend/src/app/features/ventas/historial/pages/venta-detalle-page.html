@@ -224,6 +224,35 @@
         }
       </app-panel>
 
+      @if (v.entrega; as entrega) {
+        <app-panel titulo="Entrega" sinRelleno>
+          <dl class="datos">
+            <div>
+              <dt>Destinatario</dt>
+              <dd>{{ entrega.nombreDestinatario }}</dd>
+            </div>
+            @if (entrega.telefonoContacto) {
+              <div>
+                <dt>Teléfono de contacto</dt>
+                <dd class="num">{{ entrega.telefonoContacto }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Domicilio</dt>
+              <dd>{{ domicilioDe(entrega.direccion) }}</dd>
+            </div>
+            <div>
+              <dt>Localidad</dt>
+              <dd>{{ localidadDe(entrega.direccion) }}</dd>
+            </div>
+            <div>
+              <dt>Costo de envío</dt>
+              <dd class="num">{{ v.totalEnvio | ars }}</dd>
+            </div>
+          </dl>
+        </app-panel>
+      }
+
       <app-panel titulo="Comprobantes" sinRelleno>
         @if (facturacion(); as f) {
           <app-sello panel-acciones [tono]="f.tono">{{ f.texto }}</app-sello>

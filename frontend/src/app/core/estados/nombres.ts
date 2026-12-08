@@ -4,12 +4,14 @@ type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type Receptor = NonNullable<components['schemas']['VentaAlta']['receptor']>;
 type Movimiento = components['schemas']['MovimientoStockFila'];
+type Direccion = components['schemas']['DireccionAlta'];
 
 export type CanalVenta = Venta['canal'];
 export type MedioPago = Venta['medioPago'];
 export type CondicionIva = NonNullable<Receptor['condicionIva']>;
 export type TipoDocumento = NonNullable<Receptor['tipoDocumento']>;
 export type TipoMovimiento = Movimiento['tipo'];
+export type Provincia = Direccion['provincia'];
 
 /** Texto de interfaz de cada canal de venta (el contrato envía el valor del enum). */
 export const NOMBRE_CANAL: Record<CanalVenta, string> = {
@@ -65,4 +67,32 @@ export const NOMBRE_TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
   AJUSTE_INVENTARIO: 'Ajuste de inventario',
   PERDIDA: 'Pérdida',
   REVERSION_VENTA: 'Reversión de venta',
+};
+
+/** Nombres de las jurisdicciones, en el orden en que se ofrecen en los filtros y en los formularios. */
+export const NOMBRE_PROVINCIA: Record<Provincia, string> = {
+  BUENOS_AIRES: 'Buenos Aires',
+  CIUDAD_AUTONOMA_DE_BUENOS_AIRES: 'Ciudad Autónoma de Buenos Aires',
+  CATAMARCA: 'Catamarca',
+  CHACO: 'Chaco',
+  CHUBUT: 'Chubut',
+  CORDOBA: 'Córdoba',
+  CORRIENTES: 'Corrientes',
+  ENTRE_RIOS: 'Entre Ríos',
+  FORMOSA: 'Formosa',
+  JUJUY: 'Jujuy',
+  LA_PAMPA: 'La Pampa',
+  LA_RIOJA: 'La Rioja',
+  MENDOZA: 'Mendoza',
+  MISIONES: 'Misiones',
+  NEUQUEN: 'Neuquén',
+  RIO_NEGRO: 'Río Negro',
+  SALTA: 'Salta',
+  SAN_JUAN: 'San Juan',
+  SAN_LUIS: 'San Luis',
+  SANTA_CRUZ: 'Santa Cruz',
+  SANTA_FE: 'Santa Fe',
+  SANTIAGO_DEL_ESTERO: 'Santiago del Estero',
+  TIERRA_DEL_FUEGO: 'Tierra del Fuego, Antártida e Islas del Atlántico Sur',
+  TUCUMAN: 'Tucumán',
 };

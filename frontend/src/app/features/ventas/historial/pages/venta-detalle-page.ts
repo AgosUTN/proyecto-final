@@ -29,6 +29,7 @@ import {
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { cantidadConSigno } from '@core/formatters/cantidad';
 import { CuitPipe } from '@core/formatters/cuit.pipe';
+import { domicilioDe, localidadDe } from '@core/formatters/direccion';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { ApiError } from '@core/http/api-error';
@@ -244,6 +245,8 @@ export default class VentaDetallePage {
   protected readonly condiciones = NOMBRE_CONDICION_IVA;
   protected readonly documentos = NOMBRE_TIPO_DOCUMENTO;
   protected readonly medios = NOMBRE_MEDIO;
+  protected readonly domicilioDe = domicilioDe;
+  protected readonly localidadDe = localidadDe;
 
   /** La venta se registró sin datos del comprador: consumidor final sin identificar. */
   protected readonly sinComprador = computed(() => {

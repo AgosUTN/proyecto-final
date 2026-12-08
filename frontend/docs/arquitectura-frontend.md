@@ -229,13 +229,15 @@ frontend/src/
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
    │  ├─ formatters/           ars.pipe.ts · importe.ts · importe.directive.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
-   │  │                        cantidad.ts (cantidad de un movimiento de stock con su signo)
+   │  │                        cantidad.ts (cantidad de un movimiento de stock con su signo) · direccion.ts (domicilio
+   │  │                        y localidad de una dirección, cada uno en una línea)
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
-   │  │                        canales, medios de pago, condiciones frente al IVA, tipos de comprobante y tipos de
-   │  │                        movimiento de stock)
+   │  │                        canales, medios de pago, condiciones frente al IVA, tipos de comprobante, tipos de
+   │  │                        movimiento de stock y provincias)
    │  └─ ventas/               ticket.ts (líneas e importes de una venta en curso, con el mismo cálculo que la API;
-   │                           lo usan el mostrador y la venta mayorista) · receptor.ts (datos del comprador de una
-   │                           factura y sus controles; lo usan el mostrador y el detalle de venta)
+   │                           lo usan el mostrador, la venta por redes sociales y la venta mayorista) · receptor.ts
+   │                           (datos del comprador de una factura y sus controles; lo usan el mostrador, la venta
+   │                           por redes sociales y el detalle de venta)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -706,10 +708,12 @@ cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, co
 `/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; los descuentos vigentes se incorporan con
-las promociones), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
-en `/ventas/:id` con líneas, totales, comprador, comprobantes y pago, los movimientos de stock que originó la venta
+las promociones), `ventas/redes-sociales` (venta registrada a mano con la misma tabla de líneas del mostrador, retiro
+en el local o envío con el destinatario, la dirección y el costo que se informan a mano, cobro con cualquier medio de
+pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
+en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, y cancelar la venta; las devoluciones y el envío se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, y cancelar la venta; las devoluciones y el pedido se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, y
 facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendiente` hasta que se implementa.
@@ -719,7 +723,7 @@ facturación en lote de las ventas seleccionadas). El resto muestra `PaginaPendi
 | `auth` | `/login`, `/tienda/ingresar` | Inicio de sesión de empleados y de clientes | — | Público |
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
 | `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
-| `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con opción de envío | CUU12.1 | `ventas:registrar` |
+| `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio | CUU12.1 | `ventas:registrar` |
 | `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas (mockup 04), cancelación | — | `ventas:leer`; el detalle, también `ventas:registrar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
