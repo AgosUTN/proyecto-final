@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { errorInterceptor } from '@core/http/error.interceptor';
-import { VentaFilaDto } from '../data-access/models/ventas.dto';
+import { VendedorDto, VentaFilaDto } from '../data-access/models/ventas.dto';
 import VentasPage from './ventas-page';
 
 @Component({ template: '' })
@@ -50,7 +50,12 @@ const FILAS: VentaFilaDto[] = [
   }),
 ];
 
-async function crear(url = '/ventas') {
+const VENDEDORES: VendedorDto[] = [
+  { id: 4, nombreUsuario: 'lgomez' },
+  { id: 9, nombreUsuario: 'mrios' },
+];
+
+async function crear(url = '/ventas', vendedores: VendedorDto[] | null = VENDEDORES) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -68,6 +73,22 @@ async function crear(url = '/ventas') {
   await harness.navigateByUrl(url);
   await esperar();
   const raiz = harness.routeNativeElement as HTMLElement;
+
+  const solicitudVendedores = backend.expectOne((r) => r.url === 'ventas/vendedores');
+  if (vendedores) {
+    solicitudVendedores.flush({
+      datos: vendedores,
+      total: vendedores.length,
+      pagina: 1,
+      tamanio: 100,
+    });
+  } else {
+    solicitudVendedores.flush(
+      { status: 500, code: 'ERROR_INTERNO', mensaje: 'Error interno.' },
+      { status: 500, statusText: 'Error' },
+    );
+  }
+  await esperar();
 
   const listados = () => backend.match((r) => r.url === 'ventas');
   const responder = async (datos = FILAS) => {
@@ -142,6 +163,44 @@ describe('VentasPage', () => {
     const [porMedio] = await responder([FILAS[1]]);
     expect(porMedio.request.params.get('medioPago')).toBe('DEBITO');
     expect(porMedio.request.params.get('estadoFacturacion')).toBe('PENDIENTE_FACTURACION');
+  });
+
+  it('filtra por vendedor con los usuarios que registraron ventas', async () => {
+    const { responder, cambiar, raiz } = await crear();
+    await responder();
+
+    const opciones = [...raiz.querySelectorAll('#filtro-vendedor option')].map((o) =>
+      o.textContent?.trim(),
+    );
+    expect(opciones).toEqual(['Todos los vendedores', 'lgomez', 'mrios']);
+
+    await cambiar('#filtro-vendedor', '9');
+    const [solicitud] = await responder([FILAS[1]]);
+    expect(solicitud.request.params.get('vendedorId')).toBe('9');
+    expect(TestBed.inject(Router).url).toContain('vendedorId=9');
+  });
+
+  it('conserva el vendedor de la URL y lo quita con los demás filtros', async () => {
+    const { responder, raiz } = await crear('/ventas?vendedorId=4');
+    const [solicitud] = await responder([]);
+
+    expect(solicitud.request.params.get('vendedorId')).toBe('4');
+    expect((raiz.querySelector('#filtro-vendedor') as HTMLSelectElement).value).toBe('4');
+    const quitar = [...raiz.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Quitar filtros'),
+    )!;
+    quitar.click();
+    await esperar();
+    const [sinFiltros] = await responder();
+    expect(sinFiltros.request.params.has('vendedorId')).toBe(false);
+  });
+
+  it('lista las ventas aunque la lista de vendedores no esté disponible', async () => {
+    const { responder, filas, raiz } = await crear('/ventas', null);
+    await responder();
+
+    expect(filas()).toHaveLength(2);
+    expect(raiz.querySelectorAll('#filtro-vendedor option')).toHaveLength(1);
   });
 
   it('busca por número de venta, comprador o CUIT después de una pausa', async () => {

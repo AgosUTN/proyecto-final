@@ -82,6 +82,21 @@
         </option>
       }
     </select>
+    <label class="sr-only" for="filtro-vendedor">Filtrar por vendedor</label>
+    <select
+      id="filtro-vendedor"
+      class="ventas__selector"
+      appInput
+      [value]="filtro('vendedorId')"
+      (change)="filtrar('vendedorId', $event)"
+    >
+      <option value="">Todos los vendedores</option>
+      @for (opcion of opcionesVendedor(); track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('vendedorId') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
     <label class="ventas__fecha">
       <span class="t-peq">Desde</span>
       <input
@@ -162,7 +177,7 @@
     <app-estado-vacio
       tabla-vacia
       titulo="Ninguna venta coincide con los filtros"
-      texto="Ajustar la búsqueda, el estado, el canal, el medio de pago o las fechas, o quitar los filtros para ver todas las ventas."
+      texto="Ajustar la búsqueda, el estado, el canal, el medio de pago, el vendedor o las fechas, o quitar los filtros para ver todas las ventas."
     >
       <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
         Quitar filtros

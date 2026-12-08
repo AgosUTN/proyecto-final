@@ -18,3 +18,9 @@ export type DatosFiscalesDto = components['schemas']['DatosFiscalesDetalle'];
 
 /** Comprobante emitido (contrato: `ComprobanteFila`). */
 export type ComprobanteDto = components['schemas']['ComprobanteFila'];
+
+/** Usuario que registró al menos una venta, para el filtro del historial (contrato: `Vendedor`). */
+export type VendedorDto = components['schemas']['Vendedor'];
+
+/** Movimiento de stock que originó una venta (contrato: `MovimientoStockFila`). */
+export type MovimientoDeVentaDto = components['schemas']['MovimientoStockFila'];

@@ -30,13 +30,21 @@ import {
   Sello,
   Tabla,
 } from '@shared/ui';
-import { VentaFilaDto } from '../data-access/models/ventas.dto';
+import { VendedorDto, VentaFilaDto } from '../data-access/models/ventas.dto';
 import { VentasApi } from '../data-access/ventas.api';
 
 const ESPERA_BUSQUEDA_MS = 300;
 
 /** Filtros propios del listado que se borran con «Quitar filtros». */
-const FILTROS = ['estado', 'estadoFacturacion', 'canal', 'medioPago', 'desde', 'hasta'] as const;
+const FILTROS = [
+  'estado',
+  'estadoFacturacion',
+  'canal',
+  'medioPago',
+  'vendedorId',
+  'desde',
+  'hasta',
+] as const;
 type Filtro = (typeof FILTROS)[number];
 
 function codigoDe(error: unknown): string {
@@ -45,7 +53,8 @@ function codigoDe(error: unknown): string {
 
 /**
  * Historial de ventas (patrón Listado, mockup 02): las ventas de todos los canales, de la más reciente a la más
- * antigua. Los filtros, la búsqueda, el orden y la página viven en la URL; las fechas, como días `AAAA-MM-DD`.
+ * antigua. Los filtros, la búsqueda, el orden y la página viven en la URL; las fechas, como días `AAAA-MM-DD`. El
+ * filtro por vendedor ofrece a los usuarios que registraron al menos una venta.
  */
 @Component({
   selector: 'app-ventas-page',
@@ -104,6 +113,14 @@ export default class VentasPage {
   );
   protected readonly opcionesCanal = Object.entries(NOMBRE_CANAL);
   protected readonly opcionesMedio = Object.entries(NOMBRE_MEDIO);
+
+  /** Sin la lista de vendedores, el selector queda solo con «Todos los vendedores»; los demás filtros no dependen de ella. */
+  private readonly vendedores = httpResource<Paginado<VendedorDto>>(() => this.api.vendedoresUrl());
+  protected readonly opcionesVendedor = computed(() =>
+    this.vendedores.hasValue()
+      ? this.vendedores.value().datos.map((v) => [String(v.id), v.nombreUsuario] as const)
+      : [],
+  );
 
   protected filtro(clave: Filtro): string {
     return this.query().filtros?.[clave] ?? '';

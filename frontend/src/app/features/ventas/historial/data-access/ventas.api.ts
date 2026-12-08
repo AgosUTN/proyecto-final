@@ -11,6 +11,9 @@ import {
   VentaDetalleDto,
 } from './models/ventas.dto';
 
+/** Mayor tamaño de página que acepta la API: alcanza para los vendedores del filtro y los movimientos de una venta. */
+const TAMANIO_MAXIMO = 100;
+
 /** Llamadas HTTP del historial de ventas. Sin lógica de pantalla. */
 @Injectable({ providedIn: 'root' })
 export class VentasApi {
@@ -19,6 +22,31 @@ export class VentasApi {
   /** Ventas de la página consultada, para `httpResource<Paginado<VentaFilaDto>>`. */
   listarUrl(consulta: PageQuery): HttpResourceRequest {
     return { url: 'ventas', params: paramsDeConsulta(consulta) };
+  }
+
+  /** Usuarios que registraron al menos una venta, para `httpResource<Paginado<VendedorDto>>`. */
+  vendedoresUrl(): HttpResourceRequest {
+    return {
+      url: 'ventas/vendedores',
+      params: paramsDeConsulta({ pagina: 1, tamanio: TAMANIO_MAXIMO, orden: 'nombreUsuario' }),
+    };
+  }
+
+  /**
+   * Movimientos de stock que originó una venta, del más antiguo al más reciente: su salida y, si se canceló, su
+   * reversión (RNS-MOV-08). Para `httpResource<Paginado<MovimientoDeVentaDto>>`; exige el permiso de consultar stock.
+   */
+  movimientosUrl(ventaId: number): HttpResourceRequest {
+    return {
+      url: 'stock/movimientos',
+      params: paramsDeConsulta({
+        pagina: 1,
+        tamanio: TAMANIO_MAXIMO,
+        orden: 'fecha',
+        direccion: 'asc',
+        filtros: { ventaId: String(ventaId) },
+      }),
+    };
   }
 
   /** Venta con su detalle, para `httpResource<Respuesta<VentaDetalleDto>>`. */
