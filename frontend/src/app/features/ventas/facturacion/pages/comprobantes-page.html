@@ -102,9 +102,9 @@
   }
 
   <ng-template appCelda="numero" let-c>
-    <a class="celda-principal num sin-corte" [href]="urlDe(c)" target="_blank" rel="noopener">{{
-      denominacionDe(c)
-    }}</a>
+    <a class="celda-principal num" [href]="urlDe(c)" target="_blank" rel="noopener"
+      >{{ tipoDe(c) }} <span class="sin-corte">{{ c.numeroCompleto }}</span></a
+    >
     @if (c.comprobanteOriginal) {
       <span class="celda-secundaria num">Anula {{ c.comprobanteOriginal }}</span>
     }

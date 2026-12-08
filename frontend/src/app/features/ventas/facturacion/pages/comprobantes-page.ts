@@ -143,9 +143,12 @@ export default class ComprobantesPage {
     direccion: this.query().direccion ?? 'desc',
   }));
 
+  /** Tipo y letra del comprobante. En la tabla va separado del número, que no se corta en dos renglones. */
+  protected readonly tipoDe = (c: ComprobanteFilaDto) =>
+    `${NOMBRE_TIPO_COMPROBANTE[c.tipo]}${c.letra === 'NO_APLICA' ? '' : ` ${c.letra}`}`;
   /** «Factura B 0001-00000012»: el tipo, su letra si la tiene y el número completo. */
   protected readonly denominacionDe = (c: ComprobanteFilaDto) =>
-    `${NOMBRE_TIPO_COMPROBANTE[c.tipo]}${c.letra === 'NO_APLICA' ? '' : ` ${c.letra}`} ${c.numeroCompleto}`;
+    `${this.tipoDe(c)} ${c.numeroCompleto}`;
   protected readonly documentoDe = (c: ComprobanteFilaDto) =>
     c.tipoDocumentoReceptor
       ? `${NOMBRE_TIPO_DOCUMENTO[c.tipoDocumentoReceptor]} ${c.numeroDocumentoReceptor}`
