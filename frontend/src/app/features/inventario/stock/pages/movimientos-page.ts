@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthStore } from '@core/auth/auth.store';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
@@ -32,7 +33,7 @@ import { RUTA_SECCION, SECCIONES_STOCK, SeccionStock } from '../stock.secciones'
 const ESPERA_BUSQUEDA_MS = 300;
 
 /** Filtros propios del listado que se borran con «Quitar filtros». */
-const FILTROS = ['tipo', 'desde', 'hasta', 'varianteId'] as const;
+const FILTROS = ['tipo', 'desde', 'hasta', 'varianteId', 'ventaId'] as const;
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -40,11 +41,13 @@ function codigoDe(error: unknown): string {
 
 /**
  * Historial de movimientos de stock (patrón Listado, mockup 02): inmutable (RNS-MOV-04), del más reciente al más
- * antiguo, con filtros por tipo, rango de fechas y variante. La búsqueda, los filtros y la página viven en la URL.
+ * antiguo, con filtros por tipo, rango de fechas, variante y venta. La búsqueda, los filtros y la página viven en la URL.
+ * Los movimientos de una venta la nombran (RNS-MOV-08) y enlazan a su detalle para quien consulta las ventas.
  */
 @Component({
   selector: 'app-movimientos-page',
   imports: [
+    RouterLink,
     Cabecera,
     Pestanas,
     Tabla,
@@ -64,6 +67,7 @@ function codigoDe(error: unknown): string {
 export default class MovimientosPage {
   private readonly api = inject(StockApi);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthStore);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly secciones = SECCIONES_STOCK;
@@ -83,11 +87,21 @@ export default class MovimientosPage {
     const id = Number(this.query().filtros?.['varianteId']);
     return Number.isInteger(id) && id > 0 ? id : null;
   });
+  protected readonly ventaId = computed(() => {
+    const id = Number(this.query().filtros?.['ventaId']);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
   protected readonly rangoInvalido = computed(
     () => !!this.desde() && !!this.hasta() && this.desde() > this.hasta(),
   );
   protected readonly filtrado = computed(
-    () => !!this.query().q || !!this.tipo() || !!this.desde() || !!this.hasta() || this.varianteId() !== null,
+    () =>
+      !!this.query().q ||
+      !!this.tipo() ||
+      !!this.desde() ||
+      !!this.hasta() ||
+      this.varianteId() !== null ||
+      this.ventaId() !== null,
   );
 
   /** Consulta para la API: los días de la URL pasan a instantes de Argentina; `hasta` es exclusivo. */
@@ -118,6 +132,16 @@ export default class MovimientosPage {
 
   protected readonly filas = computed(() =>
     this.lista.hasValue() ? this.lista.value().datos : [],
+  );
+
+  /** Venta del filtro, para nombrarla en su chip: su número llega en cada uno de sus movimientos. */
+  protected readonly nombreVenta = computed(() => {
+    const numero = this.filas().find((m) => m.ventaId === this.ventaId())?.venta;
+    return numero ? `Venta ${numero}` : 'Venta seleccionada';
+  });
+  /** El detalle de una venta lo consulta quien lee las ventas o las registra. */
+  protected readonly veVentas = computed(
+    () => this.auth.puede('ventas:leer') || this.auth.puede('ventas:registrar'),
   );
   protected readonly total = computed(() => (this.lista.hasValue() ? this.lista.value().total : 0));
   protected readonly errorCarga = computed(() =>
@@ -179,6 +203,10 @@ export default class MovimientosPage {
 
   protected quitarVariante(): void {
     this.query.actualizar({ filtros: { ...this.query().filtros, varianteId: '' } });
+  }
+
+  protected quitarVenta(): void {
+    this.query.actualizar({ filtros: { ...this.query().filtros, ventaId: '' } });
   }
 
   protected quitarFiltros(): void {

@@ -274,7 +274,8 @@
                     >{{ cantidadConSigno(m.cantidad) }}</span
                   >
                   <span class="stock__mov-meta"
-                    >{{ m.fecha | fecha: 'hora' }}{{ m.motivo ? ' · ' + m.motivo : ''
+                    >{{ m.fecha | fecha: 'hora' }}{{ m.venta ? ' · Venta ' + m.venta : ''
+                    }}{{ m.motivo ? ' · ' + m.motivo : ''
                     }}{{ m.usuario ? ' · ' + m.usuario : '' }}</span
                   >
                 </li>

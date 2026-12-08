@@ -2,6 +2,8 @@ import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { AuthStore } from '@core/auth/auth.store';
+import { Permiso } from '@core/auth/permisos';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MovimientoStockFilaDto } from '../data-access/models/stock.dto';
@@ -24,6 +26,8 @@ const MOVIMIENTOS: MovimientoStockFilaDto[] = [
     varianteId: 3,
     codigoSku: 'CRI-077-AMB-350',
     producto: 'Copa de vino Rigolleau',
+    ventaId: null,
+    venta: null,
   },
   {
     id: 1,
@@ -35,18 +39,37 @@ const MOVIMIENTOS: MovimientoStockFilaDto[] = [
     varianteId: 3,
     codigoSku: 'CRI-077-AMB-350',
     producto: 'Copa de vino Rigolleau',
+    ventaId: null,
+    venta: null,
   },
 ];
 
-async function crear(url = '/inventario/stock/movimientos') {
+/** Salida de una venta del mostrador: informa la venta que la originó (RNS-MOV-08). */
+const DE_VENTA: MovimientoStockFilaDto = {
+  id: 3,
+  fecha: '2026-11-29T15:10:00.000Z',
+  tipo: 'VENTA_MOSTRADOR',
+  cantidad: -3,
+  motivo: null,
+  usuario: 'lgomez',
+  varianteId: 3,
+  codigoSku: 'CRI-077-AMB-350',
+  producto: 'Copa de vino Rigolleau',
+  ventaId: 412,
+  venta: 'V-00412',
+};
+
+async function crear(url = '/inventario/stock/movimientos', permisos: Permiso[] = []) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
         { path: 'inventario/stock', component: Vacio },
         { path: 'inventario/stock/movimientos', component: MovimientosPage },
+        { path: 'ventas/:id', component: Vacio },
       ]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -131,6 +154,46 @@ describe('Movimientos de stock', () => {
     const [sinVariante] = p.pedidos();
     expect(sinVariante!.request.params.has('varianteId')).toBe(false);
     await p.responder(MOVIMIENTOS, [sinVariante!]);
+  });
+
+  it('RNS-MOV-08: nombra la venta que originó el movimiento y enlaza a su detalle para quien consulta las ventas', async () => {
+    const p = await crear('/inventario/stock/movimientos', ['ventas:leer']);
+    await p.responder([DE_VENTA, ...MOVIMIENTOS]);
+    await p.harness.fixture.whenStable();
+
+    const filas = [...p.raiz.querySelectorAll('tbody tr')];
+    const enlace = filas[0]!.querySelector('a')!;
+    expect(enlace.textContent?.trim()).toBe('Venta V-00412');
+    expect(enlace.getAttribute('href')).toBe('/ventas/412');
+    expect(filas[1]!.querySelector('a')).toBeNull();
+    expect(filas[1]!.textContent).toContain('Rotura durante la reposición.');
+  });
+
+  it('RNS-MOV-08: sin acceso a las ventas, nombra la venta sin enlazarla', async () => {
+    const p = await crear();
+    await p.responder([DE_VENTA]);
+    await p.harness.fixture.whenStable();
+
+    const fila = p.raiz.querySelector('tbody tr')!;
+    expect(fila.textContent).toContain('Venta V-00412');
+    expect(fila.querySelector('a')).toBeNull();
+  });
+
+  it('filtra por la venta de la URL, la nombra en un chip y permite quitarla', async () => {
+    const p = await crear('/inventario/stock/movimientos?ventaId=412');
+    const [pedido] = p.pedidos();
+    expect(pedido!.request.params.get('ventaId')).toBe('412');
+    await p.responder([DE_VENTA], [pedido!]);
+    await p.harness.fixture.whenStable();
+    expect(p.raiz.querySelector('app-chip-filtro')?.textContent).toContain('Venta V-00412');
+    expect(p.texto()).toContain('1 movimiento coincide con los filtros.');
+
+    (p.raiz.querySelector('.chip__quitar') as HTMLButtonElement).click();
+    await esperar();
+    expect(TestBed.inject(Router).url).toBe('/inventario/stock/movimientos');
+    const [sinVenta] = p.pedidos();
+    expect(sinVenta!.request.params.has('ventaId')).toBe(false);
+    await p.responder(MOVIMIENTOS, [sinVenta!]);
   });
 
   it('filtra por tipo', async () => {

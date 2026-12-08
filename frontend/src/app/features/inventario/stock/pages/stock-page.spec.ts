@@ -75,6 +75,21 @@ const DETALLE: StockDetalleDto = {
       varianteId: 3,
       codigoSku: 'CRI-077-AMB-350',
       producto: 'Copa de vino Rigolleau',
+      ventaId: null,
+      venta: null,
+    },
+    {
+      id: 9,
+      fecha: '2026-11-27T15:10:00.000Z',
+      tipo: 'VENTA_MOSTRADOR',
+      cantidad: -3,
+      motivo: null,
+      usuario: 'lgomez',
+      varianteId: 3,
+      codigoSku: 'CRI-077-AMB-350',
+      producto: 'Copa de vino Rigolleau',
+      ventaId: 412,
+      venta: 'V-00412',
     },
   ],
 };
@@ -211,6 +226,7 @@ describe('Stock por variante', () => {
     expect(panel.textContent).toContain('El producto suma 9 unidades; su mínimo es 12.');
     expect(panel.textContent).toContain('Precio vigente$4.500,50');
     expect(panel.textContent).toContain('Rotura durante la reposición.');
+    expect(panel.textContent).toContain('Venta V-00412');
     expect(panel.querySelector('a')?.getAttribute('href')).toBe(
       '/inventario/stock/movimientos?varianteId=3',
     );

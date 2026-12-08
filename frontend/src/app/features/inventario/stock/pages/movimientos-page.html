@@ -64,9 +64,14 @@
     </label>
   </div>
 
-  @if (varianteId() !== null) {
+  @if (varianteId() !== null || ventaId() !== null) {
     <div tabla-herramientas class="movimientos__chips">
-      <app-chip-filtro (quitar)="quitarVariante()">{{ nombreVariante() }}</app-chip-filtro>
+      @if (varianteId() !== null) {
+        <app-chip-filtro (quitar)="quitarVariante()">{{ nombreVariante() }}</app-chip-filtro>
+      }
+      @if (ventaId() !== null) {
+        <app-chip-filtro (quitar)="quitarVenta()">{{ nombreVenta() }}</app-chip-filtro>
+      }
     </div>
   }
 
@@ -95,6 +100,19 @@
     <span class="num" [class.movimientos__salida]="m.cantidad < 0">{{
       cantidadConSigno(m.cantidad)
     }}</span>
+  </ng-template>
+
+  <ng-template appCelda="motivo" let-m>
+    @if (m.venta) {
+      @if (veVentas()) {
+        <a class="sin-corte" [routerLink]="['/ventas', m.ventaId]">Venta {{ m.venta }}</a>
+      } @else {
+        <span class="sin-corte">Venta {{ m.venta }}</span>
+      }
+    }
+    @if (m.motivo) {
+      <span [class.celda-secundaria]="m.venta">{{ m.motivo }}</span>
+    }
   </ng-template>
 
   @if (errorCarga(); as mensaje) {
