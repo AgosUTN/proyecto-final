@@ -7173,7 +7173,7 @@ export interface paths {
                  *
                  *     `VENTA_TOTAL_INVALIDO`: El total de la venta debe ser mayor que cero.
                  *
-                 *     `VENTA_ENVIO_NO_CORRESPONDE`: El canal de la venta no admite el cobro de un envío.
+                 *     `VENTA_ENVIO_NO_CORRESPONDE`: El canal de la venta no admite envíos.
                  *
                  *     `VENTA_RECEPTOR_SIN_IDENTIFICAR`: El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.
                  */
@@ -7250,6 +7250,89 @@ export interface paths {
                             total: number;
                             pagina: number;
                             tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/descuento-vigente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar el descuento vigente de una línea
+         * @description Promoción que rige para una variante y una cantidad: la que aplica la venta si la línea no indica otro descuento. Sin `precioUnitario`, se considera el precio vigente del producto. Responde `descuento: null` si ninguna promoción alcanza a la línea.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    varianteId: number;
+                    cantidad: number;
+                    precioUnitario?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Descuento vigente de la línea. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoVigente"];
                         };
                     };
                 };
@@ -8694,8 +8777,8 @@ export interface components {
                 cantidad: number;
                 /** @default null */
                 precioUnitario: number | null;
-                /** @default 0 */
-                descuentoAplicado: number;
+                /** @default null */
+                descuentoAplicado: number | null;
             }[];
             /** @default 0 */
             totalEnvio: number;
@@ -8734,8 +8817,8 @@ export interface components {
                 cantidad: number;
                 /** @default null */
                 precioUnitario: number | null;
-                /** @default 0 */
-                descuentoAplicado: number;
+                /** @default null */
+                descuentoAplicado: number | null;
             }[];
             /** @default 0 */
             totalEnvio: number;
@@ -9257,6 +9340,14 @@ export interface components {
         Vendedor: {
             id: number;
             nombreUsuario: string;
+        };
+        DescuentoVigente: {
+            varianteId: number;
+            cantidad: number;
+            descuento: {
+                nombre: string;
+                porcentaje: number;
+            } | null;
         };
         CuentaCorrienteMayorista: {
             clienteMayoristaId: number;
