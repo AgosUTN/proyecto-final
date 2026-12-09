@@ -21,7 +21,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, Subject, debounceTime, filter, startWith, switchMap } from 'rxjs';
+import { Observable, filter, startWith, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
@@ -30,13 +30,12 @@ import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
-import { Paginado, Respuesta } from '@shared/data-access/api.types';
+import { Respuesta } from '@shared/data-access/api.types';
 import { esLectura, selloDeActivo } from '@shared/forms/lectura';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
-  Autocompletar,
   BarraAcciones,
   Boton,
   Cabecera,
@@ -47,7 +46,7 @@ import {
   Icono,
   InputCampo,
   ModoFormulario,
-  OpcionAutocompletar,
+  SelectorReferencia,
   SeccionFormularioPanel,
   SeccionesFormulario,
   Sello,
@@ -58,20 +57,19 @@ import { abrirFotosVariante } from '../components/fotos-drawer';
 import { FOTO_TAMANIO_MAXIMO, TIPOS_FOTO } from '../components/fotos-variante';
 import { abrirHistorialVigencias } from '../components/historial-vigencias';
 import { abrirRegistrarVigencia, TipoVigencia } from '../components/registrar-vigencia';
-import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
+import { CategoriaOpcionDto } from '../data-access/models/opciones.dto';
 import {
   FotoDto,
   ProductoDetalleDto,
   VarianteDto,
 } from '../data-access/models/producto-detalle.dto';
 import { ProductosApi } from '../data-access/productos.api';
+import {
+  ProveedorReferencia,
+  fuenteCategoriasHoja,
+  fuenteProveedores,
+} from '../data-access/referencias';
 import { generarSku } from '../data-access/sku';
-
-/** Proveedor asignado al producto. */
-interface ProveedorAsignado {
-  id: number;
-  razonSocial: string;
-}
 
 type GrupoVariante = FormGroup<{
   id: FormControl<number | null>;
@@ -100,7 +98,6 @@ type CampoVariante = 'color' | 'material' | 'tamanio' | 'altoCm' | 'anchoCm' | '
 
 const MAXIMO_VARIANTES = 50;
 const MAXIMO_PROVEEDORES = 20;
-const ESPERA_BUSQUEDA_MS = 300;
 
 /** Mismo formato que valida el backend: letras y números, con guiones simples entre grupos. */
 const FORMATO_CODIGO = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/;
@@ -140,7 +137,7 @@ function numeroONulo(valor: number | null): number | null {
     Campo,
     InputCampo,
     InputImporte,
-    Autocompletar,
+    SelectorReferencia,
     BarraAcciones,
     Boton,
     Icono,
@@ -211,21 +208,21 @@ export default class ProductoFormPage implements FichaIncrustable {
     return producto ? selloDeActivo(producto.activo) : null;
   });
 
-  protected readonly categorias = httpResource<Paginado<CategoriaOpcionDto>>(() =>
-    this.api.categoriasHojaUrl(),
-  );
-  /** Categorías asignables; en la edición incluye la actual aunque haya dejado de ser asignable. */
-  protected readonly opcionesCategoria = computed(() => {
-    const lista = this.categorias.hasValue() ? this.categorias.value().datos : [];
+  /** Categoría: solo las activas sin subcategorías; en la edición el campo muestra la actual aunque ya no lo sea. */
+  protected readonly fuenteCategoria = fuenteCategoriasHoja(this.api);
+  protected readonly categoriaActual = computed<CategoriaOpcionDto | null>(() => {
     const producto = this.producto();
-    if (producto && !lista.some((c) => c.id === producto.categoriaId)) {
-      return [
-        { id: producto.categoriaId, nombre: producto.categoria, padre: null, activo: false },
-        ...lista,
-      ];
-    }
-    return lista;
+    return producto
+      ? { id: producto.categoriaId, nombre: producto.categoria, padre: null, activo: true }
+      : null;
   });
+
+  /** Proveedores del producto: al menos uno y hasta `MAXIMO_PROVEEDORES`. */
+  protected readonly fuenteProveedor = fuenteProveedores(this.api);
+  protected readonly maximoProveedores = MAXIMO_PROVEEDORES;
+  protected readonly proveedoresActuales = computed<ProveedorReferencia[]>(
+    () => this.producto()?.proveedores ?? [],
+  );
 
   protected readonly form = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(150)]],
@@ -241,7 +238,7 @@ export default class ProductoFormPage implements FichaIncrustable {
       Validators.max(1_000_000),
       Validators.pattern(ENTERO),
     ]),
-    proveedorIds: this.fb.control<ProveedorAsignado[]>([], Validators.required),
+    proveedorIds: this.fb.control<number[]>([], Validators.required),
     precio: this.fb.control<number | null>(null, [
       Validators.required,
       Validators.min(0.01),
@@ -320,26 +317,8 @@ export default class ProductoFormPage implements FichaIncrustable {
     this.form.controls.proveedorIds.valueChanges.pipe(
       startWith(this.form.controls.proveedorIds.value),
     ),
-    { initialValue: [] as ProveedorAsignado[] },
+    { initialValue: [] as number[] },
   );
-
-  private readonly busquedaProveedor = new Subject<string>();
-  private readonly resultadosProveedor = toSignal(
-    this.busquedaProveedor.pipe(
-      debounceTime(ESPERA_BUSQUEDA_MS),
-      switchMap((q) => this.api.buscarProveedores(q)),
-    ),
-    { initialValue: [] as ProveedorOpcionDto[] },
-  );
-  /** Proveedores activos que coinciden con la búsqueda y todavía no están asignados. */
-  protected readonly opcionesProveedor = computed<OpcionAutocompletar<ProveedorOpcionDto>[]>(() => {
-    const asignados = new Set(this.proveedores().map((p) => p.id));
-    return this.resultadosProveedor()
-      .filter((p) => !asignados.has(p.id))
-      .map((p) => ({ valor: p, etiqueta: p.razonSocial }));
-  });
-  /** Control del autocompletar: se vacía después de cada selección. */
-  protected readonly proveedorBuscado = new FormControl<ProveedorOpcionDto | null>(null);
 
   /** RNS-STK-03: la variante principal tiene al menos una foto, condición para activar el producto. */
   protected readonly principalConFoto = computed(
@@ -494,29 +473,6 @@ export default class ProductoFormPage implements FichaIncrustable {
     if (this.variantes.at(i).controls.esPrincipal.value) return;
     this.variantes.removeAt(i);
     this.variantes.markAsDirty();
-  }
-
-  protected buscarProveedor(q: string): void {
-    this.busquedaProveedor.next(q);
-  }
-
-  protected asignarProveedor(opcion: OpcionAutocompletar<ProveedorOpcionDto>): void {
-    const control = this.form.controls.proveedorIds;
-    if (control.value.length >= MAXIMO_PROVEEDORES) return;
-    control.setValue([
-      ...control.value,
-      { id: opcion.valor.id, razonSocial: opcion.valor.razonSocial },
-    ]);
-    control.markAsDirty();
-    control.markAsTouched();
-    queueMicrotask(() => this.proveedorBuscado.setValue(null));
-  }
-
-  protected quitarProveedor(id: number): void {
-    const control = this.form.controls.proveedorIds;
-    control.setValue(control.value.filter((p) => p.id !== id));
-    control.markAsDirty();
-    control.markAsTouched();
   }
 
   protected registrar(tipo: TipoVigencia): void {
@@ -720,7 +676,7 @@ export default class ProductoFormPage implements FichaIncrustable {
       pesoUnitario: numeroONulo(valor.pesoUnitario),
       tamanioPorCapacidad: valor.tamanioPorCapacidad,
       categoriaId: valor.categoriaId as number,
-      proveedorIds: valor.proveedorIds.map((p) => p.id),
+      proveedorIds: valor.proveedorIds,
     };
     const variantes = valor.variantes.map((v) => ({
       color: textoONulo(v.color),
@@ -791,7 +747,7 @@ export default class ProductoFormPage implements FichaIncrustable {
       categoriaId: producto.categoriaId,
       descripcion: producto.descripcion,
       stockMinimo: producto.stockMinimo,
-      proveedorIds: producto.proveedores,
+      proveedorIds: producto.proveedores.map((p) => p.id),
       precio: producto.precioVigente?.valor ?? null,
       costo: producto.costoVigente?.valor ?? null,
       pesoUnitario: producto.pesoUnitario,

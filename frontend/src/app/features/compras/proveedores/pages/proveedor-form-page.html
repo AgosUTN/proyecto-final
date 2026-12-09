@@ -166,6 +166,39 @@
                 formControlName="montoMinimoCompra"
               />
             </app-campo>
+            <app-campo
+              etiqueta="Interés por mora anual"
+              sufijo="%"
+              obligatorio
+              ayuda="De 0 a 100, con hasta dos decimales. Con 0, la mora no genera interés."
+              [valorLectura]="
+                lectura() ? (proveedor()?.tasaInteresMoraAnual | porcentaje: 2) : null
+              "
+              [error]="errorDe('tasaInteresMoraAnual')"
+            >
+              <input
+                appInput="num"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                max="100"
+                step="0.01"
+                formControlName="tasaInteresMoraAnual"
+              />
+            </app-campo>
+            <app-selector-referencia
+              etiqueta="Condición de pago habitual"
+              [ayuda]="
+                eligeCondicion()
+                  ? 'Opcional. Se propone en las órdenes de compra nuevas del proveedor.'
+                  : 'Su modificación requiere el permiso para gestionar compras.'
+              "
+              formControlName="condicionPagoHabitualId"
+              [soloLectura]="!eligeCondicion()"
+              [fuente]="fuenteCondicion"
+              [actual]="condicionActual()"
+              [error]="errorDe('condicionPagoHabitualId')"
+            />
             <fieldset class="formulario__grupo ocupa-todo">
               <legend>Métodos de pago <span class="campo__req" aria-hidden="true">*</span></legend>
               <div class="formulario__checks">

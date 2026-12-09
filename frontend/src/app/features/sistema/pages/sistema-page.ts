@@ -155,11 +155,12 @@ export default class SistemaPage {
     noElegible: (r) => (r.id === 2 ? 'En uso' : null),
   });
   protected readonly actualReferencia = registroEjemplo(1);
-  protected readonly actualesMultiples = [registroEjemplo(3)];
+  protected readonly actualesMultiples = [registroEjemplo(1), registroEjemplo(3)];
   protected readonly controlReferencia = new FormControl<number | null>(1);
   protected readonly controlRestringido = new FormControl<number | null>(null);
   protected readonly controlMultiple = new FormControl<number[]>([3]);
   protected readonly controlLectura = new FormControl<number | null>(1);
+  protected readonly controlMultipleLectura = new FormControl<number[]>([1, 3]);
   protected readonly controlChico = new FormControl<number | null>(1);
 
   protected readonly columnas: ColumnaTabla<FilaEjemplo>[] = [

@@ -10,10 +10,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { timer, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
@@ -23,7 +22,6 @@ import { bloquearEnLectura, esLectura, selloDeActivo } from '@shared/forms/lectu
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
-  Autocompletar,
   BarraAcciones,
   Boton,
   Cabecera,
@@ -31,18 +29,18 @@ import {
   EstadoVacio,
   FichaIncrustable,
   InputCampo,
+  FuenteReferencia,
   ModoFormulario,
-  OpcionAutocompletar,
+  SelectorReferencia,
   Sello,
   Skeleton,
   ToastService,
 } from '@shared/ui';
 import { CategoriasApi } from '../data-access/categorias.api';
 import { CategoriaDetalleDto } from '../data-access/models/categoria-detalle.dto';
+import { CategoriaFilaDto } from '../data-access/models/categoria-fila.dto';
 
 type CampoCategoria = 'nombre' | 'descripcion' | 'padreId';
-
-const ESPERA_BUSQUEDA_MS = 300;
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -61,7 +59,7 @@ function codigoDe(error: unknown): string {
     Cabecera,
     Campo,
     InputCampo,
-    Autocompletar,
+    SelectorReferencia,
     BarraAcciones,
     Boton,
     Alerta,
@@ -125,25 +123,25 @@ export default class CategoriaFormPage implements FichaIncrustable {
     padreId: this.fb.control<number | null>(null),
   });
 
-  // Opciones de la categoría padre: búsqueda en la API con una espera breve, sin la propia categoría
-  private readonly busquedaPadre = signal('');
-  private readonly resultadosPadre = rxResource({
-    // En solo lectura no se busca: el padre actual ya figura entre las opciones
-    params: () => (this.lectura() ? undefined : this.busquedaPadre()),
-    stream: ({ params }) =>
-      timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.api.buscar(params))),
-  });
-  protected readonly opcionesPadre = computed<OpcionAutocompletar<number>[]>(() => {
-    const propia = this.idCategoria();
-    const actual = this.categoria();
-    const opciones = (this.resultadosPadre.hasValue() ? this.resultadosPadre.value() : [])
-      .filter((c) => c.id !== propia)
-      .map((c) => ({ valor: c.id, etiqueta: c.nombre }));
-    // El padre actual siempre está entre las opciones, para que el campo muestre su nombre
-    if (actual?.padreId && actual.padre && !opciones.some((o) => o.valor === actual.padreId)) {
-      opciones.unshift({ valor: actual.padreId, etiqueta: actual.padre });
-    }
-    return opciones;
+  /** Categoría padre: cualquier categoría activa salvo la propia; los ciclos los rechaza el backend (RNS-CAT-08). */
+  protected readonly fuentePadre: FuenteReferencia<CategoriaFilaDto> = {
+    nombre: { singular: 'categoría', plural: 'categorías', femenino: true },
+    clave: (c) => c.id,
+    etiqueta: (c) => (c.padre ? `${c.padre} › ${c.nombre}` : c.nombre),
+    columnas: [
+      { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (c) => c.nombre },
+      { clave: 'padre', encabezado: 'Categoría padre', valor: (c) => c.padre ?? 'Primer nivel' },
+    ],
+    buscar: (consulta) => this.api.buscar(consulta),
+    noElegible: (c) => (c.id === this.idCategoria() ? 'Categoría actual' : null),
+    ficha: 'categoria',
+  };
+  /** Padre actual, para que el campo muestre su nombre en la edición. */
+  protected readonly padreActual = computed<CategoriaFilaDto | null>(() => {
+    const categoria = this.categoria();
+    return categoria?.padreId && categoria.padre
+      ? { id: categoria.padreId, nombre: categoria.padre, padre: null, activo: true }
+      : null;
   });
 
   protected readonly guardando = signal(false);
@@ -203,10 +201,6 @@ export default class CategoriaFormPage implements FichaIncrustable {
     return invalidos === 1
       ? '1 campo requiere corrección en Datos generales.'
       : `${invalidos} campos requieren corrección en Datos generales.`;
-  }
-
-  protected buscarPadre(texto: string): void {
-    this.busquedaPadre.set(texto);
   }
 
   protected guardar(): void {

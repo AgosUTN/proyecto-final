@@ -105,6 +105,11 @@
   gap: 2px;
 }
 
+// En solo lectura, un selector múltiple muestra solo sus elegidos
+.selector-referencia__control--oculto {
+  display: none;
+}
+
 .selector-referencia__elegidos {
   display: flex;
   flex-wrap: wrap;

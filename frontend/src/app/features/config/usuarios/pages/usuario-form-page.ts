@@ -10,10 +10,10 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap, timer } from 'rxjs';
+import { switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
@@ -24,7 +24,6 @@ import { bloquearEnLectura, esLectura, selloDeActivo } from '@shared/forms/lectu
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
-  Autocompletar,
   BarraAcciones,
   Boton,
   Cabecera,
@@ -33,8 +32,9 @@ import {
   EstadoVacio,
   FichaIncrustable,
   InputCampo,
+  FuenteReferencia,
   ModoFormulario,
-  OpcionAutocompletar,
+  SelectorReferencia,
   Sello,
   Skeleton,
   ToastService,
@@ -43,13 +43,13 @@ import {
   VALIDADORES_CONTRASENA,
   abrirRestablecerContrasena,
 } from '../components/restablecer-contrasena';
+import { RolFilaDto } from '../data-access/models/rol-fila.dto';
 import { UsuarioDetalleDto } from '../data-access/models/usuario-detalle.dto';
 import { RolesApi } from '../data-access/roles.api';
 import { UsuariosApi } from '../data-access/usuarios.api';
 
 type CampoUsuario = 'nombreUsuario' | 'email' | 'rolId' | 'contrasena';
 
-const ESPERA_BUSQUEDA_MS = 300;
 /** Mismo formato que valida el backend: el nombre se escribe al iniciar sesión. */
 const FORMATO_NOMBRE_USUARIO = /^[A-Za-z0-9._-]+$/;
 
@@ -70,7 +70,7 @@ function codigoDe(error: unknown): string {
     Cabecera,
     Campo,
     InputCampo,
-    Autocompletar,
+    SelectorReferencia,
     BarraAcciones,
     Boton,
     Alerta,
@@ -140,25 +140,41 @@ export default class UsuarioFormPage implements FichaIncrustable {
     contrasena: ['', VALIDADORES_CONTRASENA],
   });
 
-  // Opciones de rol: roles activos que coinciden con lo escrito, con una espera breve
-  private readonly busquedaRol = signal('');
-  private readonly resultadosRol = rxResource({
-    // En solo lectura no se busca: el rol actual ya figura entre las opciones
-    params: () => (this.lectura() ? undefined : this.busquedaRol()),
-    stream: ({ params }) =>
-      timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.rolesApi.buscarActivos(params))),
-  });
-  protected readonly opcionesRol = computed<OpcionAutocompletar<number>[]>(() => {
-    const opciones = (this.resultadosRol.hasValue() ? this.resultadosRol.value() : []).map((r) => ({
-      valor: r.id,
-      etiqueta: r.nombre,
-    }));
-    // El rol actual siempre está entre las opciones, para que el campo muestre su nombre aunque esté inactivo
-    const actual = this.usuario();
-    if (actual && !opciones.some((o) => o.valor === actual.rolId)) {
-      opciones.unshift({ valor: actual.rolId, etiqueta: actual.rol });
-    }
-    return opciones;
+  /** Rol del usuario: solo se asignan roles activos. */
+  protected readonly fuenteRol: FuenteReferencia<RolFilaDto> = {
+    nombre: { singular: 'rol', plural: 'roles' },
+    clave: (r) => r.id,
+    etiqueta: (r) => r.nombre,
+    columnas: [
+      { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (r) => r.nombre },
+      {
+        clave: 'cantidadPermisos',
+        encabezado: 'Permisos',
+        alinear: 'fin',
+        valor: (r) => r.cantidadPermisos,
+      },
+      {
+        clave: 'usuariosActivos',
+        encabezado: 'Usuarios activos',
+        alinear: 'fin',
+        valor: (r) => r.usuariosActivos,
+      },
+    ],
+    buscar: (consulta) => this.rolesApi.buscarActivos(consulta),
+    ficha: 'rol',
+  };
+  /** Rol actual, para que el campo muestre su nombre aunque esté inactivo. */
+  protected readonly rolActual = computed<RolFilaDto | null>(() => {
+    const usuario = this.usuario();
+    return usuario
+      ? {
+          id: usuario.rolId,
+          nombre: usuario.rol,
+          cantidadPermisos: 0,
+          usuariosActivos: 0,
+          activo: usuario.rolActivo,
+        }
+      : null;
   });
 
   protected readonly guardando = signal(false);
@@ -222,10 +238,6 @@ export default class UsuarioFormPage implements FichaIncrustable {
     return invalidos === 1
       ? '1 campo requiere corrección en Datos de acceso.'
       : `${invalidos} campos requieren corrección en Datos de acceso.`;
-  }
-
-  protected buscarRol(texto: string): void {
-    this.busquedaRol.set(texto);
   }
 
   protected restablecer(): void {

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { crudApi } from '@shared/data-access/crud-api';
+import { ConsultaReferencia } from '@shared/ui';
 import {
   ClienteMayoristaAltaDto,
   ClienteMayoristaEdicionDto,
@@ -37,13 +38,15 @@ export class ClientesMayoristasApi {
 
   /**
    * Usuarios que pueden asociarse con un cliente (activos y sin otro cliente mayorista) cuyo nombre o correo
-   * electrónico coincide con el texto. Requiere `usuarios:administrar`.
+   * electrónico coincide con el texto (selector de referencia). Requiere `usuarios:administrar`.
    */
-  buscarUsuarios(texto: string): Observable<UsuarioOpcionDto[]> {
-    return this.http
-      .get<Paginado<UsuarioOpcionDto>>('clientes-mayoristas/usuarios-disponibles', {
-        params: { pagina: 1, tamanio: 20, orden: 'nombreUsuario', q: texto },
-      })
-      .pipe(map((pagina) => pagina.datos));
+  buscarUsuarios({
+    q,
+    pagina,
+    tamanio,
+  }: ConsultaReferencia): Observable<Paginado<UsuarioOpcionDto>> {
+    return this.http.get<Paginado<UsuarioOpcionDto>>('clientes-mayoristas/usuarios-disponibles', {
+      params: { pagina, tamanio, orden: 'nombreUsuario', q },
+    });
   }
 }

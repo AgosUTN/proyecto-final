@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -21,7 +21,6 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { of, switchMap, timer } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { CondicionIva, NOMBRE_CONDICION_IVA } from '@core/estados/nombres';
 import { ArsPipe } from '@core/formatters/ars.pipe';
@@ -38,7 +37,6 @@ import { validadorCuit } from '@shared/forms/validators/cuit';
 import { maxDecimales } from '@shared/forms/validators/decimales';
 import {
   Alerta,
-  Autocompletar,
   BarraAcciones,
   Boton,
   Cabecera,
@@ -46,9 +44,10 @@ import {
   EstadoVacio,
   FichaIncrustable,
   InputCampo,
+  FuenteReferencia,
   ModoFormulario,
-  OpcionAutocompletar,
   SeccionFormularioPanel,
+  SelectorReferencia,
   SeccionesFormulario,
   Sello,
   Skeleton,
@@ -59,6 +58,7 @@ import {
   ClienteMayoristaDetalleDto,
   DireccionDto,
 } from '../data-access/models/cliente-mayorista-detalle.dto';
+import { UsuarioOpcionDto } from '../data-access/models/usuario-opcion.dto';
 import { OPCIONES_PROVINCIA, Provincia } from '../data-access/textos';
 
 type CampoCliente =
@@ -91,7 +91,6 @@ const FORMATO_CODIGO_POSTAL = /^(\d{4}|[A-Za-z]\d{4}[A-Za-z]{3})$/;
 const DIAS_MAXIMOS = 365;
 /** Mayor importe que admite una columna DECIMAL(12,2). */
 const MONTO_MAXIMO = 9_999_999_999.99;
-const ESPERA_BUSQUEDA_MS = 300;
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -114,7 +113,7 @@ function codigoDe(error: unknown): string {
     Campo,
     InputCampo,
     InputImporte,
-    Autocompletar,
+    SelectorReferencia,
     BarraAcciones,
     Boton,
     Alerta,
@@ -207,26 +206,31 @@ export default class ClienteMayoristaFormPage implements FichaIncrustable {
     usuarioId: this.fb.control<number | null>(null),
   });
 
-  // Opciones de usuario: los disponibles para un cliente que coinciden con lo escrito, con una espera breve
-  private readonly busquedaUsuario = signal('');
-  private readonly resultadosUsuario = rxResource({
-    // En solo lectura no se busca: el usuario actual ya figura entre las opciones
-    params: () => (this.eligeUsuario() && !this.lectura() ? this.busquedaUsuario() : undefined),
-    stream: ({ params }) =>
-      params === undefined
-        ? of([])
-        : timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.api.buscarUsuarios(params))),
-  });
-  protected readonly opcionesUsuario = computed<OpcionAutocompletar<number>[]>(() => {
-    const opciones = (this.resultadosUsuario.hasValue() ? this.resultadosUsuario.value() : []).map(
-      (u) => ({ valor: u.id, etiqueta: u.nombreUsuario, detalle: u.email }),
-    );
-    // El usuario actual no figura entre los disponibles: se agrega para que el campo muestre su nombre
-    const actual = this.cliente()?.usuario;
-    if (actual && !opciones.some((o) => o.valor === actual.id)) {
-      opciones.unshift({ valor: actual.id, etiqueta: actual.nombreUsuario, detalle: '' });
-    }
-    return opciones;
+  /**
+   * Cuenta de acceso del cliente: los usuarios disponibles (activos y sin otro cliente mayorista) que informa la API.
+   */
+  protected readonly fuenteUsuario: FuenteReferencia<UsuarioOpcionDto> = {
+    nombre: { singular: 'usuario', plural: 'usuarios' },
+    clave: (u) => u.id,
+    etiqueta: (u) => u.nombreUsuario,
+    codigo: (u) => u.email || null,
+    columnas: [
+      {
+        clave: 'nombreUsuario',
+        encabezado: 'Usuario',
+        principal: true,
+        valor: (u) => u.nombreUsuario,
+      },
+      { clave: 'email', encabezado: 'Correo electrónico', valor: (u) => u.email },
+    ],
+    buscar: (consulta) => this.api.buscarUsuarios(consulta),
+    paginada: true,
+    ficha: 'usuario',
+  };
+  /** Usuario actual: no figura entre los disponibles, se informa para que el campo muestre su nombre. */
+  protected readonly usuarioActual = computed<UsuarioOpcionDto | null>(() => {
+    const usuario = this.cliente()?.usuario;
+    return usuario ? { id: usuario.id, nombreUsuario: usuario.nombreUsuario, email: '' } : null;
   });
 
   protected readonly guardando = signal(false);
@@ -305,10 +309,6 @@ export default class ClienteMayoristaFormPage implements FichaIncrustable {
     const entrega = this.form.controls.direccionEntrega;
     entrega.setValue(this.form.controls.direccionFiscal.getRawValue());
     entrega.markAllAsTouched();
-  }
-
-  protected buscarUsuario(texto: string): void {
-    this.busquedaUsuario.set(texto);
   }
 
   protected quitarUsuario(): void {

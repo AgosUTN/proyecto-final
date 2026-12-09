@@ -43,6 +43,7 @@ import {
   ToastService,
 } from '@shared/ui';
 import { abrirCambiarCategoria } from '../components/cambiar-categoria';
+import { fuenteCategoriasHoja } from '../data-access/referencias';
 import { AccionMasivaDto } from '../data-access/models/producto-alta.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
 import { ProductoFilaDto } from '../data-access/models/producto-fila.dto';
@@ -121,6 +122,8 @@ export default class ProductosPage {
   protected readonly categorias = httpResource<Paginado<CategoriaOpcionDto>>(() =>
     this.api.categoriasHojaUrl(),
   );
+  /** Categoría del cambio masivo (selector de referencia del drawer). */
+  private readonly fuenteCategoria = fuenteCategoriasHoja(this.api);
   protected readonly opcionesCategoria = computed(() =>
     this.categorias.hasValue() ? this.categorias.value().datos : [],
   );
@@ -279,7 +282,7 @@ export default class ProductosPage {
     const ids = this.idsSeleccionados();
     abrirCambiarCategoria(this.dialogo, {
       cantidad: ids.length,
-      categorias: this.opcionesCategoria(),
+      fuente: this.fuenteCategoria,
     })
       .pipe(
         switchMap((categoriaId) =>

@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { crudApi } from '@shared/data-access/crud-api';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
+import { ConsultaReferencia } from '@shared/ui';
 import {
   AccionMasivaDto,
   ProductoAltaDto,
@@ -126,12 +127,25 @@ export class ProductosApi {
     };
   }
 
-  /** Proveedores activos que coinciden con la búsqueda, para el autocompletar. */
-  buscarProveedores(q: string): Observable<ProveedorOpcionDto[]> {
-    return this.http
-      .get<Paginado<ProveedorOpcionDto>>('proveedores', {
-        params: paramsDeConsulta({ pagina: 1, tamanio: 20, orden: 'razonSocial', q }),
-      })
-      .pipe(map((r) => r.datos));
+  /** Categorías activas sin subcategorías que coinciden con la búsqueda (selector de referencia). */
+  buscarCategoriasHoja({
+    q,
+    pagina,
+    tamanio,
+  }: ConsultaReferencia): Observable<Paginado<CategoriaOpcionDto>> {
+    return this.http.get<Paginado<CategoriaOpcionDto>>('categorias', {
+      params: paramsDeConsulta({ pagina, tamanio, orden: 'nombre', q, filtros: { hoja: 'true' } }),
+    });
+  }
+
+  /** Proveedores activos que coinciden con la búsqueda, por razón social o CUIT (selector de referencia). */
+  buscarProveedores({
+    q,
+    pagina,
+    tamanio,
+  }: ConsultaReferencia): Observable<Paginado<ProveedorOpcionDto>> {
+    return this.http.get<Paginado<ProveedorOpcionDto>>('proveedores', {
+      params: paramsDeConsulta({ pagina, tamanio, orden: 'razonSocial', q }),
+    });
   }
 }

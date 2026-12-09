@@ -227,4 +227,23 @@ describe('SelectorReferencia', () => {
     expect(anfitrion.control.value).toEqual([2]);
     expect(input.disabled).toBe(false);
   });
+
+  it('con varios registros en solo lectura muestra solo los chips, sin búsqueda ni cruz', async () => {
+    const { fixture, raiz, estable } = await crear();
+    const anfitrion = fixture.componentInstance;
+    anfitrion.multiple.set(true);
+    anfitrion.actual.set([REGISTROS[0], REGISTROS[1]]);
+    anfitrion.control.setValue([1, 2]);
+    anfitrion.control.disable();
+    await estable();
+    expect(raiz.querySelector('.selector-referencia__control')?.classList).toContain(
+      'selector-referencia__control--oculto',
+    );
+    expect(raiz.querySelector('.selector-referencia__lupa')).toBeNull();
+    expect(raiz.querySelector('.chip__quitar')).toBeNull();
+    expect([...raiz.querySelectorAll('.chip__ver')].map((c) => c.textContent?.trim())).toEqual([
+      'Alfa',
+      'Beta',
+    ]);
+  });
 });

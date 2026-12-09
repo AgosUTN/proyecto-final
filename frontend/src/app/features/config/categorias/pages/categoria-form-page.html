@@ -51,19 +51,15 @@
             <app-campo class="ocupa-2" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
               <input appInput formControlName="nombre" maxlength="80" autocomplete="off" />
             </app-campo>
-            <app-campo
+            <app-selector-referencia
               class="ocupa-2"
               etiqueta="Categoría padre"
               ayuda="Sin categoría padre, la categoría queda en el primer nivel del catálogo."
+              formControlName="padreId"
+              [fuente]="fuentePadre"
+              [actual]="padreActual()"
               [error]="errorDe('padreId')"
-            >
-              <app-autocompletar
-                formControlName="padreId"
-                placeholder="Buscar categoría"
-                [opciones]="opcionesPadre()"
-                (busqueda)="buscarPadre($event)"
-              />
-            </app-campo>
+            />
             <app-campo
               class="ocupa-todo"
               etiqueta="Descripción"

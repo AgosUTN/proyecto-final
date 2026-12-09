@@ -1,8 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Respuesta } from '@shared/data-access/api.types';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { crudApi } from '@shared/data-access/crud-api';
+import { paramsDeConsulta } from '@shared/data-access/page-query';
+import { ConsultaReferencia } from '@shared/ui';
+import { CondicionPagoOpcionDto } from './models/condicion-pago-opcion.dto';
 import { ProveedorAltaDto, ProveedorEdicionDto } from './models/proveedor-alta.dto';
 import { ProveedorDetalleDto } from './models/proveedor-detalle.dto';
 import { ProveedorFilaDto } from './models/proveedor-fila.dto';
@@ -29,5 +32,19 @@ export class ProveedoresApi {
     return this.http
       .post<Respuesta<ProveedorDetalleDto>>(`proveedores/${id}/reactivar`, {})
       .pipe(map((r) => r.datos));
+  }
+
+  /**
+   * Condiciones de pago activas que coinciden con la búsqueda, para la condición habitual (selector de referencia).
+   * Requiere `compras:gestionar`.
+   */
+  buscarCondicionesPago({
+    q,
+    pagina,
+    tamanio,
+  }: ConsultaReferencia): Observable<Paginado<CondicionPagoOpcionDto>> {
+    return this.http.get<Paginado<CondicionPagoOpcionDto>>('condiciones-de-pago', {
+      params: paramsDeConsulta({ pagina, tamanio, orden: 'nombre', q }),
+    });
   }
 }

@@ -3,18 +3,19 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, filter } from 'rxjs';
 import { textoDeValidacion } from '@core/http/error-catalog';
-import { Boton, Campo, DialogoService, Drawer, InputCampo } from '@shared/ui';
+import { Boton, DialogoService, Drawer, FuenteReferencia, SelectorReferencia } from '@shared/ui';
 import { CategoriaOpcionDto } from '../data-access/models/opciones.dto';
 
 interface DatosCambioCategoria {
   cantidad: number;
-  categorias: CategoriaOpcionDto[];
+  /** Categorías activas sin subcategorías: la define la página, que conoce la API. */
+  fuente: FuenteReferencia<CategoriaOpcionDto>;
 }
 
 /** Drawer para asignar una misma categoría a los productos seleccionados. Cierra con el id de la categoría elegida. */
 @Component({
   selector: 'app-cambiar-categoria',
-  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton],
+  imports: [ReactiveFormsModule, Drawer, SelectorReferencia, Boton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer titulo="Cambiar categoría">
@@ -32,21 +33,14 @@ interface DatosCambioCategoria {
               : 'Los ' + datos.cantidad + ' productos seleccionados pasan a la categoría elegida.'
           }}
         </p>
-        <app-campo
+        <app-selector-referencia
           etiqueta="Categoría"
           obligatorio
           ayuda="Solo categorías activas sin subcategorías."
+          formControlName="categoriaId"
+          [fuente]="datos.fuente"
           [error]="error()"
-        >
-          <select appInput formControlName="categoriaId">
-            <option [ngValue]="null" disabled>Seleccionar categoría</option>
-            @for (c of datos.categorias; track c.id) {
-              <option [ngValue]="c.id">
-                {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
-              </option>
-            }
-          </select>
-        </app-campo>
+        />
       </form>
       <ng-container drawer-pie>
         <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>

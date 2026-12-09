@@ -208,17 +208,21 @@ describe('Formulario de cliente mayorista', () => {
 
   it('ofrece como cuenta de acceso los usuarios disponibles que informa la API', async () => {
     const f = await crear(false, true);
+    const campo = f.raiz.querySelector<HTMLInputElement>('app-selector-referencia [role="combobox"]')!;
+    f.escribir(campo, 'lit');
     await new Promise((r) => setTimeout(r, 350));
 
-    const pedido = f.backend.expectOne((r) => r.url === 'clientes-mayoristas/usuarios-disponibles');
-    expect(pedido.request.params.get('orden')).toBe('nombreUsuario');
-    expect(pedido.request.params.get('q')).toBe('');
-    pedido.flush({
-      datos: [{ id: 9, nombreUsuario: 'litoral', email: 'litoral@prueba.test' }],
-      total: 1,
-      pagina: 1,
-      tamanio: 20,
-    });
+    const pedidos = f.backend.match((r) => r.url === 'clientes-mayoristas/usuarios-disponibles');
+    expect(pedidos.map((p) => p.request.params.get('q'))).toEqual(['', 'lit']);
+    for (const pedido of pedidos) {
+      expect(pedido.request.params.get('orden')).toBe('nombreUsuario');
+      pedido.flush({
+        datos: [{ id: 9, nombreUsuario: 'litoral', email: 'litoral@prueba.test' }],
+        total: 1,
+        pagina: 1,
+        tamanio: 5,
+      });
+    }
     await esperar();
     f.backend.expectNone((r) => r.url === 'usuarios');
   });

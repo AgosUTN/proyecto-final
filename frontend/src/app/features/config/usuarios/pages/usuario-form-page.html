@@ -80,20 +80,16 @@
                 autocomplete="off"
               />
             </app-campo>
-            <app-campo
+            <app-selector-referencia
               class="ocupa-2"
               etiqueta="Rol"
               obligatorio
               ayuda="Define los permisos del usuario. Solo se asignan roles activos."
+              formControlName="rolId"
+              [fuente]="fuenteRol"
+              [actual]="rolActual()"
               [error]="errorDe('rolId')"
-            >
-              <app-autocompletar
-                formControlName="rolId"
-                placeholder="Buscar rol"
-                [opciones]="opcionesRol()"
-                (busqueda)="buscarRol($event)"
-              />
-            </app-campo>
+            />
             @if (!edicion()) {
               <app-campo
                 class="ocupa-2"

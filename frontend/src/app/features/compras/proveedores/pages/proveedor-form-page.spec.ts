@@ -26,8 +26,8 @@ const PROVEEDOR = {
   email: 'ventas@cristaleria.com.ar',
   telefono: '011 4000-1234',
   metodosPago: ['TRANSFERENCIA'],
-  tasaInteresMoraAnual: 0,
-  condicionPagoHabitual: null,
+  tasaInteresMoraAnual: 3.5,
+  condicionPagoHabitual: { id: 2, nombre: '30 días fecha factura' },
 };
 
 /** Crea el alta (o la página de `url`); las pestañas solo aparecen en teléfono (debajo de 640 px). */
@@ -166,6 +166,8 @@ describe('Formulario de proveedor', () => {
       condicionTributaria: 'IVA',
       plazoEntregaDias: 7,
       montoMinimoCompra: 0,
+      tasaInteresMoraAnual: 0,
+      condicionPagoHabitualId: null,
       metodosPago: ['TRANSFERENCIA'],
     });
     pedido.flush({ datos: {} });
@@ -183,7 +185,12 @@ describe('Formulario de proveedor', () => {
     const lecturas = [...f.raiz.querySelectorAll('.input--lectura')].map((v) =>
       v.textContent?.trim(),
     );
-    expect(lecturas).toEqual(['7 días', '$150.000']);
+    expect(lecturas).toEqual(['7 días', '$150.000', '3,5 %']);
+    const condicion = f.raiz.querySelector(
+      'app-selector-referencia[formControlName="condicionPagoHabitualId"] input',
+    ) as HTMLInputElement;
+    expect(condicion.value).toBe('30 días fecha factura');
+    expect(condicion.disabled).toBe(true);
 
     const acciones = [...f.raiz.querySelectorAll('.barra-acciones a')].map((a) =>
       a.textContent?.trim(),
@@ -196,5 +203,51 @@ describe('Formulario de proveedor', () => {
     const f = await crear(false, '/compras/proveedores/4/ver', ['productos:leer']);
     expect(f.texto()).toContain('Volver');
     expect(f.texto()).not.toContain('Editar proveedor');
+  });
+
+  it('en la edición conserva la condición habitual y la tasa de mora, y las envía al guardar', async () => {
+    const f = await crear(false, '/compras/proveedores/4', [
+      'proveedores:gestionar',
+      'compras:gestionar',
+    ]);
+    const condicion = f.raiz.querySelector(
+      'app-selector-referencia[formControlName="condicionPagoHabitualId"] input',
+    ) as HTMLInputElement;
+    expect(condicion.value).toBe('30 días fecha factura');
+    expect(
+      f.raiz.querySelector('[aria-label="Buscar en la lista completa de condiciones de pago"]'),
+    ).not.toBeNull();
+    expect(
+      (f.raiz.querySelector('[formControlName="tasaInteresMoraAnual"]') as HTMLInputElement).value,
+    ).toBe('3.5');
+
+    await f.enviar();
+    await esperar();
+    const pedido = f.backend.expectOne((r) => r.method === 'PUT' && r.url === 'proveedores/4');
+    expect(pedido.request.body).toMatchObject({
+      tasaInteresMoraAnual: 3.5,
+      condicionPagoHabitualId: 2,
+    });
+    pedido.flush({ datos: PROVEEDOR });
+    await esperar();
+  });
+
+  it('sin compras:gestionar muestra la condición habitual sin permitir cambiarla', async () => {
+    const f = await crear(false, '/compras/proveedores/4');
+    expect(
+      f.raiz.querySelector('[aria-label="Buscar en la lista completa de condiciones de pago"]'),
+    ).toBeNull();
+    expect(f.texto()).toContain('Su modificación requiere el permiso para gestionar compras.');
+  });
+
+  it('valida la tasa de mora entre 0 y 100 con hasta dos decimales', async () => {
+    const f = await crear(false);
+    f.escribir('tasaInteresMoraAnual', '120');
+    const tasa = f.raiz.querySelector(
+      '[formControlName="tasaInteresMoraAnual"]',
+    ) as HTMLInputElement;
+    tasa.dispatchEvent(new Event('blur'));
+    await f.harness.fixture.whenStable();
+    expect(f.texto()).toContain('El valor máximo es 100.');
   });
 });

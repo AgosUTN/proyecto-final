@@ -184,18 +184,14 @@
             </app-campo>
             @if (eligeUsuario()) {
               <div class="cliente__usuario ocupa-todo">
-                <app-campo
+                <app-selector-referencia
                   etiqueta="Usuario"
                   ayuda="Opcional. Usuario activo, no asociado con otro cliente mayorista."
+                  formControlName="usuarioId"
+                  [fuente]="fuenteUsuario"
+                  [actual]="usuarioActual()"
                   [error]="errorDe('usuarioId')"
-                >
-                  <app-autocompletar
-                    formControlName="usuarioId"
-                    placeholder="Buscar usuario"
-                    [opciones]="opcionesUsuario()"
-                    (busqueda)="buscarUsuario($event)"
-                  />
-                </app-campo>
+                />
                 @if (!lectura() && form.controls.usuarioId.value !== null) {
                   <button appBoton="terciario" type="button" (click)="quitarUsuario()">
                     Quitar usuario

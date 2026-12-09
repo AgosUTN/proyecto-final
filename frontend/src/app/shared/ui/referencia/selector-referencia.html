@@ -19,6 +19,7 @@
   <div
     class="selector-referencia__control"
     [class.selector-referencia__control--lupa]="!bloqueado()"
+    [class.selector-referencia__control--oculto]="multiple() && bloqueado()"
     cdkOverlayOrigin
     #origen="cdkOverlayOrigin"
   >

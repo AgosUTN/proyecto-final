@@ -641,7 +641,13 @@ export class ProductosApi {
   lectura (`compras/condiciones-pago/pages/condicion-pago-ficha.ts`); no tienen ruta `:id/ver`.
 - **Referencias a otros registros:** `app-selector-referencia` con una `FuenteReferencia` que define la feature con
   sus llamadas a la API (búsqueda paginada por código o nombre, columnas de la lista completa y clave de la ficha). El
-  valor del control es la clave del registro (o la lista de claves, con `multiple`).
+  valor del control es la clave del registro (o la lista de claves, con `multiple`). El `.api.ts` de la feature expone la
+  búsqueda con la firma de la fuente (`buscarX(consulta: ConsultaReferencia): Observable<Paginado<X>>`), sin traer
+  listas completas para armar opciones. Si una entidad de otra feature se busca, la llamada va en la propia API (los
+  proveedores del producto, la condición de pago habitual del proveedor), porque una feature no importa a otra. Las
+  fuentes que comparten varias pantallas de una feature van en `data-access/referencias.ts` (productos: categorías sin
+  subcategorías y proveedores). Para mostrar el nombre de un valor guardado, la página informa en `actual` el registro
+  que trae el detalle (`{ id, nombre }`), aunque no tenga todas las columnas de la lista.
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
 - **Disposición** según el patrón Formulario de `design-system.md`: pestañas por sección (`app-secciones-formulario`),

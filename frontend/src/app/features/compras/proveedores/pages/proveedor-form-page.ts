@@ -16,6 +16,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
 import { ArsPipe } from '@core/formatters/ars.pipe';
+import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
@@ -35,14 +36,17 @@ import {
   Campo,
   EstadoVacio,
   FichaIncrustable,
+  FuenteReferencia,
   InputCampo,
   ModoFormulario,
   SeccionFormularioPanel,
   SeccionesFormulario,
+  SelectorReferencia,
   Sello,
   Skeleton,
   ToastService,
 } from '@shared/ui';
+import { CondicionPagoReferencia } from '../data-access/models/condicion-pago-opcion.dto';
 import {
   MetodoPagoProveedor,
   ProveedorDetalleDto,
@@ -62,6 +66,8 @@ type CampoProveedor =
   | 'telefono'
   | 'plazoEntregaDias'
   | 'montoMinimoCompra'
+  | 'tasaInteresMoraAnual'
+  | 'condicionPagoHabitualId'
   | 'metodosPago';
 
 /** Pestañas del formulario, en orden, con los campos de cada una (para sus indicadores y el aviso de la barra). */
@@ -74,7 +80,13 @@ const SECCIONES: SeccionCampos<CampoProveedor>[] = [
   {
     id: 'condiciones-comerciales',
     etiqueta: 'Condiciones comerciales',
-    campos: ['plazoEntregaDias', 'montoMinimoCompra', 'metodosPago'],
+    campos: [
+      'plazoEntregaDias',
+      'montoMinimoCompra',
+      'tasaInteresMoraAnual',
+      'condicionPagoHabitualId',
+      'metodosPago',
+    ],
   },
 ];
 
@@ -111,6 +123,8 @@ function codigoDe(error: unknown): string {
     Skeleton,
     Sello,
     ArsPipe,
+    PorcentajePipe,
+    SelectorReferencia,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proveedor-form-page.html',
@@ -130,6 +144,8 @@ export default class ProveedorFormPage implements FichaIncrustable {
 
   protected readonly lectura = computed(() => esLectura(this.modo()));
   protected readonly puedeEditar = computed(() => this.auth.puede('proveedores:gestionar'));
+  /** Las condiciones de pago se consultan con `compras:gestionar`; sin él, la habitual se muestra sin cambios. */
+  protected readonly eligeCondicion = computed(() => this.auth.puede('compras:gestionar'));
 
   protected readonly condiciones = OPCIONES_CONDICION_TRIBUTARIA;
   protected readonly metodos = OPCIONES_METODO_PAGO;
@@ -185,8 +201,49 @@ export default class ProveedorFormPage implements FichaIncrustable {
       Validators.max(MONTO_MAXIMO),
       maxDecimales(2),
     ]),
+    tasaInteresMoraAnual: this.fb.control<number | null>(0, [
+      Validators.required,
+      Validators.min(0),
+      Validators.max(100),
+      maxDecimales(2),
+    ]),
+    condicionPagoHabitualId: this.fb.control<number | null>(null),
     metodosPago: this.fb.control<MetodoPagoProveedor[]>([], Validators.required),
   });
+
+  /** Condición de pago habitual: condiciones activas; se precarga en las órdenes de compra nuevas del proveedor. */
+  protected readonly fuenteCondicion: FuenteReferencia<CondicionPagoReferencia> = {
+    nombre: { singular: 'condición de pago', plural: 'condiciones de pago', femenino: true },
+    clave: (c) => c.id,
+    etiqueta: (c) => c.nombre,
+    columnas: [
+      { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (c) => c.nombre },
+      {
+        clave: 'cantidadCuotas',
+        encabezado: 'Cuotas',
+        alinear: 'fin',
+        valor: (c) => c.cantidadCuotas,
+      },
+      {
+        clave: 'diasPrimeraCuota',
+        encabezado: 'Primera cuota',
+        alinear: 'fin',
+        valor: (c) => textoDias(c.diasPrimeraCuota),
+      },
+      {
+        clave: 'diasEntreCuotas',
+        encabezado: 'Entre cuotas',
+        alinear: 'fin',
+        secundaria: true,
+        valor: (c) => (c.cantidadCuotas === 1 ? '—' : textoDias(c.diasEntreCuotas)),
+      },
+    ],
+    buscar: (consulta) => this.api.buscarCondicionesPago(consulta),
+    ficha: 'condicion-pago',
+  };
+  protected readonly condicionActual = computed(
+    () => this.proveedor()?.condicionPagoHabitual ?? null,
+  );
 
   /** Métodos de pago marcados, como signal para la plantilla. */
   private readonly seleccionMetodos = toSignal(this.form.controls.metodosPago.valueChanges, {
@@ -215,6 +272,8 @@ export default class ProveedorFormPage implements FichaIncrustable {
             telefono: proveedor.telefono,
             plazoEntregaDias: proveedor.plazoEntregaDias,
             montoMinimoCompra: proveedor.montoMinimoCompra,
+            tasaInteresMoraAnual: proveedor.tasaInteresMoraAnual,
+            condicionPagoHabitualId: proveedor.condicionPagoHabitual?.id ?? null,
             metodosPago: proveedor.metodosPago,
           }),
         );
@@ -286,9 +345,7 @@ export default class ProveedorFormPage implements FichaIncrustable {
       condicionTributaria: valores.condicionTributaria as CondicionTributaria,
       plazoEntregaDias: valores.plazoEntregaDias as number,
       montoMinimoCompra: valores.montoMinimoCompra as number,
-      // Provisorio hasta sumar los campos al formulario: la edición conserva los valores guardados
-      tasaInteresMoraAnual: this.proveedor()?.tasaInteresMoraAnual ?? 0,
-      condicionPagoHabitualId: this.proveedor()?.condicionPagoHabitual?.id ?? null,
+      tasaInteresMoraAnual: valores.tasaInteresMoraAnual as number,
     };
     const id = this.idProveedor();
     const solicitud = id ? this.api.actualizar(id, datos) : this.api.crear(datos);

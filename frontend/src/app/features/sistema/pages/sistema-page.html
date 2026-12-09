@@ -133,6 +133,16 @@
           [actual]="actualReferencia"
           [formControl]="controlLectura"
         />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Varios registros en solo lectura"
+          ayuda="Solo los chips: sin búsqueda ni cruz para quitarlos."
+          multiple
+          soloLectura
+          [fuente]="fuenteSimple"
+          [actual]="actualesMultiples"
+          [formControl]="controlMultipleLectura"
+        />
         <div class="ocupa-2">
           <span class="t-etiqueta">Tamaño chico con la etiqueta oculta (filas de líneas)</span>
           <app-selector-referencia

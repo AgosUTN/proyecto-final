@@ -100,14 +100,6 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1', telef
   await esperar();
   const raiz = harness.routeNativeElement as HTMLElement;
 
-  backend
-    .expectOne((r) => r.url === 'categorias')
-    .flush({
-      datos: [{ id: 2, nombre: 'Copas', padre: 'Cristalería', activo: true }],
-      total: 1,
-      pagina: 1,
-      tamanio: 100,
-    });
   if (/\/1(\/ver)?$/.test(url)) backend.expectOne('productos/1').flush({ datos: PRODUCTO });
   await harness.fixture.whenStable();
 
@@ -164,6 +156,14 @@ describe('Formulario de producto', () => {
     ).toBe(true);
     expect(f.boton('Guardar cambios')).toBeUndefined();
     expect(f.raiz.querySelector('[aria-label^="Quitar la variante"]')).toBeNull();
+    // Los proveedores quedan como chips, sin búsqueda ni cruz para quitarlos
+    expect(f.raiz.querySelector('.selector-referencia__elegidos')?.textContent).toContain(
+      'Cristalería Rigolleau S.A.',
+    );
+    expect(f.raiz.querySelector('[aria-label="Quitar Cristalería Rigolleau S.A."]')).toBeNull();
+    expect(
+      f.raiz.querySelector('[aria-label="Buscar en la lista completa de proveedores"]'),
+    ).toBeNull();
   });
 
   it('en :id/ver muestra la ficha en solo lectura aunque haya permiso de edición, con «Editar producto»', async () => {
@@ -218,6 +218,22 @@ describe('Formulario de producto', () => {
     expect(f.texto()).toContain('12 unidades disponibles; el mínimo del producto es 5.');
     expect(f.texto()).toContain('1 asignado');
     expect(f.texto()).toContain('49,7 %');
+  });
+
+  it('muestra la categoría y los proveedores asignados en sus selectores de referencia', async () => {
+    const f = await crear(['productos:leer', 'productos:editar', 'precios:editar']);
+    const categoria = f.raiz.querySelector(
+      'app-selector-referencia[formControlName="categoriaId"] input',
+    ) as HTMLInputElement;
+    expect(categoria.value).toBe('Copas');
+    const chips = [...f.raiz.querySelectorAll('.selector-referencia__elegidos .chip')].map((c) =>
+      c.textContent?.trim(),
+    );
+    expect(chips).toEqual(['Cristalería Rigolleau S.A.']);
+    expect(f.raiz.querySelector('[aria-label="Quitar Cristalería Rigolleau S.A."]')).not.toBeNull();
+    expect(
+      f.raiz.querySelector('[aria-label="Buscar en la lista completa de proveedores"]'),
+    ).not.toBeNull();
   });
 
   it('en teléfono organiza el formulario en pestañas con la cantidad de variantes', async () => {

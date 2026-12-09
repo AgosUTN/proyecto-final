@@ -107,21 +107,16 @@
                 autocomplete="off"
               />
             </app-campo>
-            <app-campo
+            <app-selector-referencia
               class="ocupa-2"
               etiqueta="Categoría"
               obligatorio
+              ayuda="Solo categorías activas sin subcategorías."
+              formControlName="categoriaId"
+              [fuente]="fuenteCategoria"
+              [actual]="categoriaActual()"
               [error]="errorDe('categoriaId')"
-            >
-              <select appInput formControlName="categoriaId">
-                <option [ngValue]="null" disabled>Seleccionar categoría</option>
-                @for (c of opcionesCategoria(); track c.id) {
-                  <option [ngValue]="c.id">
-                    {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
-                  </option>
-                }
-              </select>
-            </app-campo>
+            />
             <app-campo etiqueta="Stock mínimo" obligatorio [error]="errorDe('stockMinimo')">
               <input
                 appInput="num"
@@ -275,36 +270,19 @@
               proveedores().length === 1 ? '1 asignado' : proveedores().length + ' asignados'
             }}</span>
           </div>
-          @if (!lectura()) {
-            <app-campo etiqueta="Buscar proveedor" etiquetaOculta [error]="errorDe('proveedorIds')">
-              <app-autocompletar
-                placeholder="Razón social o CUIT"
-                [formControl]="proveedorBuscado"
-                [opciones]="opcionesProveedor()"
-                (busqueda)="buscarProveedor($event)"
-                (seleccion)="asignarProveedor($event)"
-              />
-            </app-campo>
-          }
-          @if (proveedores().length) {
-            <ul class="asignados" aria-label="Proveedores asignados">
-              @for (p of proveedores(); track p.id) {
-                <li class="chip">
-                  <span>{{ p.razonSocial }}</span>
-                  @if (!lectura()) {
-                    <button
-                      class="chip__quitar"
-                      type="button"
-                      [attr.aria-label]="'Quitar ' + p.razonSocial"
-                      (click)="quitarProveedor(p.id)"
-                    >
-                      <app-icono nombre="cerrar" [tamanio]="14" />
-                    </button>
-                  }
-                </li>
-              }
-            </ul>
-          } @else if (lectura()) {
+          <app-selector-referencia
+            etiqueta="Proveedores"
+            etiquetaOculta
+            multiple
+            selloElegido="Asignado"
+            placeholder="Buscar por razón social o CUIT"
+            formControlName="proveedorIds"
+            [maximo]="maximoProveedores"
+            [fuente]="fuenteProveedor"
+            [actual]="proveedoresActuales()"
+            [error]="errorDe('proveedorIds')"
+          />
+          @if (lectura() && !proveedores().length) {
             <p class="formulario__nota">El producto no tiene proveedores asignados.</p>
           }
         </section>

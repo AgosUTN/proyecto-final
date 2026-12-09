@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Respuesta } from '@shared/data-access/api.types';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { crudApi } from '@shared/data-access/crud-api';
+import { ConsultaReferencia } from '@shared/ui';
 import { RolAltaDto, RolEdicionDto } from './models/rol-alta.dto';
 import { RolDetalleDto } from './models/rol-detalle.dto';
 import { RolFilaDto } from './models/rol-fila.dto';
@@ -26,10 +27,8 @@ export class RolesApi {
       .pipe(map((r) => r.datos));
   }
 
-  /** Roles activos cuyo nombre contiene el texto, para asignar un rol a un usuario. */
-  buscarActivos(texto: string): Observable<RolFilaDto[]> {
-    return this.crud
-      .listar({ pagina: 1, tamanio: 20, orden: 'nombre', q: texto })
-      .pipe(map((pagina) => pagina.datos));
+  /** Roles activos cuyo nombre contiene el texto, para asignar un rol a un usuario (selector de referencia). */
+  buscarActivos({ q, pagina, tamanio }: ConsultaReferencia): Observable<Paginado<RolFilaDto>> {
+    return this.crud.listar({ pagina, tamanio, orden: 'nombre', q });
   }
 }

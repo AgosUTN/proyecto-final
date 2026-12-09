@@ -167,7 +167,9 @@ Mockups `29` a `31`, `38` y `39`.
   va el código.
 - Con varios valores (proveedores del producto, órdenes de una recepción, remitos de una factura), cada elegido se
   agrega como chip debajo del campo. El nombre del chip abre la ficha del registro (con permiso) y la cruz lo quita.
-- Solo lectura: sin lupa ni autocompletado; «Ver» se conserva.
+- Solo lectura: sin lupa ni autocompletado; «Ver» se conserva. Con varios valores, solo los chips, sin la cruz.
+- Si la sesión no puede consultar la entidad referida (la condición de pago habitual sin `compras:gestionar`), el campo
+  queda en solo lectura con el valor actual y la ayuda lo explica.
 - Implementación: `app-selector-referencia` con una `FuenteReferencia` de la feature; la lista completa y la ficha las
   abre el propio selector. Accesibilidad: patrón combobox ARIA; la lupa se anuncia como «Buscar en la lista completa
   de <entidad>»; en la lista, las flechas recorren las filas que se pueden elegir desde la búsqueda.
