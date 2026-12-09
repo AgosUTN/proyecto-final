@@ -24,7 +24,13 @@ import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
-import { bloquearEnLectura, esLectura, selloDeActivo, textoDias } from '@shared/forms/lectura';
+import {
+  bloquearEnLectura,
+  esLectura,
+  selloDeActivo,
+  textoDias,
+  modoFormulario,
+} from '@shared/forms/lectura';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import { validadorCuit } from '@shared/forms/validators/cuit';
 import { maxDecimales } from '@shared/forms/validators/decimales';
@@ -140,7 +146,9 @@ export default class ProveedorFormPage implements FichaIncrustable {
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
   /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
-  readonly modo = input<ModoFormulario>('edicion');
+  readonly modo = input<ModoFormulario, ModoFormulario | undefined>('edicion', {
+    transform: modoFormulario,
+  });
 
   protected readonly lectura = computed(() => esLectura(this.modo()));
   protected readonly puedeEditar = computed(() => this.auth.puede('proveedores:gestionar'));

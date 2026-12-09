@@ -2,6 +2,14 @@ import { effect, untracked } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { ModoFormulario, SelloFicha } from '@shared/ui';
 
+/**
+ * Transformación del input `modo` de un formulario. Con `withComponentInputBinding`, el router asigna `undefined` a
+ * todo input que la ruta no informa: las rutas de alta y de edición no declaran `data.modo` y quedan en `edicion`.
+ */
+export function modoFormulario(modo: ModoFormulario | undefined): ModoFormulario {
+  return modo ?? 'edicion';
+}
+
 /** Si el formulario se muestra en solo lectura: en su página (`:id/ver`) o como ficha en un modal. */
 export function esLectura(modo: ModoFormulario): boolean {
   return modo !== 'edicion';

@@ -31,7 +31,7 @@ import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
-import { esLectura, selloDeActivo } from '@shared/forms/lectura';
+import { esLectura, selloDeActivo, modoFormulario } from '@shared/forms/lectura';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
@@ -164,7 +164,9 @@ export default class ProductoFormPage implements FichaIncrustable {
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
   /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
-  readonly modo = input<ModoFormulario>('edicion');
+  readonly modo = input<ModoFormulario, ModoFormulario | undefined>('edicion', {
+    transform: modoFormulario,
+  });
 
   protected readonly maximoVariantes = MAXIMO_VARIANTES;
 

@@ -34,6 +34,7 @@ import {
   ToastService,
 } from '@shared/ui';
 import { fuenteEjemplo, registroEjemplo } from '../ejemplos';
+import { modoFormulario } from '@shared/forms/lectura';
 
 type CampoEjemplo =
   'nombre' | 'codigo' | 'cantidad' | 'descripcion' | 'referencia' | 'importe' | 'plazo';
@@ -299,7 +300,9 @@ export default class FormularioEjemploPage implements FichaIncrustable {
   /** Parámetro de la ruta; la ficha en un modal lo recibe con el id del registro. */
   readonly id = input<string>();
   /** `ficha`: dentro de un modal, sin cabecera ni barra. */
-  readonly modo = input<ModoFormulario>('edicion');
+  readonly modo = input<ModoFormulario, ModoFormulario | undefined>('edicion', {
+    transform: modoFormulario,
+  });
 
   protected readonly fuente = fuenteEjemplo();
   protected readonly vistas = VISTAS;
