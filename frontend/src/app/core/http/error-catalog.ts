@@ -73,6 +73,11 @@ const TEXTOS: Record<string, string> = {
   // Proveedores
   PROVEEDOR_CUIT_DUPLICADO:
     'Ya existe un proveedor con ese CUIT. Si está inactivo, reactivarlo desde el listado.',
+  PROVEEDOR_CONDICION_PAGO_NO_DISPONIBLE:
+    'La condición de pago no existe o está inactiva. Debe seleccionarse una condición activa.',
+
+  // Condiciones de pago
+  CONDICION_PAGO_NOMBRE_DUPLICADO: 'Ya existe una condición de pago con ese nombre.',
 
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:

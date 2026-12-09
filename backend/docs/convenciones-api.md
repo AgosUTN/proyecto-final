@@ -561,7 +561,7 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `ClienteMayorista`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol` y `Usuario`; cada maestro nuevo se
+  `Categoria`, `ClienteMayorista`, `CondicionPago`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol` y `Usuario`; cada maestro nuevo se
   marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
@@ -588,7 +588,8 @@ servicio no escribe la auditoría a mano.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
   política de devolución y los datos fiscales que falten, con valores iniciales que el administrador ajusta desde
   Parámetros. Las filas existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se
-  consultan y se editan.
+  consultan y se editan. Crea además la condición de pago «Contado» si no existe; las condiciones de pago son un
+  maestro con alta y edición.
 
 ### 7.6 Archivos
 

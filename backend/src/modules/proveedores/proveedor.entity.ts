@@ -1,8 +1,9 @@
-import type { Opt } from '@mikro-orm/core';
-import { Entity, Enum, Property } from '@mikro-orm/decorators/legacy';
+import { DecimalType, type Opt } from '@mikro-orm/core';
+import { Entity, Enum, ManyToOne, Property } from '@mikro-orm/decorators/legacy';
 import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
+import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
 
 /** Condición tributaria del proveedor (modelo de dominio, PROVEEDOR.condicion_tributaria). */
 export enum CondicionTributaria {
@@ -57,6 +58,20 @@ export class Proveedor extends BaseEntity {
   /** Monto mínimo de compra, en centavos. Cero indica que no hay mínimo (RNS-OC-09). */
   @Property({ type: MontoType })
   montoMinimoCompra!: number;
+
+  /**
+   * Tasa nominal anual de interés por mora, de 0 a 100 con hasta dos decimales (RNS-CPG-05). La columna tiene 0 por
+   * defecto para que la sincronización del esquema complete los proveedores cargados antes de existir el atributo.
+   */
+  @Property({ type: new DecimalType('number'), precision: 5, scale: 2, default: 0 })
+  tasaInteresMoraAnual!: number;
+
+  /**
+   * Condición de pago habitual (rol «Condicion_Habitual»), opcional. Debe estar activa al asignarla; si se desactiva
+   * después, el proveedor la conserva (decisiones de implementación, PROVEEDOR).
+   */
+  @ManyToOne(() => CondicionPago, { nullable: true, deleteRule: 'restrict' })
+  condicionPagoHabitual: CondicionPago | null = null;
 
   /**
    * Baja lógica: falso cuando se elimina un proveedor utilizado. Un proveedor inactivo no recibe nuevas órdenes de

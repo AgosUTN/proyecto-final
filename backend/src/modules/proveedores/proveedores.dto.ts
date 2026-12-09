@@ -22,6 +22,10 @@ export const proveedorDetalleDto = proveedorFilaDto
     telefono: z.string(),
     /** Sin repetir, en el orden de los métodos de pago del modelo. */
     metodosPago: z.array(z.enum(MetodoPagoProveedor)),
+    /** Tasa nominal anual de mora, de 0 a 100 con dos decimales. */
+    tasaInteresMoraAnual: z.number(),
+    /** Condición de pago habitual, que puede haberse desactivado después de asignarla. */
+    condicionPagoHabitual: z.object({ id: z.number().int(), nombre: z.string() }).nullable(),
   })
   .meta({ id: 'ProveedorDetalle' });
 export type ProveedorDetalleDto = z.infer<typeof proveedorDetalleDto>;

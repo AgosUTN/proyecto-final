@@ -20,10 +20,15 @@ export const ProveedorMapper = {
     montoMinimoCompra: centavosAMonto(p.montoMinimoCompra),
     activo: p.activo,
   }),
+  /** Requiere la condición habitual cargada (`populate: ['condicionPagoHabitual']`). */
   detalle: (p: Proveedor): ProveedorDetalleDto => ({
     ...ProveedorMapper.fila(p),
     email: p.email,
     telefono: p.telefono,
     metodosPago: metodosDe(p.metodosPago),
+    tasaInteresMoraAnual: Number(p.tasaInteresMoraAnual),
+    condicionPagoHabitual: p.condicionPagoHabitual
+      ? { id: p.condicionPagoHabitual.id, nombre: p.condicionPagoHabitual.nombre }
+      : null,
   }),
 };

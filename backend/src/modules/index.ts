@@ -14,6 +14,8 @@ import { comprobantesManejadoresVenta } from './comprobantes/comprobantes.evento
 import { comprobantesOpenApi, comprobantesRouter } from './comprobantes/comprobantes.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
+import { CondicionPago } from './condiciones-pago/condicion-pago.entity';
+import { condicionesPagoOpenApi, condicionesPagoRouter } from './condiciones-pago/condiciones-pago.routes';
 import { ProductoCosto } from './productos/producto-costo.entity';
 import { ProductoPrecio } from './productos/producto-precio.entity';
 import { ProductoVariante } from './productos/producto-variante.entity';
@@ -72,6 +74,7 @@ export const MODULOS: Modulo[] = [
     openapi: comprobantesOpenApi,
     manejadoresVenta: comprobantesManejadoresVenta,
   },
+  { ruta: '/condiciones-de-pago', router: condicionesPagoRouter, openapi: condicionesPagoOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -101,4 +104,5 @@ export const ENTIDADES: EntityClass<object>[] = [
   LineaVenta,
   Cuota,
   Comprobante,
+  CondicionPago,
 ];

@@ -508,6 +508,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   dominio). El diagrama indicaba 1..N.
 - `numero_remito_proveedor`: único por proveedor.
 - `remito_pdf` (archivo del remito) y `observaciones_generales`: opcionales.
+- `observaciones_linea`: obligatoria en las líneas DAÑADO o INCORRECTO, para que compras resuelva la no conformidad sin
+  ver la mercadería (RNS-REC-05 y RNS-REC-06). En las líneas CONFORME es opcional.
 - `fecha_recepcion`: por defecto, la del día. No puede ser futura.
 - `cantidad_remito` es la cantidad que declara el remito para la variante. Si la variante llega en más de un estado
   (RNS-REC-08), se informa en la línea CONFORME y en las demás vale 0; si no hay unidades conformes, se informa en la
@@ -539,11 +541,14 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   (`compras:gestionar`) y los compromisos nacen de ella (sección `COMPROMISO_PAGO`).
 - Datos fiscales:
     - Único por proveedor, `tipo`, `letra`, `punto_venta` y `numero`.
-    - `letra`: C si el proveedor es MONOTRIBUTO o EXENTO. Si es IVA, A cuando el bazar es responsable inscripto y B en
-      los demás casos (datos fiscales del negocio).
+    - `letra`: se propone C si el proveedor es MONOTRIBUTO o EXENTO. Si es IVA, A cuando el bazar es responsable
+      inscripto y B en los demás casos (datos fiscales del negocio). Quien registra puede cambiarla para que coincida con
+      la del comprobante recibido.
     - `importe_total` es la suma de `importe_neto`, `importe_iva`, `importe_exento` e `importe_percepciones`. La suma
       de los `subtotal` de las líneas es igual a `importe_neto` más `importe_exento`.
     - `subtotal` es `cantidad` × `precio_unitario`. Importes mayores o iguales a 0, con hasta dos decimales.
+    - `importe_neto`, `importe_exento`, `importe_iva` e `importe_percepciones` se copian del comprobante. El sistema no
+      calcula el IVA por alícuota: solo controla las sumas anteriores.
     - `fecha_emision` no es posterior a la fecha de registro. `cae` y su vencimiento se copian del comprobante, si los
       tiene.
 - Una factura corresponde a una sola orden: todas sus líneas con línea de orden son de la misma orden.
@@ -570,8 +575,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   en los documentos sin orden, la cantidad facturada menos la de las notas de crédito es igual a la suma de
   `cantidad_remito` de los remitos registrados. No hay tolerancia: se compara contra lo que dice el remito, para no
   pagar lo que no se entregó. Las líneas de servicio se imputan contra su línea de orden. Se recalcula al registrar un
-  documento del grupo o al anular un comprobante del grupo. Mientras una factura del grupo esté OBSERVADA, las demás del
-  grupo esperan.
+  documento del grupo o al anular un comprobante del grupo. Mientras una factura del grupo esté OBSERVADA, las demás
+  facturas PENDIENTES del grupo esperan. Una factura ya IMPUTADA no cambia: conserva su estado y sus compromisos.
 - `estado` de una factura:
     - PENDIENTE: registrada, con cantidades que todavía esperan su remito o su factura.
     - OBSERVADO: factura más de lo que puede llegar. Pasa cuando llegó después del remito y factura más que los remitos

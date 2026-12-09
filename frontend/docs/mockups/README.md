@@ -34,6 +34,23 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `26-stock-escritorio.png` | Listado agrupado con detalle | Stock: filtro de nivel con cantidades, variantes agrupadas por producto y detalle compacto |
 | `27-stock-notebook.png` | Listado agrupado con detalle | Stock en una notebook de 1366 × 768 |
 | `28-stock-telefono.png` | Listado agrupado en teléfono | Stock apilado por producto, sin las columnas secundarias |
+| `29-selector-autocompletar.png` | Selector de referencia | Campo que referencia a otro registro: autocompletado por código o nombre, lupa para la lista completa y «Ver» junto a la etiqueta cuando hay un valor elegido |
+| `30-selector-lista-completa.png` | Selector de referencia: lista completa | Modal con búsqueda y grilla reducida del maestro, solo registros activos; Cancelar, Ver y Seleccionar |
+| `31-selector-telefono.png` | Selector de referencia en teléfono | Autocompletado, lista completa a pantalla completa con «Ver» por fila y ficha en solo lectura |
+| `32-proveedores-accion-ver.png` | Listado con acción Ver | Menú de cada fila: Ver, Editar y la baja. Rige para todos los listados de maestros |
+| `33-proveedor-solo-lectura.png` | Ficha en solo lectura | El formulario de alta con los valores en solo lectura, sin ayudas de carga ni casillas sin marcar; «Editar» en la barra |
+| `34-orden-compra-nueva.png` | Cabecera, líneas y totales | Orden de compra: cabecera con selectores de referencia, una fila editable por línea con su selector de variante y pie con los totales |
+| `35-orden-compra-errores.png` | Cabecera, líneas y totales con errores | Errores por línea, mínimo de compra del proveedor no alcanzado y aviso en la barra |
+| `36-orden-compra-notebook.png` | Cabecera, líneas y totales | Orden de compra en una notebook de 1366 × 768 |
+| `37-orden-compra-telefono.png` | Cabecera, líneas y totales en teléfono | Pestañas Orden y Líneas; las líneas pasan a tarjetas |
+| `38-orden-compra-seleccion-variante.png` | Selector de referencia en una línea | Lista completa de variantes con filtros; las que ya figuran en la orden no se pueden elegir |
+| `39-orden-compra-ver-proveedor.png` | Ver desde un formulario | Ficha del proveedor en un modal, sin salir de la orden. Un solo nivel: desde la ficha no se abre otra |
+| `40-orden-compra-solo-lectura.png` | Cabecera, líneas y totales en solo lectura | Orden emitida: condiciones copiadas, pedido, recibido y facturado por línea, y sus remitos y facturas |
+| `41-recepcion-nueva.png` | Recepción de mercadería | Remito contra una o más órdenes: líneas agrupadas por orden, una por variante y estado, diferencias con el remito y resumen de lo que entra al stock y lo que queda para resolver |
+| `42-recepcion-tolerancia.png` | Documento que supera una tolerancia | La línea indica el máximo que admite la orden; se registra con el permiso para aprobar tolerancias y un motivo |
+| `43-recepcion-telefono.png` | Recepción en teléfono | Pestañas Remito y Líneas; tarjetas compactas y la variante dividida por estado |
+| `44-factura-proveedor-nueva.png` | Factura de proveedor | Datos fiscales, asociación con la orden o los remitos, control de precio, cantidad y total contra la orden, importes fiscales y las cuotas que generará |
+| `45-factura-proveedor-observada.png` | Documento observado | Imputación por línea contra el remito, la diferencia que la observa y las acciones para resolverla |
 | `50-mostrador-escritorio.png` | Punto de venta | Venta en mostrador: búsqueda, líneas editables del ticket y panel de cobro con totales, medio de pago y comprobante |
 | `51-mostrador-notebook.png` | Punto de venta | Mostrador en una notebook de 1366 × 768, con factura y datos del comprador: el cobro completo a la vista |
 | `52-mostrador-cobro-rechazado.png` | Punto de venta con error | Venta pendiente con el cobro rechazado: otro medio de pago o cancelación (CUU1.2, camino 2.a) |
@@ -89,11 +106,18 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 - Los datos son ilustrativos: no se copian como datos de prueba.
 - La búsqueda global, las notificaciones y el bloque de usuario del menú lateral requieren API y autenticación;
   no se implementan hasta que existan.
-- Pantallas sin mockup propio: recepción de mercadería, evaluación de devoluciones y tienda online. Requieren una
-  propuesta visual antes de implementarse.
+- Pantallas sin mockup propio: evaluación de devoluciones y tienda online. Requieren una propuesta visual antes de
+  implementarse.
 - Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Aprobada el
   08/12/2026.
 - Los mockups 55 a 71 y 90 a 116 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
   API simulada. Los mockups 55 a 59 se actualizaron con la autorización de ARCA y la venta por redes sociales.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
+- Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
+  crédito (44, con el tipo «Nota de crédito»); detalle de una recepción y resolución de sus incidencias (40 en solo
+  lectura y drawer de acción 13); cuenta corriente del proveedor (26, con las cuotas agrupadas por factura) con
+  registrar pago y reclamo en drawers de acción (13 y 14); tolerancias de compra en parámetros (11).
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
+- 29 a 40 se armaron sobre la aplicación con datos simulados. El selector de referencia, la lista completa, la ficha
+  en un modal y el modo lectura todavía no son componentes de `src/app/shared/ui`: se incorporan con la primera feature
+  que los use.
