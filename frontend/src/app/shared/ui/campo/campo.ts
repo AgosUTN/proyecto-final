@@ -21,6 +21,8 @@ let siguienteId = 0;
  * </app-campo>
  *
  * El texto de error dice qué pasó y cómo seguir ("El CUIT tiene 11 dígitos. Faltan 2.").
+ * Un elemento con el atributo `campo-accion` se ubica junto a la etiqueta, a la derecha («Ver» del selector de
+ * referencia).
  */
 @Component({
   selector: 'app-campo',
@@ -41,8 +43,14 @@ export class Campo {
   readonly etiquetaOculta = input(false, { transform: booleanAttribute });
   readonly prefijo = input<string | null>(null);
   readonly sufijo = input<string | null>(null);
+  /**
+   * Cifra ya formateada que reemplaza al control en solo lectura, con su unidad: `$150.000`, `36 %`, `7 días`. El
+   * número crudo de un input numérico no se muestra (design-system.md, «Ver y solo lectura»).
+   */
+  readonly valorLectura = input<string | null>(null);
 
   private readonly base = `campo-${++siguienteId}`;
+  readonly idEtiqueta = `${this.base}-etiqueta`;
   readonly idControl = `${this.base}-control`;
   readonly idAyuda = `${this.base}-ayuda`;
   readonly idError = `${this.base}-error`;

@@ -1,0 +1,215 @@
+<div class="modal__cab">
+  <div class="modal__encabezado">
+    <h2 class="modal__titulo" [id]="datos.idTitulo">Seleccionar {{ nombre.singular }}</h2>
+    <p class="modal__descripcion">
+      {{ descripcion }}
+      @if (!telefono()) {
+        Doble clic o Intro para elegir.
+      }
+    </p>
+  </div>
+  <button
+    appBoton="neutro"
+    tamanio="sm"
+    soloIcono
+    type="button"
+    aria-label="Cerrar"
+    (click)="ref.close()"
+  >
+    <app-icono nombre="cerrar" />
+  </button>
+</div>
+
+<div class="referencia__herramientas">
+  <div class="campo__control campo__control--prefijo referencia__busqueda">
+    <span class="campo__prefijo" aria-hidden="true"><app-icono nombre="buscar" /></span>
+    <input
+      appInput
+      type="search"
+      role="combobox"
+      autocomplete="off"
+      aria-expanded="true"
+      [attr.aria-haspopup]="telefono() ? 'listbox' : 'grid'"
+      [attr.aria-controls]="idGrilla"
+      [attr.aria-activedescendant]="activa() ? idFila(activa()!) : null"
+      [attr.aria-label]="'Buscar ' + nombre.plural"
+      [placeholder]="'Buscar ' + nombre.plural"
+      [value]="q()"
+      (input)="escribir($event)"
+      (keydown)="teclado($event)"
+    />
+  </div>
+  @if (datos.filtros; as filtros) {
+    <div class="referencia__filtros"><ng-container *ngTemplateOutlet="filtros" /></div>
+  }
+</div>
+
+@if (resultado.error() && !resultado.isLoading()) {
+  <div class="referencia__estado">
+    <app-estado-vacio
+      icono="alerta"
+      [titulo]="'No fue posible cargar la lista de ' + nombre.plural"
+      texto="Verificar la conexión y volver a intentar."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="resultado.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else if (telefono()) {
+  <ul class="referencia__lista" role="listbox" [id]="idGrilla" [attr.aria-label]="nombre.plural">
+    @for (registro of registros(); track clave(registro)) {
+      @let deshabilitada = motivo(registro);
+      <li
+        class="referencia__item"
+        role="option"
+        [id]="idFila(registro)"
+        [class.referencia__item--activa]="esActiva(registro)"
+        [class.referencia__item--deshabilitada]="deshabilitada"
+        [attr.aria-selected]="esActiva(registro)"
+        [attr.aria-disabled]="deshabilitada ? 'true' : null"
+        (click)="activar(registro)"
+        (dblclick)="seleccionar(registro)"
+      >
+        <span class="referencia__item-texto">
+          <span class="referencia__item-nombre">{{ fuente.etiqueta(registro) }}</span>
+          @if (secundario(registro); as dato) {
+            <span class="referencia__item-dato">{{ dato }}</span>
+          }
+        </span>
+        @if (deshabilitada) {
+          <app-sello tono="neutro">{{ deshabilitada }}</app-sello>
+        }
+        @if (verDisponible()) {
+          <button
+            appBoton="terciario"
+            tamanio="sm"
+            type="button"
+            [attr.aria-label]="'Ver ' + nombre.singular + ' ' + fuente.etiqueta(registro)"
+            (click)="ver(registro, $event)"
+          >
+            Ver
+          </button>
+        }
+      </li>
+    } @empty {
+      @if (!resultado.isLoading()) {
+        <li class="referencia__vacio" role="presentation">{{ resumen() }}</li>
+      }
+    }
+  </ul>
+} @else {
+  <div class="referencia__caja">
+    <table
+      class="tabla tabla--compacta referencia__tabla"
+      role="grid"
+      [id]="idGrilla"
+      [attr.aria-label]="nombre.plural"
+      [attr.aria-busy]="resultado.isLoading() || null"
+    >
+      <thead>
+        <tr role="row">
+          @for (columna of fuente.columnas; track columna.clave) {
+            <th
+              scope="col"
+              role="columnheader"
+              [class.tabla__fin]="columna.alinear === 'fin'"
+              [style.width]="columna.ancho ?? null"
+            >
+              {{ columna.encabezado }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (resultado.isLoading() && !registros().length) {
+          @for (i of [1, 2, 3, 4]; track i) {
+            <tr aria-hidden="true">
+              <td [attr.colspan]="fuente.columnas.length">
+                <span class="skeleton" [style.width]="40 + ((i * 17) % 45) + '%'"></span>
+              </td>
+            </tr>
+          }
+        } @else {
+          @for (registro of registros(); track clave(registro)) {
+            @let deshabilitada = motivo(registro);
+            <tr
+              role="row"
+              [id]="idFila(registro)"
+              [class.tabla__fila--activa]="esActiva(registro)"
+              [class.referencia__fila--deshabilitada]="deshabilitada"
+              [attr.aria-selected]="esActiva(registro)"
+              [attr.aria-disabled]="deshabilitada ? 'true' : null"
+              (click)="activar(registro)"
+              (dblclick)="seleccionar(registro)"
+            >
+              @for (columna of fuente.columnas; track columna.clave) {
+                <td role="gridcell" [class.tabla__fin]="columna.alinear === 'fin'">
+                  <span [class.celda-principal]="columna.principal">{{
+                    valor(columna, registro)
+                  }}</span>
+                  @if (deshabilitada && columna === columnaSello()) {
+                    <app-sello tono="neutro">{{ deshabilitada }}</app-sello>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td class="referencia__vacio" [attr.colspan]="fuente.columnas.length">
+                {{ resumen() }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<div class="modal__pie referencia__pie">
+  <p class="referencia__resumen" aria-live="polite">{{ registros().length ? resumen() : '' }}</p>
+  @if (fuente.paginada && totalPaginas() > 1) {
+    <div class="referencia__paginas" role="group" aria-label="Páginas">
+      <button
+        appBoton="neutro"
+        tamanio="sm"
+        soloIcono
+        type="button"
+        aria-label="Página anterior"
+        [disabled]="pagina() === 1"
+        (click)="irA(pagina() - 1)"
+      >
+        <app-icono nombre="chevron-izquierda" />
+      </button>
+      <span class="referencia__pagina num">{{ pagina() }} de {{ totalPaginas() }}</span>
+      <button
+        appBoton="neutro"
+        tamanio="sm"
+        soloIcono
+        type="button"
+        aria-label="Página siguiente"
+        [disabled]="pagina() === totalPaginas()"
+        (click)="irA(pagina() + 1)"
+      >
+        <app-icono nombre="chevron-derecha" />
+      </button>
+    </div>
+  }
+  <div class="referencia__botones">
+    <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
+    @if (verDisponible() && !telefono()) {
+      <button appBoton="secundario" type="button" [disabled]="!activa()" (click)="ver(activa())">
+        Ver
+      </button>
+    }
+    <button
+      appBoton="primario"
+      type="button"
+      [disabled]="!activa()"
+      (click)="seleccionar(activa())"
+    >
+      Seleccionar
+    </button>
+  </div>
+</div>

@@ -1,22 +1,40 @@
-<label class="campo__etiqueta" [class.sr-only]="etiquetaOculta()" [attr.for]="idControl">
+<label
+  class="campo__etiqueta"
+  [class.sr-only]="etiquetaOculta()"
+  [id]="idEtiqueta"
+  [attr.for]="valorLectura() === null ? idControl : null"
+>
   {{ etiqueta() }}
   @if (obligatorio()) {
     <span class="campo__req" aria-hidden="true">*</span>
   }
 </label>
-<div
-  class="campo__control"
-  [class.campo__control--prefijo]="prefijo()"
-  [class.campo__control--sufijo]="sufijo()"
->
-  @if (prefijo()) {
-    <span class="campo__prefijo" aria-hidden="true">{{ prefijo() }}</span>
-  }
-  <ng-content />
-  @if (sufijo()) {
-    <span class="campo__sufijo" aria-hidden="true">{{ sufijo() }}</span>
-  }
-</div>
+<ng-content select="[campo-accion]" />
+@if (valorLectura(); as valor) {
+  <div class="campo__control">
+    <span
+      class="input input--lectura input--num"
+      role="textbox"
+      aria-readonly="true"
+      [attr.aria-labelledby]="idEtiqueta"
+      >{{ valor }}</span
+    >
+  </div>
+} @else {
+  <div
+    class="campo__control"
+    [class.campo__control--prefijo]="prefijo()"
+    [class.campo__control--sufijo]="sufijo()"
+  >
+    @if (prefijo()) {
+      <span class="campo__prefijo" aria-hidden="true">{{ prefijo() }}</span>
+    }
+    <ng-content />
+    @if (sufijo()) {
+      <span class="campo__sufijo" aria-hidden="true">{{ sufijo() }}</span>
+    }
+  </div>
+}
 @if (error()) {
   <span class="campo__error" [id]="idError">
     <app-icono nombre="alerta" [tamanio]="14" />

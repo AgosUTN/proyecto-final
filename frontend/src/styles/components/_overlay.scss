@@ -47,6 +47,50 @@
   padding: var(--esp-6);
 }
 
+// Modales con un componente propio (DialogoService.abrirModal): encabezado con bajada o entidad, contenido que se
+// desplaza entre la cabecera y el pie, y nota al pie.
+.modal__encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+
+.modal__descripcion,
+.modal__entidad,
+.modal__nota {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.modal__linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-3);
+}
+
+.modal__cab--separada {
+  padding-bottom: var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+}
+
+.modal__contenido {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--esp-5) var(--esp-6);
+  overflow: auto;
+  background: var(--lienzo);
+}
+
+.modal__pie--separado {
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--esp-4);
+  border-top: 1px solid var(--borde);
+}
+
 @keyframes modal-entra {
   from {
     opacity: 0;

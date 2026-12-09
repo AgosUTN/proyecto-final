@@ -53,6 +53,23 @@ describe('Shell', () => {
     expect(abrirDrawer).not.toHaveBeenCalled();
   });
 
+  it('al ocultar la navegación, el pie de los formularios ocupa todo el ancho', async () => {
+    const { host, pulsar } = await crear(true);
+    const ancho = () => host.style.getPropertyValue('--ancho-lateral-efectivo');
+    expect(ancho()).toBe('var(--ancho-lateral)');
+
+    await pulsar();
+    expect(ancho()).toBe('0px');
+
+    await pulsar();
+    expect(ancho()).toBe('var(--ancho-lateral)');
+  });
+
+  it('debajo de 960 px la navegación no ocupa ancho', async () => {
+    const { host } = await crear(false);
+    expect(host.style.getPropertyValue('--ancho-lateral-efectivo')).toBe('0px');
+  });
+
   it('arranca con la navegación oculta si así quedó en la visita anterior', async () => {
     localStorage.setItem(CLAVE_NAVEGACION, 'oculta');
     const { host } = await crear(true);

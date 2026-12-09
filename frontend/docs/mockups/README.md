@@ -119,5 +119,5 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
   registrar pago y reclamo en drawers de acción (13 y 14); tolerancias de compra en parámetros (11).
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
 - 29 a 40 se armaron sobre la aplicación con datos simulados. El selector de referencia, la lista completa, la ficha
-  en un modal y el modo lectura todavía no son componentes de `src/app/shared/ui`: se incorporan con la primera feature
-  que los use.
+  en un modal y el modo lectura ya son componentes de `src/app/shared/ui` (`../design-system.md`, «Componentes»); la
+  fila editable de líneas se incorpora con la orden de compra.

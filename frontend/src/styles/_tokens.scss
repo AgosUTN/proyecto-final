@@ -97,6 +97,7 @@
   --alto-control-lg: 44px; // objetivo táctil mínimo
   --alto-barra: 56px;
   --ancho-lateral: 248px;
+  --ancho-lateral-efectivo: 0px; // ancho que ocupa la navegación lateral: lo fija el shell (0 si está oculta)
   --ancho-contenido: 1280px;
   --alto-barra-acciones: 64px; // barra de acciones fija al pie de los formularios
   --alto-pestanas: 40px;

@@ -14,6 +14,7 @@ import { apiBaseInterceptor } from '@core/http/api-base.interceptor';
 import { credentialsInterceptor } from '@core/http/credentials.interceptor';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { FEATURES } from '@core/navigation/feature.types';
+import { provideFichas } from '@core/navigation/fichas';
 import { TituloStrategy } from '@core/navigation/titulo.strategy';
 import { FEATURES_APP } from './app.features';
 import { routes } from './app.routes';
@@ -31,5 +32,7 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'es-AR' },
     { provide: TitleStrategy, useClass: TituloStrategy },
     { provide: FEATURES, useValue: FEATURES_APP },
+    // Fichas de las features para los «Ver» de los selectores de referencia
+    provideFichas(),
   ],
 };

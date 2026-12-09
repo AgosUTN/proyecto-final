@@ -428,10 +428,12 @@
   height: var(--alto-barra-acciones);
 }
 
-// Fija al pie de la ventana, superpuesta al formulario, con los botones alineados al borde del contenido
+// Fija al pie de la ventana, superpuesta al formulario, con los botones alineados al borde del contenido. Empieza donde
+// termina la navegación lateral (`--ancho-lateral-efectivo`, que el shell lleva a 0 al ocultarla) y acompaña su
+// transición.
 .barra-acciones__barra {
   position: fixed;
-  left: calc(var(--ancho-lateral) + 1px);
+  left: var(--ancho-lateral-efectivo);
   right: 0;
   bottom: 0;
   z-index: var(--z-barra-acciones);
@@ -442,11 +444,20 @@
   padding: var(--esp-3)
     max(
       var(--margen-pagina),
-      calc((100% - var(--ancho-lateral) - var(--ancho-contenido)) / 2 + var(--margen-pagina))
+      calc(
+        (100% - var(--ancho-lateral-efectivo) - var(--ancho-contenido)) / 2 + var(--margen-pagina)
+      )
     );
   background: var(--superficie);
   border-top: 1px solid var(--borde);
   box-shadow: var(--sombra-overlay);
+  transition:
+    left var(--t-lenta) var(--ease),
+    padding var(--t-lenta) var(--ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .barra-acciones__aviso {
@@ -486,13 +497,6 @@ html:has(.barra-acciones) {
   // Las notificaciones aparecen por encima de la barra
   .toasts {
     bottom: calc(var(--alto-barra-acciones) + var(--esp-4));
-  }
-}
-
-@include m.hasta(md) {
-  .barra-acciones__barra {
-    left: 0;
-    padding-inline: var(--margen-pagina);
   }
 }
 
@@ -538,6 +542,62 @@ html:has(.barra-acciones) {
 
     .toasts {
       bottom: 128px;
+    }
+  }
+}
+
+// --- Modo lectura (design-system.md, «Ver y solo lectura», mockups 33 y 40) -----------------------
+// El formulario de alta con sus valores: controles con fondo arena y texto principal (no el aspecto deshabilitado),
+// sin asteriscos ni ayudas de carga y, de las casillas, solo las marcadas, con un check. Las cifras se muestran
+// formateadas con `valorLectura` de app-campo.
+.formulario--lectura {
+  .campo__req,
+  .campo__ayuda {
+    display: none;
+  }
+
+  .input:disabled,
+  .input[readonly] {
+    background: var(--arena);
+    border-color: var(--borde);
+    color: var(--carbon-900);
+    -webkit-text-fill-color: var(--carbon-900);
+    opacity: 1;
+    cursor: default;
+
+    &::placeholder {
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+
+  select.input:disabled {
+    background-image: none;
+  }
+
+  textarea.input:disabled {
+    resize: none;
+  }
+
+  .check:has(input:not(:checked)) {
+    display: none;
+  }
+
+  .check {
+    cursor: default;
+
+    input:checked {
+      appearance: none;
+      background: var(--botella-700);
+      border: 0;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+      cursor: default;
+    }
+
+    input:disabled + * {
+      color: var(--carbon-900);
+      cursor: default;
     }
   }
 }

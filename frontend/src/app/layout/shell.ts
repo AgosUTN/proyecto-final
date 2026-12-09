@@ -24,13 +24,17 @@ function leerNavegacionVisible(): boolean {
 /**
  * Layout principal: navegación lateral, barra superior con migas y contenido.
  * En escritorio el botón de menú oculta o muestra la navegación lateral fija, y la preferencia se recuerda entre
- * visitas. Debajo de 960 px la navegación se abre como drawer desde el mismo botón.
+ * visitas. El ancho que ocupa queda en `--ancho-lateral-efectivo` para los elementos fijos del contenido. Debajo de
+ * 960 px la navegación se abre como drawer desde el mismo botón.
  */
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, Sidebar, Breadcrumbs, Toasts, Boton, Icono],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.shell--lateral-oculto]': '!navegacionVisible()' },
+  host: {
+    '[class.shell--lateral-oculto]': '!navegacionVisible()',
+    '[style.--ancho-lateral-efectivo]': 'anchoLateral()',
+  },
   styleUrl: './shell.scss',
   template: `
     <a class="saltar-contenido" href="#contenido">Ir al contenido</a>
@@ -71,6 +75,14 @@ export class Shell {
   private readonly _navegacionVisible = signal(leerNavegacionVisible());
   /** Si la navegación lateral fija se muestra en escritorio. */
   readonly navegacionVisible = this._navegacionVisible.asReadonly();
+
+  /**
+   * Ancho que ocupa la navegación lateral fija, para los elementos fijos del contenido (barra de acciones de los
+   * formularios): 0 con la navegación oculta y debajo de 960 px, donde se abre como drawer.
+   */
+  readonly anchoLateral = computed(() =>
+    this.esEscritorio() && this.navegacionVisible() ? 'var(--ancho-lateral)' : '0px',
+  );
 
   protected readonly etiquetaMenu = computed(() => {
     if (!this.esEscritorio()) return 'Abrir menú';

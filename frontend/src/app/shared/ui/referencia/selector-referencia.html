@@ -1,0 +1,166 @@
+<app-campo
+  [etiqueta]="etiqueta()"
+  [obligatorio]="obligatorio()"
+  [ayuda]="ayuda()"
+  [error]="error()"
+  [etiquetaOculta]="etiquetaOculta()"
+>
+  @if (verPermitido() && !multiple() && valor() !== null && !etiquetaOculta()) {
+    <button
+      campo-accion
+      class="campo__accion"
+      type="button"
+      [attr.aria-label]="'Ver ' + nombre().singular + ' ' + (etiquetaValor() ?? '')"
+      (click)="ver(valor()!)"
+    >
+      Ver
+    </button>
+  }
+  <div
+    class="selector-referencia__control"
+    [class.selector-referencia__control--lupa]="!bloqueado()"
+    cdkOverlayOrigin
+    #origen="cdkOverlayOrigin"
+  >
+    <input
+      #entrada
+      appInput
+      [tamanio]="tamanio()"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      [placeholder]="bloqueado() ? '' : textoPlaceholder()"
+      [value]="texto()"
+      [disabled]="deshabilitado() || lleno()"
+      [readOnly]="soloLectura()"
+      [attr.aria-expanded]="abierto()"
+      [attr.aria-controls]="idLista"
+      [attr.aria-activedescendant]="abierto() && activa() >= 0 ? idOpcion(activa()) : null"
+      (input)="escribir($event)"
+      (keydown)="teclado($event)"
+      (blur)="alSalir()"
+    />
+    @if (!bloqueado()) {
+      <button
+        class="selector-referencia__lupa"
+        type="button"
+        [disabled]="lleno()"
+        [attr.aria-label]="'Buscar en la lista completa de ' + nombre().plural"
+        (click)="abrirLista()"
+      >
+        <app-icono nombre="buscar" [tamanio]="16" />
+      </button>
+    }
+  </div>
+</app-campo>
+
+@if (tamanio() === 'sm' && codigoValor(); as codigo) {
+  <span class="selector-referencia__codigo">{{ codigo }}</span>
+}
+
+@if (multiple() && valores().length) {
+  <ul class="selector-referencia__elegidos" [attr.aria-label]="etiqueta() + ': elegidos'">
+    @for (clave of valores(); track clave) {
+      @let nombreElegido = etiquetaDe(clave) ?? '';
+      <li class="chip">
+        @if (verPermitido()) {
+          <button
+            class="chip__ver"
+            type="button"
+            [attr.aria-label]="'Ver ' + nombre().singular + ' ' + nombreElegido"
+            (click)="ver(clave)"
+          >
+            {{ nombreElegido }}
+          </button>
+        } @else {
+          <span>{{ nombreElegido }}</span>
+        }
+        @if (!bloqueado()) {
+          <button
+            class="chip__quitar"
+            type="button"
+            [attr.aria-label]="'Quitar ' + nombreElegido"
+            (click)="quitar(clave)"
+          >
+            <app-icono nombre="cerrar" [tamanio]="14" />
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origen"
+  [cdkConnectedOverlayOpen]="abierto()"
+  [cdkConnectedOverlayPositions]="posiciones"
+  [cdkConnectedOverlayMatchWidth]="true"
+  (overlayOutsideClick)="cerrar()"
+  (detach)="cerrar()"
+>
+  <ul
+    class="lista-flotante selector-referencia__lista"
+    role="listbox"
+    [id]="idLista"
+    [attr.aria-label]="nombre().plural"
+  >
+    @if (sugerencias.isLoading()) {
+      <li class="lista-flotante__vacio" role="presentation">Buscando…</li>
+    } @else if (sugerencias.error()) {
+      <li class="lista-flotante__vacio" role="presentation">
+        No fue posible buscar. Abrir la lista completa para volver a intentar.
+      </li>
+    } @else {
+      @for (registro of opciones(); track $index; let i = $index) {
+        @let deshabilitada = motivo(registro);
+        <li
+          role="option"
+          class="lista-flotante__opcion"
+          [id]="idOpcion(i)"
+          [class.lista-flotante__opcion--activa]="i === activa()"
+          [attr.aria-selected]="fuente().clave(registro) === valor()"
+          [attr.aria-disabled]="deshabilitada ? 'true' : null"
+          (mousedown)="$event.preventDefault()"
+          (click)="elegir(registro)"
+        >
+          <span class="lista-flotante__texto">
+            @for (parte of resaltar(fuente().etiqueta(registro), busqueda() ?? ''); track $index) {
+              @if (parte.resaltado) {
+                <strong>{{ parte.texto }}</strong>
+              } @else {
+                {{ parte.texto }}
+              }
+            }
+          </span>
+          @if (deshabilitada) {
+            <app-sello tono="neutro">{{ deshabilitada }}</app-sello>
+          } @else if (codigoDe(registro); as codigo) {
+            <span class="lista-flotante__detalle num">{{ codigo }}</span>
+          }
+        </li>
+      } @empty {
+        <li class="lista-flotante__vacio" role="presentation">
+          Sin coincidencias para «{{ texto() }}»
+        </li>
+      }
+    }
+    <li
+      role="option"
+      class="lista-flotante__opcion lista-flotante__pie"
+      aria-selected="false"
+      [id]="idOpcion(indicePie())"
+      [class.lista-flotante__opcion--activa]="activa() === indicePie()"
+      (mousedown)="$event.preventDefault()"
+      (click)="abrirLista()"
+    >
+      <span class="lista-flotante__accion">
+        <app-icono nombre="buscar" [tamanio]="16" />Abrir la lista completa
+      </span>
+      @if (pieLista(); as cantidad) {
+        <span class="lista-flotante__detalle num">{{ cantidad }}</span>
+      }
+    </li>
+  </ul>
+</ng-template>

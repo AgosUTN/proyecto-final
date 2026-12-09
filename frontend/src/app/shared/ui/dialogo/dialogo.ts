@@ -118,6 +118,26 @@ export class DialogoService {
     return ref.closed.pipe(map((r) => r === true));
   }
 
+  /**
+   * Modal con un componente propio (lista completa de un selector, ficha en solo lectura). El componente se titula con
+   * el id `etiquetadoPor`. En teléfono ocupa la pantalla completa. Al cerrar, el foco vuelve a `devolverFoco` o, sin
+   * él, al elemento que lo tenía al abrir.
+   */
+  abrirModal<C, D = unknown, R = unknown>(
+    componente: ComponentType<C>,
+    opciones: { data?: D; etiquetadoPor: string; devolverFoco?: HTMLElement },
+  ): DialogRef<R, C> {
+    return this.dialog.open<R, D, C>(componente, {
+      data: opciones.data,
+      ariaLabelledBy: opciones.etiquetadoPor,
+      backdropClass: 'fondo-overlay',
+      panelClass: 'modal-panel',
+      maxWidth: '100vw',
+      autoFocus: 'first-tabbable',
+      restoreFocus: opciones.devolverFoco ?? true,
+    });
+  }
+
   /** Drawer lateral con un componente cuya raíz es <app-drawer>. */
   abrirDrawer<C, D = unknown, R = unknown>(
     componente: ComponentType<C>,

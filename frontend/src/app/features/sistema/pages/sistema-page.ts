@@ -25,6 +25,7 @@ import {
   PanelDetalle,
   Pestanas,
   Segmentado,
+  SelectorReferencia,
   Sello,
   Skeleton,
   Tabla,
@@ -32,6 +33,7 @@ import {
   Tecla,
   Totales,
 } from '@shared/ui';
+import { fuenteEjemplo, registroEjemplo } from '../ejemplos';
 
 /** Ejemplo de drawer para la guía. */
 @Component({
@@ -81,6 +83,7 @@ interface FilaEjemplo {
     PanelDetalle,
     Pestanas,
     Segmentado,
+    SelectorReferencia,
     Sello,
     Skeleton,
     Tabla,
@@ -144,6 +147,20 @@ export default class SistemaPage {
   ];
   protected readonly opcionesAuto = signal(this.todasOpciones);
   protected readonly controlAuto = new FormControl<number | null>(null);
+
+  protected readonly fuenteSimple = fuenteEjemplo();
+  protected readonly fuenteRestringida = fuenteEjemplo({
+    paginada: true,
+    descripcion: 'Registros activos. El segundo no se puede elegir.',
+    noElegible: (r) => (r.id === 2 ? 'En uso' : null),
+  });
+  protected readonly actualReferencia = registroEjemplo(1);
+  protected readonly actualesMultiples = [registroEjemplo(3)];
+  protected readonly controlReferencia = new FormControl<number | null>(1);
+  protected readonly controlRestringido = new FormControl<number | null>(null);
+  protected readonly controlMultiple = new FormControl<number[]>([3]);
+  protected readonly controlLectura = new FormControl<number | null>(1);
+  protected readonly controlChico = new FormControl<number | null>(1);
 
   protected readonly columnas: ColumnaTabla<FilaEjemplo>[] = [
     { clave: 'nombre', encabezado: 'Nombre', ordenable: true, principal: true },

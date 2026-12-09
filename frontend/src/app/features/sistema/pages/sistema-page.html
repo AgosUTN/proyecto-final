@@ -90,6 +90,72 @@
     </div>
   </app-panel>
 
+  <app-panel titulo="Selector de referencia">
+    <div class="columna">
+      <p class="t-sec">
+        Campo que elige un registro de otra entidad: autocompletado por código o nombre, lupa con la
+        lista completa y «Ver» con la ficha en solo lectura. El formulario de ejemplo muestra la
+        ficha en su página y en un modal.
+        <a routerLink="/sistema/formulario">Abrir el formulario de ejemplo</a>
+      </p>
+      <div class="grilla-campos">
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Registro"
+          obligatorio
+          ayuda="Con un valor elegido, «Ver» abre su ficha."
+          [fuente]="fuenteSimple"
+          [actual]="actualReferencia"
+          [formControl]="controlReferencia"
+        />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Con filas deshabilitadas y paginación"
+          ayuda="El segundo registro no se puede elegir."
+          [fuente]="fuenteRestringida"
+          [formControl]="controlRestringido"
+        />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Varios registros"
+          ayuda="Hasta tres, como chips debajo del campo."
+          multiple
+          [maximo]="3"
+          [fuente]="fuenteSimple"
+          [actual]="actualesMultiples"
+          [formControl]="controlMultiple"
+        />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Solo lectura"
+          soloLectura
+          [fuente]="fuenteSimple"
+          [actual]="actualReferencia"
+          [formControl]="controlLectura"
+        />
+        <div class="ocupa-2">
+          <span class="t-etiqueta">Tamaño chico con la etiqueta oculta (filas de líneas)</span>
+          <app-selector-referencia
+            etiqueta="Registro de la línea"
+            etiquetaOculta
+            tamanio="sm"
+            [fuente]="fuenteSimple"
+            [actual]="actualReferencia"
+            [formControl]="controlChico"
+          />
+        </div>
+        <app-campo
+          class="ocupa-2"
+          etiqueta="Cifra en solo lectura"
+          prefijo="$"
+          valorLectura="$150.000"
+        >
+          <input appInput="num" type="number" />
+        </app-campo>
+      </div>
+    </div>
+  </app-panel>
+
   <app-panel titulo="Selectores y filtros">
     <div class="columna">
       <app-pestanas etiqueta="Ejemplo de pestañas" [opciones]="pestanas" [(seleccion)]="pestana" />

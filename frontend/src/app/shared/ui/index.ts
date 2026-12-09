@@ -18,3 +18,7 @@ export * from './panel-detalle/panel-detalle';
 export * from './totales/totales';
 export * from './atajos/atajos';
 export { default as PaginaPendiente } from './pagina-pendiente/pagina-pendiente';
+export * from './referencia/referencia';
+export * from './referencia/ficha-modal';
+export * from './referencia/lista-referencia';
+export * from './referencia/selector-referencia';
