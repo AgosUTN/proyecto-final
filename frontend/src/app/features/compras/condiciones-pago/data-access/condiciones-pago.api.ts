@@ -18,6 +18,7 @@ export class CondicionesPagoApi {
   >('condiciones-de-pago');
 
   readonly listarUrl = this.crud.listarUrl;
+  readonly obtenerUrl = this.crud.obtenerUrl;
   readonly crear = this.crud.crear;
   readonly actualizar = this.crud.actualizar;
 }

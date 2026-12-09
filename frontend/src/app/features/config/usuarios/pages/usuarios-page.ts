@@ -157,6 +157,10 @@ export default class UsuariosPage {
         u.id,
         [
           {
+            etiqueta: 'Ver',
+            alHacer: () => void this.router.navigate(['/config/usuarios', u.id, 'ver']),
+          },
+          {
             etiqueta: 'Editar',
             alHacer: () => void this.router.navigate(['/config/usuarios', u.id]),
           },

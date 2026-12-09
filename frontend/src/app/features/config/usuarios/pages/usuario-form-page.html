@@ -1,12 +1,10 @@
-<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
-  @if (usuario(); as u) {
-    @if (u.activo) {
-      <app-sello cabecera-junto tono="exito">Activo</app-sello>
-    } @else {
-      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
     }
-  }
-</app-cabecera>
+  </app-cabecera>
+}
 
 @if (noEncontrado()) {
   <div class="panel">
@@ -27,7 +25,13 @@
     </app-estado-vacio>
   </div>
 } @else {
-  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
     @if (errorAccion(); as mensaje) {
       <app-alerta tono="error" rol="alert" titulo="La operación no se completó.">{{
         mensaje
@@ -127,16 +131,25 @@
       </div>
     </section>
 
-    <app-barra-acciones [aviso]="aviso()">
-      <a appBoton="terciario" routerLink="/config/usuarios">Cancelar</a>
-      @if (edicion() && usuario()) {
-        <button appBoton="secundario" type="button" (click)="restablecer()">
-          Restablecer contraseña
-        </button>
-      }
-      <button appBoton="primario" type="submit" [cargando]="guardando()">
-        {{ edicion() ? 'Guardar cambios' : 'Crear usuario' }}
-      </button>
-    </app-barra-acciones>
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/config/usuarios">Volver</a>
+          @if (puedeEditar() && usuario(); as u) {
+            <a appBoton="primario" [routerLink]="['/config/usuarios', u.id]">Editar usuario</a>
+          }
+        } @else {
+          <a appBoton="terciario" routerLink="/config/usuarios">Cancelar</a>
+          @if (edicion() && usuario()) {
+            <button appBoton="secundario" type="button" (click)="restablecer()">
+              Restablecer contraseña
+            </button>
+          }
+          <button appBoton="primario" type="submit" [cargando]="guardando()">
+            {{ edicion() ? 'Guardar cambios' : 'Crear usuario' }}
+          </button>
+        }
+      </app-barra-acciones>
+    }
   </form>
 }

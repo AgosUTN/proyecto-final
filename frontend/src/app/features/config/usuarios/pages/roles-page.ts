@@ -142,6 +142,10 @@ export default class RolesPage {
           r.id,
           [
             {
+              etiqueta: 'Ver',
+              alHacer: () => void this.router.navigate(['/config/usuarios/roles', r.id, 'ver']),
+            },
+            {
               etiqueta: 'Editar',
               alHacer: () => void this.router.navigate(['/config/usuarios/roles', r.id]),
             },

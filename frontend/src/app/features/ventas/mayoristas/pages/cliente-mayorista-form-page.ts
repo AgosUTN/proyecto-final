@@ -24,11 +24,14 @@ import { Router, RouterLink } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { CondicionIva, NOMBRE_CONDICION_IVA } from '@core/estados/nombres';
+import { ArsPipe } from '@core/formatters/ars.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
+import { bloquearEnLectura, esLectura, selloDeActivo, textoDias } from '@shared/forms/lectura';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import { validadorCuit } from '@shared/forms/validators/cuit';
@@ -41,7 +44,9 @@ import {
   Cabecera,
   Campo,
   EstadoVacio,
+  FichaIncrustable,
   InputCampo,
+  ModoFormulario,
   OpcionAutocompletar,
   SeccionFormularioPanel,
   SeccionesFormulario,
@@ -93,8 +98,9 @@ function codigoDe(error: unknown): string {
 }
 
 /**
- * Formulario único de alta y edición de un cliente mayorista (patrón Formulario, mockups 18 a 20). Entra completo en
- * escritorio y tablet, así que solo usa pestañas en teléfono.
+ * Formulario único de un cliente mayorista (patrón Formulario, mockups 18 a 20). Entra completo en escritorio y tablet,
+ * así que solo usa pestañas en teléfono. En `:id/ver` lo muestra en solo lectura y, como ficha, dentro del modal de
+ * «Ver» (design-system.md, «Ver y solo lectura»).
  */
 @Component({
   selector: 'app-cliente-mayorista-form-page',
@@ -115,12 +121,13 @@ function codigoDe(error: unknown): string {
     EstadoVacio,
     Skeleton,
     Sello,
+    ArsPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cliente-mayorista-form-page.html',
   styleUrl: './cliente-mayorista-form-page.scss',
 })
-export default class ClienteMayoristaFormPage {
+export default class ClienteMayoristaFormPage implements FichaIncrustable {
   private readonly api = inject(ClientesMayoristasApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
@@ -130,6 +137,12 @@ export default class ClienteMayoristaFormPage {
 
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
+  /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
+  readonly modo = input<ModoFormulario>('edicion');
+
+  protected readonly lectura = computed(() => esLectura(this.modo()));
+  protected readonly puedeEditar = computed(() => this.auth.puede('mayoristas:administrar'));
+  protected readonly textoDias = textoDias;
 
   protected readonly provincias = OPCIONES_PROVINCIA;
   protected readonly condicionesIva = Object.entries(NOMBRE_CONDICION_IVA) as [
@@ -165,6 +178,12 @@ export default class ClienteMayoristaFormPage {
   );
   protected readonly cargando = computed(() => this.edicion() && this.detalle.isLoading());
 
+  readonly fichaTitulo = computed(() => this.cliente()?.razonSocial ?? null);
+  readonly fichaSello = computed(() => {
+    const cliente = this.cliente();
+    return cliente ? selloDeActivo(cliente.activo) : null;
+  });
+
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
     cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT), validadorCuit]],
@@ -191,7 +210,8 @@ export default class ClienteMayoristaFormPage {
   // Opciones de usuario: los disponibles para un cliente que coinciden con lo escrito, con una espera breve
   private readonly busquedaUsuario = signal('');
   private readonly resultadosUsuario = rxResource({
-    params: () => (this.eligeUsuario() ? this.busquedaUsuario() : undefined),
+    // En solo lectura no se busca: el usuario actual ya figura entre las opciones
+    params: () => (this.eligeUsuario() && !this.lectura() ? this.busquedaUsuario() : undefined),
     stream: ({ params }) =>
       params === undefined
         ? of([])
@@ -216,6 +236,8 @@ export default class ClienteMayoristaFormPage {
   private readonly ficha = viewChild(SeccionesFormulario);
 
   constructor() {
+    bloquearEnLectura(this.form, this.lectura);
+    nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     effect(() => {
       const cliente = this.cliente();
       if (cliente) {
@@ -238,11 +260,18 @@ export default class ClienteMayoristaFormPage {
   }
 
   protected titulo(): string {
+    if (this.lectura()) return this.fichaTitulo() ?? 'Cliente mayorista';
     return this.edicion() ? 'Editar cliente mayorista' : 'Nuevo cliente mayorista';
   }
 
   protected bajada(): string {
     const cliente = this.cliente();
+    if (this.lectura()) {
+      const cuit = cliente ? `CUIT ${formatearCuit(cliente.cuit)}. ` : '';
+      return this.puedeEditar()
+        ? `${cuit}Ficha en solo lectura: para modificarla, «Editar cliente mayorista».`
+        : `${cuit}Ficha en solo lectura.`;
+    }
     return cliente
       ? `${cliente.razonSocial} · CUIT ${formatearCuit(cliente.cuit)}. Los campos con * son obligatorios.`
       : 'Datos fiscales, condiciones comerciales y direcciones del cliente. Los campos con * son obligatorios.';

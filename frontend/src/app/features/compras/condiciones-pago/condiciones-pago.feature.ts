@@ -12,4 +12,12 @@ export const condicionesPagoFeature: FeatureDef = {
       orden: 30,
     },
   ],
+  fichas: [
+    {
+      clave: 'condicion-pago',
+      entidad: 'Condición de pago',
+      permiso: 'compras:gestionar',
+      componente: () => import('./pages/condicion-pago-ficha').then((m) => m.default),
+    },
+  ],
 };

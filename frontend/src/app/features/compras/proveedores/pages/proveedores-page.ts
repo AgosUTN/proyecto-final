@@ -162,6 +162,10 @@ export default class ProveedoresPage {
           p.id,
           [
             {
+              etiqueta: 'Ver',
+              alHacer: () => void this.router.navigate(['/compras/proveedores', p.id, 'ver']),
+            },
+            {
               etiqueta: 'Editar',
               alHacer: () => void this.router.navigate(['/compras/proveedores', p.id]),
             },

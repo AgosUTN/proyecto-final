@@ -5,8 +5,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { BehaviorSubject } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
+import { Permiso } from '@core/auth/permisos';
+import { BehaviorSubject } from 'rxjs';
 import ClienteMayoristaFormPage from './cliente-mayorista-form-page';
 
 @Component({ template: '' })
@@ -14,11 +15,43 @@ class Vacio {}
 
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
+const DIRECCION = {
+  calle: 'Av. Corrientes',
+  numero: '1234',
+  piso: null,
+  departamento: null,
+  codigoPostal: '1043',
+  localidad: 'Buenos Aires',
+  provincia: 'CIUDAD_AUTONOMA_DE_BUENOS_AIRES',
+};
+
+const CLIENTE = {
+  id: 5,
+  razonSocial: 'Regalería del Centro S.R.L.',
+  cuit: '30712345678',
+  limiteCredito: 250000,
+  plazoPagoDefault: 30,
+  localidadEntrega: 'Buenos Aires',
+  provinciaEntrega: 'CIUDAD_AUTONOMA_DE_BUENOS_AIRES',
+  activo: true,
+  emailFacturacion: 'compras@regaleria.com.ar',
+  telefono: '011 4000-5678',
+  direccionFiscal: DIRECCION,
+  direccionEntrega: DIRECCION,
+  condicionIva: 'RESPONSABLE_INSCRIPTO',
+  usuario: null,
+};
+
 /**
- * Crea el alta en escritorio o en teléfono (debajo de 640 px). Con `administraUsuarios`, la sesión tiene todos los
- * permisos y el formulario ofrece la cuenta de acceso.
+ * Crea el alta (o la página de `url`) en escritorio o en teléfono (debajo de 640 px). Con `administraUsuarios`, la
+ * sesión tiene todos los permisos y el formulario ofrece la cuenta de acceso; con `permisos`, solo esos.
  */
-async function crear(telefono = false, administraUsuarios = false) {
+async function crear(
+  telefono = false,
+  administraUsuarios = false,
+  url = '/ventas/mayoristas/nuevo',
+  permisos: Permiso[] | null = null,
+) {
   const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
@@ -26,20 +59,33 @@ async function crear(telefono = false, administraUsuarios = false) {
         [
           { path: 'ventas/mayoristas', component: Vacio },
           { path: 'ventas/mayoristas/nuevo', component: ClienteMayoristaFormPage },
+          {
+            path: 'ventas/mayoristas/:id/ver',
+            component: ClienteMayoristaFormPage,
+            data: { modo: 'lectura' },
+          },
         ],
         withComponentInputBinding(),
       ),
       provideHttpClient(),
       provideHttpClientTesting(),
+      ...(permisos
+        ? [{ provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } }]
+        : []),
       { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
       ...(administraUsuarios ? [{ provide: AuthStore, useValue: { puede: () => true } }] : []),
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
-  await harness.navigateByUrl('/ventas/mayoristas/nuevo');
+  await harness.navigateByUrl(url);
   // Con la consulta de usuarios pendiente, la aplicación no queda estable: se espera un turno
   await (administraUsuarios ? esperar() : harness.fixture.whenStable());
+  if (url.includes('/5/')) {
+    backend.expectOne('clientes-mayoristas/5').flush({ datos: CLIENTE });
+    await esperar();
+    await harness.fixture.whenStable();
+  }
   const raiz = harness.routeNativeElement as HTMLElement;
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -175,5 +221,22 @@ describe('Formulario de cliente mayorista', () => {
     });
     await esperar();
     f.backend.expectNone((r) => r.url === 'usuarios');
+  });
+
+  it('en :id/ver muestra la ficha en solo lectura con el límite y el plazo formateados', async () => {
+    const f = await crear(false, false, '/ventas/mayoristas/5/ver', ['mayoristas:administrar']);
+    expect(f.raiz.querySelector('h1')?.textContent).toContain('Regalería del Centro S.R.L.');
+    expect(f.raiz.querySelector('form')?.classList).toContain('formulario--lectura');
+    expect(f.control('razonSocial').disabled).toBe(true);
+    const valores = [...f.raiz.querySelectorAll('.input--lectura')].map((v) =>
+      v.textContent?.trim(),
+    );
+    expect(valores).toEqual(['$250.000', '30 días']);
+    expect(f.texto()).not.toContain('Copiar la dirección fiscal');
+    expect(f.texto()).not.toContain('requiere el permiso para administrar usuarios');
+    const acciones = [...f.raiz.querySelectorAll('.barra-acciones a')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(acciones).toEqual(['Volver', 'Editar cliente mayorista']);
   });
 });

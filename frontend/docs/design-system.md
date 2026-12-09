@@ -61,6 +61,8 @@ Estilos de texto: `.t-display`, `.t-titulo`, `.t-seccion`, `.t-bajada`, `.t-cifr
 - Controles: 32 / 36 (estándar) / 44 (táctil). Los formularios (`.formulario`) usan 32 en escritorio y 44 en
   teléfono; listados y filtros, 36. Barra superior 56. Barra de acciones del formulario 64. Lateral 248. Contenido
   máx. 1280, también para los formularios.
+- Lo fijo del contenido (barra de acciones) empieza en `--ancho-lateral-efectivo`, que el shell lleva a 0 al ocultar
+  la navegación lateral y debajo de 960 px, y acompaña su transición.
 - Radios: `xs` 2 (sellos), `sm` 4 (controles), `md` 6 (paneles). Nada más redondeado.
 - Sombras solo en lo que flota (`--sombra-pop`: menús; `--sombra-overlay`: modales, drawers, toasts).
   Los paneles se separan con borde.
@@ -76,7 +78,8 @@ src/styles/
   _fonts.scss       @font-face
   _base.scss        reset, tipografía base, foco, reduced-motion
   _utilities.scss   .t-*, .num, .sin-corte, .sr-only, .filete
-  components/       estilos globales de los componentes compartidos
+  components/       estilos globales de los componentes compartidos (_reference.scss: selector de referencia,
+                    lista completa y ficha en un modal; el modo lectura, en _form.scss)
 ```
 
 Excepción acordada a la regla de estilos encapsulados de la arquitectura: los componentes de
@@ -89,8 +92,11 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Componente                                                     | Uso                                                                                                                           |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `[appBoton]`                                                   | `primario` · `secundario` · `terciario` · `peligro` · `neutro`; `tamanio`, `soloIcono`, `cargando`. Un solo primario por vista |
-| `app-campo` + `[appInput]`                                     | Etiqueta, control, ayuda, error. El input toma id y aria del campo. `etiquetaOculta` deja la etiqueta solo para lectores de pantalla cuando el título del bloque ya nombra el campo (proveedores del producto) |
+| `app-campo` + `[appInput]`                                     | Etiqueta, control, ayuda, error. El input toma id y aria del campo. `etiquetaOculta` deja la etiqueta solo para lectores de pantalla cuando el título del bloque ya nombra el campo (proveedores del producto). Lo marcado con `campo-accion` va junto a la etiqueta, a la derecha («Ver»). `valorLectura` reemplaza el control por la cifra formateada en solo lectura (`$150.000`, `36 %`) |
 | `app-autocompletar`                                            | Combobox con lista; el filtrado lo hace quien lo usa (`busqueda`). Compatible con formularios reactivos                       |
+| `app-selector-referencia`                                      | Campo que elige un registro de otra entidad (mockups 29, 31, 34 y 38; sección «Referencias a otros registros»). Lleva su etiqueta. `FuenteReferencia`: nombre de la entidad, búsqueda, columnas, `noElegible`, `paginada` y clave de la `ficha`. Variantes `tamanio="sm"`, `etiquetaOculta`, `soloLectura` y `multiple` (chips, `maximo`). Valor: la clave del registro; `actual` informa el registro para mostrar su nombre. Filtros de la lista con `ng-template appFiltrosReferencia` |
+| `ListaReferencia`                                              | Lista completa del selector, en un modal (mockups 30, 31 y 38). La abre la lupa o «Abrir la lista completa»; no se usa sola |
+| `FichasReferencia` + `app-ficha-modal`                         | Ficha de un registro en solo lectura en un modal (mockups 31 y 39): el formulario de la entidad en modo `ficha`. Las fichas las registra cada feature (arquitectura, sección 5.4) |
 | `app-tabla`                                                    | Tabla única: columnas, orden, selección, fila activa (`activable`, `[(activa)]`), cargando, vacío, slots. `densidad="compacta"` para listados densos (filas de 36 px y menos relleno lateral). Con `grupoFila`, las filas consecutivas del mismo grupo van bajo una fila de grupo con sus templates `appCeldaGrupo` (producto y variantes). Las columnas `secundaria` no se muestran en teléfono. En móvil se apila |
 | `app-paginador`                                                | Paginación del servidor, en el slot `tabla-pie`                                                                               |
 | `app-cabecera`                                                 | Filete + título + bajada + acciones. Abre todas las pantallas; `compacta` en los formularios                                                                 |
@@ -108,9 +114,10 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `app-secciones-formulario` + `app-seccion-formulario`          | Formulario por pestañas: una sección por pestaña, con campos con error, ✓ de sección completa o cantidad. Pestañas fijas bajo la barra superior. Con `pestanas="telefono"`, las pestañas solo aparecen debajo de 640 px: en escritorio y tablet las secciones se ven todas como bloques con su `titulo`; una sección `ancha` ocupa las dos columnas y una `columna` apila sus bloques en una celda. `distribucion="principal"` hace la primera columna más ancha (7 a 5). Lo marcado con `seccion-cabecera` va junto al título |
 | `.bloque-formulario`                                           | Bloque con título (`.bloque-formulario__cabecera`, `__titulo`) dentro de una sección; una sección sin `titulo` agrupa varios (dirección fiscal y de entrega). `__resumen` (sello y `__meta`) se ubica junto al título |
 | `.formulario__valores`                                         | Valores vigentes de solo lectura como cifras (`__valor`, `__valor-nota`): precio, costo y margen del producto |
+| `.formulario--lectura`                                         | Modo lectura del formulario (mockups 33 y 40): controles deshabilitados con fondo `--arena` y texto `--carbon-900`, sin asteriscos ni ayudas, y de las casillas solo las marcadas, con un check |
 | `.grilla-campos`                                               | Grilla de campos de cuatro columnas (dos debajo de 960 px, una en teléfono), con `.ocupa-2`, `.ocupa-3` y `.ocupa-todo` |
 | `ToastService`                                                 | Confirma una acción repitiendo su verbo ("Crear producto" → "Producto creado.")                                               |
-| `DialogoService`                                               | `confirmar()` para acciones difíciles de deshacer; `abrirDrawer()` con `app-drawer`                                           |
+| `DialogoService`                                               | `confirmar()` para acciones difíciles de deshacer; `abrirDrawer()` con `app-drawer`; `abrirModal()` para un modal con un componente propio (lista completa, ficha), a pantalla completa en teléfono |
 | `app-estado-vacio`                                             | Invitación a actuar, no lamento                                                                                               |
 | `app-pestanas`, `app-segmentado`, `app-chip-filtro`, `.filtro` | Filtros y vistas. Cada opción del segmentado puede llevar su cantidad, en tono `error` o `adv` (nivel de stock). Con `completo`, el segmentado ocupa todo el ancho (medio de pago del mostrador) |
 | `app-icono`                                                    | Íconos lineales funcionales. Nunca decorativos                                                                                |
@@ -129,14 +136,14 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Detalle | `04-venta-detalle.png`, `95-venta-detalle-envio-escritorio.png` a `97-venta-detalle-telefono.png` | `app-cabecera` con `app-sello` y las acciones del registro + `.detalle`: en la columna principal, `app-tabla` con el título en sus herramientas y `app-totales` al pie; en la lateral, paneles de datos (`dl.datos`) |
 | Punto de venta | `50-mostrador-escritorio.png` a `54-mostrador-telefono.png`, `67-venta-mayorista-escritorio.png` a `71-venta-mayorista-telefono.png`, `90-redes-sociales-escritorio.png` a `94-redes-sociales-venta-registrada.png` | `app-cabecera compacta` + `app-tabla` compacta con el buscador en sus herramientas y una línea editable por fila + panel de cobro con `app-totales`, `app-segmentado` y el botón principal con su `app-tecla`. Debajo de 1280 px el cobro pasa debajo del ticket; en teléfono solo se consulta. La venta mayorista usa la misma tabla de líneas sobre la disposición `.detalle--amplio`, con una segunda tabla editable para las cuotas pactadas y los paneles de crédito y de venta en la columna lateral. La venta por redes sociales usa esa misma disposición, con el panel de entrega (`app-segmentado` y `.grilla-campos`) debajo de las líneas y el panel de cobro en la columna lateral |
 | Teléfono | `05-productos-movil.png` | La tabla se apila como lista; acciones a 44 px |
-| Selector de referencia | `29` a `31`, `38` | Campo de un registro de otra entidad: autocompletado, lupa con la lista completa en un modal y «Ver» con la ficha en solo lectura (sección «Referencias a otros registros») |
-| Ficha en solo lectura | `32`, `33`, `39`, `40`, `45` | El formulario de alta en modo lectura, en su página (`:id/ver`) o en un modal desde «Ver» (sección «Ver y solo lectura») |
+| Selector de referencia | `29` a `31`, `38` | `app-selector-referencia`: autocompletado, lupa con la lista completa en un modal y «Ver» con la ficha en solo lectura (sección «Referencias a otros registros») |
+| Ficha en solo lectura | `32`, `33`, `39`, `40`, `45` | El formulario de alta en modo lectura (`.formulario--lectura`), en su página (`:id/ver`) o en un modal desde «Ver» (`app-ficha-modal`; sección «Ver y solo lectura») |
 | Cabecera, líneas y totales | `34` a `37`, `40` a `45` | Cabecera en `.grilla-campos`, una fila editable por línea que pasa a tarjetas y pie con totales y controles del documento (sección «Documentos con líneas») |
 
 La columna lateral del detalle se arma con `.detalle`, `app-panel` y `dl.datos` (detalle de venta); las demás
 pantallas de detalle reutilizan esas piezas. Las pestañas del formulario son `app-secciones-formulario` y la barra de
-acciones, `app-barra-acciones`. El selector de referencia, la lista completa, la ficha en un modal, el modo lectura y
-la fila editable de líneas se incorporan a `shared/ui` con la primera feature que los use.
+acciones, `app-barra-acciones`. El selector de referencia, la lista completa, la ficha en un modal y el modo lectura
+están en `shared/ui`; la fila editable de líneas se incorpora con la primera feature que la use.
 
 ## Referencias a otros registros
 
@@ -159,7 +166,11 @@ Mockups `29` a `31`, `38` y `39`.
 - En una fila de líneas, el selector va en tamaño chico y con la etiqueta oculta; el campo muestra el nombre y debajo
   va el código.
 - Con varios valores (proveedores del producto, órdenes de una recepción, remitos de una factura), cada elegido se
-  agrega como chip debajo del campo.
+  agrega como chip debajo del campo. El nombre del chip abre la ficha del registro (con permiso) y la cruz lo quita.
+- Solo lectura: sin lupa ni autocompletado; «Ver» se conserva.
+- Implementación: `app-selector-referencia` con una `FuenteReferencia` de la feature; la lista completa y la ficha las
+  abre el propio selector. Accesibilidad: patrón combobox ARIA; la lupa se anuncia como «Buscar en la lista completa
+  de <entidad>»; en la lista, las flechas recorren las filas que se pueden elegir desde la búsqueda.
 
 ## Ver y solo lectura
 
@@ -168,14 +179,20 @@ Mockups `32`, `33`, `39`, `40` y `45`.
 - En los listados de maestros, «Ver» es la primera acción del menú de fila, con el permiso del listado. Abre la ruta
   `:id/ver`; `:id` sigue siendo la edición.
 - En los maestros que se editan en un drawer (condiciones de pago, medios de pago, canales de venta), «Ver» abre el
-  mismo drawer en solo lectura, con «Cerrar» y, con permiso de edición, «Editar».
+  mismo drawer en solo lectura, con «Cerrar» y, con permiso de edición, «Editar», que pasa ese drawer a la edición.
 - La ficha en solo lectura es el mismo formulario de alta:
     - título con el nombre del registro y su sello de estado;
     - controles con fondo `--arena` y texto `--carbon-900`, no el aspecto deshabilitado;
     - sin asteriscos ni ayudas de carga; de las casillas, solo las marcadas;
     - montos y cifras con su formato, nunca el número crudo de un campo numérico;
     - barra con «Volver» y, con permiso de edición, «Editar <entidad>» como acción principal.
+    - bajada breve con el dato que identifica al registro (CUIT, rol, código) y la indicación de solo lectura;
+    - sin las acciones de carga: copiar datos, quitar, agregar filas, registrar vigencias o activar.
 - Un formulario sin permiso de edición (producto sin `productos:editar`) se muestra igual.
+- La ficha en un modal (mockups 31 y 39) muestra el formulario sin su cabecera ni su barra: encima, la entidad, el
+  nombre y el sello; al pie, «Solo lectura. Para modificarlo, ir a <pantalla>.» y «Cerrar».
+- Implementación: el `form-page` de la entidad con `modo` `lectura` o `ficha` y la clase `.formulario--lectura`; las
+  cifras, con `valorLectura` de `app-campo` (arquitectura, sección 5.9).
 - Los documentos emitidos (orden de compra, recepción, factura) no se editan: su vista es la ficha en solo lectura.
   Las acciones de negocio (cancelar, anular, registrar una nota de crédito) van en la cabecera solo si el estado las
   permite; si no, la bajada dice por qué.

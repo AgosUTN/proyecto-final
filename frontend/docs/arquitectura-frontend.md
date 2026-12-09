@@ -8,7 +8,7 @@ implementarla.
 
 | Dato | Valor |
 |---|---|
-| Versión | 1.5 — 15/11/2026 (alineada con el código: contrato generado con `npm run contrato`, permisos derivados del contrato, rutas reales y estado de las features) |
+| Versión | 1.6 — 08/12/2026 (referencias a otros registros: selector de referencia, lista completa, fichas registradas por cada feature y formulario único con modo lectura y ficha) |
 | Framework | Angular 22 (standalone, zoneless, signals) |
 | Guía visual obligatoria | [`design-system.md`](./design-system.md) y mockups de [`docs/mockups/`](./mockups/README.md) |
 | Referencia analizada | [AgosUTN/App-web](https://github.com/AgosUTN/App-web) (`Front_V2`, Angular 21) |
@@ -229,7 +229,7 @@ frontend/src/
    │  │                        permisos.ts · can.directive.ts
    │  ├─ http/                 api-base.interceptor.ts · credentials.interceptor.ts · error.interceptor.ts
    │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
-   │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts
+   │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts · fichas.ts
    │  ├─ formatters/           ars.pipe.ts · importe.ts · importe.directive.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
    │  │                        cantidad.ts (cantidad de un movimiento de stock con su signo) · direccion.ts (domicilio
    │  │                        y localidad de una dirección, cada uno en una línea)
@@ -248,7 +248,8 @@ frontend/src/
    │  ├─ ui/                   boton · campo · autocompletar · tabla · paginador · estructura
    │  │                        (cabecera, panel, cifras) · estados (sello, alerta, estado-vacio,
    │  │                        skeleton) · selectores · dialogo · toast · icono · pagina-pendiente
-   │  │                        menu-acciones · barra-acciones · totales · atajos
+   │  │                        menu-acciones · barra-acciones · totales · atajos · referencia (selector de
+   │  │                        referencia, lista completa, ficha en un modal)
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
    │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado)
    │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
@@ -337,8 +338,8 @@ Cada feature se describe a sí misma en un único archivo. Así, sumar una featu
 o de menú que el resto del equipo también modifica: el único archivo compartido es `app.features.ts`, con una línea
 por feature, y sus conflictos son triviales.
 
-Los permisos que exige una feature se declaran en cada `NavItem` y en el `permissionGuard` de sus rutas. Qué permisos
-tiene cada rol no se define en el frontend: lo decide el administrador (sección 5.6).
+Los permisos que exige una feature se declaran en cada `NavItem`, en el `permissionGuard` de sus rutas y en cada
+`FichaDef`. Qué permisos tiene cada rol no se define en el frontend: lo decide el administrador (sección 5.6).
 
 ```ts
 // core/navigation/feature.types.ts
@@ -347,6 +348,15 @@ export interface FeatureDef {
   rutas: () => Promise<Routes>;    // carga diferida (loadChildren)
   nav?: NavItem[];                 // ítems del menú lateral
   publica?: boolean;               // true en la tienda: usa el shell público
+  fichas?: FichaDef[];             // fichas de sus entidades, para los «Ver» de otros formularios
+}
+
+export interface FichaDef {
+  clave: string;                   // la que usan las fuentes de los selectores: 'proveedor'
+  entidad: string;                 // sobre el título del modal: 'Proveedor'
+  permiso?: Permiso;               // para ver la entidad
+  componente: () => Promise<Type<FichaIncrustable>>;   // el formulario de la entidad (sección 5.9)
+  ubicacion?: string;              // por defecto, grupo y etiqueta del primer NavItem: 'Compras › Proveedores'
 }
 
 export interface NavItem {
@@ -359,6 +369,12 @@ export interface NavItem {
 // Sin ícono: el menú lateral es solo texto (design-system.md).
 // La lista de features llega a layout/ por el token FEATURES, provisto en app.config.ts.
 ```
+
+**Fichas.** Un formulario elige registros de otras entidades con el selector de referencia, cuyo «Ver» abre la ficha
+del registro en un modal (`design-system.md`, «Referencias a otros registros»). Como una feature no puede importar a
+otra (sección 5.3), cada una declara las fichas de sus entidades en `fichas`; `core/navigation/fichas.ts` las reúne
+por clave, con el permiso de cada una, y las provee con el token `REGISTRO_FICHAS` de `shared/ui` (`provideFichas()`
+en `app.config.ts`). El selector solo conoce la clave (`ficha: 'proveedor'` en su fuente).
 
 ```ts
 // features/inventario/stock/stock.feature.ts
@@ -431,8 +447,9 @@ existe una lista central de ítems.
 Las migas (`core/navigation/breadcrumbs.ts`) se arman desde el árbol de rutas activo: el grupo de la feature como
 primera miga no navegable y luego `data.breadcrumb` de cada ruta (texto o función de la ruta). La última miga es la
 página actual. En el detalle de un registro, la página la nombra con `nombrarMiga` cuando carga el dato («Venta
-V-00412», el nombre del producto, la razón social del cliente); hasta entonces se muestra su `data.breadcrumb`. Detalle
-visual en `design-system.md`.
+V-00412», el nombre del producto, la razón social del cliente); hasta entonces se muestra su `data.breadcrumb`. La
+ficha en solo lectura (`:id/ver`) también reemplaza así la miga de la ruta («Proveedor») por el nombre del registro.
+Detalle visual en `design-system.md`.
 
 ### 5.6 Seguridad: autenticación y permisos
 
@@ -606,8 +623,25 @@ export class ProductosApi {
 - **Formularios reactivos tipados** con `NonNullableFormBuilder`. Sin `!` para leer valores.
 - **Un solo `form-page` por entidad** para alta, edición y consulta: si la ruta trae `:id`, carga el registro y cambia el
   título y la acción («Crear producto» / «Guardar cambios»); en `:id/ver`, o sin permiso de edición, lo muestra en
-  solo lectura (`design-system.md`, «Ver y solo lectura»). El cuerpo del formulario es reutilizable fuera de su página,
-  para la ficha que abre «Ver» en un modal: no se escribe un segundo formulario para consultar.
+  solo lectura (`design-system.md`, «Ver y solo lectura»). No se escribe un segundo formulario para consultar.
+- **Modo del formulario.** El `form-page` recibe `id` y `modo` (`ModoFormulario` de `shared/ui`) como inputs:
+  `edicion` (alta o edición en su página), `lectura` (ficha en su página) o `ficha` (dentro del modal que abre «Ver»,
+  sin cabecera ni barra de acciones). En lectura y ficha deshabilita el formulario y lleva la clase
+  `formulario--lectura`; las cifras se muestran con `valorLectura` de `app-campo` y los pipes de `core/formatters`.
+  Para abrirse en un modal implementa `FichaIncrustable` (`fichaTitulo` y `fichaSello`, el nombre y el estado del
+  registro) y se registra en su feature (sección 5.4). El modal crea el componente con un inyector que marca
+  `DENTRO_DE_FICHA`: sus selectores no ofrecen «Ver», de modo que hay un solo nivel.
+- **Rutas de consulta.** Cada maestro con página propia declara `:id/ver` antes de `:id`, con el mismo componente y
+  `data: { modo: 'lectura' }`, que llega al input `modo` por `withComponentInputBinding`. En su listado, «Ver» es la
+  primera acción de la fila. `shared/forms/lectura.ts` reúne lo común: `esLectura`, `bloquearEnLectura` (deshabilita el
+  formulario), `selloDeActivo` y `textoDias`.
+- **Maestros que se editan en un drawer** (condiciones de pago, canales de venta, medios de pago): «Ver» abre el mismo
+  drawer con `lectura: true`, «Cerrar» y, con permiso, «Editar», que pasa el drawer a la edición sin cerrarlo. Si otra
+  entidad los referencia, su ficha es una página que carga el registro y muestra ese drawer `incrustado` en solo
+  lectura (`compras/condiciones-pago/pages/condicion-pago-ficha.ts`); no tienen ruta `:id/ver`.
+- **Referencias a otros registros:** `app-selector-referencia` con una `FuenteReferencia` que define la feature con
+  sus llamadas a la API (búsqueda paginada por código o nombre, columnas de la lista completa y clave de la ficha). El
+  valor del control es la clave del registro (o la lista de claves, con `multiple`).
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
 - **Disposición** según el patrón Formulario de `design-system.md`: pestañas por sección (`app-secciones-formulario`),
@@ -654,7 +688,9 @@ flotan, sin degradados, radios de hasta 6 px, montos con el pipe `ars`, números
 
 **Responsive:** breakpoints de `styles/_mixins.scss` (640, 960, 1280 y 1600 px). Desde 960 px el botón de menú de la
 barra superior oculta o muestra el menú lateral (preferencia guardada en `localStorage`); debajo, el menú pasa a un
-drawer, y debajo de 640 px las tablas se apilan como lista. El mostrador se diseña para escritorio y tablet
+drawer, y debajo de 640 px las tablas se apilan como lista. El shell publica el ancho que ocupa el menú en
+`--ancho-lateral-efectivo` (0 con el menú oculto y debajo de 960 px): todo elemento fijo del contenido, como la barra
+de acciones de los formularios, se ubica con esa variable y no con `--ancho-lateral`. El mostrador se diseña para escritorio y tablet
 apaisada; en celular solo se consulta stock.
 
 **Accesibilidad:** foco visible en todos los controles, `aria-label` en botones de ícono, etiqueta visible en cada
@@ -705,7 +741,7 @@ Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `co
 venta, Medios de pago, Política de devolución y Datos fiscales: `/config/parametros`,
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion` y `/config/parametros/datos-fiscales`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
+incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
 precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
@@ -725,6 +761,12 @@ emitir la factura con los datos del comprador, que se completan en un drawer, so
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente y muestra el motivo de un rechazo, y facturación en lote
 de las ventas seleccionadas, que informa las facturas pendientes de autorización). El resto muestra `PaginaPendiente` hasta que se implementa.
+
+Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
+además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
+«Ver» de otros formularios con las claves `categoria`, `usuario`, `rol`, `proveedor`, `producto` y `cliente-mayorista`;
+condiciones de pago registra `condicion-pago`. Los productos se muestran en solo lectura también en `:id` cuando la
+sesión no tiene `productos:editar`.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
 |---|---|---|---|---|
@@ -821,7 +863,7 @@ features/inventario/stock/
 | Qué | Herramienta | Alcance |
 |---|---|---|
 | Stores, pipes, guards, mapeo de errores, `PageQuery` | Vitest | Obligatorio para todo lo nuevo en `core` y `shared/data-access` |
-| Componentes de `shared/ui` críticos (`tabla`, `sello`, `campo`, `autocompletar`) | Vitest con `TestBed` | Comportamiento visible, no detalles internos |
+| Componentes de `shared/ui` críticos (`tabla`, `sello`, `campo`, `autocompletar`, `selector-referencia`, `lista-referencia`) | Vitest con `TestBed` | Comportamiento visible, no detalles internos |
 | Pantallas y drawers con lógica propia (filtros en la URL, reglas de un formulario, permisos) | Vitest con `TestBed`, `RouterTestingHarness` y `HttpTestingController` | Lo que la persona ve y lo que se envía a la API; ejemplos en `inventario/stock` y en el formulario de producto |
 
 No se escriben tests end to end. Los archivos `.spec.ts` vacíos no se commitean.

@@ -20,6 +20,12 @@ export default [
         loadComponent: () => import('./pages/producto-form-page'),
       },
       {
+        path: ':id/ver',
+        title: 'Producto',
+        data: { breadcrumb: 'Producto', modo: 'lectura' },
+        loadComponent: () => import('./pages/producto-form-page'),
+      },
+      {
         path: ':id',
         title: 'Producto',
         data: { breadcrumb: 'Producto' },

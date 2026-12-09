@@ -14,12 +14,16 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthStore } from '@core/auth/auth.store';
+import { ArsPipe } from '@core/formatters/ars.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
+import { bloquearEnLectura, esLectura, selloDeActivo, textoDias } from '@shared/forms/lectura';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import { validadorCuit } from '@shared/forms/validators/cuit';
 import { maxDecimales } from '@shared/forms/validators/decimales';
@@ -30,7 +34,9 @@ import {
   Cabecera,
   Campo,
   EstadoVacio,
+  FichaIncrustable,
   InputCampo,
+  ModoFormulario,
   SeccionFormularioPanel,
   SeccionesFormulario,
   Sello,
@@ -83,7 +89,10 @@ function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
 }
 
-/** Formulario único de alta y edición de un proveedor (patrón Formulario, mockup 03, con pestañas por sección). */
+/**
+ * Formulario único de un proveedor (patrón Formulario, mockup 03, con pestañas por sección): alta, edición, ficha en
+ * solo lectura en su página (`:id/ver`, mockup 33) y ficha en un modal desde «Ver» (mockup 39).
+ */
 @Component({
   selector: 'app-proveedor-form-page',
   imports: [
@@ -101,12 +110,14 @@ function codigoDe(error: unknown): string {
     EstadoVacio,
     Skeleton,
     Sello,
+    ArsPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proveedor-form-page.html',
 })
-export default class ProveedorFormPage {
+export default class ProveedorFormPage implements FichaIncrustable {
   private readonly api = inject(ProveedoresApi);
+  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -114,10 +125,16 @@ export default class ProveedorFormPage {
 
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
+  /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
+  readonly modo = input<ModoFormulario>('edicion');
+
+  protected readonly lectura = computed(() => esLectura(this.modo()));
+  protected readonly puedeEditar = computed(() => this.auth.puede('proveedores:gestionar'));
 
   protected readonly condiciones = OPCIONES_CONDICION_TRIBUTARIA;
   protected readonly metodos = OPCIONES_METODO_PAGO;
   protected readonly diasMaximos = DIAS_MAXIMOS;
+  protected readonly textoDias = textoDias;
 
   protected readonly edicion = computed(() => this.id() !== undefined);
   protected readonly idProveedor = computed(() => {
@@ -143,6 +160,12 @@ export default class ProveedorFormPage {
       : null,
   );
   protected readonly cargando = computed(() => this.edicion() && this.detalle.isLoading());
+
+  readonly fichaTitulo = computed(() => this.proveedor()?.razonSocial ?? null);
+  readonly fichaSello = computed(() => {
+    const proveedor = this.proveedor();
+    return proveedor ? selloDeActivo(proveedor.activo) : null;
+  });
 
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
@@ -178,6 +201,8 @@ export default class ProveedorFormPage {
   private readonly ficha = viewChild(SeccionesFormulario);
 
   constructor() {
+    bloquearEnLectura(this.form, this.lectura);
+    nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     effect(() => {
       const proveedor = this.proveedor();
       if (proveedor) {
@@ -198,11 +223,18 @@ export default class ProveedorFormPage {
   }
 
   protected titulo(): string {
+    if (this.lectura()) return this.fichaTitulo() ?? 'Proveedor';
     return this.edicion() ? 'Editar proveedor' : 'Nuevo proveedor';
   }
 
   protected bajada(): string {
     const proveedor = this.proveedor();
+    if (this.lectura()) {
+      const cuit = proveedor ? `CUIT ${formatearCuit(proveedor.cuit)}. ` : '';
+      return this.puedeEditar()
+        ? `${cuit}Ficha en solo lectura: para modificarla, «Editar proveedor».`
+        : `${cuit}Ficha en solo lectura.`;
+    }
     return proveedor
       ? `${proveedor.razonSocial} · CUIT ${formatearCuit(proveedor.cuit)}. Los campos con * son obligatorios.`
       : 'Datos fiscales, contacto y condiciones comerciales del proveedor. Los campos con * son obligatorios.';

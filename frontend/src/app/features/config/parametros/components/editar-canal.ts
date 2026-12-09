@@ -1,5 +1,6 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Observable, filter } from 'rxjs';
 import { textoDeValidacion } from '@core/http/error-catalog';
@@ -8,14 +9,31 @@ import { CanalVentaEdicionDto, CanalVentaFilaDto } from '../data-access/models/c
 import { NOMBRE_CANAL } from '../data-access/nombres';
 import { VALIDADORES_COMISION } from './comision';
 
-/** Drawer de edición de un canal de venta. Cierra con los datos editados; quien lo abre llama a la API. */
+export interface DatosEditarCanal {
+  canal: CanalVentaFilaDto;
+  /** Abre en solo lectura («Ver»): con «Cerrar» y, si `puedeEditar`, «Editar», que pasa el mismo drawer a edición. */
+  lectura?: boolean;
+  puedeEditar?: boolean;
+}
+
+/**
+ * Drawer de un canal de venta: edición y, desde «Ver», solo lectura (design-system.md, «Ver y solo
+ * lectura»). Cierra con los datos editados; quien lo abre llama a la API.
+ */
 @Component({
   selector: 'app-editar-canal',
-  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton],
+  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton, PorcentajePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-drawer [titulo]="'Editar canal ' + nombre">
-      <form id="form-canal" class="formulario editar" [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
+    <app-drawer [titulo]="(lectura() ? 'Canal ' : 'Editar canal ') + nombre">
+      <form
+        id="form-canal"
+        class="formulario editar"
+        [class.formulario--lectura]="lectura()"
+        [formGroup]="form"
+        (ngSubmit)="confirmar()"
+        novalidate
+      >
         <p class="t-sec">
           El nombre del canal es fijo. La comisión es informativa y no se descuenta del importe de
           las ventas.
@@ -25,6 +43,7 @@ import { VALIDADORES_COMISION } from './comision';
           sufijo="%"
           obligatorio
           ayuda="De 0 a 100, con hasta dos decimales."
+          [valorLectura]="lectura() ? (canal.comisionPorcentaje | porcentaje: 2) : null"
           [error]="errorComision()"
         >
           <input
@@ -55,8 +74,15 @@ import { VALIDADORES_COMISION } from './comision';
         </label>
       </form>
       <ng-container drawer-pie>
-        <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
-        <button appBoton="primario" type="submit" form="form-canal">Guardar cambios</button>
+        @if (lectura()) {
+          <button appBoton="terciario" type="button" (click)="ref.close()">Cerrar</button>
+          @if (puedeEditar) {
+            <button appBoton="primario" type="button" (click)="editar()">Editar</button>
+          }
+        } @else {
+          <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
+          <button appBoton="primario" type="submit" form="form-canal">Guardar cambios</button>
+        }
       </ng-container>
     </app-drawer>
   `,
@@ -69,7 +95,10 @@ import { VALIDADORES_COMISION } from './comision';
   `,
 })
 export class EditarCanal {
-  protected readonly canal = inject<CanalVentaFilaDto>(DIALOG_DATA);
+  private readonly datos = inject<DatosEditarCanal>(DIALOG_DATA);
+  protected readonly canal = this.datos.canal;
+  protected readonly puedeEditar = this.datos.puedeEditar ?? false;
+  protected readonly lectura = signal(this.datos.lectura ?? false);
   protected readonly ref = inject<DialogRef<CanalVentaEdicionDto>>(DialogRef);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -80,6 +109,16 @@ export class EditarCanal {
     esAutomatizado: [this.canal.esAutomatizado],
     requiereEnvio: [this.canal.requiereEnvio],
   });
+
+  constructor() {
+    if (this.lectura()) this.form.disable();
+  }
+
+  /** Pasa de la vista en solo lectura a la edición, en el mismo drawer. */
+  protected editar(): void {
+    this.lectura.set(false);
+    this.form.enable();
+  }
 
   protected errorComision(): string | null {
     const control = this.form.controls.comisionPorcentaje;
@@ -97,15 +136,21 @@ export class EditarCanal {
   }
 }
 
-/** Abre el drawer y emite los datos editados si se confirma. Si se cancela, no emite. */
+/**
+ * Abre el drawer en edición o, con `lectura`, en solo lectura («Ver»). Emite los datos editados si se confirma; si se
+ * cierra o se cancela, no emite.
+ */
 export function abrirEditarCanal(
   dialogo: DialogoService,
   canal: CanalVentaFilaDto,
+  opciones: { lectura?: boolean; puedeEditar?: boolean } = {},
 ): Observable<CanalVentaEdicionDto> {
   return dialogo
-    .abrirDrawer<EditarCanal, CanalVentaFilaDto, CanalVentaEdicionDto>(EditarCanal, {
-      data: canal,
-      etiqueta: `Editar el canal de venta ${NOMBRE_CANAL[canal.nombre]}`,
+    .abrirDrawer<EditarCanal, DatosEditarCanal, CanalVentaEdicionDto>(EditarCanal, {
+      data: { canal, ...opciones },
+      etiqueta: opciones.lectura
+        ? `Canal de venta ${NOMBRE_CANAL[canal.nombre]}`
+        : `Editar el canal de venta ${NOMBRE_CANAL[canal.nombre]}`,
     })
     .closed.pipe(filter((dto): dto is CanalVentaEdicionDto => dto !== undefined));
 }

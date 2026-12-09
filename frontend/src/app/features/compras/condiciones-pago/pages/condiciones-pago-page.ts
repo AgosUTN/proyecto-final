@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthStore } from '@core/auth/auth.store';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import { Paginado } from '@shared/data-access/api.types';
@@ -72,6 +73,7 @@ function codigoDe(error: unknown): string {
 export default class CondicionesPagoPage {
   private readonly api = inject(CondicionesPagoApi);
   private readonly dialogo = inject(DialogoService);
+  private readonly auth = inject(AuthStore);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -155,7 +157,13 @@ export default class CondicionesPagoPage {
   protected readonly acciones = computed(
     () =>
       new Map<number, AccionMenu[]>(
-        this.filas().map((c) => [c.id, [{ etiqueta: 'Editar', alHacer: () => this.editar(c) }]]),
+        this.filas().map((c) => [
+          c.id,
+          [
+            { etiqueta: 'Ver', alHacer: () => this.editar(c, true) },
+            { etiqueta: 'Editar', alHacer: () => this.editar(c) },
+          ],
+        ]),
       ),
   );
 
@@ -193,11 +201,13 @@ export default class CondicionesPagoPage {
     );
   }
 
-  private editar(condicion: CondicionPagoFilaDto): void {
+  /** Con `lectura`, abre el drawer en solo lectura («Ver»); desde ahí, «Editar» pasa a la edición. */
+  private editar(condicion: CondicionPagoFilaDto, lectura = false): void {
     this.abrir(
       condicion,
       (dto) => this.api.actualizar(condicion.id, dto as CondicionPagoEdicionDto),
       'Cambios guardados.',
+      lectura,
     );
   }
 
@@ -206,8 +216,10 @@ export default class CondicionesPagoPage {
     condicion: CondicionPagoFilaDto | null,
     guardar: Parameters<typeof abrirEditarCondicion>[1]['guardar'],
     aviso: string,
+    lectura = false,
   ): void {
-    abrirEditarCondicion(this.dialogo, { condicion, guardar })
+    const puedeEditar = this.auth.puede('compras:gestionar');
+    abrirEditarCondicion(this.dialogo, { condicion, guardar, lectura, puedeEditar })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.toasts.exito(aviso);

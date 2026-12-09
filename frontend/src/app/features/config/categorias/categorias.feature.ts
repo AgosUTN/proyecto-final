@@ -12,4 +12,12 @@ export const categoriasFeature: FeatureDef = {
       orden: 20,
     },
   ],
+  fichas: [
+    {
+      clave: 'categoria',
+      entidad: 'Categoría',
+      permiso: 'parametros:editar',
+      componente: () => import('./pages/categoria-form-page').then((m) => m.default),
+    },
+  ],
 };

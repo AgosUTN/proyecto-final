@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthStore } from '@core/auth/auth.store';
 import { Router } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
@@ -64,6 +65,7 @@ function codigoDe(error: unknown): string {
 export default class CanalesPage {
   private readonly api = inject(CanalesVentaApi);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthStore);
   private readonly dialogo = inject(DialogoService);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -120,7 +122,13 @@ export default class CanalesPage {
   protected readonly acciones = computed(
     () =>
       new Map<number, AccionMenu[]>(
-        this.filas().map((c) => [c.id, [{ etiqueta: 'Editar', alHacer: () => this.editar(c) }]]),
+        this.filas().map((c) => [
+          c.id,
+          [
+            { etiqueta: 'Ver', alHacer: () => this.editar(c, true) },
+            { etiqueta: 'Editar', alHacer: () => this.editar(c) },
+          ],
+        ]),
       ),
   );
 
@@ -133,9 +141,13 @@ export default class CanalesPage {
     void this.router.navigate([RUTA_SECCION[seccion as SeccionParametros]]);
   }
 
-  private editar(canal: CanalVentaFilaDto): void {
+  /** Con `lectura`, abre el drawer en solo lectura («Ver»); desde ahí, «Editar» pasa a la edición. */
+  private editar(canal: CanalVentaFilaDto, lectura = false): void {
     this.errorAccion.set(null);
-    abrirEditarCanal(this.dialogo, canal)
+    abrirEditarCanal(this.dialogo, canal, {
+      lectura,
+      puedeEditar: this.auth.puede('parametros:editar'),
+    })
       .pipe(
         switchMap((dto) => this.api.actualizar(canal.id, dto)),
         takeUntilDestroyed(this.destroyRef),

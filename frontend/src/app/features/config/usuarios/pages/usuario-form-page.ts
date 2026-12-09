@@ -14,10 +14,13 @@ import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { switchMap, timer } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
+import { bloquearEnLectura, esLectura, selloDeActivo } from '@shared/forms/lectura';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
@@ -28,7 +31,9 @@ import {
   Campo,
   DialogoService,
   EstadoVacio,
+  FichaIncrustable,
   InputCampo,
+  ModoFormulario,
   OpcionAutocompletar,
   Sello,
   Skeleton,
@@ -53,8 +58,9 @@ function codigoDe(error: unknown): string {
 }
 
 /**
- * Formulario único de alta y edición de un usuario (patrón Formulario, mockup 03). En el alta pide la contraseña
- * inicial (RNS-USU-03); en la edición, la contraseña se cambia con «Restablecer contraseña».
+ * Formulario único de un usuario (patrón Formulario, mockup 03). En el alta pide la contraseña inicial (RNS-USU-03);
+ * en la edición, la contraseña se cambia con «Restablecer contraseña». En `:id/ver` lo muestra en solo lectura y, como
+ * ficha, dentro del modal de «Ver» (design-system.md, «Ver y solo lectura»).
  */
 @Component({
   selector: 'app-usuario-form-page',
@@ -76,8 +82,9 @@ function codigoDe(error: unknown): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './usuario-form-page.html',
 })
-export default class UsuarioFormPage {
+export default class UsuarioFormPage implements FichaIncrustable {
   private readonly api = inject(UsuariosApi);
+  private readonly auth = inject(AuthStore);
   private readonly rolesApi = inject(RolesApi);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
@@ -87,6 +94,11 @@ export default class UsuarioFormPage {
 
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
+  /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
+  readonly modo = input<ModoFormulario>('edicion');
+
+  protected readonly lectura = computed(() => esLectura(this.modo()));
+  protected readonly puedeEditar = computed(() => this.auth.puede('usuarios:administrar'));
 
   protected readonly edicion = computed(() => this.id() !== undefined);
   protected readonly idUsuario = computed(() => {
@@ -112,6 +124,12 @@ export default class UsuarioFormPage {
       : null,
   );
 
+  readonly fichaTitulo = computed(() => this.usuario()?.nombreUsuario ?? null);
+  readonly fichaSello = computed(() => {
+    const usuario = this.usuario();
+    return usuario ? selloDeActivo(usuario.activo) : null;
+  });
+
   protected readonly form = this.fb.group({
     nombreUsuario: [
       '',
@@ -125,7 +143,8 @@ export default class UsuarioFormPage {
   // Opciones de rol: roles activos que coinciden con lo escrito, con una espera breve
   private readonly busquedaRol = signal('');
   private readonly resultadosRol = rxResource({
-    params: () => this.busquedaRol(),
+    // En solo lectura no se busca: el rol actual ya figura entre las opciones
+    params: () => (this.lectura() ? undefined : this.busquedaRol()),
     stream: ({ params }) =>
       timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.rolesApi.buscarActivos(params))),
   });
@@ -147,6 +166,8 @@ export default class UsuarioFormPage {
   protected readonly errorAccion = signal<string | null>(null);
 
   constructor() {
+    bloquearEnLectura(this.form, this.lectura);
+    nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     effect(() => {
       // En la edición la contraseña no forma parte del formulario
       const edicion = this.edicion();
@@ -172,11 +193,18 @@ export default class UsuarioFormPage {
   }
 
   protected titulo(): string {
+    if (this.lectura()) return this.fichaTitulo() ?? 'Usuario';
     return this.edicion() ? 'Editar usuario' : 'Nuevo usuario';
   }
 
   protected bajada(): string {
     const usuario = this.usuario();
+    if (this.lectura()) {
+      const rol = usuario ? `Rol ${usuario.rol}. ` : '';
+      return this.puedeEditar()
+        ? `${rol}Ficha en solo lectura: para modificarla, «Editar usuario».`
+        : `${rol}Ficha en solo lectura.`;
+    }
     return usuario
       ? `Datos de acceso de «${usuario.nombreUsuario}». Los campos con * son obligatorios.`
       : 'Empleado con acceso al sistema según los permisos de su rol. Los campos con * son obligatorios.';

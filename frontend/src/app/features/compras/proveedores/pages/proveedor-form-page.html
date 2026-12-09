@@ -1,12 +1,10 @@
-<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
-  @if (proveedor(); as p) {
-    @if (p.activo) {
-      <app-sello cabecera-junto tono="exito">Activo</app-sello>
-    } @else {
-      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
     }
-  }
-</app-cabecera>
+  </app-cabecera>
+}
 
 @if (noEncontrado()) {
   <div class="panel">
@@ -27,7 +25,13 @@
     </app-estado-vacio>
   </div>
 } @else {
-  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
     @if (errorAccion(); as mensaje) {
       <app-alerta tono="error" rol="alert" titulo="El proveedor no se guardó.">{{
         mensaje
@@ -132,6 +136,7 @@
               sufijo="días"
               obligatorio
               [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, la entrega es inmediata.'"
+              [valorLectura]="lectura() ? textoDias(proveedor()?.plazoEntregaDias) : null"
               [error]="errorDe('plazoEntregaDias')"
             >
               <input
@@ -149,6 +154,7 @@
               prefijo="$"
               obligatorio
               ayuda="Con 0, no se exige un monto mínimo."
+              [valorLectura]="lectura() ? (proveedor()?.montoMinimoCompra | ars) : null"
               [error]="errorDe('montoMinimoCompra')"
             >
               <input
@@ -168,6 +174,7 @@
                     <input
                       type="checkbox"
                       [checked]="metodosMarcados().has(opcion[0])"
+                      [disabled]="lectura()"
                       [attr.aria-invalid]="errorDe('metodosPago') ? 'true' : null"
                       (change)="alternarMetodo(opcion[0], $any($event.target).checked)"
                     />
@@ -184,11 +191,22 @@
       </app-seccion-formulario>
     </app-secciones-formulario>
 
-    <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
-      <a appBoton="terciario" routerLink="/compras/proveedores">Cancelar</a>
-      <button appBoton="primario" type="submit" [cargando]="guardando()">
-        {{ edicion() ? 'Guardar cambios' : 'Crear proveedor' }}
-      </button>
-    </app-barra-acciones>
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()" [secciones]="ficha">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/compras/proveedores">Volver</a>
+          @if (puedeEditar() && proveedor(); as p) {
+            <a appBoton="primario" [routerLink]="['/compras/proveedores', p.id]"
+              >Editar proveedor</a
+            >
+          }
+        } @else {
+          <a appBoton="terciario" routerLink="/compras/proveedores">Cancelar</a>
+          <button appBoton="primario" type="submit" [cargando]="guardando()">
+            {{ edicion() ? 'Guardar cambios' : 'Crear proveedor' }}
+          </button>
+        }
+      </app-barra-acciones>
+    }
   </form>
 }

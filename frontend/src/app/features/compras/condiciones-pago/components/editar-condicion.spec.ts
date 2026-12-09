@@ -30,12 +30,13 @@ const GUARDADA: CondicionPagoDetalleDto = {
 async function crear(
   condicion: CondicionPagoFilaDto | null = null,
   respuesta: () => Observable<CondicionPagoDetalleDto> = () => of(GUARDADA),
+  extra: { lectura?: boolean; puedeEditar?: boolean } = {},
 ) {
   const guardar = vi.fn(respuesta);
   const close = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      { provide: DIALOG_DATA, useValue: { condicion, guardar } },
+      { provide: DIALOG_DATA, useValue: { condicion, guardar, ...extra } },
       { provide: DialogRef, useValue: { close } },
     ],
   });
@@ -182,5 +183,39 @@ describe('Drawer de condición de pago', () => {
     const d = await crear();
     expect(d.raiz.querySelector('input[type="checkbox"]')).toBeNull();
     expect(d.texto()).toContain('Crear condición');
+  });
+
+  it('desde «Ver» muestra la condición en solo lectura y «Editar» pasa el mismo drawer a la edición', async () => {
+    const tresCuotas: CondicionPagoFilaDto = { ...GUARDADA };
+    const d = await crear(tresCuotas, undefined, { lectura: true, puedeEditar: true });
+    expect(d.raiz.querySelector('form')?.classList).toContain('formulario--lectura');
+    expect(d.texto()).toContain('3 cuotas a 30 días');
+    const valores = [...d.raiz.querySelectorAll('.input--lectura')].map((v) =>
+      v.textContent?.trim(),
+    );
+    expect(valores).toEqual(['3 cuotas', '30 días', '30 días']);
+    expect(
+      (d.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect(d.texto()).not.toContain('Guardar cambios');
+
+    const botones = () =>
+      [...d.raiz.querySelectorAll('button')].map((b) => b.textContent?.trim()).filter(Boolean);
+    expect(botones()).toEqual(expect.arrayContaining(['Cerrar', 'Editar']));
+
+    [...d.raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Editar')!.click();
+    await d.fixture.whenStable();
+    expect(d.raiz.querySelector('form')?.classList).not.toContain('formulario--lectura');
+    expect(d.control('Días entre cuotas').disabled).toBe(false);
+    expect(d.texto()).toContain('Guardar cambios');
+  });
+
+  it('desde «Ver» sin permiso de edición solo ofrece «Cerrar»', async () => {
+    const d = await crear(CONTADO, undefined, { lectura: true, puedeEditar: false });
+    const botones = [...d.raiz.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(botones).not.toContain('Editar');
+    expect(botones).toContain('Cerrar');
+    await d.enviar();
+    expect(d.guardar).not.toHaveBeenCalled();
   });
 });

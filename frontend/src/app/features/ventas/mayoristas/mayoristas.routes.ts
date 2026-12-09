@@ -19,6 +19,12 @@ export default [
         loadComponent: () => import('./pages/cliente-mayorista-form-page'),
       },
       {
+        path: ':id/ver',
+        title: 'Cliente mayorista',
+        data: { breadcrumb: 'Cliente mayorista', modo: 'lectura' },
+        loadComponent: () => import('./pages/cliente-mayorista-form-page'),
+      },
+      {
         path: ':id',
         title: 'Cuenta corriente',
         data: { breadcrumb: 'Cuenta corriente' },

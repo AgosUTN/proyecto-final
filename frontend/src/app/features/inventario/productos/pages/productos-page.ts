@@ -219,11 +219,17 @@ export default class ProductosPage {
         p.id,
         [
           {
-            etiqueta: puedeEditar ? 'Editar' : 'Ver detalle',
-            alHacer: () => void this.router.navigate(['/inventario/productos', p.id]),
+            etiqueta: 'Ver',
+            alHacer: () => void this.router.navigate(['/inventario/productos', p.id, 'ver']),
           },
           ...(puedeEditar
-            ? [{ etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(p) }]
+            ? [
+                {
+                  etiqueta: 'Editar',
+                  alHacer: () => void this.router.navigate(['/inventario/productos', p.id]),
+                },
+                { etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(p) },
+              ]
             : []),
         ],
       ]),

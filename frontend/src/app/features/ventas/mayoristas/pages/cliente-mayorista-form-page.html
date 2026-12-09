@@ -1,12 +1,10 @@
-<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
-  @if (cliente(); as c) {
-    @if (c.activo) {
-      <app-sello cabecera-junto tono="exito">Activo</app-sello>
-    } @else {
-      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
     }
-  }
-</app-cabecera>
+  </app-cabecera>
+}
 
 @if (noEncontrado()) {
   <div class="panel">
@@ -33,7 +31,13 @@
     </app-estado-vacio>
   </div>
 } @else {
-  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
     @if (errorAccion(); as mensaje) {
       <app-alerta tono="error" rol="alert" titulo="El cliente mayorista no se guardó.">{{
         mensaje
@@ -148,6 +152,7 @@
               prefijo="$"
               obligatorio
               ayuda="Con 0, el cliente no opera a crédito."
+              [valorLectura]="lectura() ? (cliente()?.limiteCredito | ars) : null"
               [error]="errorDe('limiteCredito')"
             >
               <input
@@ -164,6 +169,7 @@
               sufijo="días"
               obligatorio
               [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, el pago es de contado.'"
+              [valorLectura]="lectura() ? textoDias(cliente()?.plazoPagoDefault) : null"
               [error]="errorDe('plazoPagoDefault')"
             >
               <input
@@ -190,7 +196,7 @@
                     (busqueda)="buscarUsuario($event)"
                   />
                 </app-campo>
-                @if (form.controls.usuarioId.value !== null) {
+                @if (!lectura() && form.controls.usuarioId.value !== null) {
                   <button appBoton="terciario" type="button" (click)="quitarUsuario()">
                     Quitar usuario
                   </button>
@@ -202,9 +208,11 @@
                   <dt class="t-etiqueta">Usuario</dt>
                   <dd>{{ cliente()?.usuario?.nombreUsuario ?? 'Sin usuario asociado' }}</dd>
                 </dl>
-                <p class="formulario__nota">
-                  La asociación de un usuario requiere el permiso para administrar usuarios.
-                </p>
+                @if (!lectura()) {
+                  <p class="formulario__nota">
+                    La asociación de un usuario requiere el permiso para administrar usuarios.
+                  </p>
+                }
               </div>
             }
           </div>
@@ -229,15 +237,17 @@
         <div class="bloque-formulario">
           <div class="bloque-formulario__cabecera">
             <h2 class="bloque-formulario__titulo">Dirección de entrega</h2>
-            <button
-              appBoton="terciario"
-              tamanio="sm"
-              type="button"
-              [disabled]="cargando()"
-              (click)="copiarDireccionFiscal()"
-            >
-              Copiar la dirección fiscal
-            </button>
+            @if (!lectura()) {
+              <button
+                appBoton="terciario"
+                tamanio="sm"
+                type="button"
+                [disabled]="cargando()"
+                (click)="copiarDireccionFiscal()"
+              >
+                Copiar la dirección fiscal
+              </button>
+            }
             <p class="formulario__intro">Domicilio donde se entregan los pedidos.</p>
           </div>
           @if (cargando()) {
@@ -252,12 +262,23 @@
       </app-seccion-formulario>
     </app-secciones-formulario>
 
-    <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
-      <a appBoton="terciario" routerLink="/ventas/mayoristas">Cancelar</a>
-      <button appBoton="primario" type="submit" [cargando]="guardando()">
-        {{ edicion() ? 'Guardar cambios' : 'Crear cliente mayorista' }}
-      </button>
-    </app-barra-acciones>
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()" [secciones]="ficha">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/ventas/mayoristas">Volver</a>
+          @if (puedeEditar() && cliente(); as c) {
+            <a appBoton="primario" [routerLink]="['/ventas/mayoristas', c.id, 'editar']"
+              >Editar cliente mayorista</a
+            >
+          }
+        } @else {
+          <a appBoton="terciario" routerLink="/ventas/mayoristas">Cancelar</a>
+          <button appBoton="primario" type="submit" [cargando]="guardando()">
+            {{ edicion() ? 'Guardar cambios' : 'Crear cliente mayorista' }}
+          </button>
+        }
+      </app-barra-acciones>
+    }
   </form>
 }
 

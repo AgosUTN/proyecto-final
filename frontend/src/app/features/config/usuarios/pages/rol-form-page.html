@@ -1,12 +1,10 @@
-<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
-  @if (rol(); as r) {
-    @if (r.activo) {
-      <app-sello cabecera-junto tono="exito">Activo</app-sello>
-    } @else {
-      <app-sello cabecera-junto tono="neutro">Inactivo</app-sello>
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrado() ? null : bajada()">
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
     }
-  }
-</app-cabecera>
+  </app-cabecera>
+}
 
 @if (noEncontrado()) {
   <div class="panel">
@@ -27,7 +25,13 @@
     </app-estado-vacio>
   </div>
 } @else {
-  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
     @if (errorAccion(); as mensaje) {
       <app-alerta tono="error" rol="alert" titulo="El rol no se guardó.">{{ mensaje }}</app-alerta>
     }
@@ -77,58 +81,73 @@
             <app-alerta tono="error" rol="alert">{{ mensaje }}</app-alerta>
           }
           <p class="formulario__nota" aria-live="polite">
-            {{ seleccion().length }} de {{ totalPermisos }} permisos seleccionados.
+            {{ seleccion().length }} de {{ totalPermisos }} permisos
+            {{ lectura() ? 'otorgados' : 'seleccionados' }}.
           </p>
 
           <div class="permisos">
             @for (grupo of grupos; track grupo.grupo) {
-              <fieldset class="permisos__grupo">
-                <legend class="permisos__titulo">
-                  {{ grupo.grupo }}
-                  <span class="t-peq t-sec"
-                    >{{ cantidadEnGrupo(grupo) }} de {{ grupo.permisos.length }}</span
-                  >
-                </legend>
-                @if (grupo.permisos.length > 1) {
-                  <label class="check permisos__todos">
-                    <input
-                      type="checkbox"
-                      [checked]="cantidadEnGrupo(grupo) === grupo.permisos.length"
-                      [indeterminate]="
-                        cantidadEnGrupo(grupo) > 0 && cantidadEnGrupo(grupo) < grupo.permisos.length
-                      "
-                      (change)="alternarGrupo(grupo, $any($event.target).checked)"
-                    />
-                    <span>Seleccionar todos</span>
-                  </label>
-                }
-                <div class="permisos__lista">
-                  @for (p of grupo.permisos; track p.permiso) {
-                    <label class="check">
+              <!-- En solo lectura, solo los módulos con algún permiso otorgado -->
+              @if (!lectura() || cantidadEnGrupo(grupo) > 0) {
+                <fieldset class="permisos__grupo">
+                  <legend class="permisos__titulo">
+                    {{ grupo.grupo }}
+                    <span class="t-peq t-sec"
+                      >{{ cantidadEnGrupo(grupo) }} de {{ grupo.permisos.length }}</span
+                    >
+                  </legend>
+                  @if (!lectura() && grupo.permisos.length > 1) {
+                    <label class="check permisos__todos">
                       <input
                         type="checkbox"
-                        [checked]="seleccionados().has(p.permiso)"
-                        (change)="alternar(p.permiso, $any($event.target).checked)"
+                        [checked]="cantidadEnGrupo(grupo) === grupo.permisos.length"
+                        [indeterminate]="
+                          cantidadEnGrupo(grupo) > 0 &&
+                          cantidadEnGrupo(grupo) < grupo.permisos.length
+                        "
+                        (change)="alternarGrupo(grupo, $any($event.target).checked)"
                       />
-                      <span>
-                        {{ p.etiqueta }}
-                        <span class="check__detalle">{{ p.descripcion }}</span>
-                      </span>
+                      <span>Seleccionar todos</span>
                     </label>
                   }
-                </div>
-              </fieldset>
+                  <div class="permisos__lista">
+                    @for (p of grupo.permisos; track p.permiso) {
+                      <label class="check">
+                        <input
+                          type="checkbox"
+                          [checked]="seleccionados().has(p.permiso)"
+                          [disabled]="lectura()"
+                          (change)="alternar(p.permiso, $any($event.target).checked)"
+                        />
+                        <span>
+                          {{ p.etiqueta }}
+                          <span class="check__detalle">{{ p.descripcion }}</span>
+                        </span>
+                      </label>
+                    }
+                  </div>
+                </fieldset>
+              }
             }
           </div>
         }
       </app-seccion-formulario>
     </app-secciones-formulario>
 
-    <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
-      <a appBoton="terciario" routerLink="/config/usuarios/roles">Cancelar</a>
-      <button appBoton="primario" type="submit" [cargando]="guardando()">
-        {{ edicion() ? 'Guardar cambios' : 'Crear rol' }}
-      </button>
-    </app-barra-acciones>
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()" [secciones]="ficha">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/config/usuarios/roles">Volver</a>
+          @if (puedeEditar() && rol(); as r) {
+            <a appBoton="primario" [routerLink]="['/config/usuarios/roles', r.id]">Editar rol</a>
+          }
+        } @else {
+          <a appBoton="terciario" routerLink="/config/usuarios/roles">Cancelar</a>
+          <button appBoton="primario" type="submit" [cargando]="guardando()">
+            {{ edicion() ? 'Guardar cambios' : 'Crear rol' }}
+          </button>
+        }
+      </app-barra-acciones>
+    }
   </form>
 }

@@ -31,6 +31,7 @@ import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
+import { esLectura, selloDeActivo } from '@shared/forms/lectura';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
@@ -42,8 +43,10 @@ import {
   Campo,
   DialogoService,
   EstadoVacio,
+  FichaIncrustable,
   Icono,
   InputCampo,
+  ModoFormulario,
   OpcionAutocompletar,
   SeccionFormularioPanel,
   SeccionesFormulario,
@@ -152,7 +155,7 @@ function numeroONulo(valor: number | null): number | null {
   templateUrl: './producto-form-page.html',
   styleUrl: './producto-form-page.scss',
 })
-export default class ProductoFormPage {
+export default class ProductoFormPage implements FichaIncrustable {
   private readonly api = inject(ProductosApi);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
@@ -163,11 +166,15 @@ export default class ProductoFormPage {
 
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
+  /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
+  readonly modo = input<ModoFormulario>('edicion');
 
   protected readonly maximoVariantes = MAXIMO_VARIANTES;
 
   protected readonly edicion = computed(() => this.id() !== undefined);
-  protected readonly soloLectura = computed(() => !this.auth.puede('productos:editar'));
+  protected readonly puedeEditar = computed(() => this.auth.puede('productos:editar'));
+  /** Solo lectura en `:id/ver`, en la ficha y, sin `productos:editar`, también en `:id` (mismo formulario). */
+  protected readonly lectura = computed(() => esLectura(this.modo()) || !this.puedeEditar());
   protected readonly puedeVerStock = computed(() => this.auth.puede('stock:leer'));
 
   /** Variante guardada que corresponde a una fila del formulario, con su stock y sus fotos. */
@@ -197,6 +204,12 @@ export default class ProductoFormPage {
       : null,
   );
   protected readonly cargando = computed(() => this.edicion() && this.detalle.isLoading());
+
+  readonly fichaTitulo = computed(() => this.producto()?.nombre ?? null);
+  readonly fichaSello = computed(() => {
+    const producto = this.producto();
+    return producto ? selloDeActivo(producto.activo) : null;
+  });
 
   protected readonly categorias = httpResource<Paginado<CategoriaOpcionDto>>(() =>
     this.api.categoriasHojaUrl(),
@@ -390,7 +403,7 @@ export default class ProductoFormPage {
     });
 
     effect(() => {
-      const bloqueado = this.soloLectura();
+      const bloqueado = this.lectura();
       untracked(() => (bloqueado ? this.form.disable() : this.form.enable()));
       untracked(() => this.ajustarModoEdicion());
     });
@@ -398,7 +411,7 @@ export default class ProductoFormPage {
 
   protected titulo(): string {
     if (!this.edicion()) return 'Nuevo producto';
-    return this.soloLectura() ? 'Detalle del producto' : 'Editar producto';
+    return this.lectura() ? (this.fichaTitulo() ?? 'Producto') : 'Editar producto';
   }
 
   protected bajada(): string {
@@ -408,6 +421,12 @@ export default class ProductoFormPage {
         ? `precio vigente ${formatearArs(producto.precioVigente.valor)}`
         : 'sin precio vigente';
       const stock = producto.variantes.reduce((suma, v) => suma + v.stockDisponible, 0);
+      if (this.lectura()) {
+        const ficha = this.puedeEditar()
+          ? 'Ficha en solo lectura: para modificarla, «Editar producto».'
+          : 'Ficha en solo lectura.';
+        return `Código ${producto.codigoInterno} · ${precio} · stock total ${stock}. ${ficha}`;
+      }
       return `${producto.nombre} · código ${producto.codigoInterno} · ${precio} · stock total ${stock}`;
     }
     return 'Datos generales, precio, costo y al menos una variante. El producto queda inactivo hasta su activación. Los campos con * son obligatorios.';
@@ -640,7 +659,7 @@ export default class ProductoFormPage {
     abrirFotosVariante(this.dialogo, {
       producto: this.producto,
       varianteId,
-      editable: !this.soloLectura(),
+      editable: !this.lectura(),
       ocupada: this.varianteOcupada,
       error: this.errorAccion,
       subir: (id, archivo) => this.subirFoto(id, archivo),
@@ -788,7 +807,7 @@ export default class ProductoFormPage {
         largoCm: v.largoCm,
       })),
     });
-    if (this.soloLectura()) this.form.disable();
+    if (this.lectura()) this.form.disable();
     this.ajustarModoEdicion();
   }
 }

@@ -1,4 +1,10 @@
-<app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrada() ? null : bajada()" />
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrada() ? null : bajada()">
+    @if (lectura() && fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
+    }
+  </app-cabecera>
+}
 
 @if (noEncontrada()) {
   <div class="panel">
@@ -19,7 +25,13 @@
     </app-estado-vacio>
   </div>
 } @else {
-  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
     @if (errorAccion(); as mensaje) {
       <app-alerta tono="error" rol="alert" titulo="La categoría no se guardó.">{{
         mensaje
@@ -66,11 +78,20 @@
       </div>
     </section>
 
-    <app-barra-acciones [aviso]="aviso()">
-      <a appBoton="terciario" routerLink="/config/categorias">Cancelar</a>
-      <button appBoton="primario" type="submit" [cargando]="guardando()">
-        {{ edicion() ? 'Guardar cambios' : 'Crear categoría' }}
-      </button>
-    </app-barra-acciones>
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/config/categorias">Volver</a>
+          @if (puedeEditar() && categoria(); as c) {
+            <a appBoton="primario" [routerLink]="['/config/categorias', c.id]">Editar categoría</a>
+          }
+        } @else {
+          <a appBoton="terciario" routerLink="/config/categorias">Cancelar</a>
+          <button appBoton="primario" type="submit" [cargando]="guardando()">
+            {{ edicion() ? 'Guardar cambios' : 'Crear categoría' }}
+          </button>
+        }
+      </app-barra-acciones>
+    }
   </form>
 }

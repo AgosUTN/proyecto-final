@@ -19,6 +19,12 @@ export default [
         loadComponent: () => import('./pages/proveedor-form-page'),
       },
       {
+        path: ':id/ver',
+        title: 'Proveedor',
+        data: { breadcrumb: 'Proveedor', modo: 'lectura' },
+        loadComponent: () => import('./pages/proveedor-form-page'),
+      },
+      {
         path: ':id',
         title: 'Editar proveedor',
         data: { breadcrumb: 'Editar proveedor' },

@@ -47,6 +47,7 @@ async function crear(url = '/compras/proveedores') {
       provideRouter([
         { path: 'compras/proveedores', component: ProveedoresPage },
         { path: 'compras/proveedores/:id', component: Vacio },
+        { path: 'compras/proveedores/:id/ver', component: Vacio },
       ]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -145,6 +146,24 @@ describe('Listado de proveedores', () => {
     expect(p.rutaActual()).not.toContain('condicionTributaria');
     expect(buscador.value).toBe('');
     await p.responder();
+  });
+
+  it('ofrece «Ver» como primera acción de la fila y abre la ficha en solo lectura', async () => {
+    const p = await crear();
+    await p.responder();
+    (
+      p.raiz.querySelector(
+        '[aria-label="Acciones de Cristalería del Sur S.A."]',
+      ) as HTMLButtonElement
+    ).click();
+    await p.harness.fixture.whenStable();
+    const opciones = [...document.querySelectorAll('.menu-acciones button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(opciones[0]).toBe('Ver');
+    (document.querySelector('.menu-acciones button') as HTMLButtonElement).click();
+    await esperar();
+    expect(p.rutaActual()).toBe('/compras/proveedores/1/ver');
   });
 
   it('elimina un proveedor activo después de confirmar y vuelve a cargar el listado', async () => {

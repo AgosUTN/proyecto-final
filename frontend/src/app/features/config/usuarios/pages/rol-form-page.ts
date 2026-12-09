@@ -14,10 +14,13 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
+import { bloquearEnLectura, esLectura, selloDeActivo } from '@shared/forms/lectura';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
@@ -27,7 +30,9 @@ import {
   Cabecera,
   Campo,
   EstadoVacio,
+  FichaIncrustable,
   InputCampo,
+  ModoFormulario,
   SeccionFormularioPanel,
   SeccionesFormulario,
   Sello,
@@ -52,8 +57,9 @@ function codigoDe(error: unknown): string {
 }
 
 /**
- * Formulario único de alta y edición de un rol (patrón Formulario, mockup 03, con la selección de permisos por
- * módulo). Los roles no son fijos: la autorización verifica permisos, nunca el nombre del rol.
+ * Formulario único de un rol (patrón Formulario, mockup 03, con la selección de permisos por módulo). Los roles no son
+ * fijos: la autorización verifica permisos, nunca el nombre del rol. En `:id/ver` lo muestra en solo lectura, con solo
+ * los permisos otorgados, y, como ficha, dentro del modal de «Ver» (design-system.md, «Ver y solo lectura»).
  */
 @Component({
   selector: 'app-rol-form-page',
@@ -76,8 +82,9 @@ function codigoDe(error: unknown): string {
   templateUrl: './rol-form-page.html',
   styleUrl: './rol-form-page.scss',
 })
-export default class RolFormPage {
+export default class RolFormPage implements FichaIncrustable {
   private readonly api = inject(RolesApi);
+  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -85,6 +92,11 @@ export default class RolFormPage {
 
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
+  /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
+  readonly modo = input<ModoFormulario>('edicion');
+
+  protected readonly lectura = computed(() => esLectura(this.modo()));
+  protected readonly puedeEditar = computed(() => this.auth.puede('usuarios:administrar'));
 
   protected readonly grupos: GrupoDePermisos[] = permisosPorGrupo();
   protected readonly totalPermisos = ORDEN_CATALOGO.length;
@@ -112,6 +124,12 @@ export default class RolFormPage {
       ? textoDeError(codigoDe(this.detalle.error()))
       : null,
   );
+
+  readonly fichaTitulo = computed(() => this.rol()?.nombre ?? null);
+  readonly fichaSello = computed(() => {
+    const rol = this.rol();
+    return rol ? selloDeActivo(rol.activo) : null;
+  });
 
   protected readonly form = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(80)]],
@@ -142,6 +160,8 @@ export default class RolFormPage {
   private readonly ficha = viewChild(SeccionesFormulario);
 
   constructor() {
+    bloquearEnLectura(this.form, this.lectura);
+    nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     effect(() => {
       const rol = this.rol();
       if (rol) {
@@ -157,11 +177,18 @@ export default class RolFormPage {
   }
 
   protected titulo(): string {
+    if (this.lectura()) return this.fichaTitulo() ?? 'Rol';
     return this.edicion() ? 'Editar rol' : 'Nuevo rol';
   }
 
   protected bajada(): string {
     const rol = this.rol();
+    if (this.lectura()) {
+      const usuarios = rol ? `${this.textoUsuarios(rol.usuariosActivos)}. ` : '';
+      return this.puedeEditar()
+        ? `${usuarios}Ficha en solo lectura: para modificarla, «Editar rol».`
+        : `${usuarios}Ficha en solo lectura.`;
+    }
     if (!rol)
       return 'Nombre del rol y permisos que otorga a sus usuarios. Los campos con * son obligatorios.';
     if (rol.usuariosActivos === 0)
@@ -169,6 +196,11 @@ export default class RolFormPage {
     const usuarios =
       rol.usuariosActivos === 1 ? '1 usuario activo' : `${rol.usuariosActivos} usuarios activos`;
     return `Permisos de «${rol.nombre}», asignado a ${usuarios}. Los cambios rigen de inmediato.`;
+  }
+
+  private textoUsuarios(cantidad: number): string {
+    if (cantidad === 0) return 'Sin usuarios activos asignados';
+    return cantidad === 1 ? '1 usuario activo asignado' : `${cantidad} usuarios activos asignados`;
   }
 
   protected errorDe(campo: CampoRol): string | null {

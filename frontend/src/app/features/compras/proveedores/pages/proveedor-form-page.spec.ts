@@ -5,6 +5,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthStore } from '@core/auth/auth.store';
+import { Permiso } from '@core/auth/permisos';
 import { BehaviorSubject } from 'rxjs';
 import ProveedorFormPage from './proveedor-form-page';
 
@@ -13,8 +15,27 @@ class Vacio {}
 
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
-/** Crea el alta; las pestañas solo aparecen en teléfono (debajo de 640 px). */
-async function crear(telefono = true) {
+const PROVEEDOR = {
+  id: 4,
+  razonSocial: 'Cristalería del Sur S.A.',
+  cuit: '20123456786',
+  condicionTributaria: 'IVA',
+  plazoEntregaDias: 7,
+  montoMinimoCompra: 150000,
+  activo: true,
+  email: 'ventas@cristaleria.com.ar',
+  telefono: '011 4000-1234',
+  metodosPago: ['TRANSFERENCIA'],
+  tasaInteresMoraAnual: 0,
+  condicionPagoHabitual: null,
+};
+
+/** Crea el alta (o la página de `url`); las pestañas solo aparecen en teléfono (debajo de 640 px). */
+async function crear(
+  telefono = true,
+  url = '/compras/proveedores/nuevo',
+  permisos: Permiso[] = ['proveedores:gestionar'],
+) {
   const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
@@ -22,18 +43,30 @@ async function crear(telefono = true) {
         [
           { path: 'compras/proveedores', component: Vacio },
           { path: 'compras/proveedores/nuevo', component: ProveedorFormPage },
+          {
+            path: 'compras/proveedores/:id/ver',
+            component: ProveedorFormPage,
+            data: { modo: 'lectura' },
+          },
+          { path: 'compras/proveedores/:id', component: ProveedorFormPage },
         ],
         withComponentInputBinding(),
       ),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } },
       { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
-  await harness.navigateByUrl('/compras/proveedores/nuevo');
+  await harness.navigateByUrl(url);
   await harness.fixture.whenStable();
+  if (url.includes('/4')) {
+    backend.expectOne('proveedores/4').flush({ datos: PROVEEDOR });
+    await esperar();
+    await harness.fixture.whenStable();
+  }
   const raiz = harness.routeNativeElement as HTMLElement;
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -137,5 +170,31 @@ describe('Formulario de proveedor', () => {
     });
     pedido.flush({ datos: {} });
     await esperar();
+  });
+
+  it('en :id/ver muestra la ficha en solo lectura con el nombre, el sello y las cifras formateadas', async () => {
+    const f = await crear(false, '/compras/proveedores/4/ver');
+    expect(f.raiz.querySelector('h1')?.textContent).toContain('Cristalería del Sur S.A.');
+    expect(f.raiz.querySelector('.sello')?.textContent).toContain('Activo');
+    expect(f.raiz.querySelector('form')?.classList).toContain('formulario--lectura');
+    expect(
+      (f.raiz.querySelector('[formControlName="razonSocial"]') as HTMLInputElement).disabled,
+    ).toBe(true);
+    const lecturas = [...f.raiz.querySelectorAll('.input--lectura')].map((v) =>
+      v.textContent?.trim(),
+    );
+    expect(lecturas).toEqual(['7 días', '$150.000']);
+
+    const acciones = [...f.raiz.querySelectorAll('.barra-acciones a')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(acciones).toEqual(['Volver', 'Editar proveedor']);
+    expect(f.texto()).not.toContain('Guardar cambios');
+  });
+
+  it('en :id/ver sin permiso de edición no ofrece «Editar proveedor»', async () => {
+    const f = await crear(false, '/compras/proveedores/4/ver', ['productos:leer']);
+    expect(f.texto()).toContain('Volver');
+    expect(f.texto()).not.toContain('Editar proveedor');
   });
 });

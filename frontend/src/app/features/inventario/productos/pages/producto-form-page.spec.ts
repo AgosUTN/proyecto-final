@@ -78,6 +78,11 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1', telef
         [
           { path: 'inventario/productos', component: Vacio },
           { path: 'inventario/productos/nuevo', component: ProductoFormPage },
+          {
+            path: 'inventario/productos/:id/ver',
+            component: ProductoFormPage,
+            data: { modo: 'lectura' },
+          },
           { path: 'inventario/productos/:id', component: ProductoFormPage },
           { path: 'inventario/stock/movimientos', component: Vacio },
         ],
@@ -103,7 +108,7 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1', telef
       pagina: 1,
       tamanio: 100,
     });
-  if (url.endsWith('/1')) backend.expectOne('productos/1').flush({ datos: PRODUCTO });
+  if (/\/1(\/ver)?$/.test(url)) backend.expectOne('productos/1').flush({ datos: PRODUCTO });
   await harness.fixture.whenStable();
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -151,12 +156,35 @@ describe('Formulario de producto', () => {
 
   it('sin productos:editar es de solo lectura: campos deshabilitados y sin guardar', async () => {
     const f = await crear(['productos:leer']);
-    expect(f.texto()).toContain('Detalle del producto');
+    expect(f.raiz.querySelector('h1')?.textContent).toContain('Copa de vino cristal');
+    expect(f.raiz.querySelector('form')?.classList).toContain('formulario--lectura');
+    expect(f.texto()).not.toContain('Editar producto');
     expect(
       (f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).disabled,
     ).toBe(true);
     expect(f.boton('Guardar cambios')).toBeUndefined();
     expect(f.raiz.querySelector('[aria-label^="Quitar la variante"]')).toBeNull();
+  });
+
+  it('en :id/ver muestra la ficha en solo lectura aunque haya permiso de edición, con «Editar producto»', async () => {
+    const f = await crear(
+      ['productos:leer', 'productos:editar', 'precios:editar'],
+      '/inventario/productos/1/ver',
+    );
+    expect(f.raiz.querySelector('h1')?.textContent).toContain('Copa de vino cristal');
+    expect(f.raiz.querySelector('.sello')?.textContent).toContain('Inactivo');
+    expect(f.raiz.querySelector('form')?.classList).toContain('formulario--lectura');
+    expect(
+      (f.raiz.querySelector('input[formControlName="nombre"]') as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect(f.boton('Guardar cambios')).toBeUndefined();
+    expect(f.boton('Registrar precio')).toBeUndefined();
+    expect(f.boton('Activar producto')).toBeUndefined();
+    expect(f.texto()).toContain('$15.900');
+    const acciones = [...f.raiz.querySelectorAll('.barra-acciones a')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(acciones).toEqual(['Volver', 'Editar producto']);
   });
 
   it('en el alta no envía un formulario incompleto y marca los campos obligatorios', async () => {

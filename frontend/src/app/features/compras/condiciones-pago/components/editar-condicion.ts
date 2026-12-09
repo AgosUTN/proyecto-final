@@ -1,4 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +13,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Observable, filter, map } from 'rxjs';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { textoDias } from '@shared/forms/lectura';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import { Alerta, Boton, Campo, DialogoService, Drawer, InputCampo } from '@shared/ui';
 import {
@@ -30,8 +32,15 @@ import {
 export interface DatosEditarCondicion {
   /** Condición a editar, o `null` para el alta. */
   condicion: CondicionPagoFilaDto | null;
-  /** Guarda en la API. Lo provee la página, que es la que conoce la API. */
-  guardar(dto: CondicionPagoAltaDto | CondicionPagoEdicionDto): Observable<CondicionPagoDetalleDto>;
+  /** Guarda en la API. Lo provee la página, que es la que conoce la API. Sin él, el formulario no se edita. */
+  guardar?(
+    dto: CondicionPagoAltaDto | CondicionPagoEdicionDto,
+  ): Observable<CondicionPagoDetalleDto>;
+  /** Abre en solo lectura («Ver»): con «Cerrar» y, si `puedeEditar`, «Editar», que pasa el mismo drawer a edición. */
+  lectura?: boolean;
+  puedeEditar?: boolean;
+  /** Solo el formulario, sin el drawer: la ficha de la condición dentro del modal de «Ver». */
+  incrustado?: boolean;
 }
 
 const ENTERO = Validators.pattern(/^\d+$/);
@@ -52,17 +61,19 @@ function codigoDe(error: unknown): string {
 /**
  * Drawer de alta y edición de una condición de pago (decisiones de implementación, CONDICION_PAGO). Con una sola cuota,
  * los días entre cuotas valen 0 y no se editan. Guarda con la función que recibe y se cierra con la condición guardada;
- * ante un error queda abierto y lo muestra en el campo o en un aviso.
+ * ante un error queda abierto y lo muestra en el campo o en un aviso. Desde «Ver» abre en solo lectura y, `incrustado`,
+ * es el formulario de la ficha de la condición (design-system.md, «Ver y solo lectura»).
  */
 @Component({
   selector: 'app-editar-condicion',
-  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton, Alerta],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, Drawer, Campo, InputCampo, Boton, Alerta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-drawer [titulo]="edicion ? 'Editar condición de pago' : 'Nueva condición de pago'">
+    <ng-template #cuerpo>
       <form
         id="form-condicion"
         class="formulario condicion"
+        [class.formulario--lectura]="lectura()"
         [formGroup]="form"
         (ngSubmit)="confirmar()"
         novalidate
@@ -87,6 +98,7 @@ function codigoDe(error: unknown): string {
           etiqueta="Cantidad de cuotas"
           obligatorio
           ayuda="De 1 a 36."
+          [valorLectura]="lectura() ? textoCuotas() : null"
           [error]="error('cantidadCuotas')"
         >
           <input
@@ -105,6 +117,7 @@ function codigoDe(error: unknown): string {
           sufijo="días"
           obligatorio
           ayuda="Desde la emisión de la factura. Con 0, vence el mismo día."
+          [valorLectura]="lectura() ? textoDias(valores().diasPrimeraCuota) : null"
           [error]="error('diasPrimeraCuota')"
         >
           <input
@@ -123,6 +136,13 @@ function codigoDe(error: unknown): string {
           sufijo="días"
           [obligatorio]="variasCuotas()"
           [ayuda]="variasCuotas() ? 'De 1 a 365.' : 'Con una sola cuota no corresponde.'"
+          [valorLectura]="
+            lectura()
+              ? variasCuotas()
+                ? textoDias(valores().diasEntreCuotas)
+                : 'No corresponde'
+              : null
+          "
           [error]="error('diasEntreCuotas')"
         >
           <input
@@ -151,19 +171,41 @@ function codigoDe(error: unknown): string {
               >
             </span>
           </label>
-          <p class="t-sec condicion__nota">
-            Los cambios no afectan a las órdenes emitidas ni a las facturas registradas: conservan
-            los valores que copiaron.
-          </p>
+          @if (!lectura()) {
+            <p class="t-sec condicion__nota">
+              Los cambios no afectan a las órdenes emitidas ni a las facturas registradas: conservan
+              los valores que copiaron.
+            </p>
+          }
         }
       </form>
-      <ng-container drawer-pie>
-        <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
-        <button appBoton="primario" type="submit" form="form-condicion" [cargando]="guardando()">
-          {{ edicion ? 'Guardar cambios' : 'Crear condición' }}
-        </button>
-      </ng-container>
-    </app-drawer>
+    </ng-template>
+
+    @if (datos.incrustado) {
+      <ng-container [ngTemplateOutlet]="cuerpo" />
+    } @else {
+      <app-drawer [titulo]="titulo()">
+        <ng-container [ngTemplateOutlet]="cuerpo" />
+        <ng-container drawer-pie>
+          @if (lectura()) {
+            <button appBoton="terciario" type="button" (click)="ref?.close()">Cerrar</button>
+            @if (puedeEditar) {
+              <button appBoton="primario" type="button" (click)="editar()">Editar</button>
+            }
+          } @else {
+            <button appBoton="terciario" type="button" (click)="ref?.close()">Cancelar</button>
+            <button
+              appBoton="primario"
+              type="submit"
+              form="form-condicion"
+              [cargando]="guardando()"
+            >
+              {{ edicion ? 'Guardar cambios' : 'Crear condición' }}
+            </button>
+          }
+        </ng-container>
+      </app-drawer>
+    }
   `,
   styles: `
     .condicion {
@@ -178,11 +220,16 @@ function codigoDe(error: unknown): string {
 })
 export class EditarCondicion {
   protected readonly datos = inject<DatosEditarCondicion>(DIALOG_DATA);
-  protected readonly ref = inject<DialogRef<CondicionPagoDetalleDto>>(DialogRef);
+  protected readonly ref = inject<DialogRef<CondicionPagoDetalleDto>>(DialogRef, {
+    optional: true,
+  });
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly edicion = this.datos.condicion !== null;
+  protected readonly puedeEditar = (this.datos.puedeEditar ?? false) && !!this.datos.guardar;
+  protected readonly lectura = signal(this.datos.lectura ?? false);
+  protected readonly textoDias = textoDias;
   protected readonly nombreMaximo = NOMBRE_MAXIMO;
   protected readonly cuotasMaximas = CUOTAS_MAXIMAS;
   protected readonly diasMaximos = DIAS_MAXIMOS;
@@ -217,13 +264,24 @@ export class EditarCondicion {
     activo: [this.datos.condicion?.activo ?? true],
   });
 
-  private readonly valores = toSignal(
+  protected readonly valores = toSignal(
     this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
     { initialValue: this.form.getRawValue() },
   );
 
   /** Con una sola cuota, los días entre cuotas no se editan (decisiones de implementación, CONDICION_PAGO). */
   protected readonly variasCuotas = computed(() => (this.valores().cantidadCuotas ?? 1) > 1);
+
+  protected readonly titulo = computed(() => {
+    if (this.lectura()) return this.datos.condicion?.nombre ?? 'Condición de pago';
+    return this.edicion ? 'Editar condición de pago' : 'Nueva condición de pago';
+  });
+
+  protected readonly textoCuotas = computed(() => {
+    const cuotas = this.valores().cantidadCuotas;
+    if (cuotas === null) return '';
+    return cuotas === 1 ? '1 cuota' : `${cuotas} cuotas`;
+  });
 
   /** Vista previa de los vencimientos, con el mismo texto que la columna del listado. */
   protected readonly vencimientos = computed(() => {
@@ -242,6 +300,14 @@ export class EditarCondicion {
     this.form.controls.cantidadCuotas.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((cuotas) => this.aplicarCuotas(cuotas));
+    if (this.lectura()) this.form.disable({ emitEvent: false });
+  }
+
+  /** Pasa de la vista en solo lectura a la edición, en el mismo drawer. */
+  protected editar(): void {
+    this.lectura.set(false);
+    this.form.enable({ emitEvent: false });
+    this.aplicarCuotas(this.form.controls.cantidadCuotas.value, true);
   }
 
   protected error(campo: CampoCondicion): string | null {
@@ -251,6 +317,8 @@ export class EditarCondicion {
   }
 
   protected confirmar(): void {
+    const guardar = this.datos.guardar;
+    if (this.lectura() || !guardar) return;
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
@@ -267,11 +335,10 @@ export class EditarCondicion {
       diasPrimeraCuota: valores.diasPrimeraCuota as number,
       diasEntreCuotas: valores.diasEntreCuotas as number,
     };
-    this.datos
-      .guardar(this.edicion ? { ...alta, activo } : alta)
+    guardar(this.edicion ? { ...alta, activo } : alta)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (condicion) => this.ref.close(condicion),
+        next: (condicion) => this.ref?.close(condicion),
         error: (error: unknown) => {
           this.guardando.set(false);
           if (!applyServerErrors(this.form, error))
@@ -280,11 +347,14 @@ export class EditarCondicion {
       });
   }
 
-  /** Una cuota: días entre cuotas en 0 y deshabilitados. Al pasar a varias, se habilitan vacíos. */
-  private aplicarCuotas(cuotas: number | null): void {
+  /**
+   * Una cuota: días entre cuotas en 0 y deshabilitados. Al pasar a varias, se habilitan vacíos. Con `forzar` (al pasar
+   * de la lectura a la edición) vuelve a deshabilitarlos aunque ya valgan 0.
+   */
+  private aplicarCuotas(cuotas: number | null, forzar = false): void {
     const control = this.form.controls.diasEntreCuotas;
     if (cuotas === 1) {
-      if (control.enabled || control.value !== 0) {
+      if (forzar || control.enabled || control.value !== 0) {
         control.setValue(0, { emitEvent: false });
         control.disable();
       }
@@ -295,17 +365,23 @@ export class EditarCondicion {
   }
 }
 
-/** Abre el drawer de alta (`condicion` nula) o de edición. Emite la condición guardada; si se cancela, no emite. */
+/**
+ * Abre el drawer de alta (`condicion` nula), de edición o, con `lectura`, de solo lectura («Ver»). Emite la condición
+ * guardada; si se cierra o se cancela, no emite.
+ */
 export function abrirEditarCondicion(
   dialogo: DialogoService,
   datos: DatosEditarCondicion,
 ): Observable<CondicionPagoDetalleDto> {
+  const nombre = datos.condicion?.nombre;
   return dialogo
     .abrirDrawer<EditarCondicion, DatosEditarCondicion, CondicionPagoDetalleDto>(EditarCondicion, {
       data: datos,
-      etiqueta: datos.condicion
-        ? `Editar la condición de pago ${datos.condicion.nombre}`
-        : 'Nueva condición de pago',
+      etiqueta: !nombre
+        ? 'Nueva condición de pago'
+        : datos.lectura
+          ? `Condición de pago ${nombre}`
+          : `Editar la condición de pago ${nombre}`,
     })
     .closed.pipe(filter((c): c is CondicionPagoDetalleDto => c !== undefined));
 }
