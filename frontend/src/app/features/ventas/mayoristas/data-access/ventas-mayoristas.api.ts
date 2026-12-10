@@ -3,14 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
+import { ConsultaReferencia } from '@shared/ui';
 import {
   VarianteDto,
   VentaDetalleDto,
   VentaMayoristaAltaDto,
 } from './models/ventas-mayoristas.dto';
-
-/** Cantidad de variantes que ofrece la búsqueda. */
-const RESULTADOS_DE_BUSQUEDA = 12;
 
 /** Llamadas HTTP de las ventas a clientes mayoristas (CUU7.2 a 7.5). Sin lógica de pantalla. */
 @Injectable({ providedIn: 'root' })
@@ -47,16 +45,16 @@ export class VentasMayoristasApi {
     };
   }
 
-  /** Variantes activas que coinciden con el texto, con su precio vigente y su stock. */
-  buscarVariantes(texto: string): Observable<VarianteDto[]> {
+  /** Variantes activas que coinciden con la consulta, con su precio vigente y su stock (selector de referencia). */
+  buscarVariantes(consulta: ConsultaReferencia): Observable<Paginado<VarianteDto>> {
     const params = paramsDeConsulta({
-      pagina: 1,
-      tamanio: RESULTADOS_DE_BUSQUEDA,
+      pagina: consulta.pagina,
+      tamanio: consulta.tamanio,
       orden: 'producto',
-      q: texto,
+      q: consulta.q,
       filtros: { activo: 'true' },
     });
-    return this.http.get<Paginado<VarianteDto>>('stock', { params }).pipe(map((r) => r.datos));
+    return this.http.get<Paginado<VarianteDto>>('stock', { params });
   }
 
   /** Registra la venta con sus cuotas pactadas (CUU7.4). */

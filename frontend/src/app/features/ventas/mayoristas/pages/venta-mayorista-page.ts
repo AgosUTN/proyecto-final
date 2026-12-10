@@ -11,7 +11,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
 import { MedioPago, NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
@@ -23,7 +22,6 @@ import {
   LineaTicket,
   PRECIO_MAXIMO,
   agregarVariante,
-  atributosDe,
   calcularTicket,
   conDosDecimales,
 } from '@core/ventas/ticket';
@@ -31,7 +29,6 @@ import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
   AccionesFila,
   Alerta,
-  Autocompletar,
   Boton,
   Cabecera,
   Campo,
@@ -40,10 +37,10 @@ import {
   EstadoVacio,
   Icono,
   InputCampo,
-  OpcionAutocompletar,
   OpcionSegmentado,
   Panel,
   RenglonTotal,
+  SelectorReferencia,
   Segmentado,
   Skeleton,
   Tabla,
@@ -66,8 +63,7 @@ import {
   VarianteDto,
 } from '../data-access/models/ventas-mayoristas.dto';
 import { VentasMayoristasApi } from '../data-access/ventas-mayoristas.api';
-
-const ESPERA_BUSQUEDA_MS = 250;
+import { fuenteVariantes } from '../data-access/referencias';
 
 /** Cantidad máxima de cuotas de una venta, la misma que valida la API. */
 const CUOTAS_MAXIMAS = 36;
@@ -104,7 +100,7 @@ function plural(n: number, singular: string, enPlural: string): string {
     Tabla,
     CeldaTabla,
     AccionesFila,
-    Autocompletar,
+    SelectorReferencia,
     Campo,
     InputCampo,
     Boton,
@@ -173,20 +169,8 @@ export default class VentaMayoristaPage {
 
   // --- Búsqueda de variantes -------------------------------------------------------------------
   protected readonly busqueda = new FormControl<number | null>(null);
-  private readonly textos = new Subject<string>();
-  private readonly resultados = signal<VarianteDto[]>([]);
-  protected readonly buscando = signal(false);
-  protected readonly opciones = computed<OpcionAutocompletar<number>[]>(() =>
-    this.resultados().map((v) => {
-      const atributos = atributosDe(v);
-      const precio = v.precioVigente === null ? 'Sin precio' : formatearArs(v.precioVigente);
-      return {
-        valor: v.varianteId,
-        etiqueta: atributos ? `${v.producto} · ${atributos}` : v.producto,
-        detalle: `${precio} · ${plural(v.disponible, 'disponible', 'disponibles')}`,
-      };
-    }),
-  );
+  /** Variantes que ofrece el buscador de la tabla, con su lista completa (selector de referencia). */
+  protected readonly variantes = fuenteVariantes(this.api);
 
   // --- Líneas ----------------------------------------------------------------------------------
   protected readonly lineas = signal<LineaTicket[]>([]);
@@ -315,34 +299,10 @@ export default class VentaMayoristaPage {
       : 'Registrar venta',
   );
 
-  constructor() {
-    this.textos
-      .pipe(
-        debounceTime(ESPERA_BUSQUEDA_MS),
-        switchMap((texto) => {
-          if (texto.trim().length < 2) return of<VarianteDto[]>([]);
-          this.buscando.set(true);
-          return this.api.buscarVariantes(texto.trim()).pipe(catchError(() => of([])));
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe((variantes) => {
-        this.buscando.set(false);
-        this.resultados.set(variantes);
-      });
-  }
-
   // --- Búsqueda --------------------------------------------------------------------------------
-  protected buscar(texto: string): void {
-    this.textos.next(texto);
-  }
-
   /** Agrega la variante elegida a la venta y deja el buscador listo para la siguiente. */
-  protected elegir(opcion: OpcionAutocompletar<number>): void {
-    const variante = this.resultados().find((v) => v.varianteId === opcion.valor);
+  protected elegir(variante: VarianteDto): void {
     this.busqueda.reset();
-    this.resultados.set([]);
-    if (!variante) return;
     const lineas = agregarVariante(this.lineas(), variante);
     this.errorVenta.set(lineas ? null : textoDeError('VENTA_PRODUCTO_SIN_PRECIO'));
     if (lineas) this.lineas.set(lineas);

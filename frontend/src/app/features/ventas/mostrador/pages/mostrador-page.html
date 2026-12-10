@@ -31,16 +31,13 @@
     <app-alerta tono="info"
       >El registro de ventas está disponible en computadoras y tablets.</app-alerta
     >
-    <app-campo etiqueta="Producto">
-      <app-autocompletar
-        placeholder="Buscar por producto, código o SKU"
-        [formControl]="busqueda"
-        [opciones]="opciones()"
-        [cargando]="buscando()"
-        (busqueda)="buscar($event)"
-        (seleccion)="elegir($event)"
-      />
-    </app-campo>
+    <app-selector-referencia
+      etiqueta="Producto"
+      placeholder="Buscar por producto, código o SKU"
+      [fuente]="variantes"
+      [formControl]="busqueda"
+      (seleccion)="elegir($event)"
+    />
     @if (consultada(); as v) {
       <app-panel [titulo]="v.producto">
         <dl class="mostrador__ficha">
@@ -111,19 +108,14 @@
       >
         <div tabla-herramientas class="tabla-herramientas">
           <div class="mostrador__buscar">
-            <app-campo
+            <app-selector-referencia
               etiqueta="Buscar un producto por nombre, código interno o SKU"
               etiquetaOculta
-            >
-              <app-autocompletar
-                placeholder="Buscar por producto, código o SKU"
-                [formControl]="busqueda"
-                [opciones]="opciones()"
-                [cargando]="buscando()"
-                (busqueda)="buscar($event)"
-                (seleccion)="elegir($event)"
-              />
-            </app-campo>
+              placeholder="Buscar por producto, código o SKU"
+              [fuente]="variantes"
+              [formControl]="busqueda"
+              (seleccion)="elegir($event)"
+            />
             <app-tecla>F2</app-tecla>
           </div>
           @if (!bloqueado() && store.lineas().length > 0) {

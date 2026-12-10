@@ -185,16 +185,22 @@ describe('MostradorPage', () => {
     buscador.focus();
     buscador.value = 'copa';
     buscador.dispatchEvent(new Event('input', { bubbles: true }));
-    await esperar(300);
-    const consulta = backend.expectOne((r) => r.url === 'stock');
+    await esperar(350);
+    // El selector pide una sola vez el total de variantes, para «Abrir la lista completa»
+    backend
+      .match((r) => r.url === 'stock' && r.params.get('tamanio') === '1')
+      .forEach((r) => r.flush({ datos: [], total: 1, pagina: 1, tamanio: 1 }));
+    const consulta = backend.expectOne((r) => r.url === 'stock' && r.params.get('tamanio') !== '1');
     expect(consulta.request.params.get('q')).toBe('copa');
     expect(consulta.request.params.get('activo')).toBe('true');
     consulta.flush({ datos: [variante()], total: 1, pagina: 1, tamanio: 12 });
     await esperar();
 
     const opcion = document.querySelector('[role="option"]') as HTMLElement;
-    expect(opcion.textContent).toContain('Copa de vino · Ámbar · 350 ml');
-    expect(opcion.textContent).toContain('$4.500 · 4 disponibles');
+    // La coincidencia va resaltada en su propio elemento: se compara el texto sin los espacios del marcado
+    const sugerencia = opcion.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(sugerencia).toContain('Copa de vino · Ámbar · 350 ml');
+    expect(sugerencia).toContain('$4.500 · 4 disponibles');
     opcion.click();
     await esperar();
     // Al agregar la línea consulta su promoción vigente, con el precio de lista

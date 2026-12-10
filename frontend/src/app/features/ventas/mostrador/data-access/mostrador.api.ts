@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { MedioPago } from '@core/estados/nombres';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
+import { ConsultaReferencia } from '@shared/ui';
 import {
   ComprobanteDto,
   DescuentoVigenteDto,
@@ -11,9 +12,6 @@ import {
   VentaAltaDto,
   VentaDto,
 } from './models/mostrador.dto';
-
-/** Cantidad de variantes que ofrece la búsqueda. */
-const RESULTADOS_DE_BUSQUEDA = 12;
 
 /** Llamadas HTTP de la venta en mostrador. Sin lógica de pantalla. */
 @Injectable({ providedIn: 'root' })
@@ -31,16 +29,16 @@ export class MostradorApi {
     };
   }
 
-  /** Variantes activas que coinciden con el texto, con su precio vigente y su stock (CUU1.1). */
-  buscarVariantes(texto: string): Observable<VarianteDto[]> {
+  /** Variantes activas que coinciden con la consulta, con su precio vigente y su stock (selector de referencia). */
+  buscarVariantes(consulta: ConsultaReferencia): Observable<Paginado<VarianteDto>> {
     const params = paramsDeConsulta({
-      pagina: 1,
-      tamanio: RESULTADOS_DE_BUSQUEDA,
+      pagina: consulta.pagina,
+      tamanio: consulta.tamanio,
       orden: 'producto',
-      q: texto,
+      q: consulta.q,
       filtros: { activo: 'true' },
     });
-    return this.http.get<Paginado<VarianteDto>>('stock', { params }).pipe(map((r) => r.datos));
+    return this.http.get<Paginado<VarianteDto>>('stock', { params });
   }
 
   /** Promoción vigente para una variante y una cantidad. Sin precio, rige el precio vigente del producto. */

@@ -70,20 +70,15 @@
       densidad="compacta"
     >
       <div tabla-herramientas class="tabla-herramientas">
-        <app-campo
+        <app-selector-referencia
           class="redes__buscar"
           etiqueta="Buscar un producto por nombre, código interno o SKU"
           etiquetaOculta
-        >
-          <app-autocompletar
-            placeholder="Buscar por producto, código o SKU"
-            [formControl]="busqueda"
-            [opciones]="opciones()"
-            [cargando]="buscando()"
-            (busqueda)="buscar($event)"
-            (seleccion)="elegir($event)"
-          />
-        </app-campo>
+          placeholder="Buscar por producto, código o SKU"
+          [fuente]="variantes"
+          [formControl]="busqueda"
+          (seleccion)="elegir($event)"
+        />
       </div>
 
       <ng-template appCelda="producto" let-l>

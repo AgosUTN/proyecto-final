@@ -179,9 +179,13 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     buscador.focus();
     buscador.value = 'copa';
     buscador.dispatchEvent(new Event('input', { bubbles: true }));
-    await esperar(300);
+    await esperar(350);
+    // El selector pide una sola vez el total de variantes, para «Abrir la lista completa»
     backend
-      .expectOne((r) => r.url === 'stock')
+      .match((r) => r.url === 'stock' && r.params.get('tamanio') === '1')
+      .forEach((r) => r.flush({ datos: [], total: 1, pagina: 1, tamanio: 1 }));
+    backend
+      .expectOne((r) => r.url === 'stock' && r.params.get('tamanio') !== '1')
       .flush({ datos: [v], total: 1, pagina: 1, tamanio: 12 });
     await esperar();
     (document.querySelector('[role="option"]') as HTMLElement).click();

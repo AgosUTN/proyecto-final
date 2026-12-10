@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subject, catchError, debounceTime, filter, map, of, switchMap } from 'rxjs';
+import { catchError, filter, map, of, switchMap } from 'rxjs';
 import { CondicionIva, MedioPago, NOMBRE_CONDICION_IVA, NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { ImportePipe, formatearImporte, leerImporte } from '@core/formatters/importe';
@@ -47,7 +47,6 @@ import {
   Alerta,
   Atajo,
   Atajos,
-  Autocompletar,
   Boton,
   Cabecera,
   Campo,
@@ -57,10 +56,10 @@ import {
   EstadoVacio,
   Icono,
   InputCampo,
-  OpcionAutocompletar,
   OpcionSegmentado,
   Panel,
   RenglonTotal,
+  SelectorReferencia,
   Segmentado,
   Sello,
   Tabla,
@@ -78,9 +77,8 @@ import {
   VentaDto,
 } from '../data-access/models/mostrador.dto';
 import { MostradorApi } from '../data-access/mostrador.api';
+import { fuenteVariantes } from '../data-access/referencias';
 import { ComprobanteElegido, TicketStore } from '../data-access/ticket.store';
-
-const ESPERA_BUSQUEDA_MS = 250;
 
 /** Teléfono: debajo del breakpoint sm (640 px) solo se consultan el precio y el stock. */
 const TELEFONO = '(max-width: 639px)';
@@ -140,7 +138,7 @@ function plural(n: number, singular: string, enPlural: string): string {
     Tabla,
     CeldaTabla,
     AccionesFila,
-    Autocompletar,
+    SelectorReferencia,
     Campo,
     InputCampo,
     Boton,
@@ -192,20 +190,8 @@ export default class MostradorPage {
 
   // --- Búsqueda de variantes ---------------------------------------------------------
   protected readonly busqueda = new FormControl<number | null>(null);
-  private readonly textos = new Subject<string>();
-  private readonly resultados = signal<VarianteDto[]>([]);
-  protected readonly buscando = signal(false);
-  protected readonly opciones = computed<OpcionAutocompletar<number>[]>(() =>
-    this.resultados().map((v) => {
-      const atributos = atributosDe(v);
-      const precio = v.precioVigente === null ? 'Sin precio' : formatearArs(v.precioVigente);
-      return {
-        valor: v.varianteId,
-        etiqueta: atributos ? `${v.producto} · ${atributos}` : v.producto,
-        detalle: `${precio} · ${plural(v.disponible, 'disponible', 'disponibles')}`,
-      };
-    }),
-  );
+  /** Variantes que ofrece el buscador de la tabla, con su lista completa (selector de referencia). */
+  protected readonly variantes = fuenteVariantes(this.api);
   /** Variante consultada en teléfono. */
   protected readonly consultada = signal<VarianteDto | null>(null);
   protected readonly atributosDe = atributosDe;
@@ -354,20 +340,6 @@ export default class MostradorPage {
       if (this.bloqueado() && !this.telefono()) this.busqueda.disable({ emitEvent: false });
       else this.busqueda.enable({ emitEvent: false });
     });
-    this.textos
-      .pipe(
-        debounceTime(ESPERA_BUSQUEDA_MS),
-        switchMap((texto) => {
-          if (texto.trim().length < 2) return of<VarianteDto[]>([]);
-          this.buscando.set(true);
-          return this.api.buscarVariantes(texto.trim()).pipe(catchError(() => of([])));
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe((variantes) => {
-        this.buscando.set(false);
-        this.resultados.set(variantes);
-      });
 
     // La factura A va con CUIT: al elegir una condición que la lleva, la identificación pasa a ser el CUIT
     this.comprador.controls.condicionIva.valueChanges
@@ -377,21 +349,14 @@ export default class MostradorPage {
   }
 
   // --- Búsqueda --------------------------------------------------------------------------------
-  protected buscar(texto: string): void {
-    this.textos.next(texto);
-  }
-
   /** Agrega la variante elegida al ticket y deja el buscador listo para la siguiente. */
-  protected elegir(opcion: OpcionAutocompletar<number>): void {
-    const variante = this.resultados().find((v) => v.varianteId === opcion.valor);
-    if (variante && this.telefono()) {
+  protected elegir(variante: VarianteDto): void {
+    if (this.telefono()) {
       // En teléfono el campo conserva el producto consultado
       this.consultada.set(variante);
       return;
     }
     this.busqueda.reset();
-    this.resultados.set([]);
-    if (!variante) return;
     if (this.bloqueado()) return;
     this.errorCobro.set(null);
     this.ultima.set(null);
@@ -742,7 +707,7 @@ export default class MostradorPage {
   }
 
   private enfocarBusqueda(): void {
-    this.enfocar('app-autocompletar input');
+    this.enfocar('app-selector-referencia input');
   }
 
   /** Enfoca el primer control que coincide, cuando la plantilla ya refleja el estado nuevo. */
