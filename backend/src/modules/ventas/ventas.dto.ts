@@ -27,6 +27,8 @@ export const ventaFilaDto = z
     vendedor: z.string().nullable(),
     /** Razón social del cliente mayorista o del receptor informado; `null` en la venta a un consumidor sin datos. */
     cliente: z.string().nullable(),
+    /** Motivo del último rechazo de ARCA al emitir su factura; `null` si no lo hubo o si ya se facturó. */
+    motivoRechazoFactura: z.string().nullable(),
   })
   .meta({ id: 'VentaFila' });
 export type VentaFilaDto = z.infer<typeof ventaFilaDto>;

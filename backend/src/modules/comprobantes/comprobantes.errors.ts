@@ -51,4 +51,41 @@ export const ERRORES = {
     code: 'COMPROBANTE_ARCA_NO_DISPONIBLE',
     mensaje: 'ARCA no respondió la solicitud de autorización. El comprobante queda pendiente.',
   },
+  NO_ANULABLE: {
+    status: 409,
+    code: 'COMPROBANTE_NO_ANULABLE',
+    mensaje:
+      'Solo se anulan las facturas y las notas de crédito pendientes de autorización. Un comprobante autorizado se ' +
+      'anula con una nota de crédito.',
+  },
+  CON_NOTAS: {
+    status: 409,
+    code: 'COMPROBANTE_CON_NOTAS',
+    mensaje: 'La factura tiene notas de crédito asociadas, que deben anularse antes.',
+  },
+  YA_AUTORIZADO: {
+    status: 409,
+    code: 'COMPROBANTE_YA_AUTORIZADO',
+    mensaje: 'ARCA ya había autorizado el comprobante. Se registró su CAE y el comprobante no se anula.',
+  },
+  NUMERO_EN_CONFLICTO: {
+    status: 409,
+    code: 'COMPROBANTE_NUMERO_EN_CONFLICTO',
+    mensaje: 'ARCA tiene autorizado otro comprobante con el mismo número. El comprobante no se anula.',
+  },
+  CONSULTA_NO_DISPONIBLE: {
+    status: 503,
+    code: 'COMPROBANTE_CONSULTA_NO_DISPONIBLE',
+    mensaje: 'ARCA no respondió la consulta del comprobante. Sin esa confirmación, el comprobante no se anula.',
+  },
+  VENTA_NO_CANCELADA: {
+    status: 409,
+    code: 'COMPROBANTE_VENTA_NO_CANCELADA',
+    mensaje: 'La nota de crédito por el saldo se emite solo para una venta cancelada.',
+  },
+  SIN_SALDO: {
+    status: 409,
+    code: 'COMPROBANTE_SIN_SALDO',
+    mensaje: 'El comprobante original ya tiene notas de crédito por todo su importe.',
+  },
 } as const satisfies Record<string, DefinicionError>;

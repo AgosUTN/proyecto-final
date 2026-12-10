@@ -118,6 +118,7 @@ export const VentaMapper = {
     unidades: v.lineas.getItems().reduce((total, l) => total + l.cantidad, 0),
     vendedor: v.vendedor?.nombreUsuario ?? null,
     cliente: v.clienteMayorista?.razonSocial ?? v.razonSocialReceptor ?? null,
+    motivoRechazoFactura: v.motivoRechazoFactura ?? null,
   }),
 
   detalle: (v: Venta): VentaDetalleDto => {

@@ -824,6 +824,7 @@ describe('Ventas', () => {
         unidades: 2,
         vendedor: 'prueba',
         cliente: null,
+        motivoRechazoFactura: null,
       });
 
       const ids = async (query: Record<string, unknown>) =>

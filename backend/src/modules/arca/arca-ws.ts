@@ -37,14 +37,14 @@ async function autorizarCon(acceso: Acceso, s: SolicitudAutorizacion, tipo: numb
   return solicitarCae(acceso, s);
 }
 
-/** Solicita la autorización con la credencial vigente; si ARCA ya no la acepta, pide otra y repite una sola vez. */
-async function autorizarConCredencial(s: SolicitudAutorizacion, tipo: number): Promise<ResultadoAutorizacion> {
+/** Ejecuta una operación con la credencial vigente; si ARCA ya no la acepta, pide otra y la repite una sola vez. */
+async function conCredencial<T>(operacion: (acceso: Acceso) => Promise<T>): Promise<T> {
   try {
-    return await autorizarCon(await obtenerAcceso(SERVICIO), s, tipo);
+    return await operacion(await obtenerAcceso(SERVICIO));
   } catch (error) {
     if (!(error instanceof CredencialRechazada)) throw error;
     await olvidarAcceso(SERVICIO);
-    return autorizarCon(await obtenerAcceso(SERVICIO), s, tipo);
+    return operacion(await obtenerAcceso(SERVICIO));
   }
 }
 
@@ -79,13 +79,28 @@ export const arcaWs: AutorizadorComprobantes = {
     }
 
     try {
-      return await autorizarConCredencial(solicitud, tipo);
+      return await conCredencial((acceso) => autorizarCon(acceso, solicitud, tipo));
     } catch (error) {
       if (!(error instanceof CuitNoAutorizado)) throw error;
       return {
         aprobado: false,
         motivo: `ARCA no autoriza al certificado a facturar con el CUIT ${cuitConGuiones(solicitud.cuitEmisor)}: ${error.message}`,
       };
+    }
+  },
+
+  /**
+   * Consulta el comprobante que ARCA tiene autorizado con una numeración. Si ARCA informa que el certificado no puede
+   * facturar con el CUIT del comprobante, ese certificado no pudo autorizarlo: no lo tiene registrado.
+   */
+  async consultar(n) {
+    const tipo = codigoDeComprobante(n.tipo, n.letra);
+    if (tipo === null) return null;
+    try {
+      return await conCredencial((acceso) => consultarComprobante(acceso, n.cuitEmisor, n.puntoVenta, tipo, n.numero));
+    } catch (error) {
+      if (error instanceof CuitNoAutorizado) return null;
+      throw error;
     }
   },
 };

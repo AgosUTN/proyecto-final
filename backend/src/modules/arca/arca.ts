@@ -55,6 +55,25 @@ export type ResultadoAutorizacion =
     }
   | { aprobado: false; motivo: string };
 
+/** Número de un comprobante ante ARCA: su emisor, su punto de venta, su tipo, su letra y su número. */
+export interface NumeracionComprobante {
+  cuitEmisor: string;
+  puntoVenta: number;
+  tipo: TipoComprobante;
+  letra: LetraComprobante;
+  numero: number;
+}
+
+/** Comprobante que ARCA tiene autorizado con un número: su CAE, su importe total en centavos y su receptor. */
+export interface ComprobanteRegistrado {
+  codigo: string;
+  /** Vencimiento del CAE, `AAAA-MM-DD`. */
+  vencimiento: string;
+  importeTotal: number;
+  /** Número de documento o CUIT del receptor; vacío si no lo tiene. */
+  documento: string;
+}
+
 /**
  * Autorización de comprobantes ante ARCA (convenciones, sección 7.11). Cada implementación resuelve con la respuesta
  * de ARCA, aprobada o rechazada, y falla si no la obtiene: una caída del servicio, una respuesta que no se entiende o
@@ -62,6 +81,8 @@ export type ResultadoAutorizacion =
  */
 export interface AutorizadorComprobantes {
   autorizar(solicitud: SolicitudAutorizacion): Promise<ResultadoAutorizacion>;
+  /** Comprobante que ARCA tiene autorizado con esa numeración, o `null` si no lo tiene. */
+  consultar(numeracion: NumeracionComprobante): Promise<ComprobanteRegistrado | null>;
 }
 
 /** ARCA no respondió la solicitud: el comprobante queda pendiente de autorización. */

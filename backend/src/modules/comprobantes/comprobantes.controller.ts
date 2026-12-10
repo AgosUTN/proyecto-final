@@ -1,7 +1,12 @@
 import type { Request, Response } from 'express';
 import type { IdParamsDto } from '../../shared/http/validar';
 import { ComprobanteMapper } from './comprobantes.mapper';
-import type { ComprobantePaginaDto, FacturaAltaDto, FacturaLoteDto } from './comprobantes.schemas';
+import type {
+  ComprobantePaginaDto,
+  FacturaAltaDto,
+  FacturaLoteDto,
+  NotaCancelacionDto,
+} from './comprobantes.schemas';
 import { comprobantesService as service } from './comprobantes.service';
 
 export const controller = {
@@ -25,6 +30,17 @@ export const controller = {
   async autorizar(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     res.json({ datos: ComprobanteMapper.fila(await service.autorizar(id)) });
+  },
+
+  async emitirNotaDeCancelacion(_req: Request, res: Response) {
+    const { ventaId }: NotaCancelacionDto = res.locals.validado.body;
+    res.status(201).json({ datos: ComprobanteMapper.fila(await service.emitirNotaDeCancelacion(ventaId)) });
+  },
+
+  async anular(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    await service.anular(id);
+    res.json({ datos: { baja: 'fisica' } });
   },
 
   async archivo(_req: Request, res: Response) {

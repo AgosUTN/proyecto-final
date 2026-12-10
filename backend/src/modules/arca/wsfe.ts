@@ -1,6 +1,6 @@
 import { env } from '../../config/env';
 import { LetraComprobante } from '../comprobantes/comprobante.entity';
-import type { ResultadoAutorizacion, SolicitudAutorizacion } from './arca';
+import type { ComprobanteRegistrado, ResultadoAutorizacion, SolicitudAutorizacion } from './arca';
 import { codigoDeAlicuota, codigoDeComprobante, codigoDeCondicionIva, documentoDelReceptor } from './codigos';
 import { elemento, elementos, escaparXml, llamarSoap, textoDe } from './soap';
 import type { Acceso } from './wsaa';
@@ -89,15 +89,6 @@ export async function ultimoAutorizado(acceso: Acceso, cuit: string, puntoVenta:
   return Number(numero);
 }
 
-/** Comprobante que ARCA ya tiene autorizado. Los importes van en centavos. */
-export interface ComprobanteEnArca {
-  codigo: string;
-  vencimiento: string;
-  importeTotal: number;
-  /** Número de documento del receptor, sin separadores. */
-  documento: string;
-}
-
 /** Comprobante autorizado con ese número; `null` si ARCA no lo tiene. */
 export async function consultarComprobante(
   acceso: Acceso,
@@ -105,7 +96,7 @@ export async function consultarComprobante(
   puntoVenta: number,
   tipo: number,
   numero: number,
-): Promise<ComprobanteEnArca | null> {
+): Promise<ComprobanteRegistrado | null> {
   const resultado = await llamar(
     'FECompConsultar',
     `${autenticacion(acceso, cuit)}<FeCompConsReq><CbteTipo>${tipo}</CbteTipo><CbteNro>${numero}</CbteNro>` +

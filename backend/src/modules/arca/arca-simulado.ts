@@ -49,4 +49,12 @@ export const arcaSimulado: AutorizadorComprobantes = {
     sinRespuesta.delete(clave);
     return { aprobado: true, codigo: codigoDePrueba(solicitud), vencimiento: sumarDias(solicitud.fecha, DIAS_DE_VIGENCIA) };
   },
+
+  /**
+   * El simulador no registra lo que autoriza: el comprobante que recibe un código lo guarda en la misma operación, y uno
+   * que quedó pendiente nunca fue autorizado.
+   */
+  async consultar() {
+    return null;
+  },
 };

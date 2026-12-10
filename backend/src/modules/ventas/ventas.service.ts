@@ -56,6 +56,8 @@ const POBLAR_DETALLE = [
 const POBLAR_FILA = ['canal', 'medioPago', 'vendedor', 'clienteMayorista', 'lineas'] as const;
 /** Relaciones que necesitan las operaciones sobre una venta pendiente. */
 const POBLAR_OPERACION = ['canal', 'medioPago', 'lineas', 'lineas.variante', 'cuotas'] as const;
+/** Largo máximo del motivo de rechazo de la factura que se conserva, como el del comprobante. */
+const LARGO_DEL_MOTIVO_DE_RECHAZO = 500;
 
 /** RNS-VMO-01: tipo de movimiento de stock de cada canal (decisiones de implementación, MOVIMIENTO_STOCK). */
 const TIPO_MOVIMIENTO: Record<NombreCanalVenta, TipoMovimientoStock> = {
@@ -509,6 +511,27 @@ export const ventasService = {
   /** Deja la venta facturada. Lo usa comprobantes al emitir su factura. */
   async marcarFacturada(venta: Venta): Promise<void> {
     venta.estadoFacturacion = EstadoFacturacion.FACTURADA;
+    venta.motivoRechazoFactura = null;
+    await em().flush();
+  },
+
+  /**
+   * Devuelve a PENDIENTE_FACTURACION una venta cuya factura se anuló antes de que ARCA la autorizara (decisiones de
+   * implementación, COMPROBANTE). Lo usa comprobantes al anularla.
+   */
+  async marcarPendienteDeFacturacion(venta: Venta): Promise<void> {
+    venta.estadoFacturacion = EstadoFacturacion.PENDIENTE_FACTURACION;
+    await em().flush();
+  },
+
+  /**
+   * Guarda el motivo con el que ARCA rechazó la factura de la venta al emitirla, y la deja PENDIENTE_FACTURACION
+   * (decisiones de implementación, VENTA). Lo usa comprobantes después de revertir la emisión, en una transacción propia.
+   */
+  async registrarRechazoDeFactura(ventaId: number, motivo: string): Promise<void> {
+    const venta = await em().findOneOrFail(Venta, { id: ventaId });
+    venta.estadoFacturacion = EstadoFacturacion.PENDIENTE_FACTURACION;
+    venta.motivoRechazoFactura = motivo.slice(0, LARGO_DEL_MOTIVO_DE_RECHAZO);
     await em().flush();
   },
 

@@ -173,6 +173,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   «pendiente de facturación» de CUU1.3 (camino 1.a), que no es un estado de RNS-VENTA-05.
 - Facturación diferida: la factura de una venta se emite al registrarla o más adelante, de a una venta o de a varias
   en una misma operación (por ejemplo, todas las pendientes del día).
+- Atributo nuevo y opcional `motivo_rechazo_factura`, de hasta 500 caracteres: el motivo del último rechazo de ARCA
+  al emitir la factura de la venta, que la deja PENDIENTE_FACTURACION (sección `COMPROBANTE`). Se borra al
+  facturarla.
 - Al cargar una venta, el sistema propone PENDIENTE_FACTURACION si el total supera `monto_maximo_ticket` (sección
   `DATOS_FISCALES`) o si se informó el CUIT del receptor, y SIN_FACTURAR en los demás casos. El empleado puede cambiar
   la propuesta o emitir la factura en el mismo acto.
@@ -350,8 +353,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Autorización al emitir: la factura o la nota se presenta ante ARCA en el momento de su emisión.
     - Si ARCA la autoriza, queda con su `codigo_autorizacion` y su `fecha_vencimiento_autorizacion`.
     - Si ARCA no responde, se emite igual y queda pendiente. La venta queda facturada.
-    - Si ARCA la rechaza, no se emite: su número no se consume, la venta sigue sin factura y se informa el motivo que
-      dio ARCA. Una venta no se cancela si ARCA rechaza su nota de crédito.
+    - Si ARCA la rechaza, no se emite: su número no se consume, la venta queda PENDIENTE_FACTURACION y se informa el
+      motivo que dio ARCA, que la venta conserva (sección `VENTA`). La factura se solicita de nuevo con los mismos
+      datos, sin registrar otra venta. Una venta no se cancela si ARCA rechaza su nota de crédito.
 - Orden de autorización (RNS-CMP-07): ARCA autoriza cada numeración en orden. Un comprobante emitido mientras hay
   otro pendiente con un número anterior de su punto de venta, tipo y letra queda pendiente, sin presentarse. Una nota
   se presenta después de su comprobante original.
@@ -360,6 +364,16 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
     - Un comprobante que se autoriza un día posterior al de su emisión toma ese día como `fecha_emision`.
     - Si ARCA lo rechaza, sigue pendiente y conserva el motivo en el atributo nuevo y opcional
       `motivo_rechazo_autorizacion`, de hasta 500 caracteres, que se borra cuando ARCA lo autoriza.
+- Anulación de un comprobante pendiente: quien cancela ventas (`ventas:cancelar`) anula una factura o una nota que
+  ARCA no autorizó, por ejemplo una que ARCA rechaza en cada reintento. Un comprobante autorizado no se anula: se
+  emite una nota de crédito. Un TICKET tampoco, y una factura con notas exige anularlas antes.
+    - Antes se consulta a ARCA esa numeración. Si ARCA autorizó ese mismo comprobante (mismo importe y mismo
+      receptor), se registra su CAE y no se anula. Si tiene otro, o si no responde la consulta, tampoco se anula. Un
+      certificado que ARCA no autoriza a facturar con el CUIT del comprobante no pudo autorizarlo.
+    - Como ARCA no lo registró, el comprobante se elimina con su archivo y los pendientes posteriores de su punto de
+      venta, tipo y letra toman el número anterior, para que ARCA reciba la numeración sin saltos (RNS-CMP-07).
+    - La venta de una factura anulada vuelve a PENDIENTE_FACTURACION. Anulada la nota de crédito de una venta
+      CANCELADA, quien cancela ventas la emite de nuevo por el saldo del comprobante original.
 - Numeración ante ARCA: el punto de venta es de uso exclusivo del sistema. Antes de solicitar el CAE se consulta el
   último número que ARCA autorizó. Si el número del comprobante ya está autorizado con el mismo importe y el mismo
   receptor, se toma su CAE: es una solicitud anterior cuya respuesta se perdió. Si la numeración no coincide, se

@@ -406,6 +406,134 @@ describe('Autorización de comprobantes ante ARCA', () => {
     expect(tieneImagen(definitivo.body as Buffer)).toBe(true);
   });
 
+  describe('Rechazo al emitir y anulación de un comprobante pendiente', () => {
+    const anular = (id: number, cookie = e.cookie) => request(contexto.app).delete(`${RUTA}/${id}`).set('Cookie', cookie);
+    const emitirNota = (ventaId: number) => con(request(contexto.app).post(`${RUTA}/nota-cancelacion`)).send({ ventaId });
+    const sinRespuesta = () => new ArcaNoDisponible('Sin respuesta.');
+    /** Factura que quedó pendiente porque ARCA no respondió al emitirla. */
+    const facturaPendiente = async (ventaId?: number) => {
+      vi.spyOn(arcaSimulado, 'autorizar').mockRejectedValueOnce(sinRespuesta());
+      const { body } = await facturar(ventaId ?? (await venta()).id).expect(201);
+      expect(body.datos.tipoAutorizacion).toBe('SIN_AUTORIZACION');
+      return body.datos as { id: number; numero: number };
+    };
+
+    it('la venta conserva el motivo del rechazo al emitir su factura hasta que se factura', async () => {
+      const { id: ventaId } = await venta();
+      vi.spyOn(arcaSimulado, 'autorizar').mockResolvedValueOnce({ aprobado: false, motivo: '10015: El campo DocNro es inválido' });
+      await facturar(ventaId).expect(409);
+      const { body: rechazada } = await e.obtener(ventaId).expect(200);
+      expect(rechazada.datos).toMatchObject({
+        estadoFacturacion: 'PENDIENTE_FACTURACION',
+        motivoRechazoFactura: '10015: El campo DocNro es inválido',
+      });
+
+      // Se reintenta con los mismos datos de la venta, sin registrarla de nuevo
+      await facturar(ventaId).expect(201);
+      const { body: facturada } = await e.obtener(ventaId).expect(200);
+      expect(facturada.datos).toMatchObject({ estadoFacturacion: 'FACTURADA', motivoRechazoFactura: null });
+    });
+
+    it('anula una factura pendiente: se elimina, la venta vuelve a pendiente de facturación y admite otra', async () => {
+      const { id: ventaId } = await venta();
+      const pendiente = await facturaPendiente(ventaId);
+
+      const { body } = await anular(pendiente.id).expect(200);
+      expect(body.datos).toEqual({ baja: 'fisica' });
+      expect(await contexto.orm.em.fork().count(Comprobante, { tipo: TipoComprobante.FACTURA })).toBe(0);
+      const { body: consulta } = await e.obtener(ventaId).expect(200);
+      expect(consulta.datos.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
+
+      // RNS-CMP-07: el número anulado se asigna a la factura siguiente
+      const { body: nueva } = await facturar(ventaId).expect(201);
+      expect(nueva.datos).toMatchObject({ numero: pendiente.numero, tipoAutorizacion: 'CAE' });
+    });
+
+    it('RNS-CMP-07: al anular, los pendientes posteriores de su numeración toman el número anterior', async () => {
+      const primera = await facturaPendiente();
+      const { body: segunda } = await facturar((await venta()).id).expect(201);
+      const { body: tercera } = await facturar((await venta()).id).expect(201);
+      expect([segunda.datos.numero, tercera.datos.numero]).toEqual([2, 3]);
+
+      await anular(primera.id).expect(200);
+      expect((await comprobante(segunda.datos.id)).numero).toBe(1);
+      expect((await comprobante(tercera.datos.id)).numero).toBe(2);
+
+      const solicitudes = vi.spyOn(arcaSimulado, 'autorizar');
+      solicitudes.mockClear();
+      await autorizar(tercera.datos.id).expect(200);
+      expect(solicitudes.mock.calls.map(([solicitud]) => solicitud.numero)).toEqual([1, 2]);
+    });
+
+    it('si ARCA ya había autorizado el comprobante, registra su CAE y no lo anula', async () => {
+      const pendiente = await facturaPendiente();
+      vi.spyOn(arcaSimulado, 'consultar').mockResolvedValueOnce({
+        codigo: '76491234567890',
+        vencimiento: '2026-12-18',
+        importeTotal: 450000,
+        documento: '0',
+      });
+
+      const { body } = await anular(pendiente.id).expect(409);
+      expect(body.code).toBe('COMPROBANTE_YA_AUTORIZADO');
+      expect(await comprobante(pendiente.id)).toMatchObject({ tipoAutorizacion: 'CAE', codigoAutorizacion: '76491234567890' });
+    });
+
+    it('no anula si ARCA tiene otro comprobante con ese número o si no responde la consulta', async () => {
+      const pendiente = await facturaPendiente();
+      const consultas = vi.spyOn(arcaSimulado, 'consultar');
+
+      consultas.mockResolvedValueOnce({ codigo: '76491234567890', vencimiento: '2026-12-18', importeTotal: 1, documento: '0' });
+      expect((await anular(pendiente.id).expect(409)).body.code).toBe('COMPROBANTE_NUMERO_EN_CONFLICTO');
+
+      consultas.mockRejectedValueOnce(new Error('Sin conexión.'));
+      expect((await anular(pendiente.id).expect(503)).body.code).toBe('COMPROBANTE_CONSULTA_NO_DISPONIBLE');
+      expect((await comprobante(pendiente.id)).tipoAutorizacion).toBe('SIN_AUTORIZACION');
+    });
+
+    it('no anula un comprobante autorizado ni un ticket, y una factura con notas espera a que se anulen', async () => {
+      const vendida = await venta();
+      const { body: consulta } = await e.obtener(vendida.id).expect(200);
+      expect((await anular(consulta.datos.comprobantes[0].id).expect(409)).body.code).toBe('COMPROBANTE_NO_ANULABLE');
+      const { body: autorizada } = await facturar(vendida.id).expect(201);
+      expect((await anular(autorizada.datos.id).expect(409)).body.code).toBe('COMPROBANTE_NO_ANULABLE');
+
+      const otra = await venta();
+      const pendiente = await facturaPendiente(otra.id);
+      const nota = await contexto.enContexto(() => comprobantesService.emitirNotaDeCredito(otra.id));
+      expect((await anular(pendiente.id).expect(409)).body.code).toBe('COMPROBANTE_CON_NOTAS');
+      await anular(nota.id).expect(200);
+      await anular(pendiente.id).expect(200);
+    });
+
+    it('anulada la nota de crédito de una venta cancelada, se emite de nuevo por el saldo', async () => {
+      const vendida = await venta();
+      await facturar(vendida.id).expect(201);
+      expect((await emitirNota(vendida.id).expect(409)).body.code).toBe('COMPROBANTE_VENTA_NO_CANCELADA');
+
+      vi.spyOn(arcaSimulado, 'autorizar').mockRejectedValueOnce(sinRespuesta());
+      await con(request(contexto.app).post(`/api/ventas/${vendida.id}/cancelar`)).expect(200);
+      const nota = await contexto.orm.em.fork().findOneOrFail(Comprobante, { venta: vendida.id, tipo: TipoComprobante.NOTA_CREDITO });
+      expect(nota.tipoAutorizacion).toBe('SIN_AUTORIZACION');
+
+      await anular(nota.id).expect(200);
+      const { body: consulta } = await e.obtener(vendida.id).expect(200);
+      expect(consulta.datos).toMatchObject({ estado: 'CANCELADA', estadoFacturacion: 'FACTURADA' });
+
+      const { body } = await emitirNota(vendida.id).expect(201);
+      expect(body.datos).toMatchObject({ tipo: 'NOTA_CREDITO', letra: 'B', numero: 1, tipoAutorizacion: 'CAE', importeTotal: 4500 });
+      expect((await emitirNota(vendida.id).expect(409)).body.code).toBe('COMPROBANTE_SIN_SALDO');
+    });
+
+    it('anular y emitir de nuevo la nota requieren el permiso de cancelar ventas', async () => {
+      const pendiente = await facturaPendiente();
+      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedor', permisos: ['ventas:registrar', 'ventas:leer'] });
+      const cookie = await iniciarSesion(contexto.app, 'vendedor');
+      await anular(pendiente.id, cookie).expect(403);
+      await request(contexto.app).post(`${RUTA}/nota-cancelacion`).set('Cookie', cookie).send({ ventaId: 1 }).expect(403);
+    });
+  });
+
   it('RNS-VENTA-16: la cancelación de una venta facturada autoriza su nota de crédito', async () => {
     const vendida = await venta();
     await facturar(vendida.id).expect(201);
@@ -497,6 +625,40 @@ describe('Cliente de los servicios web de ARCA', () => {
   afterAll(() => {
     env.ARCA_CERTIFICADO = configuracionOriginal.certificado;
     env.ARCA_CLAVE_PRIVADA = configuracionOriginal.clave;
+  });
+
+  it('consulta el comprobante que ARCA tiene autorizado con una numeración', async () => {
+    const consultar = () =>
+      contexto.enContexto(async () => {
+        await olvidarAcceso('wsfe');
+        return arcaWs.consultar(SOLICITUD);
+      });
+    respuestasDeFacturacion = [
+      sobre(
+        '<FECompConsultarResponse><FECompConsultarResult><ResultGet><CodAutorizacion>76491234567890</CodAutorizacion>' +
+          '<FchVto>20261218</FchVto><ImpTotal>9000</ImpTotal><DocNro>0</DocNro></ResultGet>' +
+          '</FECompConsultarResult></FECompConsultarResponse>',
+      ),
+    ];
+    expect(await consultar()).toEqual({ codigo: '76491234567890', vencimiento: '2026-12-18', importeTotal: 900000, documento: '0' });
+
+    respuestasDeFacturacion = [
+      sobre(
+        '<FECompConsultarResponse><FECompConsultarResult><Errors><Err><Code>602</Code><Msg>Sin resultados</Msg></Err>' +
+          '</Errors></FECompConsultarResult></FECompConsultarResponse>',
+      ),
+    ];
+    expect(await consultar()).toBeNull();
+
+    // Un certificado que no puede facturar con el CUIT del comprobante no pudo autorizarlo
+    respuestasDeFacturacion = [
+      sobre(
+        '<FECompConsultarResponse><FECompConsultarResult><Errors><Err><Code>600</Code>' +
+          `<Msg>ValidacionDeToken: No apareci&#243; CUIT en lista de relaciones: ${CUIT}</Msg></Err></Errors>` +
+          '</FECompConsultarResult></FECompConsultarResponse>',
+      ),
+    ];
+    expect(await consultar()).toBeNull();
   });
 
   it('lee el CUIT que ARCA incluye en el sujeto del certificado', async () => {

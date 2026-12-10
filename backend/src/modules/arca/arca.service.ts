@@ -1,6 +1,13 @@
 import { env } from '../../config/env';
 import { logger } from '../../shared/logger';
-import { ArcaNoDisponible, type AutorizadorComprobantes, type ResultadoAutorizacion, type SolicitudAutorizacion } from './arca';
+import {
+  ArcaNoDisponible,
+  type AutorizadorComprobantes,
+  type ComprobanteRegistrado,
+  type NumeracionComprobante,
+  type ResultadoAutorizacion,
+  type SolicitudAutorizacion,
+} from './arca';
 import { arcaSimulado } from './arca-simulado';
 import { arcaWs } from './arca-ws';
 
@@ -33,6 +40,23 @@ export const arcaService = {
       logger.warn({ err: error, puntoVenta: solicitud.puntoVenta, numero: solicitud.numero }, 'ARCA no autorizó un comprobante');
       if (error instanceof ArcaNoDisponible) throw error;
       throw new ArcaNoDisponible('ARCA no respondió la solicitud de autorización.', { cause: error });
+    }
+  },
+
+  /**
+   * Comprobante que ARCA tiene autorizado con una numeración, o `null` si no lo tiene. Si no obtiene la respuesta, por el
+   * motivo que sea, registra el motivo y lanza `ArcaNoDisponible`.
+   */
+  async consultar(numeracion: NumeracionComprobante): Promise<ComprobanteRegistrado | null> {
+    try {
+      return await SERVICIOS[env.SERVICIO_ARCA].consultar(numeracion);
+    } catch (error) {
+      logger.warn(
+        { err: error, puntoVenta: numeracion.puntoVenta, numero: numeracion.numero },
+        'ARCA no respondió una consulta',
+      );
+      if (error instanceof ArcaNoDisponible) throw error;
+      throw new ArcaNoDisponible('ARCA no respondió la consulta del comprobante.', { cause: error });
     }
   },
 };

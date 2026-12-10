@@ -29,6 +29,15 @@ export const facturaLoteSchema = z
   .meta({ id: 'FacturaLote' });
 export type FacturaLoteDto = z.infer<typeof facturaLoteSchema>;
 
+/** Nota de crédito por el saldo de una venta cancelada, emitida de nuevo después de anular la anterior. */
+export const notaCancelacionSchema = z
+  .object({
+    ventaId: z.number().int().positive(),
+  })
+  .strict()
+  .meta({ id: 'NotaCancelacion' });
+export type NotaCancelacionDto = z.infer<typeof notaCancelacionSchema>;
+
 /** Instante ISO 8601 con zona horaria: el frontend envía el inicio del día en la zona de Argentina. */
 const instante = z.iso.datetime({ offset: true }).pipe(z.coerce.date()).optional();
 

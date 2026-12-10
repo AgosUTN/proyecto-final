@@ -5,7 +5,13 @@ import { diaEnArgentina } from '../../shared/fecha';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { archivosService } from '../archivos/archivos.service';
-import { ArcaNoDisponible, type ResultadoAutorizacion, type SolicitudAutorizacion } from '../arca/arca';
+import {
+  ArcaNoDisponible,
+  type ComprobanteRegistrado,
+  type ResultadoAutorizacion,
+  type SolicitudAutorizacion,
+} from '../arca/arca';
+import { documentoDelReceptor } from '../arca/codigos';
 import { arcaService } from '../arca/arca.service';
 import type { DatosFiscalesCompletos } from '../datos-fiscales/datos-fiscales.service';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
@@ -179,6 +185,16 @@ async function descartarArchivo(c: Comprobante): Promise<void> {
   c.archivoPdf = null;
 }
 
+/** Indica si lo que ARCA tiene autorizado con la numeración de un comprobante es él: mismo importe y mismo receptor. */
+function esElMismo(c: Comprobante, registrado: ComprobanteRegistrado): boolean {
+  const receptor = documentoDelReceptor({
+    cuit: c.cuitReceptor ?? null,
+    tipoDocumento: c.tipoDocumentoReceptor ?? null,
+    numeroDocumento: c.numeroDocumentoReceptor ?? null,
+  });
+  return registrado.importeTotal === c.importeTotal && BigInt(registrado.documento || '0') === BigInt(receptor.numero);
+}
+
 /** Deja en el comprobante la autorización que otorgó ARCA. */
 async function registrarAutorizacion(c: Comprobante, autorizacion: ResultadoAutorizacion & { aprobado: true }) {
   c.tipoAutorizacion = TipoAutorizacion.CAE;
@@ -281,6 +297,46 @@ async function autorizarEnOrden(hasta: Comprobante, vistos = new Set<number>()):
   }
 }
 
+/**
+ * Emite la factura de una venta en su transacción y devuelve su id. La autorización de ARCA es el último paso: si la
+ * rechaza, la emisión se revierte (decisiones de implementación, COMPROBANTE).
+ */
+async function emitirFactura(dto: FacturaAltaDto): Promise<number> {
+  return em().transactional(async () => {
+    const venta = await em().findOneOrFail(
+      Venta,
+      { id: dto.ventaId },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+    );
+    await em().populate(venta, ['lineas'], { refresh: true });
+    if (!ESTADOS_FACTURABLES.includes(venta.estado)) throw new ApiError(ERRORES.VENTA_NO_FACTURABLE);
+    if (venta.estadoFacturacion === EstadoFacturacion.FACTURADA) throw new ApiError(ERRORES.VENTA_YA_FACTURADA);
+    if (dto.receptor) await ventasService.definirReceptor(venta, dto.receptor);
+
+    const fiscales = await fiscalesBloqueados();
+    const letra = letraDeFactura(fiscales.condicionIva, venta.condicionIvaReceptor);
+    // RNS-CMP-05: la letra A requiere el CUIT, la razón social y la condición frente al IVA del receptor
+    if (letra === LetraComprobante.A && !(venta.cuitReceptor && venta.razonSocialReceptor)) {
+      throw new ApiError(ERRORES.RECEPTOR_INCOMPLETO);
+    }
+    // Desde el importe que fija ARCA, la factura B o C identifica al comprador
+    if (
+      letra !== LetraComprobante.A &&
+      venta.totalNeto >= fiscales.montoIdentificacionConsumidorFinal &&
+      !venta.cuitReceptor &&
+      !venta.numeroDocumentoReceptor
+    ) {
+      throw new ApiError(ERRORES.RECEPTOR_SIN_IDENTIFICAR);
+    }
+
+    const factura = await emitir(venta, fiscales, { tipo: TipoComprobante.FACTURA, letra, ...importesDe(venta) });
+    await ventasService.marcarFacturada(venta);
+    // Último paso de la transacción: si ARCA autoriza, lo que resta es confirmarla
+    await autorizarAlEmitir(factura);
+    return factura.id;
+  });
+}
+
 /** Comprobantes (RNS-CMP-01 a 07): ticket, factura y nota de crédito de una venta, con su archivo PDF. */
 export const comprobantesService = {
   listar(query: ComprobantePaginaDto) {
@@ -340,39 +396,17 @@ export const comprobantesService = {
    * del cliente (decisiones de implementación, VENTA). La letra sale de la condición del negocio y la del receptor.
    */
   async facturar(dto: FacturaAltaDto): Promise<Comprobante> {
-    const id = await em().transactional(async () => {
-      const venta = await em().findOneOrFail(
-        Venta,
-        { id: dto.ventaId },
-        { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
-      );
-      await em().populate(venta, ['lineas'], { refresh: true });
-      if (!ESTADOS_FACTURABLES.includes(venta.estado)) throw new ApiError(ERRORES.VENTA_NO_FACTURABLE);
-      if (venta.estadoFacturacion === EstadoFacturacion.FACTURADA) throw new ApiError(ERRORES.VENTA_YA_FACTURADA);
-      if (dto.receptor) await ventasService.definirReceptor(venta, dto.receptor);
-
-      const fiscales = await fiscalesBloqueados();
-      const letra = letraDeFactura(fiscales.condicionIva, venta.condicionIvaReceptor);
-      // RNS-CMP-05: la letra A requiere el CUIT, la razón social y la condición frente al IVA del receptor
-      if (letra === LetraComprobante.A && !(venta.cuitReceptor && venta.razonSocialReceptor)) {
-        throw new ApiError(ERRORES.RECEPTOR_INCOMPLETO);
+    let id: number;
+    try {
+      id = await emitirFactura(dto);
+    } catch (error) {
+      // El rechazo de ARCA revierte la emisión: su motivo queda en la venta, en una transacción propia
+      if (error instanceof ApiError && error.code === ERRORES.AUTORIZACION_RECHAZADA.code && error.detalle) {
+        const motivo = error.detalle;
+        await em().transactional(() => ventasService.registrarRechazoDeFactura(dto.ventaId, motivo));
       }
-      // Desde el importe que fija ARCA, la factura B o C identifica al comprador
-      if (
-        letra !== LetraComprobante.A &&
-        venta.totalNeto >= fiscales.montoIdentificacionConsumidorFinal &&
-        !venta.cuitReceptor &&
-        !venta.numeroDocumentoReceptor
-      ) {
-        throw new ApiError(ERRORES.RECEPTOR_SIN_IDENTIFICAR);
-      }
-
-      const factura = await emitir(venta, fiscales, { tipo: TipoComprobante.FACTURA, letra, ...importesDe(venta) });
-      await ventasService.marcarFacturada(venta);
-      // Último paso de la transacción: si ARCA autoriza, lo que resta es confirmarla
-      await autorizarAlEmitir(factura);
-      return factura.id;
-    });
+      throw error;
+    }
     return em().findOneOrFail(Comprobante, { id }, { populate: [...POBLAR_FILA], refresh: true });
   },
 
@@ -394,7 +428,6 @@ export const comprobantesService = {
     }
     return { emitidos, rechazadas };
   },
-
   /**
    * Emite una nota de crédito de una venta (RNS-CMP-02): referencia su factura o, si no la tiene, su ticket, y lleva la
    * misma letra. Sin importe, es por el saldo del comprobante original (cancelación de la venta); con importe, en
@@ -455,6 +488,81 @@ export const comprobantesService = {
     if (!llevaAutorizacion(comprobante)) throw new ApiError(ERRORES.NO_REQUIERE_AUTORIZACION);
     await autorizarEnOrden(comprobante);
     return em().findOneOrFail(Comprobante, { id }, { populate: [...POBLAR_FILA], refresh: true });
+  },
+
+  /**
+   * Anula una factura o una nota que ARCA no autorizó (decisiones de implementación, COMPROBANTE). Antes consulta a ARCA
+   * su numeración, por si la autorizó en una solicitud cuya respuesta se perdió: si es este mismo comprobante, registra
+   * su CAE y no lo anula; si es otro, no lo anula. Como ARCA no lo registró, el comprobante se elimina con su archivo y
+   * los pendientes posteriores de su numeración toman el número anterior, para que ARCA los reciba seguidos. La venta
+   * de una factura anulada vuelve a PENDIENTE_FACTURACION.
+   */
+  async anular(id: number): Promise<void> {
+    const autorizadoEnArca = await em().transactional(async () => {
+      await fiscalesBloqueados();
+      const c = await em().findOneOrFail(
+        Comprobante,
+        { id },
+        { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, populate: ['venta'] },
+      );
+      if (!estaPendiente(c)) throw new ApiError(ERRORES.NO_ANULABLE);
+      if ((await em().count(Comprobante, { comprobanteOriginal: c })) > 0) throw new ApiError(ERRORES.CON_NOTAS);
+
+      let registrado: ComprobanteRegistrado | null;
+      try {
+        registrado = await arcaService.consultar(c);
+      } catch (error) {
+        if (error instanceof ArcaNoDisponible) throw new ApiError(ERRORES.CONSULTA_NO_DISPONIBLE);
+        throw error;
+      }
+      if (registrado) {
+        if (!esElMismo(c, registrado)) throw new ApiError(ERRORES.NUMERO_EN_CONFLICTO);
+        const { codigo, vencimiento } = registrado;
+        await registrarAutorizacion(c, { aprobado: true, codigo, vencimiento });
+        return true;
+      }
+
+      // Por el orden de autorización, los posteriores de su numeración también están pendientes
+      const posteriores = await em().find(
+        Comprobante,
+        { puntoVenta: c.puntoVenta, tipo: c.tipo, letra: c.letra, numero: { $gt: c.numero } },
+        { orderBy: { numero: 'asc' }, lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+      );
+      if (posteriores.some((p) => !estaPendiente(p))) throw new ApiError(ERRORES.NUMERO_EN_CONFLICTO);
+
+      if (c.tipo === TipoComprobante.FACTURA) await ventasService.marcarPendienteDeFacturacion(c.venta);
+      let numero = c.numero;
+      await descartarArchivo(c);
+      em().remove(c);
+      await em().flush();
+      // De a uno y en orden ascendente, para no repetir un número mientras se renumera
+      for (const posterior of posteriores) {
+        posterior.numero = numero++;
+        await descartarArchivo(posterior);
+        await em().flush();
+      }
+      return false;
+    });
+    if (autorizadoEnArca) throw new ApiError(ERRORES.YA_AUTORIZADO);
+  },
+
+  /**
+   * Emite de nuevo la nota de crédito por el saldo de una venta cancelada, después de anular la que se emitió al
+   * cancelarla (decisiones de implementación, COMPROBANTE).
+   */
+  async emitirNotaDeCancelacion(ventaId: number): Promise<Comprobante> {
+    const venta = await em().findOneOrFail(Venta, { id: ventaId }, { refresh: true });
+    if (venta.estado !== EstadoVenta.CANCELADA) throw new ApiError(ERRORES.VENTA_NO_CANCELADA);
+    let nota: Comprobante;
+    try {
+      nota = await comprobantesService.emitirNotaDeCredito(ventaId);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === ERRORES.NOTA_EXCEDE_ORIGINAL.code) {
+        throw new ApiError(ERRORES.SIN_SALDO);
+      }
+      throw error;
+    }
+    return em().findOneOrFail(Comprobante, { id: nota.id }, { populate: [...POBLAR_FILA], refresh: true });
   },
 
   /**

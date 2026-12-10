@@ -685,7 +685,8 @@ de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verific
 
 Las facturas y sus notas se autorizan ante ARCA a través de `arcaService` (`modules/arca`), que expone una interfaz
 única, `AutorizadorComprobantes`: `autorizar(solicitud)` resuelve con el CAE y su vencimiento, o con el motivo del
-rechazo. Con qué servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
+rechazo, y `consultar(numeracion)`, con el comprobante que ARCA tiene autorizado con esa numeración o `null`. Con qué
+servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
 
 | Valor          | Servicio                                                                                              |
 | -------------- | ----------------------------------------------------------------------------------------------------- |
@@ -702,7 +703,13 @@ rechazo. Con qué servicio se autoriza lo decide la variable de entorno `SERVICI
 - Una implementación falla si no obtiene la respuesta de ARCA: `arcaService` registra el motivo y lanza
   `ArcaNoDisponible`. El servicio de comprobantes deja entonces el comprobante pendiente o responde 503
   `COMPROBANTE_ARCA_NO_DISPONIBLE`, según el caso (decisiones de implementación, `COMPROBANTE`).
-- Un rechazo de ARCA responde 409 `COMPROBANTE_AUTORIZACION_RECHAZADA`, con el motivo en `detalle` (sección 5.1).
+- Un rechazo de ARCA responde 409 `COMPROBANTE_AUTORIZACION_RECHAZADA`, con el motivo en `detalle` (sección 5.1). El
+  rechazo de una factura al emitirla queda en la venta (`motivoRechazoFactura`), en una transacción propia, porque la
+  emisión se revierte.
+- `DELETE /api/comprobantes/:id` (`ventas:cancelar`) anula un comprobante pendiente: consulta antes a ARCA su
+  numeración (503 `COMPROBANTE_CONSULTA_NO_DISPONIBLE` si no responde), elimina el comprobante y renumera los
+  pendientes posteriores. `POST /api/comprobantes/nota-cancelacion` emite de nuevo la nota de una venta cancelada
+  (decisiones de implementación, `COMPROBANTE`). El simulador no registra lo que autoriza: su consulta responde `null`.
 - La solicitud se hace con los datos fiscales bloqueados, como toda emisión (sección 7.3), para que ARCA reciba los
   comprobantes en el orden de su numeración. La espera máxima de una respuesta es de 15 segundos.
 - `modules/arca` no tiene rutas ni DTOs. Reúne también los códigos de ARCA (`codigos.ts`) y la dirección del código QR

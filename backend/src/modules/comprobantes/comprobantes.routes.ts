@@ -1,13 +1,18 @@
 import { Router } from 'express';
 import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
-import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
+import { bajaDto, respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
 import { controller } from './comprobantes.controller';
 import { comprobanteFilaDto, facturacionLoteDto } from './comprobantes.dto';
 import { ERRORES } from './comprobantes.errors';
-import { comprobantePaginaSchema, facturaAltaSchema, facturaLoteSchema } from './comprobantes.schemas';
+import {
+  comprobantePaginaSchema,
+  facturaAltaSchema,
+  facturaLoteSchema,
+  notaCancelacionSchema,
+} from './comprobantes.schemas';
 
 export const comprobantesRouter = Router();
 
@@ -34,6 +39,18 @@ comprobantesRouter.post(
   requirePermission('ventas:registrar'),
   validar({ params: idParamsSchema }),
   controller.autorizar,
+);
+comprobantesRouter.post(
+  '/nota-cancelacion',
+  requirePermission('ventas:cancelar'),
+  validar({ body: notaCancelacionSchema }),
+  controller.emitirNotaDeCancelacion,
+);
+comprobantesRouter.delete(
+  '/:id',
+  requirePermission('ventas:cancelar'),
+  validar({ params: idParamsSchema }),
+  controller.anular,
 );
 // Quien registra una venta descarga su ticket, aunque no tenga acceso al historial
 comprobantesRouter.get(
@@ -66,7 +83,8 @@ export const comprobantesOpenApi: DocRuta[] = [
       'al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, ' +
       'correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. La autorización de ARCA ' +
       'se solicita en el acto: si ARCA no responde, la factura queda pendiente (`SIN_AUTORIZACION`); si la rechaza, ' +
-      'no se emite y el error informa el motivo en `detalle`.',
+      'no se emite, el error informa el motivo en `detalle` y la venta lo conserva en `motivoRechazoFactura` hasta que ' +
+      'se factura.',
     permiso: 'ventas:registrar',
     body: facturaAltaSchema,
     respuesta: { status: 201, descripcion: 'Factura emitida.', esquema: respuestaDatos(comprobanteFilaDto) },
@@ -107,6 +125,47 @@ export const comprobantesOpenApi: DocRuta[] = [
       ERRORES.NO_REQUIERE_AUTORIZACION,
       ERRORES.AUTORIZACION_RECHAZADA,
       ERRORES.ARCA_NO_DISPONIBLE,
+      ERRORES_FISCALES.INCOMPLETOS,
+    ],
+  },
+  {
+    metodo: 'post',
+    ruta: '/nota-cancelacion',
+    resumen: 'Emitir de nuevo la nota de crédito de una venta cancelada',
+    descripcion:
+      'Emite la nota de crédito por el saldo del comprobante original de una venta cancelada, después de anular la que ' +
+      'se emitió al cancelarla. La autorización de ARCA se solicita en el acto, como en toda emisión: si ARCA no ' +
+      'responde, la nota queda pendiente; si la rechaza, no se emite y el error informa el motivo en `detalle`.',
+    permiso: 'ventas:cancelar',
+    body: notaCancelacionSchema,
+    respuesta: { status: 201, descripcion: 'Nota de crédito emitida.', esquema: respuestaDatos(comprobanteFilaDto) },
+    errores: [
+      ERRORES.VENTA_NO_CANCELADA,
+      ERRORES.SIN_COMPROBANTE_ORIGINAL,
+      ERRORES.SIN_SALDO,
+      ERRORES.AUTORIZACION_RECHAZADA,
+      ERRORES_FISCALES.INCOMPLETOS,
+    ],
+  },
+  {
+    metodo: 'delete',
+    ruta: '/:id',
+    resumen: 'Anular un comprobante pendiente de autorización',
+    descripcion:
+      'Anula una factura o una nota que ARCA no autorizó (`SIN_AUTORIZACION`). Antes consulta a ARCA su numeración: ' +
+      'si ARCA autorizó ese mismo comprobante en una solicitud cuya respuesta se perdió, registra su CAE y responde ' +
+      '`COMPROBANTE_YA_AUTORIZADO`. Como ARCA no lo registró, el comprobante se elimina con su archivo (baja ' +
+      'física) y los pendientes posteriores del mismo punto de venta, tipo y letra toman el número anterior. La venta ' +
+      'de una factura anulada vuelve a quedar pendiente de facturación; la de una nota anulada admite emitirla de nuevo.',
+    permiso: 'ventas:cancelar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Comprobante anulado.', esquema: respuestaDatos(bajaDto) },
+    errores: [
+      ERRORES.NO_ANULABLE,
+      ERRORES.CON_NOTAS,
+      ERRORES.YA_AUTORIZADO,
+      ERRORES.NUMERO_EN_CONFLICTO,
+      ERRORES.CONSULTA_NO_DISPONIBLE,
       ERRORES_FISCALES.INCOMPLETOS,
     ],
   },

@@ -85,6 +85,13 @@ export class Venta extends BaseEntity {
   numeroDocumentoReceptor?: string | null;
 
   /**
+   * Motivo del último rechazo de ARCA al emitir la factura de la venta, que no consumió número. Se borra al facturarla
+   * (decisiones de implementación, VENTA).
+   */
+  @Property({ type: 'string', length: 500, nullable: true })
+  motivoRechazoFactura?: string | null;
+
+  /**
    * Datos de entrega de una venta registrada con envío (CUU12.1; decisiones de implementación, VENTA). Llevan los
    * nombres de `PEDIDO`, que los copia al crearse. Sin ellos, la venta se retira en el local y no lleva pedido.
    */
