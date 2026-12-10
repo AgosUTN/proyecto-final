@@ -112,6 +112,8 @@ describe('SelectorReferencia', () => {
 
     const [alfa, pie] = opciones();
     expect(alfa.querySelector('strong')?.textContent).toBe('Al');
+    // La parte resaltada no separa la palabra: «Alfa», no «Al fa»
+    expect(alfa.querySelector('.lista-flotante__texto')?.textContent?.trim()).toMatch(/^Alfa/);
     expect(alfa.textContent).toContain('A-1');
     expect(pie.textContent).toContain('Abrir la lista completa');
     expect(pie.textContent).toContain('3 registros');

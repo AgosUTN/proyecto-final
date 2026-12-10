@@ -131,7 +131,8 @@
               @if (parte.resaltado) {
                 <strong>{{ parte.texto }}</strong>
               } @else {
-                {{ parte.texto }}
+                <!-- En un contenedor: el texto suelto conserva un espacio y separaría la palabra resaltada -->
+                <ng-container>{{ parte.texto }}</ng-container>
               }
             }
           </span>
