@@ -7,6 +7,10 @@ if (!process.env.DB_NAME) {
 }
 process.env.NODE_ENV = 'test';
 if (!process.env.DB_NAME.endsWith('_test')) process.env.DB_NAME = `${process.env.DB_NAME}_test`;
+// Los tests nunca se comunican con servicios externos, aunque el entorno del contenedor los tenga configurados
+process.env.SERVICIO_ARCA = 'simulado';
+process.env.SERVICIO_CORREO = 'simulado';
+process.env.PROCESADOR_PAGOS = 'simulado';
 
 export default defineConfig({
   // Decoradores legacy con metadata de tipos, igual que tsc (MikroORM usa ReflectMetadataProvider)

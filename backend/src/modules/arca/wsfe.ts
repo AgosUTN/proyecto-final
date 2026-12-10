@@ -19,8 +19,17 @@ const ERRORES_DE_CREDENCIAL: ReadonlySet<string> = new Set(['600']);
 /** Código de error con el que ARCA informa que no tiene el comprobante consultado. */
 const SIN_RESULTADOS = '602';
 
+/**
+ * Texto con el que ARCA informa, dentro de un error de validación del token, que el certificado no puede facturar con
+ * el CUIT indicado. La credencial sigue siendo válida.
+ */
+const SIN_RELACION_CON_EL_CUIT = /lista de relaciones/i;
+
 /** ARCA no aceptó la credencial: hay que pedir otra. */
 export class CredencialRechazada extends Error {}
+
+/** El certificado no puede facturar con el CUIT del comprobante: la credencial sirve, pero no para ese CUIT. */
+export class CuitNoAutorizado extends Error {}
 
 /** `1999` centavos → `19.99`. */
 const importe = (centavos: number) => (centavos / 100).toFixed(2);
@@ -52,11 +61,17 @@ async function llamar(operacion: string, contenido: string): Promise<string> {
   return resultado;
 }
 
-/** Falla con los errores que informa una respuesta; con los de credencial, pide que se descarte. */
+/**
+ * Falla con los errores que informa una respuesta. Con los de credencial, pide que se descarte, salvo que ARCA indique
+ * que el certificado no puede facturar con ese CUIT: otra credencial tampoco serviría y ARCA no la otorga mientras rige
+ * la actual.
+ */
 function fallarConErrores(resultado: string, operacion: string): never {
   const errores = mensajesDe(resultado, 'Errors', 'Err');
   const detalle = errores.map((error) => error.texto).join(' · ') || 'sin detalle';
-  if (errores.some((error) => ERRORES_DE_CREDENCIAL.has(error.codigo))) throw new CredencialRechazada(detalle);
+  const deCredencial = errores.filter((error) => ERRORES_DE_CREDENCIAL.has(error.codigo));
+  if (deCredencial.some((error) => SIN_RELACION_CON_EL_CUIT.test(error.texto))) throw new CuitNoAutorizado(detalle);
+  if (deCredencial.length > 0) throw new CredencialRechazada(detalle);
   throw new Error(`ARCA no resolvió ${operacion}: ${detalle}`);
 }
 

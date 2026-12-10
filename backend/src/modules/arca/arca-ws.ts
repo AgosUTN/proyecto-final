@@ -1,7 +1,8 @@
+import { cuitConGuiones } from '../../shared/cuit';
 import type { AutorizadorComprobantes, ResultadoAutorizacion, SolicitudAutorizacion } from './arca';
 import { codigoDeAlicuota, codigoDeComprobante, documentoDelReceptor } from './codigos';
-import { obtenerAcceso, olvidarAcceso, type Acceso } from './wsaa';
-import { consultarComprobante, CredencialRechazada, solicitarCae, ultimoAutorizado } from './wsfe';
+import { cuitDelCertificado, obtenerAcceso, olvidarAcceso, type Acceso } from './wsaa';
+import { consultarComprobante, CredencialRechazada, CuitNoAutorizado, solicitarCae, ultimoAutorizado } from './wsfe';
 
 /** Servicio de ARCA para el que se pide la credencial: facturación electrónica. */
 const SERVICIO = 'wsfe';
@@ -36,9 +37,24 @@ async function autorizarCon(acceso: Acceso, s: SolicitudAutorizacion, tipo: numb
   return solicitarCae(acceso, s);
 }
 
+/** Solicita la autorización con la credencial vigente; si ARCA ya no la acepta, pide otra y repite una sola vez. */
+async function autorizarConCredencial(s: SolicitudAutorizacion, tipo: number): Promise<ResultadoAutorizacion> {
+  try {
+    return await autorizarCon(await obtenerAcceso(SERVICIO), s, tipo);
+  } catch (error) {
+    if (!(error instanceof CredencialRechazada)) throw error;
+    await olvidarAcceso(SERVICIO);
+    return autorizarCon(await obtenerAcceso(SERVICIO), s, tipo);
+  }
+}
+
 /**
  * Autorización ante ARCA con sus servicios web: la credencial se obtiene del servicio de autenticación (WSAA) y el CAE,
  * del de facturación electrónica (WSFEv1). El entorno, homologación o producción, sale de `SERVICIO_ARCA`.
+ *
+ * El comprobante se presenta con el CUIT del certificado (decisiones de implementación, COMPROBANTE): si el de los
+ * datos fiscales es otro, o si ARCA informa que el certificado no puede facturar con él, se informa como un rechazo y
+ * la credencial vigente se conserva.
  */
 export const arcaWs: AutorizadorComprobantes = {
   async autorizar(solicitud) {
@@ -49,13 +65,27 @@ export const arcaWs: AutorizadorComprobantes = {
       return { aprobado: false, motivo: `ARCA no admite la alícuota de IVA del ${sinCodigo.alicuota} %.` };
     }
 
+    const cuitCertificado = await cuitDelCertificado();
+    if (cuitCertificado === null) {
+      return { aprobado: false, motivo: 'El certificado de ARCA no indica el CUIT del negocio.' };
+    }
+    if (cuitCertificado !== solicitud.cuitEmisor) {
+      return {
+        aprobado: false,
+        motivo:
+          `El CUIT del comprobante (${cuitConGuiones(solicitud.cuitEmisor)}) no coincide con el del certificado de ARCA ` +
+          `(${cuitConGuiones(cuitCertificado)}). El CUIT se toma de los datos fiscales.`,
+      };
+    }
+
     try {
-      return await autorizarCon(await obtenerAcceso(SERVICIO), solicitud, tipo);
+      return await autorizarConCredencial(solicitud, tipo);
     } catch (error) {
-      if (!(error instanceof CredencialRechazada)) throw error;
-      // La credencial guardada dejó de servir: se pide otra y se repite la solicitud una sola vez
-      await olvidarAcceso(SERVICIO);
-      return autorizarCon(await obtenerAcceso(SERVICIO), solicitud, tipo);
+      if (!(error instanceof CuitNoAutorizado)) throw error;
+      return {
+        aprobado: false,
+        motivo: `ARCA no autoriza al certificado a facturar con el CUIT ${cuitConGuiones(solicitud.cuitEmisor)}: ${error.message}`,
+      };
     }
   },
 };

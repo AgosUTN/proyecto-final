@@ -76,14 +76,44 @@ export async function firmarCms(contenido: string, certificadoPem: string, clave
 
 const pemDe = (base64: string | undefined) => Buffer.from(base64 ?? '', 'base64').toString('utf8');
 
+/** Identificador del atributo `serialNumber` de un nombre X.500, donde ARCA indica el CUIT: «CUIT 20123456786». */
+const OID_SERIAL_NUMBER = '2.5.4.5';
+
+/**
+ * CUIT del certificado del negocio, que ARCA incluye en su sujeto como «CUIT 20123456786»; `null` si no lo indica. Por
+ * defecto lee el certificado configurado (`ARCA_CERTIFICADO`).
+ */
+export async function cuitDelCertificado(certificadoPem: string = pemDe(env.ARCA_CERTIFICADO)): Promise<string | null> {
+  const { default: forge } = await import('node-forge');
+  const campo = forge.pki.certificateFromPem(certificadoPem).subject.getField({ type: OID_SERIAL_NUMBER }) as
+    | { value: string }
+    | null;
+  return /^CUIT (\d{11})$/.exec(campo?.value.trim() ?? '')?.[1] ?? null;
+}
+
+/** Texto con el que ARCA informa que ya otorgó a este certificado una credencial que todavía rige. */
+const CREDENCIAL_YA_OTORGADA = /ya posee un TA/i;
+
 async function solicitarAcceso(entorno: Entorno, servicio: string): Promise<Acceso> {
   const cms = await firmarCms(pedidoDeAcceso(servicio), pemDe(env.ARCA_CERTIFICADO), pemDe(env.ARCA_CLAVE_PRIVADA));
-  const respuesta = await llamarSoap(
-    DIRECCIONES[entorno],
-    '',
-    `<loginCms xmlns="http://wsaa.view.sua.dvadac.desein.afip.gov"><in0>${cms}</in0></loginCms>`,
-    ESPERA_DEL_ACCESO,
-  );
+  let respuesta: string;
+  try {
+    respuesta = await llamarSoap(
+      DIRECCIONES[entorno],
+      '',
+      `<loginCms xmlns="http://wsaa.view.sua.dvadac.desein.afip.gov"><in0>${cms}</in0></loginCms>`,
+      ESPERA_DEL_ACCESO,
+    );
+  } catch (error) {
+    if (error instanceof Error && CREDENCIAL_YA_OTORGADA.test(error.message)) {
+      throw new Error(
+        'ARCA ya otorgó a este certificado una credencial vigente que el sistema no conserva. Otorga otra cuando esa ' +
+          'vence, dentro de las doce horas de su emisión, o para un certificado nuevo.',
+        { cause: error },
+      );
+    }
+    throw error;
+  }
   // El ticket de acceso llega como un documento XML dentro del texto de la respuesta
   const ticket = textoDe(respuesta, 'loginCmsReturn') ?? '';
   const [token, firma, vencimiento] = [textoDe(ticket, 'token'), textoDe(ticket, 'sign'), textoDe(ticket, 'expirationTime')];

@@ -2,6 +2,7 @@ import pdfmake from 'pdfmake';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { toDataURL } from 'qrcode';
 import { CondicionIva } from '../../shared/condicion-iva';
+import { cuitConGuiones } from '../../shared/cuit';
 import { centavosAMonto } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
 import { TipoDocumento } from '../../shared/tipo-documento';
@@ -47,7 +48,6 @@ const horaCorta = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, hour: '2-di
 
 const importe = (centavos: number) => moneda.format(centavosAMonto(centavos));
 const porcentaje = (valor: number) => `${String(valor).replace('.', ',')} %`;
-const cuitConGuiones = (cuit: string) => `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}`;
 /** `2026-12-31` → `31/12/2026`. */
 const diaCorto = (dia: string) => dia.split('-').reverse().join('/');
 

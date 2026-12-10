@@ -34,6 +34,9 @@ export const cuitSchema = z
   .overwrite((cuit) => cuit.replace(/-/g, ''))
   .refine(verificadorCuitValido, { abort: true });
 
+/** CUIT de 11 dígitos con sus guiones, para mostrarlo: `20123456786` → `20-12345678-6`. */
+export const cuitConGuiones = (cuit: string) => `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}`;
+
 /** La búsqueda por CUIT admite guiones y espacios, igual que el alta: «20-1234 5» busca «2012345». */
 export function normalizarBusquedaCuit(q: string | undefined): string | undefined {
   return q && /^[\d\s-]+$/.test(q) ? q.replace(/[\s-]/g, '') : q;

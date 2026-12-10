@@ -1,11 +1,14 @@
 import forge from 'node-forge';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from '../src/config/env';
+import { AccesoArca } from '../src/modules/arca/acceso-arca.entity';
 import { ArcaNoDisponible, type SolicitudAutorizacion } from '../src/modules/arca/arca';
 import { arcaSimulado, reiniciarArcaSimulado } from '../src/modules/arca/arca-simulado';
+import { arcaWs } from '../src/modules/arca/arca-ws';
 import { codigoDeAlicuota, codigoDeComprobante, documentoDelReceptor } from '../src/modules/arca/codigos';
 import { direccionDelQr } from '../src/modules/arca/qr';
-import { firmarCms, pedidoDeAcceso } from '../src/modules/arca/wsaa';
+import { cuitDelCertificado, firmarCms, olvidarAcceso, pedidoDeAcceso } from '../src/modules/arca/wsaa';
 import { detalleDe, resultadoDe } from '../src/modules/arca/wsfe';
 import { Comprobante, LetraComprobante, TipoComprobante } from '../src/modules/comprobantes/comprobante.entity';
 import { comprobantesService } from '../src/modules/comprobantes/comprobantes.service';
@@ -409,5 +412,141 @@ describe('Autorización de comprobantes ante ARCA', () => {
     await con(request(contexto.app).post(`/api/ventas/${vendida.id}/cancelar`)).expect(200);
     const nota = await contexto.orm.em.fork().findOneOrFail(Comprobante, { venta: vendida.id, tipo: TipoComprobante.NOTA_CREDITO });
     expect(nota).toMatchObject({ letra: 'B', tipoAutorizacion: 'CAE' });
+  });
+});
+
+describe('Cliente de los servicios web de ARCA', () => {
+  const contexto = usarContextoDePrueba();
+  const CUIT = SOLICITUD.cuitEmisor;
+  const configuracionOriginal = { certificado: env.ARCA_CERTIFICADO, clave: env.ARCA_CLAVE_PRIVADA };
+  let certificadoPem = '';
+  let llamadasAlAcceso = 0;
+  let respuestasDeFacturacion: string[] = [];
+
+  /** Certificado de prueba con el CUIT en su sujeto, como los que emite ARCA. */
+  const crearCertificado = (cuit: string) => {
+    const claves = forge.pki.rsa.generateKeyPair({ bits: 1024 });
+    const certificado = forge.pki.createCertificate();
+    certificado.publicKey = claves.publicKey;
+    certificado.serialNumber = '01';
+    certificado.validity.notBefore = new Date(Date.now() - 60_000);
+    certificado.validity.notAfter = new Date(Date.now() + 3_600_000);
+    const sujeto = [
+      { name: 'commonName', value: 'erpchampagne' },
+      { type: '2.5.4.5', value: `CUIT ${cuit}` },
+    ];
+    certificado.setSubject(sujeto);
+    certificado.setIssuer(sujeto);
+    certificado.sign(claves.privateKey, forge.md.sha256.create());
+    return { certificado: forge.pki.certificateToPem(certificado), clave: forge.pki.privateKeyToPem(claves.privateKey) };
+  };
+
+  const sobre = (cuerpo: string) =>
+    `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>${cuerpo}</soap:Body></soap:Envelope>`;
+  const ticket = () =>
+    sobre(
+      '<loginCmsResponse><loginCmsReturn>' +
+        `&lt;loginTicketResponse&gt;&lt;header&gt;&lt;expirationTime&gt;${new Date(Date.now() + 12 * 3_600_000).toISOString()}` +
+        '&lt;/expirationTime&gt;&lt;/header&gt;&lt;credentials&gt;&lt;token&gt;TOKEN&lt;/token&gt;&lt;sign&gt;FIRMA&lt;/sign&gt;' +
+        '&lt;/credentials&gt;&lt;/loginTicketResponse&gt;</loginCmsReturn></loginCmsResponse>',
+    );
+  const ultimoConError = (mensaje: string) =>
+    sobre(
+      '<FECompUltimoAutorizadoResponse><FECompUltimoAutorizadoResult><CbteNro>0</CbteNro>' +
+        `<Errors><Err><Code>600</Code><Msg>${mensaje}</Msg></Err></Errors></FECompUltimoAutorizadoResult></FECompUltimoAutorizadoResponse>`,
+    );
+  const ultimo = (numero: number) =>
+    sobre(
+      `<FECompUltimoAutorizadoResponse><FECompUltimoAutorizadoResult><CbteNro>${numero}</CbteNro>` +
+        '</FECompUltimoAutorizadoResult></FECompUltimoAutorizadoResponse>',
+    );
+  const caeAprobado = sobre(
+    '<FECAESolicitarResponse><FECAESolicitarResult><FeCabResp><Resultado>A</Resultado></FeCabResp><FeDetResp>' +
+      '<FECAEDetResponse><Resultado>A</Resultado><CAE>76491234567890</CAE><CAEFchVto>20261218</CAEFchVto>' +
+      '</FECAEDetResponse></FeDetResp></FECAESolicitarResult></FECAESolicitarResponse>',
+  );
+
+  const usarCertificado = (pem: { certificado: string; clave: string }) => {
+    env.ARCA_CERTIFICADO = Buffer.from(pem.certificado).toString('base64');
+    env.ARCA_CLAVE_PRIVADA = Buffer.from(pem.clave).toString('base64');
+  };
+  const autorizar = (solicitud: SolicitudAutorizacion = SOLICITUD) =>
+    contexto.enContexto(async () => {
+      await olvidarAcceso('wsfe');
+      llamadasAlAcceso = 0;
+      return arcaWs.autorizar(solicitud);
+    });
+  const credencialesGuardadas = () => contexto.orm.em.fork().count(AccesoArca, { servicio: 'wsfe' });
+
+  beforeAll(() => {
+    const pem = crearCertificado(CUIT);
+    certificadoPem = pem.certificado;
+    usarCertificado(pem);
+  });
+  beforeEach(() => {
+    respuestasDeFacturacion = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (direccion) => {
+      if (String(direccion).includes('wsaa')) {
+        llamadasAlAcceso += 1;
+        return new Response(ticket(), { status: 200 });
+      }
+      return new Response(respuestasDeFacturacion.shift() ?? '', { status: 200 });
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+  afterAll(() => {
+    env.ARCA_CERTIFICADO = configuracionOriginal.certificado;
+    env.ARCA_CLAVE_PRIVADA = configuracionOriginal.clave;
+  });
+
+  it('lee el CUIT que ARCA incluye en el sujeto del certificado', async () => {
+    expect(await cuitDelCertificado(certificadoPem)).toBe(CUIT);
+    expect(await cuitDelCertificado()).toBe(CUIT);
+  });
+
+  it('rechaza el comprobante cuyo CUIT no es el del certificado, sin comunicarse con ARCA', async () => {
+    const resultado = await autorizar({ ...SOLICITUD, cuitEmisor: '20443227793' });
+
+    expect(resultado).toEqual({
+      aprobado: false,
+      motivo:
+        'El CUIT del comprobante (20-44322779-3) no coincide con el del certificado de ARCA (30-71234567-1). ' +
+        'El CUIT se toma de los datos fiscales.',
+    });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('si ARCA informa que el certificado no puede facturar con el CUIT, lo rechaza y conserva la credencial', async () => {
+    respuestasDeFacturacion = [ultimoConError(`ValidacionDeToken: No apareci&#243; CUIT en lista de relaciones: ${CUIT}`)];
+
+    const resultado = await autorizar();
+
+    expect(resultado).toMatchObject({ aprobado: false });
+    expect(resultado.aprobado === false && resultado.motivo).toContain('ARCA no autoriza al certificado a facturar con el CUIT 30-71234567-1');
+    expect(llamadasAlAcceso).toBe(1);
+    expect(await credencialesGuardadas()).toBe(1);
+  });
+
+  it('si ARCA deja de aceptar la credencial, pide otra y repite la solicitud una sola vez', async () => {
+    respuestasDeFacturacion = [ultimoConError('ValidacionDeToken: Token vencido'), ultimo(11), caeAprobado];
+
+    const resultado = await autorizar();
+
+    expect(resultado).toEqual({ aprobado: true, codigo: '76491234567890', vencimiento: '2026-12-18' });
+    expect(llamadasAlAcceso).toBe(2);
+  });
+
+  it('si ARCA ya otorgó una credencial que el sistema no conserva, lo informa en el error', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+      new Response(
+        sobre(
+          '<soap:Fault><faultcode>ns1:coe.alreadyAuthenticated</faultcode>' +
+            '<faultstring>El CEE ya posee un TA valido para el acceso al WSN solicitado</faultstring></soap:Fault>',
+        ),
+        { status: 500 },
+      ),
+    );
+
+    await expect(autorizar()).rejects.toThrow('ARCA ya otorgó a este certificado una credencial vigente que el sistema no conserva');
   });
 });

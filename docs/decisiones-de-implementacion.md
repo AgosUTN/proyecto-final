@@ -364,6 +364,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   último número que ARCA autorizó. Si el número del comprobante ya está autorizado con el mismo importe y el mismo
   receptor, se toma su CAE: es una solicitud anterior cuya respuesta se perdió. Si la numeración no coincide, se
   informa como un rechazo.
+- CUIT del emisor ante ARCA: el comprobante se presenta con el CUIT de los datos fiscales, que debe ser el del
+  certificado del negocio. Si no coincide, o si ARCA informa que el certificado no puede facturar con ese CUIT, se
+  informa como un rechazo, con el motivo, y la credencial vigente se conserva: ARCA no otorga otra mientras rige.
 - Se autorizan comprobantes en pesos y por el concepto de productos.
 - Servicio de autorización: el simulado no se comunica con ARCA y otorga un código de prueba; los otros dos usan el
   entorno de homologación o el de producción de ARCA. Los códigos del simulador y los de homologación no tienen
