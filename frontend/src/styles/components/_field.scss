@@ -125,11 +125,12 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+// Las áreas de texto no se redimensionan: su alto (`rows`) es proporcional al largo de la columna que guardan
 textarea.input {
   height: auto;
   min-height: 88px;
   padding: var(--esp-2) 12px;
-  resize: vertical;
+  resize: none;
 }
 
 select.input {
