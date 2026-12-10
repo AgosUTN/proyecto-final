@@ -646,7 +646,8 @@ export class ProductosApi {
   listas completas para armar opciones. Si una entidad de otra feature se busca, la llamada va en la propia API (los
   proveedores del producto, la condición de pago habitual del proveedor), porque una feature no importa a otra. Las
   fuentes que comparten varias pantallas de una feature van en `data-access/referencias.ts` (productos: categorías sin
-  subcategorías y proveedores). Para mostrar el nombre de un valor guardado, la página informa en `actual` el registro
+  subcategorías y proveedores); las de las variantes que se venden, en el `data-access/referencias.ts` de cada venta (mostrador, redes
+  sociales y venta mayorista). Para mostrar el nombre de un valor guardado, la página informa en `actual` el registro
   que trae el detalle (`{ id, nombre }`), aunque no tenga todas las columnas de la lista.
 - Validaciones de forma (requerido, largo, formato) en el cliente. Las reglas de negocio las valida el backend y
   vuelven por `applyServerErrors`.
