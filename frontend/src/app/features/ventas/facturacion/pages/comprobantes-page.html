@@ -95,9 +95,7 @@
 
   @if (errorAccion(); as mensaje) {
     <div tabla-herramientas class="facturacion__aviso">
-      <app-alerta tono="error" rol="alert" titulo="El comprobante no se autorizó.">{{
-        mensaje
-      }}</app-alerta>
+      <app-alerta tono="error" rol="alert" [titulo]="tituloErrorAccion()">{{ mensaje }}</app-alerta>
     </div>
   }
 

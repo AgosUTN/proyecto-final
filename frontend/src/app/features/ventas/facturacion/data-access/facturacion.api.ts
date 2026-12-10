@@ -1,7 +1,7 @@
 import { HttpClient, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Respuesta } from '@shared/data-access/api.types';
+import { Baja, Respuesta } from '@shared/data-access/api.types';
 import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
 import { ComprobanteFilaDto, FacturacionLoteDto } from './models/facturacion.dto';
 
@@ -46,6 +46,16 @@ export class FacturacionApi {
   autorizar(comprobanteId: number): Observable<ComprobanteFilaDto> {
     return this.http
       .post<Respuesta<ComprobanteFilaDto>>(`comprobantes/${comprobanteId}/autorizar`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  /**
+   * Anula una factura o una nota pendiente de autorización. Antes la API consulta a ARCA su numeración: si ARCA la
+   * autorizó, registra su CAE y no la anula.
+   */
+  anular(comprobanteId: number): Observable<Baja> {
+    return this.http
+      .delete<Respuesta<Baja>>(`comprobantes/${comprobanteId}`)
       .pipe(map((r) => r.datos));
   }
 

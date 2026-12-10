@@ -313,6 +313,25 @@ export default class VentaDetallePage {
   protected readonly puedeCobrar = computed(() => this.registra() && this.cobroRechazado());
   /** Quien registra ventas solicita de nuevo la autorización de un comprobante pendiente. */
   protected readonly puedeAutorizar = this.registra;
+  /** Quien cancela ventas anula una factura o una nota que ARCA no autorizó. */
+  protected readonly puedeAnular = computed(() => this.auth.puede('ventas:cancelar'));
+  /**
+   * Venta cancelada con su comprobante original y sin nota de crédito, porque se anuló: quien cancela ventas la emite
+   * de nuevo por el saldo.
+   */
+  protected readonly puedeEmitirNota = computed(() => {
+    const venta = this.venta();
+    if (!venta || venta.estado !== 'CANCELADA' || !this.puedeAnular()) return false;
+    const tipos = venta.comprobantes.map((c) => c.tipo);
+    return (
+      (tipos.includes('FACTURA') || tipos.includes('TICKET')) && !tipos.includes('NOTA_CREDITO')
+    );
+  });
+  /** Motivo del último rechazo de ARCA al emitir la factura, mientras la venta siga sin factura. */
+  protected readonly rechazoFactura = computed(() => {
+    const venta = this.venta();
+    return venta && venta.estadoFacturacion !== 'FACTURADA' ? venta.motivoRechazoFactura : null;
+  });
   protected readonly puedeFacturar = computed(() => {
     const venta = this.venta();
     return (
@@ -435,6 +454,85 @@ export default class VentaDetallePage {
         next: () => {
           this.enCurso.set(false);
           this.toast.exito('Comprobante autorizado.');
+          this.detalle.reload();
+        },
+        error: (error: unknown) => {
+          this.alFallar(error);
+          this.detalle.reload();
+        },
+      });
+  }
+
+  /**
+   * Anula un comprobante pendiente, con confirmación. La venta se consulta otra vez también ante un error: si ARCA lo
+   * había autorizado, la API registró su CAE.
+   */
+  protected anular(comprobante: ComprobanteDeVentaDto): void {
+    if (this.enCurso()) return;
+    this.errorAccion.set(null);
+    const factura = comprobante.tipo === 'FACTURA';
+    this.dialogo
+      .confirmar({
+        titulo: 'Anular comprobante',
+        mensaje:
+          `Se anulará ${comprobante.denominacion}, que ARCA no autorizó. Los comprobantes pendientes posteriores de la ` +
+          'misma numeración tomarán el número anterior. ' +
+          (factura
+            ? 'La venta quedará pendiente de facturación.'
+            : 'La nota de crédito podrá emitirse de nuevo.'),
+        accion: 'Anular comprobante',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.enCurso.set(true);
+          return this.api.anularComprobante(comprobante.id);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.enCurso.set(false);
+          this.toast.exito('Comprobante anulado.');
+          this.detalle.reload();
+        },
+        error: (error: unknown) => {
+          this.alFallar(error);
+          this.detalle.reload();
+        },
+      });
+  }
+
+  /** Emite de nuevo la nota de crédito de la venta cancelada, por el saldo de su comprobante original. */
+  protected emitirNota(): void {
+    const venta = this.venta();
+    if (!venta || this.enCurso()) return;
+    this.dialogo
+      .confirmar({
+        titulo: `Emitir la nota de crédito de la venta ${venta.numero}`,
+        mensaje:
+          'La nota de crédito se emite por el saldo del comprobante original de la venta cancelada y se presenta ' +
+          'ante ARCA en el acto.',
+        accion: 'Emitir nota de crédito',
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.enCurso.set(true);
+          this.errorAccion.set(null);
+          return this.api.emitirNotaDeCancelacion(venta.id);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (nota) => {
+          this.enCurso.set(false);
+          if (nota.tipoAutorizacion === 'SIN_AUTORIZACION') {
+            this.toast.info('Nota de crédito emitida. Queda pendiente de autorización de ARCA.');
+          } else {
+            this.toast.exito('Nota de crédito emitida.');
+          }
           this.detalle.reload();
         },
         error: (error: unknown) => {

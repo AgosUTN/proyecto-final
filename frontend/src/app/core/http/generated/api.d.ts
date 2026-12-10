@@ -8276,7 +8276,7 @@ export interface paths {
         put?: never;
         /**
          * Emitir la factura de una venta
-         * @description Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. La autorización de ARCA se solicita en el acto: si ARCA no responde, la factura queda pendiente (`SIN_AUTORIZACION`); si la rechaza, no se emite y el error informa el motivo en `detalle`.
+         * @description Factura una venta completada o entregada que todavía no tiene factura: en el acto, más adelante o a pedido del cliente. `receptor` reemplaza los datos del comprador que tiene la venta. La letra surge de la condición frente al IVA del negocio y la del receptor; los importes son los de la venta (RNS-CMP-04) y la numeración, correlativa por punto de venta, tipo y letra (RNS-CMP-07). La venta queda facturada. La autorización de ARCA se solicita en el acto: si ARCA no responde, la factura queda pendiente (`SIN_AUTORIZACION`); si la rechaza, no se emite, el error informa el motivo en `detalle` y la venta lo conserva en `motivoRechazoFactura` hasta que se factura.
          *
          *     Permiso requerido: `ventas:registrar`.
          */
@@ -8587,6 +8587,239 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/nota-cancelacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir de nuevo la nota de crédito de una venta cancelada
+         * @description Emite la nota de crédito por el saldo del comprobante original de una venta cancelada, después de anular la que se emitió al cancelarla. La autorización de ARCA se solicita en el acto, como en toda emisión: si ARCA no responde, la nota queda pendiente; si la rechaza, no se emite y el error informa el motivo en `detalle`.
+         *
+         *     Permiso requerido: `ventas:cancelar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotaCancelacion"];
+                };
+            };
+            responses: {
+                /** @description Nota de crédito emitida. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_VENTA_NO_CANCELADA`: La nota de crédito por el saldo se emite solo para una venta cancelada.
+                 *
+                 *     `COMPROBANTE_SIN_ORIGINAL`: La venta no tiene un comprobante al que asociar la nota de crédito.
+                 *
+                 *     `COMPROBANTE_SIN_SALDO`: El comprobante original ya tiene notas de crédito por todo su importe.
+                 *
+                 *     `COMPROBANTE_AUTORIZACION_RECHAZADA`: ARCA rechazó la autorización del comprobante.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Anular un comprobante pendiente de autorización
+         * @description Anula una factura o una nota que ARCA no autorizó (`SIN_AUTORIZACION`). Antes consulta a ARCA su numeración: si ARCA autorizó ese mismo comprobante en una solicitud cuya respuesta se perdió, registra su CAE y responde `COMPROBANTE_YA_AUTORIZADO`. Como ARCA no lo registró, el comprobante se elimina con su archivo (baja física) y los pendientes posteriores del mismo punto de venta, tipo y letra toman el número anterior. La venta de una factura anulada vuelve a quedar pendiente de facturación; la de una nota anulada admite emitirla de nuevo.
+         *
+         *     Permiso requerido: `ventas:cancelar`.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Comprobante anulado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["Baja"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_NO_ANULABLE`: Solo se anulan las facturas y las notas de crédito pendientes de autorización. Un comprobante autorizado se anula con una nota de crédito.
+                 *
+                 *     `COMPROBANTE_CON_NOTAS`: La factura tiene notas de crédito asociadas, que deben anularse antes.
+                 *
+                 *     `COMPROBANTE_YA_AUTORIZADO`: ARCA ya había autorizado el comprobante. Se registró su CAE y el comprobante no se anula.
+                 *
+                 *     `COMPROBANTE_NUMERO_EN_CONFLICTO`: ARCA tiene autorizado otro comprobante con el mismo número. El comprobante no se anula.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `COMPROBANTE_CONSULTA_NO_DISPONIBLE`: ARCA no respondió la consulta del comprobante. Sin esa confirmación, el comprobante no se anula. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -9548,6 +9781,9 @@ export interface components {
         FacturaLote: {
             ventaIds: number[];
         };
+        NotaCancelacion: {
+            ventaId: number;
+        };
         CondicionPagoAlta: {
             nombre: string;
             cantidadCuotas: number;
@@ -9977,6 +10213,7 @@ export interface components {
             unidades: number;
             vendedor: string | null;
             cliente: string | null;
+            motivoRechazoFactura: string | null;
         };
         VentaDetalle: {
             id: number;
@@ -9995,6 +10232,7 @@ export interface components {
             unidades: number;
             vendedor: string | null;
             cliente: string | null;
+            motivoRechazoFactura: string | null;
             totalBruto: number;
             totalDescuentos: number;
             totalImpuestos: number;

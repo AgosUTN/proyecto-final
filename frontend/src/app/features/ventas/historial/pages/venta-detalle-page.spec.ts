@@ -43,6 +43,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
     unidades: 3,
     vendedor: 'lgomez',
     cliente: null,
+    motivoRechazoFactura: null,
     totalBruto: 18000,
     totalDescuentos: 1800,
     totalImpuestos: 2811.57,
@@ -493,6 +494,96 @@ describe('VentaDetallePage', () => {
 
     expect(panel('Comprobantes').textContent).toContain('Pendiente de autorización');
     expect(boton('Reintentar autorización')).toBeUndefined();
+  });
+
+  it('decisión COMPROBANTE: anula la factura pendiente y la venta vuelve a ofrecer su emisión', async () => {
+    const { backend, pulsar, responder, confirmar, boton } = await crear(facturada());
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+    expect(boton('Emitir factura')).toBeUndefined();
+
+    await pulsar('Anular');
+    expect(confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Anular comprobante',
+        mensaje: expect.stringContaining('La venta quedará pendiente de facturación.'),
+        peligro: true,
+      }),
+    );
+    const solicitud = backend.expectOne('comprobantes/9');
+    expect(solicitud.request.method).toBe('DELETE');
+    solicitud.flush({ datos: { baja: 'fisica' } });
+    await esperar();
+    await responder(venta({ estadoFacturacion: 'PENDIENTE_FACTURACION' }));
+
+    expect(exito).toHaveBeenCalledWith('Comprobante anulado.');
+    expect(boton('Emitir factura')).toBeDefined();
+  });
+
+  it('decisión COMPROBANTE: informa que ARCA no respondió la consulta y no anula el comprobante', async () => {
+    const { backend, pulsar, responder, rechazo, texto } = await crear(facturada());
+
+    await pulsar('Anular');
+    backend
+      .expectOne('comprobantes/9')
+      .flush(...rechazo('COMPROBANTE_CONSULTA_NO_DISPONIBLE', 503));
+    await esperar();
+    await responder(facturada());
+
+    expect(texto()).toContain('ARCA no respondió la consulta del comprobante.');
+  });
+
+  it('sin el permiso de cancelar ventas no ofrece anular un comprobante pendiente', async () => {
+    const { boton } = await crear(facturada(), ['ventas:leer', 'ventas:registrar']);
+
+    expect(boton('Reintentar autorización')).toBeDefined();
+    expect(boton('Anular')).toBeUndefined();
+  });
+
+  it('decisión COMPROBANTE: emite de nuevo la nota de crédito de una venta cancelada', async () => {
+    const cancelada = facturada(
+      { estado: 'CANCELADA' },
+      { tipoAutorizacion: 'CAE', codigoAutorizacion: '90060100000012' },
+    );
+    const { backend, pulsar, responder, confirmar, boton } = await crear(cancelada);
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+
+    await pulsar('Emitir nota de crédito');
+    expect(confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'Emitir nota de crédito' }),
+    );
+    const solicitud = backend.expectOne('comprobantes/nota-cancelacion');
+    expect(solicitud.request.body).toEqual({ ventaId: 412 });
+    solicitud.flush({ datos: { id: 15, tipo: 'NOTA_CREDITO', tipoAutorizacion: 'CAE' } });
+    await esperar();
+    await responder({
+      ...cancelada,
+      comprobantes: [
+        ...cancelada.comprobantes,
+        {
+          ...cancelada.comprobantes[0],
+          id: 15,
+          tipo: 'NOTA_CREDITO',
+          denominacion: 'Nota de crédito B 00001-00000004',
+          comprobanteOriginalId: 9,
+        },
+      ],
+    });
+
+    expect(exito).toHaveBeenCalledWith('Nota de crédito emitida.');
+    expect(boton('Emitir nota de crédito')).toBeUndefined();
+  });
+
+  it('decisión VENTA: informa el motivo del último rechazo de ARCA al emitir la factura', async () => {
+    const { texto, boton } = await crear(
+      venta({
+        estadoFacturacion: 'PENDIENTE_FACTURACION',
+        motivoRechazoFactura: '10015: El campo DocNro es inválido',
+      }),
+    );
+
+    expect(texto()).toContain('ARCA rechazó la última solicitud de la factura.');
+    expect(texto()).toContain('10015: El campo DocNro es inválido');
+    expect(boton('Emitir factura')).toBeDefined();
   });
 
   it('RNS-VENTA-16: cancela una venta cobrada con el permiso de cancelación', async () => {

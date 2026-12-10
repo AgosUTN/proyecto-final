@@ -34,6 +34,7 @@ function fila(cambios: Partial<VentaFilaDto> = {}): VentaFilaDto {
     unidades: 3,
     vendedor: 'lgomez',
     cliente: null,
+    motivoRechazoFactura: null,
     ...cambios,
   };
 }

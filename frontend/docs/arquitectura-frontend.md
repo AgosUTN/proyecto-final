@@ -766,11 +766,12 @@ en el local o envío con el destinatario, la dirección y el costo que se inform
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente y cancelar la venta; las devoluciones y el pedido se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; las devoluciones y el pedido se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
-solicita de nuevo desde la fila de un comprobante pendiente y muestra el motivo de un rechazo, y facturación en lote
-de las ventas seleccionadas, que informa las facturas pendientes de autorización). El resto muestra `PaginaPendiente` hasta que se implementa.
+solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
+y facturación en lote de las ventas seleccionadas, que informa las facturas pendientes de autorización y el motivo del
+último rechazo de ARCA de cada venta). El resto muestra `PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
@@ -788,7 +789,7 @@ sesión no tiene `productos:editar`.
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
-| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA y el reintento de la autorización pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar` |
+| `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA, el reintento de la autorización pendiente y la anulación del comprobante pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar`; la anulación, `ventas:cancelar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |

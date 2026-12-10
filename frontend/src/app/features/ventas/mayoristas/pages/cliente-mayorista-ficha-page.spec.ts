@@ -76,6 +76,7 @@ const COMPRA: VentaFilaDto = {
   unidades: 24,
   vendedor: 'lgomez',
   cliente: 'Ferretería Del Paraná SRL',
+  motivoRechazoFactura: null,
 };
 
 const PERMISOS: Permiso[] = ['mayoristas:administrar', 'ventas:leer'];

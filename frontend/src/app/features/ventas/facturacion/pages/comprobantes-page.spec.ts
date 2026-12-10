@@ -6,7 +6,8 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { errorInterceptor } from '@core/http/error.interceptor';
-import { ToastService } from '@shared/ui';
+import { DialogoService, ToastService } from '@shared/ui';
+import { of } from 'rxjs';
 import { ComprobanteFilaDto } from '../data-access/models/facturacion.dto';
 import ComprobantesPage from './comprobantes-page';
 
@@ -83,6 +84,7 @@ const FILAS: ComprobanteFilaDto[] = [
 
 async function crear(url = '/ventas/facturacion', permisos: string[] | null = null) {
   const exito = vi.fn();
+  const confirmar = vi.fn(() => of(true));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -101,6 +103,7 @@ async function crear(url = '/ventas/facturacion', permisos: string[] | null = nu
         },
       },
       { provide: ToastService, useValue: { exito } },
+      { provide: DialogoService, useValue: { confirmar } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -138,7 +141,7 @@ async function crear(url = '/ventas/facturacion', permisos: string[] | null = nu
     return [...document.querySelectorAll<HTMLButtonElement>('.menu-acciones button')];
   };
 
-  return { backend, raiz, responder, texto, filas, cambiar, menuDe, exito };
+  return { backend, raiz, responder, texto, filas, cambiar, menuDe, exito, confirmar };
 }
 
 describe('ComprobantesPage', () => {
@@ -250,6 +253,68 @@ describe('ComprobantesPage', () => {
     ]);
     expect(filas()[2]).toContain('Rechazado por ARCA');
     expect(filas()[2]).toContain('10015: El campo DocNro es inválido');
+  });
+
+  it('decisión COMPROBANTE: quien cancela ventas anula un comprobante pendiente, con confirmación', async () => {
+    const { backend, responder, menuDe, exito, confirmar } = await crear();
+    await responder();
+
+    const [, anular] = (await menuDe('Nota de crédito B 0001-00000003'))!;
+    expect(anular.textContent).toContain('Anular');
+    anular.click();
+    await esperar();
+
+    expect(confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Anular comprobante',
+        accion: 'Anular comprobante',
+        peligro: true,
+      }),
+    );
+    const solicitud = backend.expectOne('comprobantes/10');
+    expect(solicitud.request.method).toBe('DELETE');
+    solicitud.flush({ datos: { baja: 'fisica' } });
+    await esperar();
+
+    expect(exito).toHaveBeenCalledWith('Comprobante anulado.');
+    expect(await responder([FILAS[0], FILAS[1]])).toHaveLength(1);
+  });
+
+  it('decisión COMPROBANTE: si ARCA ya había autorizado el comprobante, lo informa y no lo anula', async () => {
+    const { backend, responder, menuDe, exito, texto, filas } = await crear();
+    await responder();
+
+    const [, anular] = (await menuDe('Nota de crédito B 0001-00000003'))!;
+    anular.click();
+    await esperar();
+    backend
+      .expectOne('comprobantes/10')
+      .flush(
+        { status: 409, code: 'COMPROBANTE_YA_AUTORIZADO', mensaje: 'Ya autorizado.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await esperar();
+
+    expect(exito).not.toHaveBeenCalled();
+    expect(texto()).toContain('El comprobante no se anuló.');
+    expect(texto()).toContain('ARCA ya había autorizado el comprobante. Se registró su CAE');
+    await responder([
+      FILAS[0],
+      FILAS[1],
+      comprobante({ ...FILAS[2], tipoAutorizacion: 'CAE', codigoAutorizacion: '90080100000003' }),
+    ]);
+    expect(filas()[2]).toContain('Autorizado por ARCA');
+  });
+
+  it('sin el permiso de cancelar ventas solo ofrece reintentar la autorización', async () => {
+    const { responder, menuDe } = await crear('/ventas/facturacion', [
+      'ventas:leer',
+      'ventas:registrar',
+    ]);
+    await responder();
+
+    const opciones = (await menuDe('Nota de crédito B 0001-00000003'))!;
+    expect(opciones.map((o) => o.textContent?.trim())).toEqual(['Reintentar autorización']);
   });
 
   it('sin el permiso de registrar ventas no ofrece reintentar la autorización', async () => {

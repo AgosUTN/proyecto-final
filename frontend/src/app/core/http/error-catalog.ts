@@ -189,6 +189,18 @@ const TEXTOS: Record<string, string> = {
   COMPROBANTE_AUTORIZACION_RECHAZADA: 'ARCA rechazó la autorización del comprobante.',
   COMPROBANTE_ARCA_NO_DISPONIBLE:
     'ARCA no respondió la solicitud de autorización. El comprobante sigue pendiente y es posible reintentarla.',
+  COMPROBANTE_NO_ANULABLE:
+    'Solo se anulan las facturas y las notas de crédito pendientes de autorización. Un comprobante autorizado se anula con una nota de crédito.',
+  COMPROBANTE_CON_NOTAS: 'La factura tiene notas de crédito asociadas, que deben anularse antes.',
+  COMPROBANTE_YA_AUTORIZADO:
+    'ARCA ya había autorizado el comprobante. Se registró su CAE y el comprobante no se anula.',
+  COMPROBANTE_NUMERO_EN_CONFLICTO:
+    'ARCA tiene autorizado otro comprobante con el mismo número. El comprobante no se anula.',
+  COMPROBANTE_CONSULTA_NO_DISPONIBLE:
+    'ARCA no respondió la consulta del comprobante. Sin esa confirmación, el comprobante no se anula.',
+  COMPROBANTE_VENTA_NO_CANCELADA:
+    'La nota de crédito por el saldo se emite solo para una venta cancelada.',
+  COMPROBANTE_SIN_SALDO: 'El comprobante original ya tiene notas de crédito por todo su importe.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';

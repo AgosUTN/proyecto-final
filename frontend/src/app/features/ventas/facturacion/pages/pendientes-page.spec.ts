@@ -37,6 +37,7 @@ function venta(id: number, cambios: Partial<VentaFilaDto> = {}): VentaFilaDto {
     unidades: 3,
     vendedor: 'lgomez',
     cliente: 'Ferretería Del Paraná SRL',
+    motivoRechazoFactura: null,
     ...cambios,
   };
 }
@@ -129,6 +130,18 @@ describe('PendientesPage', () => {
     expect(filas()[1].textContent).toContain('Consumidor final');
     expect(filas()[2].textContent).toContain('Pendiente de cobro');
     expect(texto()).toContain('3 ventas esperan su factura');
+  });
+
+  it('decisión VENTA: muestra el motivo del último rechazo de ARCA al emitir la factura', async () => {
+    const motivo = '10015: El campo DocNro es inválido';
+    const { filas } = await crear(undefined, [
+      venta(410, { motivoRechazoFactura: motivo }),
+      venta(411),
+    ]);
+
+    expect(filas()[0].textContent).toContain('Factura rechazada por ARCA');
+    expect(filas()[0].textContent).toContain(motivo);
+    expect(filas()[1].textContent).not.toContain('Factura rechazada por ARCA');
   });
 
   it('factura en lote las ventas seleccionadas e informa las que no se facturaron', async () => {

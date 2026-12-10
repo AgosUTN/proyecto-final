@@ -27,6 +27,18 @@
         Emitir factura
       </button>
     }
+    @if (puedeEmitirNota()) {
+      <button
+        cabecera-acciones
+        appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="emitirNota()"
+      >
+        Emitir nota de crédito
+      </button>
+    }
     @if (puedeCancelar()) {
       <button
         cabecera-acciones
@@ -56,6 +68,20 @@
   } @else if (v.cobroEnProceso) {
     <app-alerta class="venta__aviso" tono="info" rol="status" titulo="El cobro está en proceso.">
       Confirmar el cobro cuando el procesador de pagos informe su resultado.
+    </app-alerta>
+  }
+  @if (rechazoFactura(); as motivo) {
+    <app-alerta
+      class="venta__aviso"
+      tono="error"
+      rol="status"
+      titulo="ARCA rechazó la última solicitud de la factura."
+    >
+      {{ motivo }}
+      @if (puedeFacturar()) {
+        La factura se solicita de nuevo con «Emitir factura», con los datos corregidos si
+        corresponde.
+      }
     </app-alerta>
   }
   @if (errorAccion(); as mensaje) {
@@ -281,17 +307,30 @@
                   @if (c.motivoRechazoAutorizacion; as motivo) {
                     <p class="venta__comprobante-nota t-peq">{{ motivo }}</p>
                   }
-                  @if (puedeAutorizar()) {
+                  @if (puedeAutorizar() || puedeAnular()) {
                     <div class="venta__comprobante-accion">
-                      <button
-                        appBoton="terciario"
-                        tamanio="sm"
-                        type="button"
-                        [disabled]="enCurso()"
-                        (click)="reintentarAutorizacion(c)"
-                      >
-                        Reintentar autorización
-                      </button>
+                      @if (puedeAutorizar()) {
+                        <button
+                          appBoton="terciario"
+                          tamanio="sm"
+                          type="button"
+                          [disabled]="enCurso()"
+                          (click)="reintentarAutorizacion(c)"
+                        >
+                          Reintentar autorización
+                        </button>
+                      }
+                      @if (puedeAnular()) {
+                        <button
+                          appBoton="terciario"
+                          tamanio="sm"
+                          type="button"
+                          [disabled]="enCurso()"
+                          (click)="anular(c)"
+                        >
+                          Anular
+                        </button>
+                      }
                     </div>
                   }
                 } @else if (c.codigoAutorizacion) {

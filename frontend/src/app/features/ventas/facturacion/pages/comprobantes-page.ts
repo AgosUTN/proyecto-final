@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, switchMap } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
 import { Estado, estadoDeAutorizacion } from '@core/estados/estados';
@@ -28,6 +29,7 @@ import {
   Cabecera,
   CeldaTabla,
   ColumnaTabla,
+  DialogoService,
   EstadoVacio,
   InputCampo,
   MenuAcciones,
@@ -92,6 +94,7 @@ export default class ComprobantesPage {
   private readonly api = inject(FacturacionApi);
   private readonly auth = inject(AuthStore);
   private readonly toasts = inject(ToastService);
+  private readonly dialogo = inject(DialogoService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -157,30 +160,49 @@ export default class ComprobantesPage {
   protected readonly autorizacionDe = (c: ComprobanteFilaDto): Estado =>
     estadoDeAutorizacion(c.tipoAutorizacion, c.motivoRechazoAutorizacion);
 
-  /** Comprobante cuya autorización se está solicitando. */
+  /** Comprobante cuya autorización se está solicitando o que se está anulando. */
   protected readonly autorizando = signal<number | null>(null);
   protected readonly errorAccion = signal<string | null>(null);
+  protected readonly tituloErrorAccion = signal('El comprobante no se autorizó.');
 
-  /** Quien registra ventas solicita de nuevo la autorización de un comprobante pendiente. */
-  protected readonly acciones = computed(
-    () =>
-      new Map<number, AccionMenu[]>(
-        this.auth.puede('ventas:registrar')
-          ? this.filas()
-              .filter((c) => c.tipoAutorizacion === 'SIN_AUTORIZACION')
-              .map((c) => [
-                c.id,
-                [
+  /**
+   * Acciones de un comprobante pendiente: quien registra ventas solicita de nuevo su autorización y quien cancela ventas
+   * lo anula.
+   */
+  protected readonly acciones = computed(() => {
+    const ocupado = this.autorizando() !== null;
+    const reintentar = this.auth.puede('ventas:registrar');
+    const anular = this.auth.puede('ventas:cancelar');
+    return new Map<number, AccionMenu[]>(
+      this.filas()
+        .filter((c) => c.tipoAutorizacion === 'SIN_AUTORIZACION')
+        .map((c): [number, AccionMenu[]] => [
+          c.id,
+          [
+            ...(reintentar
+              ? [
                   {
                     etiqueta: 'Reintentar autorización',
-                    deshabilitada: this.autorizando() !== null,
+                    deshabilitada: ocupado,
                     alHacer: () => this.autorizar(c),
                   },
-                ],
-              ])
-          : [],
-      ),
-  );
+                ]
+              : []),
+            ...(anular
+              ? [
+                  {
+                    etiqueta: 'Anular',
+                    peligro: true,
+                    deshabilitada: ocupado,
+                    alHacer: () => this.anular(c),
+                  },
+                ]
+              : []),
+          ],
+        ])
+        .filter(([, acciones]) => acciones.length > 0),
+    );
+  });
 
   protected readonly bajada = computed(() => {
     if (!this.lista.hasValue() || this.rangoInvalido()) return null;
@@ -231,6 +253,50 @@ export default class ComprobantesPage {
   }
 
   /**
+   * Anula el comprobante pendiente, con confirmación. El listado se consulta de nuevo también ante un error: si ARCA lo
+   * había autorizado, la API registró su CAE.
+   */
+  private anular(comprobante: ComprobanteFilaDto): void {
+    if (this.autorizando() !== null) return;
+    this.errorAccion.set(null);
+    const denominacion = this.denominacionDe(comprobante);
+    const factura = comprobante.tipo === 'FACTURA';
+    this.dialogo
+      .confirmar({
+        titulo: 'Anular comprobante',
+        mensaje:
+          `Se anulará ${denominacion}, que ARCA no autorizó. Los comprobantes pendientes posteriores de la misma ` +
+          'numeración tomarán el número anterior. ' +
+          (factura
+            ? 'La venta quedará pendiente de facturación.'
+            : 'La nota de crédito podrá emitirse de nuevo desde el detalle de la venta.'),
+        accion: 'Anular comprobante',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.autorizando.set(comprobante.id);
+          return this.api.anular(comprobante.id);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.autorizando.set(null);
+          this.toasts.exito('Comprobante anulado.');
+          this.lista.reload();
+        },
+        error: (error: unknown) => {
+          this.autorizando.set(null);
+          this.tituloErrorAccion.set('El comprobante no se anuló.');
+          this.errorAccion.set(textoDeError(codigoDe(error)));
+          this.lista.reload();
+        },
+      });
+  }
+
+  /**
    * Solicita a ARCA la autorización del comprobante. El listado se consulta de nuevo también ante un error: la API
    * pudo autorizar comprobantes anteriores o registrar el motivo de un rechazo.
    */
@@ -249,6 +315,7 @@ export default class ComprobantesPage {
         },
         error: (error: unknown) => {
           this.autorizando.set(null);
+          this.tituloErrorAccion.set('El comprobante no se autorizó.');
           this.errorAccion.set(
             textoDeErrorConDetalle(
               codigoDe(error),

@@ -149,6 +149,10 @@
 
   <ng-template appCelda="estado" let-v>
     <app-sello [tono]="estadoDe(v).tono">{{ estadoDe(v).texto }}</app-sello>
+    @if (v.motivoRechazoFactura) {
+      <app-sello tono="error">Factura rechazada por ARCA</app-sello>
+      <span class="celda-secundaria">{{ v.motivoRechazoFactura }}</span>
+    }
   </ng-template>
 
   @if (errorCarga(); as mensaje) {

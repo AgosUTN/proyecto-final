@@ -99,6 +99,18 @@ export class VentasApi {
       .pipe(map((r) => r.datos));
   }
 
+  /** Anula un comprobante de la venta pendiente de autorización, después de consultar a ARCA su numeración. */
+  anularComprobante(comprobanteId: number): Observable<void> {
+    return this.http.delete(`comprobantes/${comprobanteId}`).pipe(map(() => undefined));
+  }
+
+  /** Emite de nuevo la nota de crédito por el saldo de una venta cancelada, después de anular la anterior. */
+  emitirNotaDeCancelacion(ventaId: number): Observable<ComprobanteDto> {
+    return this.http
+      .post<Respuesta<ComprobanteDto>>('comprobantes/nota-cancelacion', { ventaId })
+      .pipe(map((r) => r.datos));
+  }
+
   /** Dirección del PDF de un comprobante, para abrirlo en otra pestaña. */
   urlDeComprobante(comprobanteId: number): string {
     return `/api/comprobantes/${comprobanteId}/archivo`;
