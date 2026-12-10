@@ -21,7 +21,7 @@
             <button
               appBoton="secundario"
               type="button"
-              [disabled]="!principalConFoto()"
+              [disabled]="!puedeActivar()"
               [cargando]="cambiandoEstado()"
               (click)="activar()"
             >
@@ -68,7 +68,9 @@
     @if (producto(); as p) {
       @if (!p.activo) {
         <app-alerta tono="info" titulo="El producto está inactivo.">
-          @if (principalConFoto()) {
+          @if (esServicio()) {
+            No puede incluirse en las compras. Puede activarse con «Activar producto».
+          } @else if (principalConFoto()) {
             No se vende ni se publica. Puede activarse con «Activar producto».
           } @else {
             No se vende ni se publica. Para activarlo, la variante principal debe tener al menos una
@@ -90,7 +92,35 @@
           <app-skeleton [anchos]="['80%', '60%', '70%']" />
         } @else {
           <div class="grilla-campos">
-            <app-campo class="ocupa-3" etiqueta="Nombre" obligatorio [error]="errorDe('nombre')">
+            @if (edicion()) {
+              <app-campo etiqueta="Tipo">
+                <input appInput disabled [value]="textoTipo()" />
+              </app-campo>
+            } @else {
+              <fieldset class="formulario__grupo ocupa-todo">
+                <legend>Tipo <span class="campo__req" aria-hidden="true">*</span></legend>
+                <app-segmentado
+                  etiqueta="Tipo de producto"
+                  [opciones]="opcionesTipo"
+                  [valor]="tipoElegido()"
+                  (valorChange)="elegirTipo($event)"
+                />
+                <p class="formulario__nota">
+                  {{
+                    esServicio()
+                      ? 'Un servicio, como un flete o una reparación, solo se usa en compras. No genera stock ni tiene precio de venta. El tipo no se modifica una vez creado el producto.'
+                      : 'Un bien se vende y genera stock. El tipo no se modifica una vez creado el producto.'
+                  }}
+                </p>
+              </fieldset>
+            }
+            <app-campo
+              [class.ocupa-3]="!edicion()"
+              [class.ocupa-2]="edicion()"
+              etiqueta="Nombre"
+              obligatorio
+              [error]="errorDe('nombre')"
+            >
               <input appInput formControlName="nombre" maxlength="150" autocomplete="off" />
             </app-campo>
             <app-campo
@@ -117,7 +147,13 @@
               [actual]="categoriaActual()"
               [error]="errorDe('categoriaId')"
             />
-            <app-campo etiqueta="Stock mínimo" obligatorio [error]="errorDe('stockMinimo')">
+            <app-campo
+              etiqueta="Stock mínimo"
+              [obligatorio]="!esServicio()"
+              [ayuda]="esServicio() && !lectura() ? 'Un servicio no genera stock.' : null"
+              [valorLectura]="esServicio() ? '0' : null"
+              [error]="errorDe('stockMinimo')"
+            >
               <input
                 appInput="num"
                 type="number"
@@ -127,16 +163,18 @@
                 step="1"
               />
             </app-campo>
-            <app-campo etiqueta="Peso embalado" sufijo="kg" [error]="errorDe('pesoUnitario')">
-              <input
-                appInput="num"
-                type="number"
-                formControlName="pesoUnitario"
-                inputmode="decimal"
-                min="0.001"
-                step="0.001"
-              />
-            </app-campo>
+            @if (!esServicio()) {
+              <app-campo etiqueta="Peso embalado" sufijo="kg" [error]="errorDe('pesoUnitario')">
+                <input
+                  appInput="num"
+                  type="number"
+                  formControlName="pesoUnitario"
+                  inputmode="decimal"
+                  min="0.001"
+                  step="0.001"
+                />
+              </app-campo>
+            }
             <app-campo
               class="ocupa-todo"
               etiqueta="Descripción"
@@ -152,18 +190,22 @@
       <app-seccion-formulario seccion="precio" columna>
         <section class="bloque-formulario" aria-labelledby="titulo-precio">
           <div class="bloque-formulario__cabecera">
-            <h2 class="bloque-formulario__titulo" id="titulo-precio">Precio y costo</h2>
+            <h2 class="bloque-formulario__titulo" id="titulo-precio">
+              {{ esServicio() ? 'Costo' : 'Precio y costo' }}
+            </h2>
             <!-- En :id/ver y en la ficha no se registran vigencias: se consulta el registro -->
             @if (producto() && modo() === 'edicion') {
               <div *can="'precios:editar'" class="formulario__acciones">
-                <button
-                  appBoton="secundario"
-                  tamanio="sm"
-                  type="button"
-                  (click)="registrar('precio')"
-                >
-                  Registrar precio
-                </button>
+                @if (!esServicio()) {
+                  <button
+                    appBoton="secundario"
+                    tamanio="sm"
+                    type="button"
+                    (click)="registrar('precio')"
+                  >
+                    Registrar precio
+                  </button>
+                }
                 <button
                   appBoton="secundario"
                   tamanio="sm"
@@ -179,17 +221,19 @@
             <app-skeleton [anchos]="['70%', '40%']" />
           } @else if (producto(); as p) {
             <dl class="formulario__valores">
-              <div>
-                <dt>Precio de venta</dt>
-                <dd class="formulario__valor">
-                  {{ p.precioVigente ? (p.precioVigente.valor | ars) : 'Sin precio' }}
-                </dd>
-                @if (p.precioVigente) {
-                  <dd class="formulario__valor-nota">
-                    Desde el {{ p.precioVigente.desde | fecha }}
+              @if (!esServicio()) {
+                <div>
+                  <dt>Precio de venta</dt>
+                  <dd class="formulario__valor">
+                    {{ p.precioVigente ? (p.precioVigente.valor | ars) : 'Sin precio' }}
                   </dd>
-                }
-              </div>
+                  @if (p.precioVigente) {
+                    <dd class="formulario__valor-nota">
+                      Desde el {{ p.precioVigente.desde | fecha }}
+                    </dd>
+                  }
+                </div>
+              }
               <div>
                 <dt>Costo</dt>
                 <dd class="formulario__valor">
@@ -201,11 +245,13 @@
                   </dd>
                 }
               </div>
-              <div>
-                <dt>Margen</dt>
-                <dd class="formulario__valor">{{ textoMargen() ?? '—' }}</dd>
-                <dd class="formulario__valor-nota">Sobre el precio</dd>
-              </div>
+              @if (!esServicio()) {
+                <div>
+                  <dt>Margen</dt>
+                  <dd class="formulario__valor">{{ textoMargen() ?? '—' }}</dd>
+                  <dd class="formulario__valor-nota">Sobre el precio</dd>
+                </div>
+              }
             </dl>
             <div class="precio__pie">
               <p class="formulario__nota">
@@ -223,21 +269,23 @@
             </div>
           } @else {
             <div class="grilla-campos grilla-campos--3">
-              <app-campo
-                etiqueta="Precio de venta"
-                obligatorio
-                prefijo="$"
-                [error]="errorDe('precio')"
-              >
-                <input
-                  appInput="num"
-                  appImporte
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  formControlName="precio"
-                />
-              </app-campo>
+              @if (!esServicio()) {
+                <app-campo
+                  etiqueta="Precio de venta"
+                  obligatorio
+                  prefijo="$"
+                  [error]="errorDe('precio')"
+                >
+                  <input
+                    appInput="num"
+                    appImporte
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    formControlName="precio"
+                  />
+                </app-campo>
+              }
               <app-campo etiqueta="Costo" obligatorio prefijo="$" [error]="errorDe('costo')">
                 <input
                   appInput="num"
@@ -248,12 +296,18 @@
                   formControlName="costo"
                 />
               </app-campo>
-              <app-campo etiqueta="Margen">
-                <input appInput="num" readonly tabindex="-1" [value]="textoMargen() ?? ''" />
-              </app-campo>
+              @if (!esServicio()) {
+                <app-campo etiqueta="Margen">
+                  <input appInput="num" readonly tabindex="-1" [value]="textoMargen() ?? ''" />
+                </app-campo>
+              }
             </div>
             <p class="formulario__nota">
-              Vigentes desde el alta. Los cambios posteriores se registran con su fecha de vigencia.
+              {{
+                esServicio()
+                  ? 'Vigente desde el alta. Los cambios posteriores se registran con su fecha de vigencia.'
+                  : 'Vigentes desde el alta. Los cambios posteriores se registran con su fecha de vigencia.'
+              }}
             </p>
           }
         </section>
@@ -288,7 +342,74 @@
         </section>
       </app-seccion-formulario>
 
-      <app-seccion-formulario seccion="variantes" titulo="Variantes y stock" ancha>
+      <app-seccion-formulario seccion="tolerancias" titulo="Tolerancias de compra" ancha>
+        @if (cargando()) {
+          <app-skeleton [anchos]="['60%', '40%']" />
+        } @else {
+          @let textoPrecio = textoTolerancia('precio');
+          @let textoCantidad = textoTolerancia('cantidad');
+          <div class="grilla-campos">
+            @if (!lectura()) {
+              <label class="check ocupa-2 tolerancias__base">
+                <input type="checkbox" formControlName="usaToleranciaBase" />
+                <span
+                  >Usar las tolerancias generales<span class="check__detalle">{{
+                    usaBase()
+                      ? 'Rigen las tolerancias generales, definidas en Parámetros. Un cambio en ellas alcanza a este producto.'
+                      : 'Exceso admitido sobre la orden de compra, de 0 a 100 con hasta dos decimales. Una cantidad o un precio menor no supera la tolerancia.'
+                  }}</span></span
+                >
+              </label>
+            }
+            @if (textoPrecio !== null || !usaBase()) {
+              <app-campo
+                etiqueta="Tolerancia de precio"
+                sufijo="%"
+                [obligatorio]="!lectura() && !usaBase()"
+                [ayuda]="ayudaTolerancia('precio')"
+                [valorLectura]="textoPrecio"
+                [error]="errorDe('toleranciaPrecioPorcentaje')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  formControlName="toleranciaPrecioPorcentaje"
+                />
+              </app-campo>
+            }
+            @if (textoCantidad !== null || !usaBase()) {
+              <app-campo
+                etiqueta="Tolerancia de cantidad"
+                sufijo="%"
+                [obligatorio]="!lectura() && !usaBase() && !esServicio()"
+                [ayuda]="ayudaTolerancia('cantidad')"
+                [valorLectura]="textoCantidad"
+                [error]="errorDe('toleranciaCantidadPorcentaje')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  formControlName="toleranciaCantidadPorcentaje"
+                />
+              </app-campo>
+            }
+          </div>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario
+        seccion="variantes"
+        [titulo]="esServicio() ? 'Variante' : 'Variantes y stock'"
+        ancha
+      >
         <div seccion-cabecera class="bloque-formulario__resumen">
           @if (nivelProducto(); as nivel) {
             <app-sello [tono]="nivel.tono">{{ nivel.texto }}</app-sello>
@@ -297,24 +418,32 @@
             <span class="bloque-formulario__meta">{{ resumen }}</span>
           }
         </div>
-        <label seccion-cabecera class="check variantes__capacidad">
-          <input type="checkbox" formControlName="tamanioPorCapacidad" />
-          <span>El tamaño indica una capacidad (el SKU usa 250 para 250 ml)</span>
-        </label>
+        @if (!esServicio()) {
+          <label seccion-cabecera class="check variantes__capacidad">
+            <input type="checkbox" formControlName="tamanioPorCapacidad" />
+            <span>El tamaño indica una capacidad (el SKU usa 250 para 250 ml)</span>
+          </label>
+        }
 
         @if (cargando()) {
           <app-skeleton [anchos]="['90%', '90%']" />
         } @else {
           <div class="variantes__contenedor">
-            <div class="variantes" formArrayName="variantes">
+            <div
+              class="variantes"
+              [class.variantes--servicio]="esServicio()"
+              formArrayName="variantes"
+            >
               <div class="variantes__encabezado" aria-hidden="true">
                 <span>SKU</span>
-                <span>Color</span>
-                <span>Material</span>
-                <span>Tamaño</span>
-                <span class="num">Alto cm</span>
-                <span class="num">Ancho cm</span>
-                <span class="num">Largo cm</span>
+                @if (!esServicio()) {
+                  <span>Color</span>
+                  <span>Material</span>
+                  <span>Tamaño</span>
+                  <span class="num">Alto cm</span>
+                  <span class="num">Ancho cm</span>
+                  <span class="num">Largo cm</span>
+                }
                 <span>Fotos</span>
                 <span class="num">Stock</span>
                 <span></span>
@@ -336,69 +465,76 @@
                       <app-sello tono="info">Principal</app-sello>
                     }
                   </div>
-                  <app-campo
-                    class="variantes__color"
-                    etiqueta="Color"
-                    [error]="errorVariante(i, 'color')"
-                  >
-                    <input appInput formControlName="color" maxlength="50" autocomplete="off" />
-                  </app-campo>
-                  <app-campo
-                    class="variantes__material"
-                    etiqueta="Material"
-                    [error]="errorVariante(i, 'material')"
-                  >
-                    <input appInput formControlName="material" maxlength="50" autocomplete="off" />
-                  </app-campo>
-                  <app-campo
-                    class="variantes__tamanio"
-                    etiqueta="Tamaño"
-                    [error]="errorVariante(i, 'tamanio')"
-                  >
-                    <input appInput formControlName="tamanio" maxlength="50" autocomplete="off" />
-                  </app-campo>
-                  <app-campo
-                    class="variantes__alto"
-                    etiqueta="Alto (cm)"
-                    [error]="errorVariante(i, 'altoCm')"
-                  >
-                    <input
-                      appInput="num"
-                      type="number"
-                      formControlName="altoCm"
-                      inputmode="decimal"
-                      min="0.01"
-                      step="0.01"
-                    />
-                  </app-campo>
-                  <app-campo
-                    class="variantes__ancho"
-                    etiqueta="Ancho (cm)"
-                    [error]="errorVariante(i, 'anchoCm')"
-                  >
-                    <input
-                      appInput="num"
-                      type="number"
-                      formControlName="anchoCm"
-                      inputmode="decimal"
-                      min="0.01"
-                      step="0.01"
-                    />
-                  </app-campo>
-                  <app-campo
-                    class="variantes__largo"
-                    etiqueta="Largo (cm)"
-                    [error]="errorVariante(i, 'largoCm')"
-                  >
-                    <input
-                      appInput="num"
-                      type="number"
-                      formControlName="largoCm"
-                      inputmode="decimal"
-                      min="0.01"
-                      step="0.01"
-                    />
-                  </app-campo>
+                  @if (!esServicio()) {
+                    <app-campo
+                      class="variantes__color"
+                      etiqueta="Color"
+                      [error]="errorVariante(i, 'color')"
+                    >
+                      <input appInput formControlName="color" maxlength="50" autocomplete="off" />
+                    </app-campo>
+                    <app-campo
+                      class="variantes__material"
+                      etiqueta="Material"
+                      [error]="errorVariante(i, 'material')"
+                    >
+                      <input
+                        appInput
+                        formControlName="material"
+                        maxlength="50"
+                        autocomplete="off"
+                      />
+                    </app-campo>
+                    <app-campo
+                      class="variantes__tamanio"
+                      etiqueta="Tamaño"
+                      [error]="errorVariante(i, 'tamanio')"
+                    >
+                      <input appInput formControlName="tamanio" maxlength="50" autocomplete="off" />
+                    </app-campo>
+                    <app-campo
+                      class="variantes__alto"
+                      etiqueta="Alto (cm)"
+                      [error]="errorVariante(i, 'altoCm')"
+                    >
+                      <input
+                        appInput="num"
+                        type="number"
+                        formControlName="altoCm"
+                        inputmode="decimal"
+                        min="0.01"
+                        step="0.01"
+                      />
+                    </app-campo>
+                    <app-campo
+                      class="variantes__ancho"
+                      etiqueta="Ancho (cm)"
+                      [error]="errorVariante(i, 'anchoCm')"
+                    >
+                      <input
+                        appInput="num"
+                        type="number"
+                        formControlName="anchoCm"
+                        inputmode="decimal"
+                        min="0.01"
+                        step="0.01"
+                      />
+                    </app-campo>
+                    <app-campo
+                      class="variantes__largo"
+                      etiqueta="Largo (cm)"
+                      [error]="errorVariante(i, 'largoCm')"
+                    >
+                      <input
+                        appInput="num"
+                        type="number"
+                        formControlName="largoCm"
+                        inputmode="decimal"
+                        min="0.01"
+                        step="0.01"
+                      />
+                    </app-campo>
+                  }
                   <div class="variantes__fotos">
                     <span class="variantes__etiqueta">Fotos</span>
                     @if (guardada) {
@@ -430,7 +566,9 @@
                   </div>
                   <div class="variantes__stock">
                     <span class="variantes__etiqueta">Stock</span>
-                    @if (guardada && puedeVerStock()) {
+                    @if (esServicio()) {
+                      <span class="t-peq t-sec">No genera stock</span>
+                    } @else if (guardada && puedeVerStock()) {
                       <a
                         class="num"
                         routerLink="/inventario/stock/movimientos"
@@ -467,16 +605,18 @@
           </div>
 
           <div class="variantes__pie">
-            @if (!lectura() && variantes.length < maximoVariantes) {
+            @if (!lectura() && !esServicio() && variantes.length < maximoVariantes) {
               <button appBoton="terciario" tamanio="sm" type="button" (click)="agregarVariante()">
                 <app-icono nombre="mas" />Agregar variante
               </button>
             }
             <p class="formulario__nota">
               {{
-                producto()
-                  ? 'El SKU lo genera el sistema. Cada variante nueva comienza con stock 0 y admite fotos una vez guardados los cambios.'
-                  : 'El SKU lo genera el sistema. Cada variante comienza con stock 0 y admite fotos una vez creado el producto.'
+                esServicio()
+                  ? 'Un servicio tiene una sola variante, sin atributos ni medidas, cuyo SKU es el código interno. Las fotos son opcionales.'
+                  : producto()
+                    ? 'El SKU lo genera el sistema. Cada variante nueva comienza con stock 0 y admite fotos una vez guardados los cambios.'
+                    : 'El SKU lo genera el sistema. Cada variante comienza con stock 0 y admite fotos una vez creado el producto.'
               }}
             </p>
           </div>

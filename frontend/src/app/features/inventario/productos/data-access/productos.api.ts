@@ -36,6 +36,12 @@ export class ProductosApi {
   readonly actualizar = this.crud.actualizar;
   readonly eliminar = this.crud.eliminar;
 
+  /**
+   * Tolerancias de compra generales (`/api/tolerancias-compra`), que el formulario muestra cuando el producto no tiene
+   * tolerancias propias. Para `httpResource<Respuesta<ToleranciasGeneralesDto>>`.
+   */
+  readonly toleranciasGeneralesUrl = 'tolerancias-compra';
+
   /** Registra un precio de venta con su fecha de vigencia (CUU9.2). */
   registrarPrecio(id: number, dto: RegistroVigenciaDto): Observable<ProductoDetalleDto> {
     return this.http

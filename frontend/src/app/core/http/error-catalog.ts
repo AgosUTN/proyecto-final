@@ -100,6 +100,11 @@ const TEXTOS: Record<string, string> = {
   PRODUCTO_FOTO_FORMATO: 'La foto debe ser una imagen JPG, PNG o WebP.',
   PRODUCTO_FOTOS_LIMITE: 'La variante alcanzó el máximo de 10 fotos.',
   PRODUCTO_ORDEN_FOTOS: 'El orden de las fotos cambió. Actualizar la página e intentar nuevamente.',
+  PRODUCTO_SERVICIO_SIN_STOCK: 'Un servicio no tiene stock mínimo, peso ni tamaño por capacidad.',
+  PRODUCTO_SERVICIO_VARIANTE_UNICA:
+    'Un servicio tiene una sola variante, sin color, material, tamaño ni medidas.',
+  PRODUCTO_SERVICIO_SIN_PRECIO:
+    'Un servicio no tiene precio de venta y solo admite el registro de costos.',
   STOCK_NEGATIVO: 'La operación dejaría el stock disponible de la variante en un valor negativo.',
   STOCK_SIN_DIFERENCIA:
     'La cantidad contada coincide con el stock disponible y no genera un ajuste.',
@@ -124,7 +129,10 @@ const TEXTOS: Record<string, string> = {
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
 
   // Ventas
-  VENTA_VARIANTE_INACTIVA: 'Una variante del ticket está inactiva y no puede venderse. Quitarla para continuar.',
+  VENTA_VARIANTE_SERVICIO:
+    'Una variante de la venta corresponde a un servicio, que solo se usa en compras. Quitarla para continuar.',
+  VENTA_VARIANTE_INACTIVA:
+    'Una variante del ticket está inactiva y no puede venderse. Quitarla para continuar.',
   VENTA_PRODUCTO_SIN_PRECIO:
     'Un producto de la venta no tiene un precio de venta vigente. Registrar su precio o quitarlo de la venta.',
   VENTA_STOCK_INSUFICIENTE:
@@ -166,14 +174,13 @@ const TEXTOS: Record<string, string> = {
   VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
 
   // Comprobantes
-  COMPROBANTE_VENTA_NO_FACTURABLE:
-    'El estado de la venta no admite la emisión de una factura.',
+  COMPROBANTE_VENTA_NO_FACTURABLE: 'El estado de la venta no admite la emisión de una factura.',
   COMPROBANTE_VENTA_YA_FACTURADA: 'La venta ya tiene una factura emitida.',
-  COMPROBANTE_RECEPTOR_INCOMPLETO:
-    'La factura A requiere el CUIT y la razón social del comprador.',
+  COMPROBANTE_RECEPTOR_INCOMPLETO: 'La factura A requiere el CUIT y la razón social del comprador.',
   COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR:
     'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
-  COMPROBANTE_SIN_ORIGINAL: 'La venta no tiene un comprobante sobre el cual emitir la nota de crédito.',
+  COMPROBANTE_SIN_ORIGINAL:
+    'La venta no tiene un comprobante sobre el cual emitir la nota de crédito.',
   COMPROBANTE_NOTA_EXCEDE_ORIGINAL:
     'El importe de la nota de crédito supera el saldo del comprobante original.',
   COMPROBANTE_ARCHIVO_NO_DISPONIBLE:

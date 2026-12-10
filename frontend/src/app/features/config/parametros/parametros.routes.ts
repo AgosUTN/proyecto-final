@@ -31,6 +31,12 @@ export default [
         data: { breadcrumb: 'Datos fiscales' },
         loadComponent: () => import('./pages/datos-fiscales-page'),
       },
+      {
+        path: 'tolerancias-de-compra',
+        title: 'Tolerancias de compra',
+        data: { breadcrumb: 'Tolerancias de compra' },
+        loadComponent: () => import('./pages/tolerancias-page'),
+      },
     ],
   },
 ] satisfies Routes;

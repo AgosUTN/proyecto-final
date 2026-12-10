@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { errorInterceptor } from '@core/http/error.interceptor';
@@ -24,6 +24,7 @@ const esperar = async (ms = 0) => {
 function fila(cambios: Partial<ProductoFilaDto> = {}): ProductoFilaDto {
   return {
     id: 7,
+    tipo: 'BIEN',
     nombre: 'Copa de cristal',
     codigoInterno: 'P-00007',
     categoria: 'Cristalería',
@@ -96,7 +97,7 @@ async function crear() {
   const boton = (etiqueta: string) =>
     [...raiz.querySelectorAll('button')].find((b) => b.textContent?.includes(etiqueta));
 
-  return { backend, raiz, responder, cortar, texto, filas, pestanas, boton };
+  return { harness, backend, raiz, responder, cortar, texto, filas, pestanas, boton, deProductos };
 }
 
 describe('ProductosPage', () => {
@@ -129,5 +130,54 @@ describe('ProductosPage', () => {
     expect(texto()).not.toContain('No fue posible cargar los productos');
     expect(filas()).toHaveLength(2);
     expect(filas()[1].textContent).toContain('Vaso alto de vidrio');
+  });
+
+  it('identifica los servicios con su sello, sin stock ni precio de venta', async () => {
+    const { responder, filas } = await crear();
+    await responder([
+      fila(),
+      fila({
+        id: 9,
+        tipo: 'SERVICIO',
+        nombre: 'Flete a sucursal',
+        codigoInterno: 'FLETE',
+        cantidadVariantes: 1,
+        precio: null,
+        stockDisponible: 0,
+        stockMinimo: 0,
+      }),
+    ]);
+
+    const [bien, servicio] = filas();
+    expect(bien.querySelector('.sello')?.textContent).not.toContain('Servicio');
+    expect(servicio.textContent).toContain('Servicio');
+    expect(servicio.textContent).toContain('No genera stock');
+    expect(servicio.textContent).toContain('Sin precio de venta');
+    expect(servicio.textContent).not.toContain('Sin precio vigente');
+  });
+
+  it('filtra por tipo con el parámetro de la API y lo conserva en la URL', async () => {
+    const { harness, responder, raiz, deProductos } = await crear();
+    await responder();
+
+    const filtro = raiz.querySelector('#filtro-tipo') as HTMLSelectElement;
+    expect([...filtro.options].map((o) => o.textContent?.trim())).toEqual([
+      'Bienes y servicios',
+      'Bienes',
+      'Servicios',
+    ]);
+    filtro.value = 'SERVICIO';
+    filtro.dispatchEvent(new Event('change'));
+    await esperar();
+
+    const pedidos = deProductos();
+    expect(pedidos.length).toBeGreaterThan(0);
+    expect(pedidos.every((r) => r.request.params.get('tipo') === 'SERVICIO')).toBe(true);
+    expect(TestBed.inject(Router).url).toContain('tipo=SERVICIO');
+    for (const req of pedidos) req.flush({ datos: [], total: 0, pagina: 1, tamanio: 25 });
+    await esperar();
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'Ningún producto coincide con los filtros',
+    );
   });
 });

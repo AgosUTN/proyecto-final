@@ -53,12 +53,13 @@ async function crear(
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
-  await harness.fixture.whenStable();
+  // La consulta del rol se responde antes de esperar la estabilidad: una solicitud pendiente la demora
+  await new Promise((r) => setTimeout(r, 0));
   if (url.includes('/3/')) {
     backend.expectOne('roles/3').flush({ datos: ROL });
     await new Promise((r) => setTimeout(r, 0));
-    await harness.fixture.whenStable();
   }
+  await harness.fixture.whenStable();
   const raiz = harness.routeNativeElement as HTMLElement;
   const pestana = (nombre: string) =>
     [...raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((p) =>
@@ -126,5 +127,32 @@ describe('Formulario de rol', () => {
       a.textContent?.trim(),
     );
     expect(acciones).toEqual(['Volver', 'Editar rol']);
+  });
+
+  it('ofrece en Compras los permisos de aprobar diferencias de tolerancia y registrar compras sin orden', async () => {
+    const f = await crear(false);
+    const compras = [...f.raiz.querySelectorAll('.permisos__grupo')].find((g) =>
+      g.querySelector('legend')?.textContent?.includes('Compras'),
+    )!;
+    const texto = compras.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(texto).toContain('Aprobar diferencias de tolerancia');
+    expect(texto).toContain(
+      'Registro de remitos y facturas que superan una tolerancia de compra, con un motivo.',
+    );
+    expect(texto).toContain('Registrar compras sin orden');
+    expect(texto).toContain('Registro de remitos y facturas que no tienen orden de compra.');
+
+    f.escribir('nombre', 'Administrativo');
+    f.escribir('descripcion', 'Compras, pagos y documentos.');
+    const casilla = [...compras.querySelectorAll('label.check')]
+      .find((l) => l.textContent?.includes('Aprobar diferencias de tolerancia'))!
+      .querySelector('input') as HTMLInputElement;
+    casilla.click();
+    await f.enviar();
+
+    const pedido = f.backend.expectOne((r) => r.method === 'POST' && r.url === 'roles');
+    expect(pedido.request.body.permisos).toEqual(['compras:aprobar-tolerancia']);
+    pedido.flush({ datos: { ...ROL, id: 9, permisos: ['compras:aprobar-tolerancia'] } });
+    await f.harness.fixture.whenStable();
   });
 });

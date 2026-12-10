@@ -14,6 +14,10 @@
   }
 }
 
+.tolerancias__base {
+  align-self: center;
+}
+
 .variantes__capacidad {
   align-items: center;
   font: var(--t-peq);
@@ -50,6 +54,16 @@
   background: var(--arena);
   border-bottom: 1px solid var(--borde-fuerte);
   border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+// Un servicio tiene una sola variante, sin atributos ni medidas: SKU, fotos y stock
+.variantes--servicio {
+  .variantes__encabezado,
+  .variantes__fila {
+    grid-template-columns: minmax(0, 2.5fr) minmax(0, 1.25fr) minmax(0, 1.5fr) var(
+        --alto-control-sm
+      );
+  }
 }
 
 .variantes__fila + .variantes__fila {
@@ -184,6 +198,13 @@
     clip-path: none;
     font: var(--t-micro);
     color: var(--carbon-700);
+  }
+
+  .variantes--servicio .variantes__fila {
+    grid-template-areas:
+      'sku sku quitar'
+      'fotos fotos stock'
+      'error error error';
   }
 
   .variantes__sku {

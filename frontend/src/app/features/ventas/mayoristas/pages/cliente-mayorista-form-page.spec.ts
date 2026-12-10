@@ -79,8 +79,8 @@ async function crear(
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
-  // Con la consulta de usuarios pendiente, la aplicación no queda estable: se espera un turno
-  await (administraUsuarios ? esperar() : harness.fixture.whenStable());
+  // Con la consulta de usuarios o del cliente pendiente, la aplicación no queda estable: se espera un turno
+  await (administraUsuarios || url.includes('/5/') ? esperar() : harness.fixture.whenStable());
   if (url.includes('/5/')) {
     backend.expectOne('clientes-mayoristas/5').flush({ datos: CLIENTE });
     await esperar();
@@ -208,7 +208,9 @@ describe('Formulario de cliente mayorista', () => {
 
   it('ofrece como cuenta de acceso los usuarios disponibles que informa la API', async () => {
     const f = await crear(false, true);
-    const campo = f.raiz.querySelector<HTMLInputElement>('app-selector-referencia [role="combobox"]')!;
+    const campo = f.raiz.querySelector<HTMLInputElement>(
+      'app-selector-referencia [role="combobox"]',
+    )!;
     f.escribir(campo, 'lit');
     await new Promise((r) => setTimeout(r, 350));
 

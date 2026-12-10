@@ -744,11 +744,14 @@ Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la
 cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
 dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago, Política de devolución y Datos fiscales: `/config/parametros`,
-`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion` y `/config/parametros/datos-fiscales`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
+venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de compra: `/config/parametros`,
+`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales` y
+`/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros y acciones masivas; alta y edición con variantes,
-precio y costo con vigencia, fotos por variante, activación e historial de precios y costos), `inventario/stock`
+incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
+de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
+stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de

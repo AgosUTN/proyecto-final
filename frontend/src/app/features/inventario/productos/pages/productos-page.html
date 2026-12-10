@@ -40,6 +40,19 @@
       [value]="texto()"
       (input)="buscar($event)"
     />
+    <label class="sr-only" for="filtro-tipo">Filtrar por tipo</label>
+    <select
+      id="filtro-tipo"
+      class="productos__tipo"
+      appInput
+      [value]="tipo()"
+      (change)="filtrar('tipo', $event)"
+    >
+      <option value="">Bienes y servicios</option>
+      @for (t of tiposProducto; track t.valor) {
+        <option [value]="t.valor" [selected]="tipo() === t.valor">{{ t.etiqueta }}</option>
+      }
+    </select>
     <label class="sr-only" for="filtro-categoria">Filtrar por categoría</label>
     <select
       id="filtro-categoria"
@@ -123,6 +136,9 @@
         <span class="celda-principal">{{ p.nombre }}</span>
         <span class="celda-secundaria num">{{ p.codigoInterno }}</span>
       </span>
+      @if (p.tipo === 'SERVICIO') {
+        <app-sello tono="neutro">Servicio</app-sello>
+      }
     </div>
   </ng-template>
 
@@ -131,7 +147,10 @@
   </ng-template>
 
   <ng-template appCelda="precio" let-p>
-    @if (p.precio !== null) {
+    @if (p.tipo === 'SERVICIO') {
+      <span class="t-sec" aria-hidden="true">—</span>
+      <span class="sr-only">Sin precio de venta</span>
+    } @else if (p.precio !== null) {
       <span class="num">{{ p.precio | ars }}</span>
     } @else {
       <span class="t-sec">Sin precio vigente</span>
@@ -144,11 +163,16 @@
   </ng-template>
 
   <ng-template appCelda="stockDisponible" let-p>
-    <span class="num" [class.productos__stock-bajo]="p.stockDisponible < p.stockMinimo">{{
-      p.stockDisponible
-    }}</span>
-    @if (p.stockDisponible < p.stockMinimo) {
-      <span class="celda-secundaria num">mín. {{ p.stockMinimo }}</span>
+    @if (p.tipo === 'SERVICIO') {
+      <span class="t-sec" aria-hidden="true">—</span>
+      <span class="sr-only">No genera stock</span>
+    } @else {
+      <span class="num" [class.productos__stock-bajo]="p.stockDisponible < p.stockMinimo">{{
+        p.stockDisponible
+      }}</span>
+      @if (p.stockDisponible < p.stockMinimo) {
+        <span class="celda-secundaria num">mín. {{ p.stockMinimo }}</span>
+      }
     }
   </ng-template>
 

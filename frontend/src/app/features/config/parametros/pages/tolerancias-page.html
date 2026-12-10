@@ -1,0 +1,116 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="tolerancias-compra"
+  [opciones]="secciones"
+  [seleccion]="'tolerancias'"
+  (seleccionChange)="irA($event)"
+/>
+
+<div id="tolerancias-compra">
+  @if (errorCarga(); as mensaje) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar las tolerancias de compra"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else {
+    <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      @if (errorAccion(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="Los cambios no se guardaron.">{{
+          mensaje
+        }}</app-alerta>
+      }
+
+      <section class="ficha" aria-labelledby="tolerancias-titulo">
+        <div class="ficha__cuerpo formulario__campos">
+          <h2 id="tolerancias-titulo" class="t-panel">Tolerancias de compra</h2>
+          <p class="formulario__intro">
+            Exceso que un remito o una factura pueden presentar sobre la orden de compra sin
+            aprobación, de 0 a 100 con hasta dos decimales. Solo cuenta el exceso, de modo que una
+            cantidad, un precio o un total menor que el de la orden no supera la tolerancia. Las de
+            precio y cantidad rigen para los productos que usan las tolerancias generales.
+          </p>
+          @if (detalle.isLoading() && !tolerancias()) {
+            <app-skeleton [anchos]="['60%', '70%']" />
+          } @else {
+            <div class="grilla-campos grilla-campos--3">
+              <app-campo
+                etiqueta="Tolerancia de cantidad"
+                sufijo="%"
+                obligatorio
+                ayuda="Exceso de la cantidad recibida sobre la pedida. Se controla en el primer documento que llega, sea remito o factura."
+                [error]="errorDe('toleranciaCantidadPorcentaje')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  formControlName="toleranciaCantidadPorcentaje"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Tolerancia de precio"
+                sufijo="%"
+                obligatorio
+                ayuda="Exceso del precio facturado sobre el de la orden. Se controla en la factura."
+                [error]="errorDe('toleranciaPrecioPorcentaje')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  formControlName="toleranciaPrecioPorcentaje"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Tolerancia del total"
+                sufijo="%"
+                obligatorio
+                ayuda="Exceso del importe neto de la factura sobre su valuación a precios de la orden. Se controla en la factura."
+                [error]="errorDe('toleranciaTotalPorcentaje')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  formControlName="toleranciaTotalPorcentaje"
+                />
+              </app-campo>
+              <p class="formulario__nota ocupa-todo">
+                Un documento que supera una tolerancia solo se registra con el permiso «Aprobar
+                diferencias de tolerancia» y un motivo.
+              </p>
+              @if (tolerancias(); as t) {
+                <p class="formulario__nota ocupa-todo">
+                  Última modificación: {{ t.fechaUltimaModificacion | fecha: 'hora' }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <app-barra-acciones [aviso]="aviso()">
+        <button appBoton="primario" type="submit" [cargando]="guardando()">Guardar cambios</button>
+      </app-barra-acciones>
+    </form>
+  }
+</div>

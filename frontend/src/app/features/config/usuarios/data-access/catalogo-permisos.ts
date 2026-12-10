@@ -111,6 +111,17 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
     etiqueta: 'Gestionar órdenes de compra',
     descripcion: 'Sugerencias de reposición, órdenes de compra y su seguimiento.',
   },
+  'compras:aprobar-tolerancia': {
+    grupo: 'Compras',
+    etiqueta: 'Aprobar diferencias de tolerancia',
+    descripcion:
+      'Registro de remitos y facturas que superan una tolerancia de compra, con un motivo.',
+  },
+  'compras:registrar-sin-orden': {
+    grupo: 'Compras',
+    etiqueta: 'Registrar compras sin orden',
+    descripcion: 'Registro de remitos y facturas que no tienen orden de compra.',
+  },
   'proveedores:gestionar': {
     grupo: 'Compras',
     etiqueta: 'Gestionar proveedores',
@@ -135,7 +146,8 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
   'parametros:editar': {
     grupo: 'Configuración',
     etiqueta: 'Editar parámetros',
-    descripcion: 'Categorías, canales de venta, medios de pago y política de devolución.',
+    descripcion:
+      'Categorías, canales de venta, medios de pago, política de devolución, datos fiscales y tolerancias de compra.',
   },
 };
 

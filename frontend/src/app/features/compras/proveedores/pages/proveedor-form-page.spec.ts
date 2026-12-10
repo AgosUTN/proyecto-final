@@ -61,7 +61,8 @@ async function crear(
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
-  await harness.fixture.whenStable();
+  // Con la consulta del proveedor pendiente, la aplicación no queda estable: se espera un turno
+  await (url.includes('/4') ? esperar() : harness.fixture.whenStable());
   if (url.includes('/4')) {
     backend.expectOne('proveedores/4').flush({ datos: PROVEEDOR });
     await esperar();

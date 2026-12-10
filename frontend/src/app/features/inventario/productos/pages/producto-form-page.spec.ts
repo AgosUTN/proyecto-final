@@ -14,11 +14,19 @@ import ProductoFormPage from './producto-form-page';
 @Component({ template: '' })
 class Vacio {}
 
+/** Responde la consulta de las tolerancias generales, si la página la hizo. */
+async function responderGenerales(backend: HttpTestingController) {
+  await esperar();
+  for (const req of backend.match('tolerancias-compra')) req.flush({ datos: GENERALES });
+  await esperar();
+}
+
 /** Deja correr la navegación y los efectos sin esperar las solicitudes pendientes. */
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
 const PRODUCTO: ProductoDetalleDto = {
   id: 1,
+  tipo: 'BIEN',
   nombre: 'Copa de vino cristal',
   codigoInterno: 'CRI-0142',
   categoria: 'Copas',
@@ -34,6 +42,9 @@ const PRODUCTO: ProductoDetalleDto = {
   proveedores: [{ id: 7, razonSocial: 'Cristalería Rigolleau S.A.' }],
   pesoUnitario: null,
   tamanioPorCapacidad: true,
+  usaToleranciaBase: true,
+  toleranciaPrecioPorcentaje: null,
+  toleranciaCantidadPorcentaje: null,
   precioVigente: { valor: 15900, desde: '2026-11-30T12:00:00.000Z' },
   costoVigente: { valor: 8000, desde: '2026-11-30T12:00:00.000Z' },
   variantes: [
@@ -69,8 +80,48 @@ const PRODUCTO: ProductoDetalleDto = {
   fechaCreacion: '2026-11-30T12:00:00.000Z',
 };
 
+/** Servicio: una sola variante sin atributos, sin stock ni precio de venta. */
+const SERVICIO: ProductoDetalleDto = {
+  ...PRODUCTO,
+  id: 2,
+  tipo: 'SERVICIO',
+  nombre: 'Flete a sucursal',
+  codigoInterno: 'FLETE',
+  cantidadVariantes: 1,
+  precio: null,
+  stockDisponible: 0,
+  stockMinimo: 0,
+  tamanioPorCapacidad: false,
+  usaToleranciaBase: false,
+  toleranciaPrecioPorcentaje: 3,
+  toleranciaCantidadPorcentaje: 0,
+  precioVigente: null,
+  costoVigente: { valor: 12000, desde: '2026-11-30T12:00:00.000Z' },
+  variantes: [
+    {
+      ...PRODUCTO.variantes[0],
+      id: 5,
+      codigoSku: 'FLETE',
+      color: null,
+      tamanio: null,
+    },
+  ],
+};
+
+const GENERALES = {
+  toleranciaPrecioPorcentaje: 2,
+  toleranciaCantidadPorcentaje: 5,
+  toleranciaTotalPorcentaje: 1,
+  fechaUltimaModificacion: '2026-12-01T12:00:00.000Z',
+};
+
 /** Crea la página; en teléfono (debajo de 640 px) las secciones van en pestañas y en escritorio se ven todas. */
-async function crear(permisos: Permiso[], url = '/inventario/productos/1', telefono = false) {
+async function crear(
+  permisos: Permiso[],
+  url = '/inventario/productos/1',
+  telefono = false,
+  producto: ProductoDetalleDto = PRODUCTO,
+) {
   const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
@@ -100,7 +151,10 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1', telef
   await esperar();
   const raiz = harness.routeNativeElement as HTMLElement;
 
-  if (/\/1(\/ver)?$/.test(url)) backend.expectOne('productos/1').flush({ datos: PRODUCTO });
+  const id = /\/(\d+)(\/ver)?$/.exec(url)?.[1];
+  if (id) backend.expectOne(`productos/${id}`).flush({ datos: producto });
+  // Antes de esperar la estabilidad: una consulta pendiente la demora
+  await responderGenerales(backend);
   await harness.fixture.whenStable();
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -121,7 +175,36 @@ async function crear(permisos: Permiso[], url = '/inventario/productos/1', telef
   const boton = (textoBoton: string) =>
     [...raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === textoBoton);
 
-  return { harness, backend, raiz, texto, enlacesMovimientos, stocks, pestana, enviar, boton };
+  const control = (nombre: string) =>
+    raiz.querySelector(`[formControlName="${nombre}"]`) as HTMLInputElement | null;
+  const escribir = (nombre: string, valor: string) => {
+    const campo = control(nombre)!;
+    campo.value = valor;
+    campo.dispatchEvent(new Event('input'));
+  };
+  const componente = () => harness.routeDebugElement!.componentInstance as ProductoFormPage;
+  /** Valor de un campo de solo lectura (`valorLectura` de app-campo), por su etiqueta. */
+  const lectura = (etiqueta: string) =>
+    [...raiz.querySelectorAll('app-campo')]
+      .find((c) => c.querySelector('.campo__etiqueta')?.textContent?.trim().startsWith(etiqueta))
+      ?.querySelector('.input--lectura')
+      ?.textContent?.trim();
+
+  return {
+    harness,
+    backend,
+    raiz,
+    texto,
+    enlacesMovimientos,
+    stocks,
+    pestana,
+    enviar,
+    boton,
+    control,
+    escribir,
+    componente,
+    lectura,
+  };
 }
 
 describe('Formulario de producto', () => {
@@ -213,6 +296,7 @@ describe('Formulario de producto', () => {
       'Datos generales',
       'Precio y costo',
       'Proveedores *',
+      'Tolerancias de compra',
       'Variantes y stock',
     ]);
     expect(f.texto()).toContain('12 unidades disponibles; el mínimo del producto es 5.');
@@ -245,7 +329,12 @@ describe('Formulario de producto', () => {
     const pestanas = [...f.raiz.querySelectorAll('[role="tab"]')].map((p) =>
       p.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(pestanas).toEqual(['Datos generales', 'Precio y proveedores', 'Variantes 2']);
+    expect(pestanas).toEqual([
+      'Datos generales',
+      'Precio y proveedores',
+      'Tolerancias',
+      'Variantes 2',
+    ]);
     expect(f.texto()).toContain('Copa de vino cristal · código CRI-0142');
   });
 
@@ -329,5 +418,205 @@ describe('Formulario de producto', () => {
     });
     pedido.flush({ datos: { ...PRODUCTO, nombre: 'Copa de vino cristal tallada' } });
     await esperar();
+  });
+
+  describe('tipo de producto', () => {
+    const EDITOR: Permiso[] = ['productos:leer', 'productos:editar', 'precios:editar'];
+
+    /** Elige una opción del segmentado de tipo del alta. */
+    async function elegirTipo(f: Awaited<ReturnType<typeof crear>>, etiqueta: string) {
+      const opcion = [...f.raiz.querySelectorAll<HTMLButtonElement>('.segmentado__opcion')].find(
+        (b) => b.textContent?.trim() === etiqueta,
+      )!;
+      opcion.click();
+      await responderGenerales(f.backend);
+      await f.harness.fixture.whenStable();
+    }
+
+    const botonDelDialogo = (texto: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container button')].find(
+        (b) => b.textContent?.trim() === texto,
+      );
+
+    it('el alta de un servicio oculta los datos de stock, precio y variantes y envía su DTO', async () => {
+      const f = await crear(EDITOR, '/inventario/productos/nuevo');
+      const opciones = [...f.raiz.querySelectorAll('.segmentado__opcion')];
+      expect(opciones.map((o) => o.textContent?.trim())).toEqual(['Bien', 'Servicio']);
+      expect(opciones[0].getAttribute('aria-pressed')).toBe('true');
+
+      await elegirTipo(f, 'Servicio');
+      for (const campo of ['color', 'material', 'tamanio', 'altoCm', 'pesoUnitario', 'precio']) {
+        expect(f.control(campo)).toBeNull();
+      }
+      expect(f.control('tamanioPorCapacidad')).toBeNull();
+      expect(f.boton('Agregar variante')).toBeUndefined();
+      expect(f.lectura('Stock mínimo')).toBe('0');
+      expect(f.lectura('Tolerancia de cantidad')).toBe('0 %');
+      expect(f.texto()).toContain('No genera stock');
+      expect(f.texto()).not.toContain('Margen');
+      expect(f.raiz.querySelectorAll('.variantes__fila')).toHaveLength(1);
+
+      f.escribir('nombre', 'Flete a sucursal');
+      f.escribir('codigoInterno', 'FLETE');
+      f.escribir('descripcion', 'Traslado de mercadería a la sucursal.');
+      f.componente()['form'].patchValue({ categoriaId: 2, proveedorIds: [7], costo: 12000 });
+      await f.enviar();
+
+      const pedido = f.backend.expectOne((r) => r.method === 'POST' && r.url === 'productos');
+      expect(pedido.request.body).toEqual({
+        tipo: 'SERVICIO',
+        nombre: 'Flete a sucursal',
+        descripcion: 'Traslado de mercadería a la sucursal.',
+        categoriaId: 2,
+        proveedorIds: [7],
+        usaToleranciaBase: true,
+        toleranciaPrecioPorcentaje: null,
+        codigoInterno: 'FLETE',
+        costo: 12000,
+      });
+      pedido.flush({ datos: SERVICIO });
+      await esperar();
+    });
+
+    it('al pasar a servicio con variantes adicionales o un precio pide confirmar el descarte', async () => {
+      const f = await crear(EDITOR, '/inventario/productos/nuevo');
+      f.boton('Agregar variante')!.click();
+      f.componente()['form'].patchValue({ precio: 15900 });
+      await f.harness.fixture.whenStable();
+
+      await elegirTipo(f, 'Servicio');
+      const dialogo = document.querySelector('.cdk-overlay-container')!;
+      expect(dialogo.textContent).toContain(
+        'Se descartarán la variante adicional y el precio de venta.',
+      );
+      botonDelDialogo('Cancelar')!.click();
+      await f.harness.fixture.whenStable();
+      expect(f.raiz.querySelectorAll('.variantes__fila')).toHaveLength(2);
+      expect(f.control('precio')).not.toBeNull();
+      expect(
+        f.raiz.querySelector('.segmentado__opcion[aria-pressed="true"]')?.textContent,
+      ).toContain('Bien');
+
+      await elegirTipo(f, 'Servicio');
+      botonDelDialogo('Cambiar a servicio')!.click();
+      await f.harness.fixture.whenStable();
+      await responderGenerales(f.backend);
+      expect(f.raiz.querySelectorAll('.variantes__fila')).toHaveLength(1);
+      expect(f.control('precio')).toBeNull();
+      expect(f.componente()['form'].controls.precio.value).toBeNull();
+    });
+
+    it('en la edición muestra el tipo como dato, sin poder cambiarlo, y un servicio solo registra costos', async () => {
+      const f = await crear(EDITOR, '/inventario/productos/2', false, SERVICIO);
+      expect(f.raiz.querySelector('app-segmentado')).toBeNull();
+      const tipo = [...f.raiz.querySelectorAll('app-campo')].find(
+        (c) => c.querySelector('.campo__etiqueta')?.textContent?.trim() === 'Tipo',
+      );
+      const control = tipo?.querySelector('input') as HTMLInputElement;
+      expect(control.value).toBe('Servicio');
+      expect(control.disabled).toBe(true);
+
+      expect(f.boton('Registrar precio')).toBeUndefined();
+      expect(f.boton('Registrar costo')).toBeDefined();
+      // Un servicio se activa sin fotos
+      expect(f.boton('Activar producto')?.disabled).toBe(false);
+      expect(f.texto()).toContain('servicio · costo vigente $12.000 · no genera stock');
+
+      await f.enviar();
+      const pedido = f.backend.expectOne((r) => r.method === 'PUT' && r.url === 'productos/2');
+      expect(pedido.request.body).toMatchObject({
+        stockMinimo: 0,
+        pesoUnitario: null,
+        tamanioPorCapacidad: false,
+        usaToleranciaBase: false,
+        toleranciaPrecioPorcentaje: 3,
+        toleranciaCantidadPorcentaje: null,
+        variantes: [
+          {
+            id: 5,
+            color: null,
+            material: null,
+            tamanio: null,
+            altoCm: null,
+            anchoCm: null,
+            largoCm: null,
+          },
+        ],
+      });
+      expect(pedido.request.body).not.toHaveProperty('tipo');
+      pedido.flush({ datos: SERVICIO });
+      await esperar();
+    });
+  });
+
+  describe('tolerancias de compra', () => {
+    const EDITOR: Permiso[] = ['productos:leer', 'productos:editar', 'precios:editar'];
+
+    it('con las tolerancias generales muestra sus valores en solo lectura', async () => {
+      const f = await crear(EDITOR);
+      expect(f.control('usaToleranciaBase')?.checked).toBe(true);
+      expect(f.lectura('Tolerancia de precio')).toBe('2 %');
+      expect(f.lectura('Tolerancia de cantidad')).toBe('5 %');
+      expect(f.texto()).toContain('Rigen las tolerancias generales, definidas en Parámetros.');
+    });
+
+    it('sin permiso para consultarlas explica que rigen las generales sin mostrar sus valores', async () => {
+      const f = await crear(['stock:leer'], '/inventario/productos/1/ver');
+      expect(f.backend.match('tolerancias-compra')).toHaveLength(0);
+      expect(f.lectura('Tolerancia de precio')).toBe('Generales');
+      expect(f.lectura('Tolerancia de cantidad')).toBe('Generales');
+    });
+
+    it('las tolerancias propias son obligatorias, de 0 a 100 y con hasta dos decimales', async () => {
+      const f = await crear(EDITOR);
+      f.control('usaToleranciaBase')!.click();
+      await esperar();
+      await f.harness.fixture.whenStable();
+      expect(f.lectura('Tolerancia de precio')).toBeUndefined();
+
+      await f.enviar();
+      expect(f.backend.match((r) => r.method === 'PUT')).toHaveLength(0);
+      expect(f.texto()).toContain('2 campos requieren corrección en Tolerancias.');
+
+      f.escribir('toleranciaPrecioPorcentaje', '150');
+      f.escribir('toleranciaCantidadPorcentaje', '1.234');
+      await f.harness.fixture.whenStable();
+      expect(f.texto()).toContain('El valor máximo es 100.');
+      expect(f.texto()).toContain('Hasta dos decimales.');
+
+      f.escribir('toleranciaPrecioPorcentaje', '2.5');
+      f.escribir('toleranciaCantidadPorcentaje', '3');
+      await f.enviar();
+      const pedido = f.backend.expectOne((r) => r.method === 'PUT' && r.url === 'productos/1');
+      expect(pedido.request.body).toMatchObject({
+        usaToleranciaBase: false,
+        toleranciaPrecioPorcentaje: 2.5,
+        toleranciaCantidadPorcentaje: 3,
+      });
+      pedido.flush({ datos: PRODUCTO });
+      await esperar();
+    });
+
+    it('en la ficha muestra el tipo y las tolerancias que rigen', async () => {
+      const generales = await crear(['productos:leer'], '/inventario/productos/1/ver');
+      expect(generales.lectura('Tolerancia de precio')).toBe('Generales: 2 %');
+      expect(generales.lectura('Tolerancia de cantidad')).toBe('Generales: 5 %');
+      expect(generales.control('usaToleranciaBase')).toBeNull();
+      const tipo = [...generales.raiz.querySelectorAll('app-campo')].find(
+        (c) => c.querySelector('.campo__etiqueta')?.textContent?.trim() === 'Tipo',
+      );
+      expect((tipo?.querySelector('input') as HTMLInputElement).value).toBe('Bien');
+      TestBed.inject(HttpTestingController).verify();
+      TestBed.resetTestingModule();
+
+      const propias = await crear(
+        ['productos:leer'],
+        '/inventario/productos/2/ver',
+        false,
+        SERVICIO,
+      );
+      expect(propias.lectura('Tolerancia de precio')).toBe('3 %');
+      expect(propias.lectura('Tolerancia de cantidad')).toBe('0 %');
+    });
   });
 });

@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
+  AbstractControl,
   FormArray,
   FormControl,
   FormGroup,
@@ -26,6 +27,7 @@ import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
@@ -34,6 +36,7 @@ import { Respuesta } from '@shared/data-access/api.types';
 import { esLectura, selloDeActivo, modoFormulario } from '@shared/forms/lectura';
 import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
+import { maxDecimales } from '@shared/forms/validators/decimales';
 import {
   Alerta,
   BarraAcciones,
@@ -46,7 +49,9 @@ import {
   Icono,
   InputCampo,
   ModoFormulario,
+  OpcionSegmentado,
   SelectorReferencia,
+  Segmentado,
   SeccionFormularioPanel,
   SeccionesFormulario,
   Sello,
@@ -57,12 +62,13 @@ import { abrirFotosVariante } from '../components/fotos-drawer';
 import { FOTO_TAMANIO_MAXIMO, TIPOS_FOTO } from '../components/fotos-variante';
 import { abrirHistorialVigencias } from '../components/historial-vigencias';
 import { abrirRegistrarVigencia, TipoVigencia } from '../components/registrar-vigencia';
-import { CategoriaOpcionDto } from '../data-access/models/opciones.dto';
+import { CategoriaOpcionDto, ToleranciasGeneralesDto } from '../data-access/models/opciones.dto';
 import {
   FotoDto,
   ProductoDetalleDto,
   VarianteDto,
 } from '../data-access/models/producto-detalle.dto';
+import { TipoProducto } from '../data-access/models/producto-fila.dto';
 import { ProductosApi } from '../data-access/productos.api';
 import {
   ProveedorReferencia,
@@ -92,7 +98,9 @@ type CampoProducto =
   | 'precio'
   | 'costo'
   | 'variantes'
-  | 'pesoUnitario';
+  | 'pesoUnitario'
+  | 'toleranciaPrecioPorcentaje'
+  | 'toleranciaCantidadPorcentaje';
 
 type CampoVariante = 'color' | 'material' | 'tamanio' | 'altoCm' | 'anchoCm' | 'largoCm';
 
@@ -104,6 +112,33 @@ const FORMATO_CODIGO = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/;
 const DOS_DECIMALES = /^\d+(\.\d{1,2})?$/;
 const TRES_DECIMALES = /^\d+(\.\d{1,3})?$/;
 const ENTERO = /^\d+$/;
+
+/** Tolerancia de compra propia: de 0 a 100 con hasta dos decimales, igual que en el backend. */
+const VALIDADORES_TOLERANCIA = [
+  Validators.required,
+  Validators.min(0),
+  Validators.max(100),
+  maxDecimales(2),
+];
+
+const PORCENTAJE = new PorcentajePipe();
+
+/** Porcentaje de una tolerancia, con hasta dos decimales: `2,5 %`. */
+function textoPorcentaje(valor: number | null | undefined): string {
+  return PORCENTAJE.transform(valor ?? 0, 2);
+}
+
+/** Enumeración con «y» antes del último elemento: «el precio de venta y el peso embalado». */
+function enumerar(partes: string[]): string {
+  return partes.length <= 1
+    ? (partes[0] ?? '')
+    : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`;
+}
+
+const OPCIONES_TIPO: OpcionSegmentado<TipoProducto>[] = [
+  { valor: 'BIEN', etiqueta: 'Bien' },
+  { valor: 'SERVICIO', etiqueta: 'Servicio' },
+];
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -124,6 +159,9 @@ function numeroONulo(valor: number | null): number | null {
  * Formulario único de alta y edición de un producto con sus variantes (patrón Formulario, mockups 21 a 25). El alta
  * registra el precio y el costo iniciales; en la edición se cambian con su fecha de vigencia, para conservar el
  * historial. Sin `productos:editar`, la pantalla muestra los datos sin permitir cambios.
+ *
+ * El tipo se elige en el alta y no se modifica. Un servicio (decisiones de implementación, PRODUCTO) tiene una sola
+ * variante sin atributos ni medidas, no genera stock y no tiene precio de venta: el formulario oculta esos datos.
  */
 @Component({
   selector: 'app-producto-form-page',
@@ -145,6 +183,7 @@ function numeroONulo(valor: number | null): number | null {
     EstadoVacio,
     Skeleton,
     Sello,
+    Segmentado,
     ArsPipe,
     FechaPipe,
   ],
@@ -169,6 +208,7 @@ export default class ProductoFormPage implements FichaIncrustable {
   });
 
   protected readonly maximoVariantes = MAXIMO_VARIANTES;
+  protected readonly opcionesTipo = OPCIONES_TIPO;
 
   protected readonly edicion = computed(() => this.id() !== undefined);
   protected readonly puedeEditar = computed(() => this.auth.puede('productos:editar'));
@@ -192,6 +232,16 @@ export default class ProductoFormPage implements FichaIncrustable {
   });
   /** Producto en edición. Se reemplaza con la respuesta de cada registro de precio o costo. */
   protected readonly producto = signal<ProductoDetalleDto | null>(null);
+
+  /** Tipo elegido en el alta. En la edición rige el del producto guardado, que no se modifica. */
+  private readonly tipoAlta = signal<TipoProducto>('BIEN');
+  /**
+   * Opción marcada en el segmentado del alta. Se adelanta al tipo mientras se confirma el descarte de los datos de un
+   * bien, y vuelve atrás si no se confirma.
+   */
+  protected readonly tipoElegido = signal<TipoProducto>('BIEN');
+  protected readonly tipo = computed<TipoProducto>(() => this.producto()?.tipo ?? this.tipoAlta());
+  protected readonly esServicio = computed(() => this.tipo() === 'SERVICIO');
   protected readonly noEncontrado = computed(
     () =>
       this.edicion() &&
@@ -258,7 +308,32 @@ export default class ProductoFormPage implements FichaIncrustable {
     ]),
     tamanioPorCapacidad: [false],
     variantes: this.fb.array<GrupoVariante>([], Validators.required),
+    usaToleranciaBase: [true],
+    toleranciaPrecioPorcentaje: this.fb.control<number | null>(null, VALIDADORES_TOLERANCIA),
+    toleranciaCantidadPorcentaje: this.fb.control<number | null>(null, VALIDADORES_TOLERANCIA),
   });
+
+  /** Si rigen las tolerancias generales. Se lee del control para que valga también en solo lectura. */
+  protected readonly usaBase = toSignal(
+    this.form.controls.usaToleranciaBase.valueChanges.pipe(
+      startWith(this.form.controls.usaToleranciaBase.value),
+    ),
+    { initialValue: true },
+  );
+
+  /**
+   * Tolerancias generales, solo cuando rigen para el producto. Las consulta quien tiene `productos:leer` o
+   * `parametros:editar`; sin ellas, o si la consulta falla, el formulario lo explica sin mostrar los valores.
+   */
+  private readonly puedeVerGenerales = computed(
+    () => this.auth.puede('productos:leer') || this.auth.puede('parametros:editar'),
+  );
+  private readonly generales = httpResource<Respuesta<ToleranciasGeneralesDto>>(() =>
+    this.usaBase() && this.puedeVerGenerales() ? this.api.toleranciasGeneralesUrl : undefined,
+  );
+  private readonly valoresGenerales = computed(() =>
+    this.generales.hasValue() ? this.generales.value().datos : null,
+  );
 
   protected get variantes(): FormArray<GrupoVariante> {
     return this.form.controls.variantes;
@@ -281,6 +356,7 @@ export default class ProductoFormPage implements FichaIncrustable {
 
   /** Margen sobre el precio de venta, con el precio y el costo vigentes o los del alta. */
   protected readonly margen = computed(() => {
+    if (this.esServicio()) return null;
     const producto = this.producto();
     const valor = this.valor();
     const precio = producto ? producto.precioVigente?.valor : Number(valor.precio);
@@ -302,12 +378,13 @@ export default class ProductoFormPage implements FichaIncrustable {
   protected readonly nivelProducto = computed(() => {
     const producto = this.producto();
     const total = this.stockTotal();
-    if (!producto || total === null) return null;
+    if (!producto || total === null || this.esServicio()) return null;
     if (total === 0) return { tono: 'error' as const, texto: 'Sin stock' };
     if (total < producto.stockMinimo) return { tono: 'adv' as const, texto: 'Stock bajo' };
     return null;
   });
   protected readonly resumenStock = computed(() => {
+    if (this.esServicio()) return 'No genera stock.';
     const producto = this.producto();
     const total = this.stockTotal();
     if (!producto || total === null) return null;
@@ -326,6 +403,8 @@ export default class ProductoFormPage implements FichaIncrustable {
   protected readonly principalConFoto = computed(
     () => !!this.producto()?.variantes.some((v) => v.esPrincipal && v.fotos.length > 0),
   );
+  /** Un servicio se activa sin fotos (decisiones de implementación, PRODUCTO). */
+  protected readonly puedeActivar = computed(() => this.esServicio() || this.principalConFoto());
   /** Variante con una operación de fotos en curso. */
   protected readonly varianteOcupada = signal<number | null>(null);
   protected readonly cambiandoEstado = signal(false);
@@ -353,6 +432,11 @@ export default class ProductoFormPage implements FichaIncrustable {
     },
     { id: 'precio', etiqueta: 'Precio y proveedores', campos: ['precio', 'costo', 'proveedorIds'] },
     {
+      id: 'tolerancias',
+      etiqueta: 'Tolerancias',
+      campos: ['toleranciaPrecioPorcentaje', 'toleranciaCantidadPorcentaje'],
+    },
+    {
       id: 'variantes',
       etiqueta: 'Variantes',
       campos: [],
@@ -363,9 +447,19 @@ export default class ProductoFormPage implements FichaIncrustable {
   ];
 
   /** Estado de cada sección: errores después del primer intento de guardar y cantidad de variantes. */
-  protected readonly estado = estadoSecciones(this.form, this.secciones, this.enviado, () => ({
+  private readonly estadoBase = estadoSecciones(this.form, this.secciones, this.enviado, () => ({
     variantes: this.valor().variantes?.length ?? 0,
   }));
+  /** Un servicio no tiene precio de venta y tiene una sola variante: las pestañas lo nombran así. */
+  protected readonly estado = computed(() => {
+    const servicio = this.esServicio();
+    return this.estadoBase().map((s) => {
+      if (!servicio) return s;
+      if (s.id === 'precio') return { ...s, etiqueta: 'Costo y proveedores' };
+      if (s.id === 'variantes') return { ...s, etiqueta: 'Variante' };
+      return s;
+    });
+  });
 
   private readonly ficha = viewChild(SeccionesFormulario);
 
@@ -384,10 +478,14 @@ export default class ProductoFormPage implements FichaIncrustable {
     });
 
     effect(() => {
-      const bloqueado = this.lectura();
-      untracked(() => (bloqueado ? this.form.disable() : this.form.enable()));
-      untracked(() => this.ajustarModoEdicion());
+      this.lectura();
+      this.esServicio();
+      untracked(() => this.ajustarControles());
     });
+
+    this.form.controls.usaToleranciaBase.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.ajustarControles());
   }
 
   protected titulo(): string {
@@ -398,19 +496,93 @@ export default class ProductoFormPage implements FichaIncrustable {
   protected bajada(): string {
     const producto = this.producto();
     if (producto) {
-      const precio = producto.precioVigente
-        ? `precio vigente ${formatearArs(producto.precioVigente.valor)}`
-        : 'sin precio vigente';
-      const stock = producto.variantes.reduce((suma, v) => suma + v.stockDisponible, 0);
+      const servicio = producto.tipo === 'SERVICIO';
+      const precio = servicio
+        ? producto.costoVigente
+          ? `servicio · costo vigente ${formatearArs(producto.costoVigente.valor)}`
+          : 'servicio · sin costo vigente'
+        : producto.precioVigente
+          ? `precio vigente ${formatearArs(producto.precioVigente.valor)}`
+          : 'sin precio vigente';
+      const stock = servicio
+        ? 'no genera stock'
+        : `stock total ${producto.variantes.reduce((suma, v) => suma + v.stockDisponible, 0)}`;
       if (this.lectura()) {
         const ficha = this.puedeEditar()
           ? 'Ficha en solo lectura: para modificarla, «Editar producto».'
           : 'Ficha en solo lectura.';
-        return `Código ${producto.codigoInterno} · ${precio} · stock total ${stock}. ${ficha}`;
+        return `Código ${producto.codigoInterno} · ${precio} · ${stock}. ${ficha}`;
       }
-      return `${producto.nombre} · código ${producto.codigoInterno} · ${precio} · stock total ${stock}`;
+      return `${producto.nombre} · código ${producto.codigoInterno} · ${precio} · ${stock}`;
     }
-    return 'Datos generales, precio, costo y al menos una variante. El producto queda inactivo hasta su activación. Los campos con * son obligatorios.';
+    return this.esServicio()
+      ? 'Datos generales, costo y proveedores. El servicio solo se usa en compras y queda inactivo hasta su activación. Los campos con * son obligatorios.'
+      : 'Datos generales, precio, costo y al menos una variante. El producto queda inactivo hasta su activación. Los campos con * son obligatorios.';
+  }
+
+  /** Texto del tipo en la edición y en la ficha, donde ya no se elige. */
+  protected textoTipo(): string {
+    return this.esServicio() ? 'Servicio' : 'Bien';
+  }
+
+  /**
+   * Valor de una tolerancia que se muestra en solo lectura, o `null` si el campo se edita o no se muestra: la de
+   * cantidad de un servicio, siempre 0; con las tolerancias generales, su valor («Generales: 2 %» en la ficha); y en la
+   * ficha, la propia.
+   */
+  protected textoTolerancia(campo: 'precio' | 'cantidad'): string | null {
+    if (campo === 'cantidad' && this.esServicio()) return textoPorcentaje(0);
+    if (this.usaBase()) {
+      const generales = this.valoresGenerales();
+      const valor =
+        campo === 'precio'
+          ? generales?.toleranciaPrecioPorcentaje
+          : generales?.toleranciaCantidadPorcentaje;
+      if (!this.lectura()) return generales ? textoPorcentaje(valor) : null;
+      return generales ? `Generales: ${textoPorcentaje(valor)}` : 'Generales';
+    }
+    if (!this.lectura()) return null;
+    const control =
+      campo === 'precio'
+        ? this.form.controls.toleranciaPrecioPorcentaje
+        : this.form.controls.toleranciaCantidadPorcentaje;
+    return textoPorcentaje(control.value);
+  }
+
+  /** Ayuda de una tolerancia que se carga o se muestra en el formulario editable. */
+  protected ayudaTolerancia(campo: 'precio' | 'cantidad'): string | null {
+    if (this.lectura()) return null;
+    if (campo === 'cantidad' && this.esServicio())
+      return 'Un servicio no tiene tolerancia de cantidad.';
+    if (this.usaBase()) return null;
+    return campo === 'precio'
+      ? 'Exceso admitido del precio facturado sobre el de la orden de compra.'
+      : 'Exceso admitido de la cantidad recibida sobre la pedida.';
+  }
+
+  /**
+   * Cambio de tipo en el alta. Pasar a servicio descarta los datos que un servicio no tiene; si ya se cargaron,
+   * primero se pide confirmación.
+   */
+  protected elegirTipo(valor: string): void {
+    const tipo = valor as TipoProducto;
+    if (tipo === this.tipoAlta()) return;
+    this.tipoElegido.set(tipo);
+    const descartes = tipo === 'SERVICIO' ? this.datosDeBienCargados() : [];
+    if (!descartes.length) {
+      this.aplicarTipo(tipo);
+      return;
+    }
+    this.dialogo
+      .confirmar({
+        titulo: 'Cambiar a servicio',
+        mensaje: `Un servicio no tiene stock, precio de venta ni variantes adicionales. Se descartarán ${enumerar(descartes)}.`,
+        accion: 'Cambiar a servicio',
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmado) =>
+        confirmado ? this.aplicarTipo(tipo) : this.tipoElegido.set(this.tipoAlta()),
+      );
   }
 
   protected errorDe(campo: CampoProducto): string | null {
@@ -525,7 +697,10 @@ export default class ProductoFormPage implements FichaIncrustable {
     this.dialogo
       .confirmar({
         titulo: 'Desactivar producto',
-        mensaje: `El producto «${producto.nombre}» y sus variantes dejarán de venderse y publicarse. Puede volver a activarse.`,
+        mensaje:
+          producto.tipo === 'SERVICIO'
+            ? `El servicio «${producto.nombre}» dejará de poder incluirse en las compras. Puede volver a activarse.`
+            : `El producto «${producto.nombre}» y sus variantes dejarán de venderse y publicarse. Puede volver a activarse.`,
         accion: 'Desactivar producto',
         peligro: true,
       })
@@ -671,39 +846,61 @@ export default class ProductoFormPage implements FichaIncrustable {
     this.guardando.set(true);
     this.errorAccion.set(null);
     const valor = this.form.getRawValue();
+    const servicio = this.esServicio();
+    // Con las tolerancias generales, las propias viajan en nulo; en un servicio, la de cantidad la fija el sistema en 0
+    const tolerancia = (propia: number | null) =>
+      valor.usaToleranciaBase ? null : numeroONulo(propia);
     const comunes = {
       nombre: valor.nombre,
       descripcion: valor.descripcion,
-      stockMinimo: Number(valor.stockMinimo),
-      pesoUnitario: numeroONulo(valor.pesoUnitario),
-      tamanioPorCapacidad: valor.tamanioPorCapacidad,
       categoriaId: valor.categoriaId as number,
       proveedorIds: valor.proveedorIds,
+      usaToleranciaBase: valor.usaToleranciaBase,
+      toleranciaPrecioPorcentaje: tolerancia(valor.toleranciaPrecioPorcentaje),
+    };
+    // Un servicio no tiene stock, peso ni tamaño por capacidad, y su única variante no tiene atributos ni medidas
+    const deBien = {
+      stockMinimo: servicio ? 0 : Number(valor.stockMinimo),
+      pesoUnitario: servicio ? null : numeroONulo(valor.pesoUnitario),
+      tamanioPorCapacidad: servicio ? false : valor.tamanioPorCapacidad,
+      toleranciaCantidadPorcentaje: servicio
+        ? null
+        : tolerancia(valor.toleranciaCantidadPorcentaje),
     };
     const variantes = valor.variantes.map((v) => ({
-      color: textoONulo(v.color),
-      material: textoONulo(v.material),
-      tamanio: textoONulo(v.tamanio),
-      altoCm: numeroONulo(v.altoCm),
-      anchoCm: numeroONulo(v.anchoCm),
-      largoCm: numeroONulo(v.largoCm),
+      color: servicio ? null : textoONulo(v.color),
+      material: servicio ? null : textoONulo(v.material),
+      tamanio: servicio ? null : textoONulo(v.tamanio),
+      altoCm: servicio ? null : numeroONulo(v.altoCm),
+      anchoCm: servicio ? null : numeroONulo(v.anchoCm),
+      largoCm: servicio ? null : numeroONulo(v.largoCm),
     }));
     const id = this.idProducto();
     const solicitud = id
       ? this.api.actualizar(id, {
           ...comunes,
+          ...deBien,
           variantes: variantes.map((v, i) => {
             const idVariante = valor.variantes[i].id;
             return idVariante === null ? v : { id: idVariante, ...v };
           }),
         })
-      : this.api.crear({
-          ...comunes,
-          codigoInterno: valor.codigoInterno,
-          precio: Number(valor.precio),
-          costo: Number(valor.costo),
-          variantes,
-        });
+      : servicio
+        ? this.api.crear({
+            ...comunes,
+            tipo: 'SERVICIO',
+            codigoInterno: valor.codigoInterno,
+            costo: Number(valor.costo),
+          })
+        : this.api.crear({
+            ...comunes,
+            ...deBien,
+            tipo: 'BIEN',
+            codigoInterno: valor.codigoInterno,
+            precio: Number(valor.precio),
+            costo: Number(valor.costo),
+            variantes,
+          });
 
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (producto) => {
@@ -732,12 +929,89 @@ export default class ProductoFormPage implements FichaIncrustable {
     ]);
   }
 
-  /** En la edición, el código interno no cambia y el precio y el costo se registran con su vigencia. */
-  private ajustarModoEdicion(): void {
-    if (!this.edicion()) return;
-    for (const campo of ['codigoInterno', 'precio', 'costo'] as const) {
-      this.form.controls[campo].disable({ emitEvent: false });
+  /**
+   * Habilita los controles que se editan según el modo, el tipo y las tolerancias: en solo lectura, ninguno; en la
+   * edición, el código interno no cambia y el precio y el costo se registran con su vigencia; en un servicio, el stock,
+   * el peso, el precio, los atributos de la variante y la tolerancia de cantidad son fijos; con las tolerancias
+   * generales, las propias no se cargan. Sin eventos de los controles, para no volver a dispararse con el cambio de
+   * `usaToleranciaBase`.
+   */
+  private ajustarControles(): void {
+    if (this.lectura()) {
+      this.form.disable({ emitEvent: false });
+      this.form.updateValueAndValidity();
+      return;
     }
+    const c = this.form.controls;
+    this.form.enable({ emitEvent: false });
+    const fijos: AbstractControl[] = [];
+    if (this.edicion()) fijos.push(c.codigoInterno, c.precio, c.costo);
+    if (this.esServicio()) {
+      fijos.push(
+        c.precio,
+        c.stockMinimo,
+        c.pesoUnitario,
+        c.tamanioPorCapacidad,
+        c.toleranciaCantidadPorcentaje,
+      );
+      for (const grupo of this.variantes.controls) {
+        const v = grupo.controls;
+        fijos.push(v.color, v.material, v.tamanio, v.altoCm, v.anchoCm, v.largoCm);
+      }
+    }
+    if (c.usaToleranciaBase.value) {
+      fijos.push(c.toleranciaPrecioPorcentaje, c.toleranciaCantidadPorcentaje);
+    }
+    for (const control of fijos) control.disable({ emitEvent: false });
+    this.form.updateValueAndValidity();
+  }
+
+  /** Datos de un bien cargados en el alta que se pierden al pasar a servicio. */
+  private datosDeBienCargados(): string[] {
+    const valor = this.form.getRawValue();
+    const [principal, ...extra] = valor.variantes;
+    const conDatos = (v: (typeof valor.variantes)[number]) =>
+      [v.color, v.material, v.tamanio].some((t) => t.trim()) ||
+      [v.altoCm, v.anchoCm, v.largoCm].some((m) => numeroONulo(m) !== null);
+    const descartes: string[] = [];
+    if (extra.length) {
+      descartes.push(
+        extra.length === 1 ? 'la variante adicional' : `las ${extra.length} variantes adicionales`,
+      );
+    }
+    if (numeroONulo(valor.precio) !== null) descartes.push('el precio de venta');
+    if (principal && conDatos(principal)) {
+      descartes.push('los atributos y las medidas de la variante principal');
+    }
+    if (numeroONulo(valor.pesoUnitario) !== null) descartes.push('el peso embalado');
+    if (numeroONulo(valor.stockMinimo) !== null && Number(valor.stockMinimo) !== 0) {
+      descartes.push('el stock mínimo');
+    }
+    return descartes;
+  }
+
+  /** Aplica el tipo elegido en el alta: un servicio conserva solo la variante principal, sin atributos ni medidas. */
+  private aplicarTipo(tipo: TipoProducto): void {
+    this.tipoAlta.set(tipo);
+    this.tipoElegido.set(tipo);
+    if (tipo === 'SERVICIO') {
+      while (this.variantes.length > 1) this.variantes.removeAt(this.variantes.length - 1);
+      this.variantes.at(0).patchValue({
+        color: '',
+        material: '',
+        tamanio: '',
+        altoCm: null,
+        anchoCm: null,
+        largoCm: null,
+      });
+      this.form.patchValue({
+        precio: null,
+        stockMinimo: 0,
+        pesoUnitario: null,
+        tamanioPorCapacidad: false,
+      });
+    }
+    this.ajustarControles();
   }
 
   private cargarFormulario(producto: ProductoDetalleDto): void {
@@ -754,6 +1028,9 @@ export default class ProductoFormPage implements FichaIncrustable {
       costo: producto.costoVigente?.valor ?? null,
       pesoUnitario: producto.pesoUnitario,
       tamanioPorCapacidad: producto.tamanioPorCapacidad,
+      usaToleranciaBase: producto.usaToleranciaBase,
+      toleranciaPrecioPorcentaje: producto.toleranciaPrecioPorcentaje,
+      toleranciaCantidadPorcentaje: producto.toleranciaCantidadPorcentaje,
       variantes: producto.variantes.map((v) => ({
         id: v.id,
         esPrincipal: v.esPrincipal,
@@ -765,7 +1042,6 @@ export default class ProductoFormPage implements FichaIncrustable {
         largoCm: v.largoCm,
       })),
     });
-    if (this.lectura()) this.form.disable();
-    this.ajustarModoEdicion();
+    this.ajustarControles();
   }
 }

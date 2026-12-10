@@ -46,7 +46,7 @@ import { abrirCambiarCategoria } from '../components/cambiar-categoria';
 import { fuenteCategoriasHoja } from '../data-access/referencias';
 import { AccionMasivaDto } from '../data-access/models/producto-alta.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
-import { ProductoFilaDto } from '../data-access/models/producto-fila.dto';
+import { ProductoFilaDto, TipoProducto } from '../data-access/models/producto-fila.dto';
 import { ProductosApi } from '../data-access/productos.api';
 
 const ESPERA_BUSQUEDA_MS = 300;
@@ -61,7 +61,13 @@ const FILTROS_VISTA: Record<Vista, Record<string, string>> = {
 };
 
 /** Filtros que reducen el resultado dentro de una pestaña. */
-const FILTROS_PROPIOS = ['categoriaId', 'proveedorId', 'stock'] as const;
+const FILTROS_PROPIOS = ['tipo', 'categoriaId', 'proveedorId', 'stock'] as const;
+
+/** Un servicio solo se usa en compras: no genera stock ni tiene precio de venta. */
+export const TIPOS_PRODUCTO: { valor: TipoProducto; etiqueta: string }[] = [
+  { valor: 'BIEN', etiqueta: 'Bienes' },
+  { valor: 'SERVICIO', etiqueta: 'Servicios' },
+];
 
 export const NIVELES_STOCK: { valor: string; etiqueta: string }[] = [
   { valor: 'BAJO', etiqueta: 'Bajo el mínimo' },
@@ -110,6 +116,7 @@ export default class ProductosPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly nivelesStock = NIVELES_STOCK;
+  protected readonly tiposProducto = TIPOS_PRODUCTO;
   protected readonly puedeEditar = computed(() => this.auth.puede('productos:editar'));
 
   protected readonly query = pageQueryDesdeUrl({
@@ -164,11 +171,17 @@ export default class ProductosPage {
     if (filtros['incluirInactivos'] === 'false') return 'activos';
     return filtros['activo'] === 'false' ? 'inactivos' : 'todos';
   });
+  protected readonly tipo = computed(() => this.query().filtros?.['tipo'] ?? '');
   protected readonly categoria = computed(() => this.query().filtros?.['categoriaId'] ?? '');
   protected readonly proveedor = computed(() => this.query().filtros?.['proveedorId'] ?? '');
   protected readonly stock = computed(() => this.query().filtros?.['stock'] ?? '');
   protected readonly filtrado = computed(
-    () => !!this.query().q || !!this.categoria() || !!this.proveedor() || !!this.stock(),
+    () =>
+      !!this.query().q ||
+      !!this.tipo() ||
+      !!this.categoria() ||
+      !!this.proveedor() ||
+      !!this.stock(),
   );
 
   /** Texto del buscador. Solo lo cambia quien escribe, para no pisar lo que se está tecleando. */

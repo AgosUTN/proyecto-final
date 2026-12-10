@@ -18,6 +18,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   USUARIO: 'Usuario',
   CLIENTE_MAYORISTA: 'Cliente mayorista',
   CONDICION_PAGO: 'Condición de pago',
+  TOLERANCIA_COMPRA: 'Tolerancias de compra',
 };
 
 export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
@@ -85,6 +86,11 @@ const TEXTOS_CAMPO: Record<string, string> = {
   cantidad_cuotas: 'Cantidad de cuotas',
   dias_primera_cuota: 'Días hasta la primera cuota',
   dias_entre_cuotas: 'Días entre cuotas',
+  tipo: 'Tipo',
+  usa_tolerancia_base: 'Usa las tolerancias generales',
+  tolerancia_precio_porcentaje: 'Tolerancia de precio',
+  tolerancia_cantidad_porcentaje: 'Tolerancia de cantidad',
+  tolerancia_total_porcentaje: 'Tolerancia del total',
   ...camposDeDireccion('direccion_fiscal', 'Dirección fiscal'),
   ...camposDeDireccion('direccion_entrega', 'Dirección de entrega'),
 };
