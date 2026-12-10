@@ -72,6 +72,10 @@ describe('Fotos, activación e historial de productos', () => {
         proveedorIds: [proveedor.id],
         precio: 4500,
         costo: 2100,
+        tipo: 'BIEN',
+        usaToleranciaBase: true,
+        toleranciaPrecioPorcentaje: null,
+        toleranciaCantidadPorcentaje: null,
         variantes: [
           { color: 'Azul', material: null, tamanio: null, altoCm: null, anchoCm: null, largoCm: null },
           { color: 'Verde', material: null, tamanio: null, altoCm: null, anchoCm: null, largoCm: null },

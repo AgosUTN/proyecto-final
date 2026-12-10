@@ -51,6 +51,14 @@ export function camposDeZod(error: ZodError, datos: unknown, parte: string): Rec
         // Un enum ausente llega como invalid_value: si falta, es REQUERIDO (convenciones, sección 4)
         registrar(issue.path, valorEn(datos, issue.path) == null ? 'REQUERIDO' : 'VALOR_NO_PERMITIDO');
         break;
+      case 'invalid_union':
+        // El discriminante de una unión (`tipo` del alta de producto) se informa como un enum
+        if ('discriminator' in issue) {
+          registrar(issue.path, valorEn(datos, issue.path) == null ? 'REQUERIDO' : 'VALOR_NO_PERMITIDO');
+        } else {
+          registrar(issue.path, 'FORMATO_INVALIDO');
+        }
+        break;
       case 'unrecognized_keys':
         for (const clave of issue.keys) registrar([...issue.path, clave], 'CAMPO_NO_PERMITIDO');
         break;

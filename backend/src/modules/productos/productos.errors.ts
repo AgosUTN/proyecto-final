@@ -66,4 +66,19 @@ export const ERRORES = {
     code: 'PRODUCTO_ORDEN_FOTOS',
     mensaje: 'El orden indicado debe incluir todas las fotos de la variante, sin repetirlas.',
   },
+  SERVICIO_SIN_STOCK: {
+    status: 409,
+    code: 'PRODUCTO_SERVICIO_SIN_STOCK',
+    mensaje: 'Un servicio no tiene stock mínimo, peso ni tamaño por capacidad.',
+  },
+  SERVICIO_VARIANTE_UNICA: {
+    status: 409,
+    code: 'PRODUCTO_SERVICIO_VARIANTE_UNICA',
+    mensaje: 'Un servicio tiene una sola variante, sin color, material, tamaño ni medidas.',
+  },
+  SERVICIO_SIN_PRECIO: {
+    status: 409,
+    code: 'PRODUCTO_SERVICIO_SIN_PRECIO',
+    mensaje: 'Un servicio no tiene precio de venta y solo admite el registro de costos.',
+  },
 } as const satisfies Record<string, DefinicionError>;

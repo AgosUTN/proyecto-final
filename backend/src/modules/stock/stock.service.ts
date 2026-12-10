@@ -2,9 +2,9 @@ import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
 import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
-import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { ProductoVariante } from '../productos/producto-variante.entity';
+import { TipoProducto } from '../productos/producto.entity';
 import { preciosVigentes } from '../productos/productos.precios';
 import { Usuario } from '../usuarios/usuario.entity';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
@@ -91,6 +91,18 @@ function aplicar(stock: StockDisponible, datos: DatosMovimiento): MovimientoStoc
   });
 }
 
+/**
+ * Variante de un bien (404 si no existe o es de un servicio): la de un servicio no tiene stock ni movimientos
+ * (decisiones de implementación, STOCK_DISPONIBLE), y no se consulta ni se ajusta.
+ */
+function varianteConStock<P extends string = never>(varianteId: number, populate?: readonly P[]) {
+  return em().findOneOrFail(
+    ProductoVariante,
+    { id: varianteId, producto: { tipo: TipoProducto.BIEN } },
+    { populate: populate as never, refresh: true },
+  );
+}
+
 /** Total de stock disponible de cada producto, sumando todas sus variantes. */
 async function totalesPorProducto(productoIds: number[]): Promise<Map<number, number>> {
   if (productoIds.length === 0) return new Map();
@@ -119,8 +131,8 @@ export const stockService = {
   },
 
   /**
-   * Ids de los productos con stock bajo (la suma de sus variantes es menor que su stock mínimo) o sin stock (la suma es
-   * 0). Lo usan los listados de productos y de stock para filtrar.
+   * Ids de los bienes con stock bajo (la suma de sus variantes es menor que su stock mínimo) o sin stock (la suma es
+   * 0). Lo usan los listados de productos y de stock para filtrar. Los servicios no tienen stock y no figuran.
    */
   async productosPorNivel(nivel: NivelStock): Promise<number[]> {
     const condicion = nivel === 'BAJO' ? '< p.stock_minimo' : '= 0';
@@ -128,8 +140,10 @@ export const stockService = {
       `select p.id from producto p
          left join producto_variante v on v.producto_id = p.id
          left join stock_disponible s on s.variante_id = v.id
+       where p.tipo = ?
        group by p.id, p.stock_minimo
        having coalesce(sum(s.cantidad_disponible), 0) ${condicion}`,
+      [TipoProducto.BIEN],
     );
     return filas.map((fila) => Number(fila.id));
   },
@@ -149,9 +163,12 @@ export const stockService = {
     return em().transactional(async () => aplicar(await bloquear(datos.variante.id), datos));
   },
 
-  /** Stock por variante, con el total de su producto para calcular el nivel. */
+  /**
+   * Stock por variante, con el total de su producto para calcular el nivel. Solo las variantes de bienes: un servicio no
+   * tiene stock (decisiones de implementación, PRODUCTO). Es también la búsqueda de variantes de las ventas.
+   */
   async listar(query: StockPaginaDto) {
-    const condiciones: FilterQuery<ProductoVariante>[] = [];
+    const condiciones: FilterQuery<ProductoVariante>[] = [{ producto: { tipo: TipoProducto.BIEN } }];
     if (query.activo !== undefined) condiciones.push({ activo: query.activo });
     if (query.categoriaId !== undefined) condiciones.push({ producto: { categoria: query.categoriaId } });
     if (query.nivel === 'SIN_STOCK') condiciones.push({ stock: { cantidadDisponible: 0 } });
@@ -194,7 +211,7 @@ export const stockService = {
     };
   },
 
-  /** Cifras para la bajada del listado, con el mismo criterio de nivel que el filtro. */
+  /** Cifras para la bajada del listado, con el mismo criterio de nivel que el filtro. Solo cuenta las variantes de bienes. */
   async resumen() {
     const [fila] = (await em().getConnection().execute(
       `select count(*) as variantes,
@@ -203,12 +220,13 @@ export const stockService = {
               coalesce(sum(case when coalesce(s.cantidad_disponible, 0) > 0 and t.total < p.stock_minimo
                                 then 1 else 0 end), 0) as bajo_minimo
          from producto_variante v
-         join producto p on p.id = v.producto_id
+         join producto p on p.id = v.producto_id and p.tipo = ?
          left join stock_disponible s on s.variante_id = v.id
          join (select v2.producto_id, coalesce(sum(s2.cantidad_disponible), 0) as total
                  from producto_variante v2
                  left join stock_disponible s2 on s2.variante_id = v2.id
                 group by v2.producto_id) t on t.producto_id = v.producto_id`,
+      [TipoProducto.BIEN],
     )) as Record<string, number | string>[];
     return {
       variantes: Number(fila?.['variantes'] ?? 0),
@@ -218,10 +236,13 @@ export const stockService = {
     };
   },
 
-  /** Stock de una variante con el precio vigente de su producto (CUU1.1) y sus últimos 10 movimientos. */
+  /**
+   * Stock de una variante con el precio vigente de su producto (CUU1.1) y sus últimos 10 movimientos. La de un servicio
+   * responde 404.
+   */
   async obtener(varianteId: number): Promise<DetalleStock> {
     // refresh: el ajuste pudo cambiar el stock en la transacción, fuera del EntityManager de la request
-    const variante = await buscarOFallar(ProductoVariante, varianteId, { populate: [...POBLAR_VARIANTE], refresh: true });
+    const variante = await varianteConStock(varianteId, POBLAR_VARIANTE);
     const totales = await totalesPorProducto([variante.producto.id]);
     const precios = await preciosVigentes([variante.producto.id]);
     const ultimosMovimientos = await em().find(
@@ -267,10 +288,10 @@ export const stockService = {
   /**
    * Ajuste manual (CUU9.5): un ajuste de inventario por diferencia o por cantidad contada, o una pérdida, siempre con
    * motivo (RNS-MOV-03). La cantidad contada se convierte en diferencia con el stock bloqueado, para que no quede
-   * desfasada si el stock cambió desde la consulta.
+   * desfasada si el stock cambió desde la consulta. La variante de un servicio no tiene stock y responde 404.
    */
   async ajustar(varianteId: number, dto: AjusteStockDto): Promise<DetalleStock> {
-    const variante = await buscarOFallar(ProductoVariante, varianteId);
+    const variante = await varianteConStock(varianteId);
     await em().transactional(async () => {
       const stock = await bloquear(varianteId);
       let cantidad = dto.cantidad;

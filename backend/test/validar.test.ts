@@ -3,7 +3,7 @@ import request from 'supertest';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { errorHandler } from '../src/shared/http/error-handler';
-import { idParamsSchema, validar } from '../src/shared/http/validar';
+import { camposDeZod, idParamsSchema, validar } from '../src/shared/http/validar';
 import { pinoHttp } from 'pino-http';
 import { logger } from '../src/shared/logger';
 
@@ -87,5 +87,16 @@ describe('validar', () => {
   it('informa FORMATO_INVALIDO si el tipo no coincide', async () => {
     const { body } = await request(app).post('/recursos/1').send({ ...valido, cantidad: 'dos' }).expect(400);
     expect(body.campos).toEqual({ cantidad: 'FORMATO_INVALIDO' });
+  });
+
+  it('informa el discriminante de una unión como un enum: REQUERIDO si falta y VALOR_NO_PERMITIDO si no es válido', () => {
+    const union = z.discriminatedUnion('tipo', [
+      z.object({ tipo: z.literal('BIEN'), cantidad: z.number() }).strict(),
+      z.object({ tipo: z.literal('SERVICIO') }).strict(),
+    ]);
+    const campos = (datos: unknown) => camposDeZod(union.safeParse(datos).error!, datos, 'body');
+    expect(campos({})).toEqual({ tipo: 'REQUERIDO' });
+    expect(campos({ tipo: 'OTRO' })).toEqual({ tipo: 'VALOR_NO_PERMITIDO' });
+    expect(campos({ tipo: 'SERVICIO', cantidad: 1 })).toEqual({ cantidad: 'CAMPO_NO_PERMITIDO' });
   });
 });

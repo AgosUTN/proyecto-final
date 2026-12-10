@@ -8,6 +8,7 @@ import { canalesVentaService } from './modules/canales-venta/canales-venta.servi
 import { condicionesPagoService } from './modules/condiciones-pago/condiciones-pago.service';
 import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
 import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
+import { toleranciasCompraService } from './modules/tolerancias-compra/tolerancias-compra.service';
 import { usuariosService } from './modules/usuarios/usuarios.service';
 import { configuracionOrm } from './shared/db/mikro-orm.config';
 import { logger } from './shared/logger';
@@ -31,9 +32,9 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
 }
 
 /**
- * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago, política de devolución y datos
- * fiscales (convenciones, sección 7.5), y la condición de pago «Contado» (decisiones de implementación,
- * CONDICION_PAGO). Las filas existentes no se modifican.
+ * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago, política de devolución, datos
+ * fiscales y tolerancias de compra (convenciones, sección 7.5), y la condición de pago «Contado» (decisiones de
+ * implementación, CONDICION_PAGO). Las filas existentes no se modifican.
  */
 async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
   const creados = await RequestContext.create(orm.em, async () => ({
@@ -41,12 +42,14 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
     medios: await mediosPagoService.asegurarCatalogo(),
     politica: await politicaDevolucionService.asegurarRegistro(),
     datosFiscales: await datosFiscalesService.asegurarRegistro(),
+    tolerancias: await toleranciasCompraService.asegurarRegistro(),
     contado: await condicionesPagoService.asegurarContado(),
   }));
-  if (creados.canales || creados.medios || creados.politica || creados.datosFiscales) {
+  if (creados.canales || creados.medios || creados.politica || creados.datosFiscales || creados.tolerancias) {
     const registros = [
       ...(creados.politica ? ['la política de devolución'] : []),
       ...(creados.datosFiscales ? ['los datos fiscales'] : []),
+      ...(creados.tolerancias ? ['las tolerancias de compra'] : []),
     ];
     logger.info(
       `Catálogos fijos creados: ${creados.canales} canales de venta, ${creados.medios} medios de pago` +

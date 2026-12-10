@@ -24,6 +24,8 @@ export const PERMISOS = [
   'recepciones:registrar',
   'recepciones:resolver',
   'compras:gestionar',
+  'compras:aprobar-tolerancia',
+  'compras:registrar-sin-orden',
   'proveedores:gestionar',
   'analisis:leer',
   'auditoria:leer',

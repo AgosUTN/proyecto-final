@@ -17,7 +17,7 @@ import { MedioPago } from '../medios-pago/medio-pago.entity';
 import { pagosService } from '../pagos/pagos.service';
 import { EstadoCobro } from '../pagos/procesador-pagos';
 import { ProductoVariante } from '../productos/producto-variante.entity';
-import type { Producto } from '../productos/producto.entity';
+import { TipoProducto, type Producto } from '../productos/producto.entity';
 import { preciosVigentes } from '../productos/productos.precios';
 import { TipoMovimientoStock } from '../stock/movimiento-stock.entity';
 import { StockDisponible } from '../stock/stock-disponible.entity';
@@ -204,7 +204,8 @@ export interface LineaPreparada {
 }
 
 /**
- * Resuelve las líneas de una venta que se registra: variantes y productos activos, y el precio de cada una, que es el
+ * Resuelve las líneas de una venta que se registra: variantes de bienes y productos activos (un servicio solo se usa
+ * en compras, decisiones de implementación, PRODUCTO), y el precio de cada una, que es el
  * vigente del producto o el que indica quien la registra (RNS-VENTA-10; RNS-ROL-01 y RNS-VENTA-09). Con
  * `conDescuentos`, la línea que no indica un descuento lleva el vigente de su variante para esa cantidad; el descuento
  * que indica quien registra la venta lo reemplaza (decisiones de implementación, LINEA_VENTA).
@@ -224,6 +225,9 @@ export async function prepararLineas(
 
   const resueltas = lineas.map((linea, indice) => {
     const variante = variantes.get(linea.varianteId);
+    if (variante?.producto.tipo === TipoProducto.SERVICIO) {
+      throw new ApiError(ERRORES.VARIANTE_SERVICIO, { campo: `lineas.${indice}.varianteId` });
+    }
     if (!variante?.activo || !variante.producto.activo) {
       throw new ApiError(ERRORES.VARIANTE_INACTIVA, { campo: `lineas.${indice}.varianteId` });
     }
@@ -340,10 +344,11 @@ export const ventasService = {
 
   /**
    * Descuento vigente de una línea que se está cargando: lo que la venta aplicará si no se indica otro descuento. Una
-   * variante inactiva o sin precio no tiene descuento, porque no puede venderse.
+   * variante inactiva, sin precio o de un servicio no tiene descuento, porque no puede venderse.
    */
   async descuentoVigente(query: DescuentoVigenteQueryDto): Promise<DescuentoVigente | null> {
     const variante = await buscarOFallar(ProductoVariante, query.varianteId, { populate: ['producto'] });
+    if (variante.producto.tipo === TipoProducto.SERVICIO) return null;
     if (!variante.activo || !variante.producto.activo) return null;
     const precioUnitario =
       query.precioUnitario !== undefined

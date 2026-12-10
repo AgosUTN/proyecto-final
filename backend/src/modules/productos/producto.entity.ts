@@ -1,5 +1,5 @@
 import { Collection, DecimalType, type Opt } from '@mikro-orm/core';
-import { Entity, ManyToMany, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
+import { Entity, Enum, ManyToMany, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
 import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { Categoria } from '../categorias/categoria.entity';
@@ -9,12 +9,28 @@ import { ProductoPrecio } from './producto-precio.entity';
 import { ProductoVariante } from './producto-variante.entity';
 
 /**
- * Bien físico disponible para la venta (modelo de dominio, PRODUCTO). Es el todo de sus variantes, precios y costos:
+ * Tipo de producto (decisiones de implementación, PRODUCTO): un bien se vende y tiene stock; un servicio se contrata a
+ * un proveedor y solo se usa en compras.
+ */
+export enum TipoProducto {
+  BIEN = 'BIEN',
+  SERVICIO = 'SERVICIO',
+}
+
+/**
+ * Bien físico disponible para la venta, o servicio que se contrata a un proveedor (modelo de dominio, PRODUCTO). Es el todo de sus variantes, precios y costos:
  * se crean y se borran con él. Se audita (RNS-AUD-02).
  */
 @Entity()
 @Auditada('PRODUCTO')
 export class Producto extends BaseEntity {
+  /**
+   * No se edita después del alta. El valor por defecto completa los productos anteriores a este atributo al sincronizar
+   * el esquema.
+   */
+  @Enum({ items: () => TipoProducto, default: TipoProducto.BIEN })
+  tipo: TipoProducto & Opt = TipoProducto.BIEN;
+
   @Property({ length: 150 })
   nombre!: string;
 
@@ -41,6 +57,18 @@ export class Producto extends BaseEntity {
   /** Se crea inactivo: se activa cuando su variante principal tiene foto (RNS-STK-03). */
   @Property({ type: 'boolean', default: false })
   activo: boolean & Opt = false;
+
+  /** Usa las tolerancias de compra generales (`TOLERANCIA_COMPRA`) en lugar de las propias. */
+  @Property({ type: 'boolean', default: true })
+  usaToleranciaBase: boolean & Opt = true;
+
+  /** Porcentaje de 0 a 100. Nulo cuando usa la tolerancia base. */
+  @Property({ type: new DecimalType('number'), precision: 5, scale: 2, nullable: true })
+  toleranciaPrecioPorcentaje?: number | null;
+
+  /** Porcentaje de 0 a 100. Nulo cuando un bien usa la tolerancia base; en un servicio vale siempre 0. */
+  @Property({ type: new DecimalType('number'), precision: 5, scale: 2, nullable: true })
+  toleranciaCantidadPorcentaje?: number | null;
 
   /** Categoría hoja (RNS-CAT-05/06). */
   @ManyToOne(() => Categoria)

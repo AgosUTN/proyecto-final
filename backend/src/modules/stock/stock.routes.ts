@@ -39,7 +39,8 @@ export const stockOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Listar el stock por variante',
     descripcion:
-      'Una fila por variante, activas e inactivas salvo que se filtre por `activo`. Búsqueda (`q`) por nombre o ' +
+      'Una fila por variante de un bien, activas e inactivas salvo que se filtre por `activo`; los servicios no tienen ' +
+      'stock y no figuran. Búsqueda (`q`) por nombre o ' +
       'código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con ' +
       'unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos ' +
       'y órdenes de compra (RNS-MOV-07).',
@@ -76,7 +77,8 @@ export const stockOpenApi: DocRuta[] = [
     ruta: '/:id',
     resumen: 'Obtener el stock de una variante',
     descripcion:
-      '`id` es el de la variante. Incluye el precio de venta vigente del producto (CUU1.1) y sus últimos 10 movimientos.',
+      '`id` es el de la variante. Incluye el precio de venta vigente del producto (CUU1.1) y sus últimos 10 movimientos. ' +
+      'La variante de un servicio no tiene stock y responde 404.',
     permiso: 'stock:leer',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Stock de la variante.', esquema: respuestaDatos(stockDetalleDto) },

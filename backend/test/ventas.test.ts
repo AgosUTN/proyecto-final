@@ -158,6 +158,10 @@ describe('Ventas', () => {
         proveedorIds: [proveedor.id],
         precio: 4500,
         costo: 2100,
+        tipo: 'BIEN',
+        usaToleranciaBase: true,
+        toleranciaPrecioPorcentaje: null,
+        toleranciaCantidadPorcentaje: null,
         variantes: [
           { color: 'Ámbar', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
           { color: 'Transparente', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
@@ -491,6 +495,55 @@ describe('Ventas', () => {
       const otra = await iniciarSesion(contexto.app, 'deposito');
       await request(contexto.app).post(RUTA).set('Cookie', otra).send(cuerpo()).expect(403);
       await request(contexto.app).post(RUTA).send(cuerpo()).expect(401);
+    });
+  });
+
+  describe('Servicios', () => {
+    /** Servicio activo del mismo proveedor y categoría que las copas: se da de alta para compras, no para la venta. */
+    async function crearServicio(): Promise<number> {
+      const fork = contexto.orm.em.fork();
+      const producto = await fork.findOneOrFail(Producto, productoId, { populate: ['proveedores'] });
+      const { body } = await con(request(contexto.app).post('/api/productos'))
+        .send({
+          tipo: 'SERVICIO',
+          nombre: 'Flete a domicilio',
+          descripcion: 'Traslado de mercadería.',
+          codigoInterno: 'FLE-001',
+          categoriaId: producto.categoria.id,
+          proveedorIds: [producto.proveedores.getItems()[0]!.id],
+          costo: 15000,
+          usaToleranciaBase: true,
+          toleranciaPrecioPorcentaje: null,
+          toleranciaCantidadPorcentaje: null,
+        })
+        .expect(201);
+      await fork.nativeUpdate(Producto, { id: body.datos.id }, { activo: true });
+      await fork.nativeUpdate(ProductoVariante, { producto: body.datos.id }, { activo: true });
+      return body.datos.variantes[0].id;
+    }
+
+    it('rechaza una línea de servicio con su propio error, en el campo de la línea, sin registrar la venta', async () => {
+      const servicio = await crearServicio();
+      const { body } = await registrar({
+        lineas: [
+          { varianteId: variantes[0], cantidad: 1 },
+          { varianteId: servicio, cantidad: 1, precioUnitario: 20000 },
+        ],
+      }).expect(409);
+      expect(body).toMatchObject({
+        code: 'VENTA_VARIANTE_SERVICIO',
+        campos: { 'lineas.1.varianteId': 'VENTA_VARIANTE_SERVICIO' },
+      });
+      expect(await contexto.orm.em.fork().count(Venta, {})).toBe(0);
+      expect(await disponible(variantes[0]!)).toBe(10);
+    });
+
+    it('un servicio no tiene descuento vigente, porque no puede venderse', async () => {
+      const servicio = await crearServicio();
+      const { body } = await con(request(contexto.app).get(`${RUTA}/descuento-vigente`))
+        .query({ varianteId: servicio, cantidad: 1, precioUnitario: 20000 })
+        .expect(200);
+      expect(body.datos.descuento).toBeNull();
     });
   });
 

@@ -12,10 +12,11 @@ import { stockService } from '../stock/stock.service';
 import { ProductoCosto } from './producto-costo.entity';
 import { ProductoPrecio } from './producto-precio.entity';
 import { ProductoVariante } from './producto-variante.entity';
-import { Producto } from './producto.entity';
+import { Producto, TipoProducto } from './producto.entity';
 import { ERRORES } from './productos.errors';
 import { FOTOS_POR_VARIANTE, tipoDeImagen } from './productos.fotos';
 import type {
+  ProductoAltaBienDto,
   ProductoAltaDto,
   ProductoCambioCategoriaDto,
   ProductoEdicionDto,
@@ -23,6 +24,7 @@ import type {
   RegistroVigenciaDto,
 } from './productos.schemas';
 import { claveCombinacion, generarSku, type AtributosVariante } from './productos.sku';
+import { erroresDeTolerancias, toleranciasAGuardar } from './productos.tolerancias';
 import { VarianteFoto } from './variante-foto.entity';
 
 export type TipoBaja = 'fisica' | 'logica';
@@ -97,18 +99,63 @@ function prepararSkus(codigoInterno: string, variantes: AtributosVariante[], por
   return skus;
 }
 
-/** RNS-STK-11: el SKU es único entre todas las variantes, salvo las del propio producto que se reemplazan. */
-async function validarSkusUnicos(skus: string[], exceptoIds: number[] = []): Promise<void> {
+/**
+ * RNS-STK-11: el SKU es único entre todas las variantes, salvo las del propio producto que se reemplazan. El error
+ * apunta a la variante; en el alta de un servicio, que no envía variantes, al código interno que forma su SKU.
+ */
+async function validarSkusUnicos(
+  skus: string[],
+  exceptoIds: number[] = [],
+  campoDe: (indice: number) => string = (indice) => `variantes.${indice}`,
+): Promise<void> {
   const where: FilterQuery<ProductoVariante> = { codigoSku: { $in: skus } };
   if (exceptoIds.length) where.id = { $nin: exceptoIds };
   const existente = await em().findOne(ProductoVariante, where);
-  if (existente) {
-    throw new ApiError(ERRORES.SKU_DUPLICADO, { campo: `variantes.${skus.indexOf(existente.codigoSku)}` });
+  if (existente) throw new ApiError(ERRORES.SKU_DUPLICADO, { campo: campoDe(skus.indexOf(existente.codigoSku)) });
+}
+
+/**
+ * Variante única de un servicio, sin color, material, tamaño ni medidas: su SKU es el código interno (decisiones de
+ * implementación, PRODUCTO_VARIANTE).
+ */
+const VARIANTE_DE_SERVICIO = {
+  color: null,
+  material: null,
+  tamanio: null,
+  altoCm: null,
+  anchoCm: null,
+  largoCm: null,
+} as const satisfies ProductoAltaBienDto['variantes'][number];
+
+/**
+ * Un servicio conserva en la edición sus datos fijos (decisiones de implementación, PRODUCTO): stock mínimo 0, sin
+ * peso ni tamaño por capacidad, y una sola variante sin atributos ni medidas. El esquema de edición no conoce el tipo,
+ * por eso se controla aquí.
+ */
+function validarEdicionDeServicio(dto: ProductoEdicionDto): void {
+  if (dto.stockMinimo !== 0) throw new ApiError(ERRORES.SERVICIO_SIN_STOCK, { campo: 'stockMinimo' });
+  if (dto.pesoUnitario !== null) throw new ApiError(ERRORES.SERVICIO_SIN_STOCK, { campo: 'pesoUnitario' });
+  if (dto.tamanioPorCapacidad) throw new ApiError(ERRORES.SERVICIO_SIN_STOCK, { campo: 'tamanioPorCapacidad' });
+  if (dto.variantes.length !== 1) throw new ApiError(ERRORES.SERVICIO_VARIANTE_UNICA, { campo: 'variantes' });
+  const [variante] = dto.variantes;
+  for (const atributo of Object.keys(VARIANTE_DE_SERVICIO) as (keyof typeof VARIANTE_DE_SERVICIO)[]) {
+    if (variante![atributo] !== null) {
+      throw new ApiError(ERRORES.SERVICIO_VARIANTE_UNICA, { campo: `variantes.0.${atributo}` });
+    }
   }
 }
 
+/**
+ * Tolerancia de cantidad de un bien en la edición: el esquema no conoce el tipo, y en un servicio ese campo se ignora.
+ * Responde como la validación de forma, con el código del campo.
+ */
+function validarToleranciaDeCantidad(dto: ProductoEdicionDto): void {
+  const campos = erroresDeTolerancias(dto, ['toleranciaCantidadPorcentaje']);
+  if (Object.keys(campos).length > 0) throw new ApiError(ERRORES_GENERALES.VALIDACION, { campos });
+}
+
 /** Datos de una variante listos para guardar. */
-function datosVariante(variante: ProductoAltaDto['variantes'][number], codigoSku: string) {
+function datosVariante(variante: ProductoAltaBienDto['variantes'][number], codigoSku: string) {
   return {
     codigoSku,
     color: atributo(variante.color),
@@ -121,12 +168,13 @@ function datosVariante(variante: ProductoAltaDto['variantes'][number], codigoSku
 }
 
 /**
- * Crea una variante con su stock en 0 (RNS-MOV-09). En un producto activo nace activa: sin fotos propias usa las de la
+ * Crea una variante; la de un bien, con su stock en 0 (RNS-MOV-09). La variante de un servicio no tiene stock
+ * (decisiones de implementación, STOCK_DISPONIBLE). En un producto activo nace activa: sin fotos propias usa las de la
  * principal (RNS-STK-05).
  */
 function crearVariante(producto: Producto, datos: ReturnType<typeof datosVariante>, esPrincipal: boolean): void {
   const variante = em().create(ProductoVariante, { ...datos, producto, esPrincipal, activo: producto.activo });
-  stockService.crearParaVariante(variante);
+  if (producto.tipo === TipoProducto.BIEN) stockService.crearParaVariante(variante);
 }
 
 /** Activa o desactiva el producto junto con todas sus variantes (decisión del equipo). Requiere las variantes cargadas. */
@@ -187,6 +235,7 @@ export const productosService = {
     const where: FilterQuery<Producto> = {};
     if (query.stock !== undefined) where.id = { $in: await stockService.productosPorNivel(query.stock) };
     if (query.activo !== undefined) where.activo = query.activo;
+    if (query.tipo !== undefined) where.tipo = query.tipo;
     if (query.categoriaId !== undefined) where.categoria = query.categoriaId;
     if (query.proveedorId !== undefined) where.proveedores = query.proveedorId;
     if (query.q) {
@@ -206,30 +255,38 @@ export const productosService = {
     return buscarOFallar(Producto, id, { populate: [...POBLAR_DETALLE] });
   },
 
-  /** Alta con sus variantes (RNS-STK-01/02), su precio y su costo iniciales, vigentes desde el alta. */
+  /**
+   * Alta con sus variantes (RNS-STK-01/02), su costo y, en un bien, su precio iniciales, vigentes desde el alta. Un
+   * servicio se crea con una sola variante, sin stock ni precio de venta, con stock mínimo 0 y sin peso (decisiones de
+   * implementación, PRODUCTO).
+   */
   async crear(dto: ProductoAltaDto): Promise<Producto> {
     const id = await em().transactional(async () => {
       await validarCodigoUnico(dto.codigoInterno);
       const categoria = await categoriaAsignable(dto.categoriaId);
       const proveedores = await proveedoresAsignables(dto.proveedorIds);
-      const skus = prepararSkus(dto.codigoInterno, dto.variantes, dto.tamanioPorCapacidad);
-      await validarSkusUnicos(skus);
+      const bien = dto.tipo === TipoProducto.BIEN ? dto : null;
+      const variantes = bien ? bien.variantes : [VARIANTE_DE_SERVICIO];
+      const skus = prepararSkus(dto.codigoInterno, variantes, bien?.tamanioPorCapacidad ?? false);
+      await validarSkusUnicos(skus, [], bien ? undefined : () => 'codigoInterno');
 
       const producto = em().create(Producto, {
+        tipo: dto.tipo,
         nombre: dto.nombre,
         descripcion: dto.descripcion,
-        stockMinimo: dto.stockMinimo,
+        stockMinimo: bien?.stockMinimo ?? 0,
         codigoInterno: dto.codigoInterno,
-        pesoUnitario: dto.pesoUnitario,
-        tamanioPorCapacidad: dto.tamanioPorCapacidad,
+        pesoUnitario: bien?.pesoUnitario ?? null,
+        tamanioPorCapacidad: bien?.tamanioPorCapacidad ?? false,
+        ...toleranciasAGuardar(dto.tipo, dto),
         categoria,
       });
       producto.proveedores.set(proveedores);
       // RNS-STK-02: la primera variante es la principal
-      dto.variantes.forEach((variante, i) => crearVariante(producto, datosVariante(variante, skus[i]!), i === 0));
+      variantes.forEach((variante, i) => crearVariante(producto, datosVariante(variante, skus[i]!), i === 0));
 
       const ahora = sinMilisegundos(new Date());
-      em().create(ProductoPrecio, { producto, precioDesde: ahora, valor: montoACentavos(dto.precio) });
+      if (bien) em().create(ProductoPrecio, { producto, precioDesde: ahora, valor: montoACentavos(bien.precio) });
       em().create(ProductoCosto, { producto, fechaDesde: ahora, valor: montoACentavos(dto.costo) });
       await em().flush();
       return producto.id;
@@ -239,11 +296,14 @@ export const productosService = {
 
   /**
    * Edición completa. Las variantes con `id` se actualizan (y se recalcula su SKU), las nuevas se crean con su stock y
-   * las que no se envían se eliminan, salvo la principal (RNS-STK-02).
+   * las que no se envían se eliminan, salvo la principal (RNS-STK-02). El tipo no se edita: un servicio conserva sus
+   * datos fijos.
    */
   async actualizar(id: number, dto: ProductoEdicionDto): Promise<Producto> {
     await em().transactional(async () => {
       const producto = await buscarOFallar(Producto, id, { populate: ['variantes', 'proveedores', 'categoria'] });
+      if (producto.tipo === TipoProducto.SERVICIO) validarEdicionDeServicio(dto);
+      else validarToleranciaDeCantidad(dto);
       const categoria =
         dto.categoriaId === producto.categoria.id ? producto.categoria : await categoriaAsignable(dto.categoriaId);
       const asignados = new Set(producto.proveedores.getItems().map((p) => p.id));
@@ -272,6 +332,7 @@ export const productosService = {
       producto.stockMinimo = dto.stockMinimo;
       producto.pesoUnitario = dto.pesoUnitario;
       producto.tamanioPorCapacidad = dto.tamanioPorCapacidad;
+      Object.assign(producto, toleranciasAGuardar(producto.tipo, dto));
       producto.categoria = categoria;
       producto.proveedores.set(proveedores);
 
@@ -290,9 +351,13 @@ export const productosService = {
     return this.obtener(id);
   },
 
-  /** CUU9.2: nuevo precio con su fecha de vigencia, conservando el historial. No se repite una fecha. */
+  /**
+   * CUU9.2: nuevo precio con su fecha de vigencia, conservando el historial. No se repite una fecha. Un servicio no
+   * tiene precio de venta (decisiones de implementación, PRODUCTO_PRECIO y PRODUCTO_COSTO).
+   */
   async registrarPrecio(id: number, dto: RegistroVigenciaDto): Promise<Producto> {
     const producto = await buscarOFallar(Producto, id);
+    if (producto.tipo === TipoProducto.SERVICIO) throw new ApiError(ERRORES.SERVICIO_SIN_PRECIO);
     const desde = sinMilisegundos(new Date(dto.desde));
     if ((await em().count(ProductoPrecio, { producto, precioDesde: desde })) > 0) {
       throw new ApiError(ERRORES.VIGENCIA_DUPLICADA, { campo: 'desde' });
@@ -356,13 +421,15 @@ export const productosService = {
   },
 
   /**
-   * Activa el producto con todas sus variantes. RNS-STK-03: la variante principal debe tener al menos una foto; las
-   * demás sin fotos propias usan las de la principal (RNS-STK-05).
+   * Activa el producto con todas sus variantes. RNS-STK-03: la variante principal de un bien debe tener al menos una
+   * foto; las demás sin fotos propias usan las de la principal (RNS-STK-05). Un servicio se activa sin fotos
+   * (decisiones de implementación, PRODUCTO).
    */
   async activar(id: number): Promise<Producto> {
     const producto = await buscarOFallar(Producto, id, { populate: ['variantes', 'variantes.fotos'] });
     const principal = producto.variantes.getItems().find((v) => v.esPrincipal);
-    if (!principal || principal.fotos.length === 0) throw new ApiError(ERRORES.SIN_FOTO_PRINCIPAL);
+    const sinFoto = !principal || principal.fotos.length === 0;
+    if (producto.tipo === TipoProducto.BIEN && sinFoto) throw new ApiError(ERRORES.SIN_FOTO_PRINCIPAL);
     cambiarEstado(producto, true);
     await em().flush();
     em().clear();
@@ -406,8 +473,9 @@ export const productosService = {
   },
 
   /**
-   * Elimina una foto y reordena las restantes. Si era la última de la variante principal de un producto activo, el
-   * producto se desactiva con sus variantes (RNS-STK-03, decisión del equipo).
+   * Elimina una foto y reordena las restantes. Si era la última de la variante principal de un bien activo, el
+   * producto se desactiva con sus variantes (RNS-STK-03, decisión del equipo). Un servicio no necesita fotos y sigue
+   * activo.
    */
   async eliminarFoto(id: number, fotoId: number): Promise<Producto> {
     await em().transactional(async () => {
@@ -421,7 +489,8 @@ export const productosService = {
       const producto = variante.producto;
       variante.fotos.remove(foto);
       variante.fotos.getItems().forEach((restante, i) => (restante.orden = i + 1));
-      if (variante.esPrincipal && variante.fotos.length === 0 && producto.activo) cambiarEstado(producto, false);
+      const sinFotoPrincipal = variante.esPrincipal && variante.fotos.length === 0;
+      if (producto.tipo === TipoProducto.BIEN && sinFotoPrincipal && producto.activo) cambiarEstado(producto, false);
       await archivosService.eliminar(foto.clave);
       await em().flush();
     });

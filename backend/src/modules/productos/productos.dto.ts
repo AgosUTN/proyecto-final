@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TipoProducto } from './producto.entity';
 
 /** Precio o costo vigente: el valor y desde cuándo rige. */
 const vigenciaDto = z.object({
@@ -10,6 +11,8 @@ const vigenciaDto = z.object({
 export const productoFilaDto = z
   .object({
     id: z.number().int(),
+    /** BIEN o SERVICIO. Un servicio no tiene stock ni precio de venta y solo se usa en compras. */
+    tipo: z.enum(TipoProducto),
     nombre: z.string(),
     codigoInterno: z.string(),
     /** Nombre de la categoría. */
@@ -82,6 +85,11 @@ export const productoDetalleDto = productoFilaDto
     proveedores: z.array(z.object({ id: z.number().int(), razonSocial: z.string() })),
     pesoUnitario: z.number().nullable(),
     tamanioPorCapacidad: z.boolean(),
+    /** Si usa las tolerancias de compra generales; en ese caso, las propias son nulas. */
+    usaToleranciaBase: z.boolean(),
+    toleranciaPrecioPorcentaje: z.number().nullable(),
+    /** En un servicio vale siempre 0. */
+    toleranciaCantidadPorcentaje: z.number().nullable(),
     precioVigente: vigenciaDto.nullable(),
     costoVigente: vigenciaDto.nullable(),
     /** Variantes en orden de alta; la principal primero. */

@@ -139,8 +139,9 @@ export const productosOpenApi: DocRuta[] = [
     ruta: '/:id/activar',
     resumen: 'Activar un producto',
     descripcion:
-      'Activa el producto con todas sus variantes. La variante principal debe tener al menos una foto (RNS-STK-03); ' +
-      'las variantes sin fotos propias usan las de la principal (RNS-STK-05).',
+      'Activa el producto con todas sus variantes. La variante principal de un bien debe tener al menos una foto ' +
+      '(RNS-STK-03); las variantes sin fotos propias usan las de la principal (RNS-STK-05). Un servicio se activa sin ' +
+      'fotos.',
     permiso: 'productos:editar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Producto activo.', esquema: respuestaDatos(productoDetalleDto) },
@@ -208,7 +209,10 @@ export const productosOpenApi: DocRuta[] = [
     descripcion:
       'Crea el producto inactivo con sus variantes, la primera como principal (RNS-STK-02), su precio y su costo ' +
       'vigentes desde el alta. El SKU de cada variante lo genera el sistema (RNS-STK-11 a 14) y su stock nace en 0. ' +
-      'La categoría debe ser hoja y estar activa; los proveedores, activos.',
+      'La categoría debe ser hoja y estar activa; los proveedores, activos. Un servicio (`tipo` SERVICIO) no lleva ' +
+      'precio, variantes, stock mínimo, peso ni tamaño por capacidad: se crea con una sola variante, cuyo SKU es el ' +
+      'código interno, sin stock, y su tolerancia de cantidad vale siempre 0. Con `usaToleranciaBase`, las ' +
+      'tolerancias propias llegan en nulo; sin ella, son obligatorias.',
     permiso: 'productos:editar',
     body: productoAltaSchema,
     respuesta: { status: 201, descripcion: 'Producto creado.', esquema: respuestaDatos(productoDetalleDto) },
@@ -241,12 +245,19 @@ export const productosOpenApi: DocRuta[] = [
     resumen: 'Editar un producto',
     descripcion:
       'Recibe el formulario completo, sin el código interno, el precio ni el costo. Las variantes con `id` se ' +
-      'actualizan y se recalcula su SKU; las nuevas se crean con stock en 0; las omitidas se eliminan, salvo la principal.',
+      'actualizan y se recalcula su SKU; las nuevas se crean con stock en 0; las omitidas se eliminan, salvo la principal. ' +
+      'El tipo no se edita: un servicio conserva stock mínimo 0, sin peso ni tamaño por capacidad, y una sola variante ' +
+      'sin atributos ni medidas.',
     permiso: 'productos:editar',
     params: idParamsSchema,
     body: productoEdicionSchema,
     respuesta: { status: 200, descripcion: 'Producto actualizado.', esquema: respuestaDatos(productoDetalleDto) },
-    errores: [...ERRORES_ASIGNACION, ERRORES.VARIANTE_PRINCIPAL],
+    errores: [
+      ...ERRORES_ASIGNACION,
+      ERRORES.VARIANTE_PRINCIPAL,
+      ERRORES.SERVICIO_SIN_STOCK,
+      ERRORES.SERVICIO_VARIANTE_UNICA,
+    ],
   },
   {
     metodo: 'delete',
@@ -264,12 +275,13 @@ export const productosOpenApi: DocRuta[] = [
     ruta: '/:id/precios',
     resumen: 'Registrar un precio',
     descripcion:
-      'Agrega un precio de venta con su fecha de vigencia, que puede ser futura (CUU9.2). El historial se conserva.',
+      'Agrega un precio de venta con su fecha de vigencia, que puede ser futura (CUU9.2). El historial se conserva. ' +
+      'Un servicio no tiene precio de venta.',
     permiso: 'precios:editar',
     params: idParamsSchema,
     body: registroVigenciaSchema,
     respuesta: { status: 200, descripcion: 'Producto con su precio vigente.', esquema: respuestaDatos(productoDetalleDto) },
-    errores: [ERRORES.VIGENCIA_DUPLICADA],
+    errores: [ERRORES.VIGENCIA_DUPLICADA, ERRORES.SERVICIO_SIN_PRECIO],
   },
   {
     metodo: 'post',

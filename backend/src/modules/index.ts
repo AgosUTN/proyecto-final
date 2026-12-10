@@ -33,6 +33,8 @@ import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.en
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
 import { Direccion } from '../shared/direccion';
 import { Rol } from './roles/rol.entity';
+import { ToleranciaCompra } from './tolerancias-compra/tolerancia-compra.entity';
+import { toleranciasCompraOpenApi, toleranciasCompraRouter } from './tolerancias-compra/tolerancias-compra.routes';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
 import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
@@ -75,6 +77,7 @@ export const MODULOS: Modulo[] = [
     manejadoresVenta: comprobantesManejadoresVenta,
   },
   { ruta: '/condiciones-de-pago', router: condicionesPagoRouter, openapi: condicionesPagoOpenApi },
+  { ruta: '/tolerancias-compra', router: toleranciasCompraRouter, openapi: toleranciasCompraOpenApi },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -105,4 +108,5 @@ export const ENTIDADES: EntityClass<object>[] = [
   Cuota,
   Comprobante,
   CondicionPago,
+  ToleranciaCompra,
 ];

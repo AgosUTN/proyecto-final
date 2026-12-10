@@ -6,6 +6,11 @@ export const ERRORES = {
     code: 'VENTA_VARIANTE_INACTIVA',
     mensaje: 'La variante no existe o está inactiva y no puede venderse.',
   },
+  VARIANTE_SERVICIO: {
+    status: 409,
+    code: 'VENTA_VARIANTE_SERVICIO',
+    mensaje: 'La variante corresponde a un servicio, que solo se usa en compras y no puede venderse.',
+  },
   PRODUCTO_SIN_PRECIO: {
     status: 409,
     code: 'VENTA_PRODUCTO_SIN_PRECIO',

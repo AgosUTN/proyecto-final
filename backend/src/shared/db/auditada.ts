@@ -11,6 +11,7 @@ export const ENTIDADES_AUDITADAS = [
   'PRODUCTO_VARIANTE',
   'PROVEEDOR',
   'ROL',
+  'TOLERANCIA_COMPRA',
   'USUARIO',
 ] as const;
 export type EntidadAuditada = (typeof ENTIDADES_AUDITADAS)[number];

@@ -38,6 +38,10 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
     - No tiene precio de venta: solo costos.
     - Solo se usa en compras. No aparece en ventas, en el mostrador, en Mercado Libre, en descuentos, en la consulta de
       stock ni en sin rotación.
+    - El alta de un servicio no lleva precio, variantes, stock mínimo, peso ni tamaño por capacidad: el sistema le crea
+      la variante principal. Como el formulario de edición no lleva el tipo, la edición de un servicio rechaza un stock
+      mínimo distinto de 0, un peso o el tamaño por capacidad (`PRODUCTO_SERVICIO_SIN_STOCK`), y más de una variante o
+      una variante con atributos o medidas (`PRODUCTO_SERVICIO_VARIANTE_UNICA`), con el campo afectado.
 - `codigo_interno`: único (RNS-STK-10); letras sin tilde, números y guiones, en mayúsculas. No se edita después del
   alta, porque forma parte de los SKU.
 - `stock_minimo`: de 0 en adelante. `peso_unitario`: en kilogramos (RNS-STK-17).
@@ -49,11 +53,13 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - No tiene marca: la Entrega 3 (CUU9.1) la menciona, pero el modelo de dominio no tiene esa entidad.
 - Tolerancias de compra (sección `TOLERANCIA_COMPRA`), que valen para todas sus variantes:
     - `usa_tolerancia_base` en sí: el producto no guarda tolerancias propias y usa las de `TOLERANCIA_COMPRA`. El
-      formulario las muestra en solo lectura. Es el valor con el que se crea el producto.
+      formulario las muestra en solo lectura. Es el valor con el que se crea el producto. Las tolerancias propias llegan
+      en nulo: un valor se rechaza en el campo.
     - `usa_tolerancia_base` en no: `tolerancia_precio_porcentaje` y `tolerancia_cantidad_porcentaje` son obligatorias y
       editables, de 0 a 100 con hasta dos decimales.
     - En un servicio, `tolerancia_cantidad_porcentaje` vale siempre 0 y se muestra en solo lectura, sin importar
-      `usa_tolerancia_base`. La de precio sigue la regla general.
+      `usa_tolerancia_base`: se guarda en 0 también con la tolerancia base, y lo que llegue en ese campo se ignora. La
+      de precio sigue la regla general.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
@@ -103,14 +109,16 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 
 - Los precios y costos nuevos se registran con su fecha de vigencia; no puede haber dos con la misma fecha (CUU9.2).
 - Importes mayores que 0, con hasta dos decimales.
-- Un servicio no tiene precios de venta, solo costos.
+- Un servicio no tiene precios de venta, solo costos. Registrar un precio de un servicio se rechaza
+  (`PRODUCTO_SERVICIO_SIN_PRECIO`).
 
 ## STOCK_DISPONIBLE
 
 **Reglas**
 
 - Cada variante de un bien tiene exactamente un registro, que se crea en 0 con la variante (RNS-MOV-09). La variante
-  de un servicio no tiene registro.
+  de un servicio no tiene registro: no figura en la consulta de stock, en su resumen ni en los filtros de nivel de
+  stock, y su consulta y su ajuste responden 404.
 - `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
   (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
 - `/cantidad_reservada` (vendido en ventas completadas cuyo pedido no se despachó) y `/cantidad_pendiente` (pedido a
@@ -266,6 +274,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   con hasta dos decimales: es lo que guarda `descuento_aplicado`. Un descuento de monto fijo se expresa como porcentaje
   del precio por unidad de la línea. Si varios alcanzan a una línea, ese módulo elige cuál rige (RNS-DESC-07). Mientras
   ese módulo no exista, ninguna línea tiene un descuento vigente.
+- Una línea de un servicio se rechaza con `VENTA_VARIANTE_SERVICIO` en el campo `lineas.<i>.varianteId`, en todos los
+  canales: un servicio solo se usa en compras (sección `PRODUCTO`). Por lo mismo, no tiene descuento vigente.
 - La línea no guarda qué promoción originó su descuento: `LINEA_VENTA` no tiene una relación con `DESCUENTO` en el
   modelo de dominio.
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
@@ -675,7 +685,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 **Reglas**
 
 - Registro único: se crea al arrancar con las tres tolerancias en 0 y solo se edita en parámetros
-  (`parametros:editar`).
+  (`parametros:editar`). Lo consultan también quienes tienen `productos:leer`, porque el formulario de producto muestra
+  las tolerancias generales.
+- Se audita (sección `OBJETO_AUDITORIA`).
 - Porcentajes de 0 a 100, con hasta dos decimales.
 - Tolerancia que usa cada control:
     - Precio y cantidad: la del producto si su `usa_tolerancia_base` está en no; si no, la de este registro. En un
@@ -841,5 +853,6 @@ usuario para confirmar una operación sobre su cuenta.
 - Un registro por campo modificado (RNS-AUD-03 y RNS-AUD-04). El registro es inmutable: no se edita ni se elimina.
 - Entidades auditadas: las de RNS-AUD-02 (`CATEGORÍA`, `PRODUCTO`, `PRODUCTO_VARIANTE`, `DESCUENTO`, `PROVEEDOR`,
   `CLIENTE_MAYORISTA`, `PEDIDO`, `ORDEN_COMPRA` y `COMPROMISO_PAGO`), más `ROL` y `USUARIO`, que registran quién otorga
-  qué permisos a quién. Los eventos de negocio no se auditan (RNS-AUD-05).
+  qué permisos a quién, y `TOLERANCIA_COMPRA`, que define qué documentos de compra requieren aprobación. Los eventos de
+  negocio no se auditan (RNS-AUD-05).
 - `id_entidad` no es una clave foránea: el registro se conserva aunque el auditado se elimine (baja física).

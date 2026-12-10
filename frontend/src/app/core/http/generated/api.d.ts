@@ -3656,7 +3656,7 @@ export interface paths {
         put?: never;
         /**
          * Activar un producto
-         * @description Activa el producto con todas sus variantes. La variante principal debe tener al menos una foto (RNS-STK-03); las variantes sin fotos propias usan las de la principal (RNS-STK-05).
+         * @description Activa el producto con todas sus variantes. La variante principal de un bien debe tener al menos una foto (RNS-STK-03); las variantes sin fotos propias usan las de la principal (RNS-STK-05). Un servicio se activa sin fotos.
          *
          *     Permiso requerido: `productos:editar`.
          */
@@ -4096,6 +4096,7 @@ export interface paths {
                     activo?: string;
                     categoriaId?: number;
                     proveedorId?: number;
+                    tipo?: "BIEN" | "SERVICIO";
                     stock?: "BAJO" | "SIN_STOCK";
                 };
                 header?: never;
@@ -4159,7 +4160,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un producto
-         * @description Crea el producto inactivo con sus variantes, la primera como principal (RNS-STK-02), su precio y su costo vigentes desde el alta. El SKU de cada variante lo genera el sistema (RNS-STK-11 a 14) y su stock nace en 0. La categoría debe ser hoja y estar activa; los proveedores, activos.
+         * @description Crea el producto inactivo con sus variantes, la primera como principal (RNS-STK-02), su precio y su costo vigentes desde el alta. El SKU de cada variante lo genera el sistema (RNS-STK-11 a 14) y su stock nace en 0. La categoría debe ser hoja y estar activa; los proveedores, activos. Un servicio (`tipo` SERVICIO) no lleva precio, variantes, stock mínimo, peso ni tamaño por capacidad: se crea con una sola variante, cuyo SKU es el código interno, sin stock, y su tolerancia de cantidad vale siempre 0. Con `usaToleranciaBase`, las tolerancias propias llegan en nulo; sin ella, son obligatorias.
          *
          *     Permiso requerido: `productos:editar`.
          */
@@ -4351,7 +4352,7 @@ export interface paths {
         };
         /**
          * Editar un producto
-         * @description Recibe el formulario completo, sin el código interno, el precio ni el costo. Las variantes con `id` se actualizan y se recalcula su SKU; las nuevas se crean con stock en 0; las omitidas se eliminan, salvo la principal.
+         * @description Recibe el formulario completo, sin el código interno, el precio ni el costo. Las variantes con `id` se actualizan y se recalcula su SKU; las nuevas se crean con stock en 0; las omitidas se eliminan, salvo la principal. El tipo no se edita: un servicio conserva stock mínimo 0, sin peso ni tamaño por capacidad, y una sola variante sin atributos ni medidas.
          *
          *     Permiso requerido: `productos:editar`.
          */
@@ -4435,6 +4436,10 @@ export interface paths {
                  *     `PRODUCTO_TAMANIO_SIN_CAPACIDAD`: El tamaño debe indicar la capacidad con un número, porque el producto mide su tamaño por capacidad.
                  *
                  *     `PRODUCTO_VARIANTE_PRINCIPAL`: La variante principal no puede eliminarse.
+                 *
+                 *     `PRODUCTO_SERVICIO_SIN_STOCK`: Un servicio no tiene stock mínimo, peso ni tamaño por capacidad.
+                 *
+                 *     `PRODUCTO_SERVICIO_VARIANTE_UNICA`: Un servicio tiene una sola variante, sin color, material, tamaño ni medidas.
                  */
                 409: {
                     headers: {
@@ -4761,7 +4766,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar un precio
-         * @description Agrega un precio de venta con su fecha de vigencia, que puede ser futura (CUU9.2). El historial se conserva.
+         * @description Agrega un precio de venta con su fecha de vigencia, que puede ser futura (CUU9.2). El historial se conserva. Un servicio no tiene precio de venta.
          *
          *     Permiso requerido: `precios:editar`.
          */
@@ -4831,7 +4836,11 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `PRODUCTO_VIGENCIA_DUPLICADA`: Ya existe un registro con esa fecha de vigencia. */
+                /**
+                 * @description `PRODUCTO_VIGENCIA_DUPLICADA`: Ya existe un registro con esa fecha de vigencia.
+                 *
+                 *     `PRODUCTO_SERVICIO_SIN_PRECIO`: Un servicio no tiene precio de venta y solo admite el registro de costos.
+                 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4991,7 +5000,7 @@ export interface paths {
         };
         /**
          * Listar el stock por variante
-         * @description Una fila por variante, activas e inactivas salvo que se filtre por `activo`. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
+         * @description Una fila por variante de un bien, activas e inactivas salvo que se filtre por `activo`; los servicios no tienen stock y no figuran. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
          *
          *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `mayoristas:administrar`.
          */
@@ -5246,7 +5255,7 @@ export interface paths {
         };
         /**
          * Obtener el stock de una variante
-         * @description `id` es el de la variante. Incluye el precio de venta vigente del producto (CUU1.1) y sus últimos 10 movimientos.
+         * @description `id` es el de la variante. Incluye el precio de venta vigente del producto (CUU1.1) y sus últimos 10 movimientos. La variante de un servicio no tiene stock y responde 404.
          *
          *     Permiso requerido: `stock:leer`.
          */
@@ -5468,7 +5477,7 @@ export interface paths {
                     orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "USUARIO";
+                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
                     idEntidad?: number;
                     usuarioId?: number;
                     accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -7175,6 +7184,8 @@ export interface paths {
                  *
                  *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
                  *
+                 *     `VENTA_VARIANTE_SERVICIO`: La variante corresponde a un servicio, que solo se usa en compras y no puede venderse.
+                 *
                  *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
                  *
                  *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
@@ -7898,6 +7909,8 @@ export interface paths {
                  *     `VENTA_MEDIO_DE_PAGO_NO_ADMITIDO`: La venta mayorista no admite un medio de pago que requiere procesamiento.
                  *
                  *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_VARIANTE_SERVICIO`: La variante corresponde a un servicio, que solo se usa en compras y no puede venderse.
                  *
                  *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
                  *
@@ -9042,6 +9055,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tolerancias-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener las tolerancias de compra
+         * @description Registro único, creado al arrancar. Lo consultan Parámetros y el formulario de producto, que muestra las tolerancias generales.
+         *
+         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tolerancias de compra vigentes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ToleranciaCompraDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar las tolerancias de compra
+         * @description Define las tolerancias generales de precio, cantidad y total, de 0 a 100 con hasta dos decimales. Las de precio y cantidad rigen para los productos que usan la tolerancia base.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ToleranciaCompraEdicion"];
+                };
+            };
+            responses: {
+                /** @description Tolerancias de compra actualizadas. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ToleranciaCompraDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9087,12 +9259,12 @@ export interface components {
         RolAlta: {
             nombre: string;
             descripcion: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         RolEdicion: {
             nombre: string;
             descripcion: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         UsuarioAlta: {
             nombreUsuario: string;
@@ -9137,14 +9309,23 @@ export interface components {
         ProductoOrdenFotos: {
             ids: number[];
         };
-        ProductoAlta: {
+        ProductoAlta: components["schemas"]["ProductoAltaBien"] | components["schemas"]["ProductoAltaServicio"];
+        ProductoAltaBien: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            tipo: "BIEN";
             nombre: string;
             descripcion: string;
+            categoriaId: number;
+            proveedorIds: number[];
             stockMinimo: number;
             pesoUnitario: number | null;
             tamanioPorCapacidad: boolean;
-            categoriaId: number;
-            proveedorIds: number[];
+            usaToleranciaBase: boolean;
+            toleranciaPrecioPorcentaje: number | null;
+            toleranciaCantidadPorcentaje: number | null;
             codigoInterno: string;
             precio: number;
             costo: number;
@@ -9157,14 +9338,33 @@ export interface components {
                 largoCm: number | null;
             }[];
         };
+        ProductoAltaServicio: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            tipo: "SERVICIO";
+            nombre: string;
+            descripcion: string;
+            categoriaId: number;
+            proveedorIds: number[];
+            usaToleranciaBase: boolean;
+            toleranciaPrecioPorcentaje: number | null;
+            toleranciaCantidadPorcentaje?: number | null;
+            codigoInterno: string;
+            costo: number;
+        };
         ProductoEdicion: {
             nombre: string;
             descripcion: string;
+            categoriaId: number;
+            proveedorIds: number[];
             stockMinimo: number;
             pesoUnitario: number | null;
             tamanioPorCapacidad: boolean;
-            categoriaId: number;
-            proveedorIds: number[];
+            usaToleranciaBase: boolean;
+            toleranciaPrecioPorcentaje: number | null;
+            toleranciaCantidadPorcentaje: number | null;
             variantes: {
                 id?: number;
                 color: string | null;
@@ -9361,6 +9561,11 @@ export interface components {
             diasEntreCuotas: number;
             activo: boolean;
         };
+        ToleranciaCompraEdicion: {
+            toleranciaPrecioPorcentaje: number;
+            toleranciaCantidadPorcentaje: number;
+            toleranciaTotalPorcentaje: number;
+        };
         ApiError: {
             status: number;
             code: string;
@@ -9378,7 +9583,7 @@ export interface components {
             id: number;
             nombre: string;
             rol: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         CodigoEnviado: {
             destino: string;
@@ -9430,7 +9635,7 @@ export interface components {
             usuariosActivos: number;
             activo: boolean;
             descripcion: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         UsuarioFila: {
             id: number;
@@ -9499,6 +9704,8 @@ export interface components {
         };
         ProductoDetalle: {
             id: number;
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
             nombre: string;
             codigoInterno: string;
             categoria: string;
@@ -9521,6 +9728,9 @@ export interface components {
             }[];
             pesoUnitario: number | null;
             tamanioPorCapacidad: boolean;
+            usaToleranciaBase: boolean;
+            toleranciaPrecioPorcentaje: number | null;
+            toleranciaCantidadPorcentaje: number | null;
             precioVigente: {
                 valor: number;
                 /** Format: date-time */
@@ -9556,6 +9766,8 @@ export interface components {
         };
         ProductoFila: {
             id: number;
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
             nombre: string;
             codigoInterno: string;
             categoria: string;
@@ -9643,7 +9855,7 @@ export interface components {
             usuarioId: number;
             usuario: string;
             /** @enum {string} */
-            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "USUARIO";
+            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
             idEntidad: number;
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -9943,6 +10155,13 @@ export interface components {
             diasPrimeraCuota: number;
             diasEntreCuotas: number;
             activo: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        ToleranciaCompraDetalle: {
+            toleranciaPrecioPorcentaje: number;
+            toleranciaCantidadPorcentaje: number;
+            toleranciaTotalPorcentaje: number;
             /** Format: date-time */
             fechaUltimaModificacion: string;
         };

@@ -99,6 +99,10 @@ describe('Productos', () => {
       proveedorIds: [proveedorId],
       precio: 4500,
       costo: 2100.5,
+      tipo: 'BIEN',
+      usaToleranciaBase: true,
+      toleranciaPrecioPorcentaje: null,
+      toleranciaCantidadPorcentaje: null,
       variantes: [
         { color: 'Azul', material: null, tamanio: '250 ml', altoCm: 12, anchoCm: 8, largoCm: 8 },
         { color: 'Ámbar', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
@@ -138,12 +142,16 @@ describe('Productos', () => {
   /** Formulario de edición a partir del detalle. */
   function edicion(producto: ProductoRespuesta, cambios: Record<string, unknown> = {}) {
     const { nombre, descripcion, stockMinimo, pesoUnitario, tamanioPorCapacidad, categoriaId: categoria } = producto;
+    const { usaToleranciaBase, toleranciaPrecioPorcentaje, toleranciaCantidadPorcentaje } = producto;
     return {
       nombre,
       descripcion,
       stockMinimo,
       pesoUnitario,
       tamanioPorCapacidad,
+      usaToleranciaBase,
+      toleranciaPrecioPorcentaje,
+      toleranciaCantidadPorcentaje,
       categoriaId: categoria,
       proveedorIds: (producto['proveedores'] as { id: number }[]).map((p) => p.id),
       variantes: producto.variantes.map(({ id, color, material, tamanio, altoCm, anchoCm, largoCm }) => ({
@@ -267,6 +275,7 @@ describe('Productos', () => {
       expect(porCategoria.body.datos).toEqual([
         {
           id: producto.id,
+          tipo: 'BIEN',
           nombre: 'Vaso de vidrio',
           codigoInterno: 'BAZ-001',
           categoria: 'Vasos',

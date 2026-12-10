@@ -72,6 +72,7 @@ export const ProductoMapper = {
     const precio = precioVigente(p);
     return {
       id: p.id,
+      tipo: p.tipo,
       nombre: p.nombre,
       codigoInterno: p.codigoInterno,
       categoria: p.categoria.nombre,
@@ -106,6 +107,9 @@ export const ProductoMapper = {
         .sort((a, b) => a.razonSocial.localeCompare(b.razonSocial, 'es')),
       pesoUnitario: numeroONulo(p.pesoUnitario),
       tamanioPorCapacidad: p.tamanioPorCapacidad,
+      usaToleranciaBase: p.usaToleranciaBase,
+      toleranciaPrecioPorcentaje: numeroONulo(p.toleranciaPrecioPorcentaje),
+      toleranciaCantidadPorcentaje: numeroONulo(p.toleranciaCantidadPorcentaje),
       precioVigente: precio
         ? { valor: centavosAMonto(precio.valor), desde: precio.precioDesde.toISOString() }
         : null,

@@ -114,6 +114,10 @@ export async function prepararEscenarioDeVentas(contexto: ContextoDePrueba): Pro
       proveedorIds: [proveedor.id],
       precio: 4500,
       costo: 2100,
+      tipo: 'BIEN',
+      usaToleranciaBase: true,
+      toleranciaPrecioPorcentaje: null,
+      toleranciaCantidadPorcentaje: null,
       variantes: [
         { color: 'Ámbar', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
         { color: 'Transparente', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
