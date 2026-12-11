@@ -103,6 +103,44 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Al eliminar una foto se reordenan las restantes. Si era la última de la variante principal de un producto activo,
   el producto y sus variantes pasan a inactivos.
 
+## PUBLICACION_TIENDANUBE
+
+Entidades que el modelo de dominio no enumera: el vínculo técnico entre el catálogo del sistema y la tienda online en
+Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PAGO`).
+
+**Reglas**
+
+- Tablas técnicas, como `acceso_arca`: `conexion_tiendanube` (una sola fila: la tienda vinculada y su credencial
+  cifrada), `publicacion_tiendanube` (una por producto), `variante_tiendanube` (una por variante), `foto_tiendanube`
+  (una por foto) y `categoria_tiendanube` (una por categoría). Guardan el identificador que asigna Tiendanube, como
+  texto. No se auditan.
+- El vínculo de una variante se guarda por su identificador, nunca por el SKU, porque el SKU cambia al editar los
+  atributos.
+- El sistema es la fuente de los datos que publica: nombre, descripción, categoría, variantes, precio, stock, peso,
+  medidas y fotos. Un cambio de esos datos hecho en el panel de Tiendanube se reemplaza en la siguiente actualización.
+- Solo se publican bienes activos con un precio vigente mayor que 0. Un servicio no se publica (sección `PRODUCTO`).
+- Se publican las variantes activas. Cada una lleva el precio vigente del producto, con impuestos incluidos, su stock
+  disponible, el peso del producto y sus medidas. Un producto sin peso o sin medidas se publica, con un aviso.
+- Atributos: Tamaño, Color y Material, en ese orden, solo los que tiene alguna variante del producto. Una variante sin
+  valor en un atributo publicado lo publica como «Único».
+- La descripción se publica como texto, con cada línea en un párrafo.
+- Fotos: primero las de la variante principal y después las de cada variante, en su orden. Cada variante se muestra
+  con su primera foto, o con la de la principal si no tiene propias (RNS-STK-05).
+- Categoría: se publica la del producto. La rama de categorías que falte se crea en Tiendanube, de la raíz a la hoja.
+- Antes de publicar un producto por primera vez se busca en Tiendanube por el SKU de sus variantes. Si ya existe un
+  producto con alguno de esos SKU, la publicación se rechaza (`TIENDANUBE_SKU_EXISTENTE`), para no duplicarlo.
+- Estados de la publicación: `PUBLICANDO`, `PUBLICADO`, `ERROR` (con el motivo que informa Tiendanube) y
+  `DESVINCULADO` (el producto ya no existe en Tiendanube y se ofrece publicarlo de nuevo).
+- Ninguna solicitud a Tiendanube se hace con una transacción abierta: el estado se registra antes y después, cada vez
+  en su propia transacción.
+- Desactivar un producto publicado lo oculta en Tiendanube; activarlo de nuevo lo vuelve a mostrar.
+
+**Baja**
+
+- Eliminar un producto publicado lo elimina también en Tiendanube. Las filas de vínculo se eliminan con su producto,
+  variante, foto o categoría.
+- Desvincular la tienda elimina la credencial y conserva los vínculos como referencia.
+
 ## PRODUCTO_PRECIO y PRODUCTO_COSTO
 
 **Reglas**
@@ -292,6 +330,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
 - Valor inicial de `requiere_envio`: verdadero en MERCADO_LIBRE, ECOMMERCE_PROPIO y REDES_SOCIALES, y falso en
   MOSTRADOR y VENTA_MANUAL_MAYORISTA.
+- ECOMMERCE_PROPIO es la tienda online en Tiendanube, que reemplaza a la tienda online propia (CUU2.1): el catálogo,
+  el precio y el stock se publican desde el sistema (sección `PUBLICACION_TIENDANUBE`) y los pedidos ingresan por la
+  integración (RNS-CAN-02).
 - Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
   TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
   verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en

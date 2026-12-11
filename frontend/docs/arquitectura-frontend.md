@@ -66,7 +66,8 @@ externas que figuran en la tabla.** Mercado Pago se incorpora al final (sección
 | Catálogo: categorías, productos, variantes, precios, descuentos | CUU9.1 a 9.5 |
 | Stock: consulta, movimientos, ajustes, sin rotación | CUU1.1, CUU9.5, CUU8.1, CUU8.2 |
 | Ventas: mostrador, redes sociales, mayoristas, cuotas, comprobantes | CUU1.1 a 1.3, CUU12.1, CUU7.1 a 7.5 |
-| Tienda online propia (rutas públicas) y cuenta del cliente | CUU2.1, CUU2.3 |
+| Tienda online en Tiendanube: publicación del catálogo, el precio y el stock | CUU2.1 |
+| Cuenta del cliente | CUU2.3 |
 | Pedidos y envíos | CUU2.2 |
 | Compras: órdenes, recepción, compromisos y pagos a proveedores | CUU4.1 a 4.4, CUU5.1 a 5.3, CUU6.1 a 6.3 |
 | Devoluciones | CUU10.1 a 10.4 |
@@ -76,14 +77,19 @@ externas que figuran en la tabla.** Mercado Pago se incorpora al final (sección
 | Facturación electrónica con ARCA | — |
 | Envíos con Andreani | CUU2.2 |
 
-Integraciones externas dentro del alcance: Mercado Pago (sección 5.13), Mercado Libre, ARCA y Andreani. Mientras
+Integraciones externas dentro del alcance: Mercado Pago (sección 5.13), Mercado Libre, Tiendanube, ARCA y Andreani. Mientras
 una integración no esté implementada, su función se resuelve dentro del sistema (seguimiento de envíos manual) y las
 pantallas quedan preparadas para mostrar sus datos: canal Mercado Libre en las ventas, operador y seguimiento en los
 pedidos. La autorización de comprobantes ante ARCA está implementada: el backend la resuelve con un servicio simulado
 o con los servicios web de ARCA, según su configuración (convenciones de la API, sección 7.11), y las pantallas no
 cambian entre uno y otro.
 
-Fuera de alcance: OCR, Tiendanube, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
+La tienda online es Tiendanube, el canal `ECOMMERCE_PROPIO` (decisiones de implementación, `PUBLICACION_TIENDANUBE`):
+el sistema publica el catálogo, el precio y el stock, y no tiene una tienda propia con rutas públicas. La conexión de
+la tienda y la publicación se resuelven con un servicio simulado o con la API de Tiendanube, según la configuración del
+backend (convenciones de la API, sección 7.12).
+
+Fuera de alcance: OCR, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
 resuelven dentro del sistema: documentos cargados a mano y avisos visibles en la aplicación. El correo electrónico se
 usa solo para la seguridad de la cuenta: los códigos de verificación y el aviso de contraseña modificada (sección 5.6).
 
@@ -281,7 +287,6 @@ frontend/src/
       │  ├─ categorias/        árbol de categorías
       │  ├─ descuentos/        promociones y descuentos
       │  └─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
-      ├─ tienda/               rutas públicas: catálogo, ficha, carrito, checkout
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
       ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
@@ -802,7 +807,7 @@ sesión no tiene `productos:editar`.
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
-| `tienda` | `/tienda` | Catálogo, ficha, carrito con reserva, checkout (requiere propuesta visual propia) | CUU2.1 | Público |
+| `config/parametros` (Tiendanube) | `/config/parametros/tiendanube` | Conexión de la tienda online; la publicación de cada producto se opera desde `inventario/productos` | CUU2.1 | `parametros:editar`; la publicación, `productos:editar` |
 | `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |
