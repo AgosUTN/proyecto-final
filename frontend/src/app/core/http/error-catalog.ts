@@ -79,6 +79,12 @@ const TEXTOS: Record<string, string> = {
   // Condiciones de pago
   CONDICION_PAGO_NOMBRE_DUPLICADO: 'Ya existe una condición de pago con ese nombre.',
 
+  // Descuentos
+  DESCUENTO_SERVICIO: 'Un producto de tipo servicio no se vende y no admite descuentos.',
+  DESCUENTO_FECHA_FIN_PASADA: 'La fecha de fin no puede ser anterior al día de hoy.',
+  DESCUENTO_CANCELADO: 'El descuento está cancelado y no admite modificaciones.',
+  DESCUENTO_FINALIZADO: 'El descuento finalizó y no admite modificaciones.',
+
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:
     'La categoría superior tiene productos asignados y no admite subcategorías.',

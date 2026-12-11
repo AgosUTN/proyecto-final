@@ -749,7 +749,9 @@ venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales` y
 `/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `config/descuentos` (listado con
+filtro por estado; alta, edición y consulta en un drawer, con alcance en toda la tienda, una categoría, un producto o
+una variante, porcentaje o importe por unidad, cantidad mínima por línea y vigencia; cancelación desde la fila), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`

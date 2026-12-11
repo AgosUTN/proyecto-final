@@ -18,6 +18,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   USUARIO: 'Usuario',
   CLIENTE_MAYORISTA: 'Cliente mayorista',
   CONDICION_PAGO: 'Condición de pago',
+  DESCUENTO: 'Descuento',
   TOLERANCIA_COMPRA: 'Tolerancias de compra',
 };
 
