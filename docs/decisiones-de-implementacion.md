@@ -112,6 +112,45 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Un servicio no tiene precios de venta, solo costos. Registrar un precio de un servicio se rechaza
   (`PRODUCTO_SERVICIO_SIN_PRECIO`).
 
+## DESCUENTO
+
+**Reglas**
+
+- Promociones con alta, edición y cancelación (`descuentos:editar`). Se audita (sección `OBJETO_AUDITORIA`).
+- `nombre`: de 1 a 100 caracteres. Puede repetirse, porque una promoción puede volver en otro período.
+- `tipo_descuento`: PORCENTAJE o FIJO_MONTO (observación abierta 2). POR_VOLUMEN no se usa: el volumen se expresa con
+  `cantidad_minima_compra` en cualquiera de los dos tipos.
+- `valor`: con PORCENTAJE, de 0,01 a 100; con FIJO_MONTO, importe mayor que 0 que se descuenta de cada unidad. Ambos
+  con hasta dos decimales.
+- `aplicable_a` define la relación que lleva el descuento: ninguna con TODA_TIENDA, y solo `CATEGORÍA`, `PRODUCTO` o
+  `PRODUCTO_VARIANTE` con CATEGORIA, PRODUCTO o PRODUCTO_VARIANTE.
+- Un descuento de una categoría alcanza a los productos de esa categoría y de todas sus subcategorías.
+- Un producto de tipo servicio, o una de sus variantes, no admite descuentos: un servicio no se vende (sección
+  `LINEA_VENTA`).
+- `fecha_inicio` y `fecha_fin` son días calendario de Argentina, inclusive. `fecha_fin` es igual o posterior a
+  `fecha_inicio` y no es anterior al día del alta o de la edición.
+- `fechaCancelacion` es opcional, aunque el modelo de dominio la indica obligatoria: queda vacía hasta que el descuento
+  se cancela y, desde ese momento, el descuento no rige. La cancelación no se revierte.
+- `cantidad_minima_compra`: desde 1. El descuento rige para la línea cuya cantidad es igual o mayor.
+- Estado, derivado y no guardado: CANCELADO con fecha de cancelación; si no, PROGRAMADO antes de `fecha_inicio`,
+  FINALIZADO después de `fecha_fin` y VIGENTE entre ambas.
+- Un descuento cancelado o finalizado no se edita ni se cancela: queda como registro histórico. Las ventas ya
+  registradas conservan el porcentaje que aplicaron (sección `LINEA_VENTA`).
+- Superposición (inconsistencia 10.3 de la arquitectura del frontend): se descarta RN13 y los descuentos pueden
+  superponerse. Si varios alcanzan a una línea, rige el de mayor beneficio
+  (RNS-DESC-07), sin sumarse; así se arman las escalas por cantidad (por ejemplo, 5 % desde 1 unidad y 10 % desde 3).
+  Con el mismo beneficio rige el de alcance más específico (variante, producto, categoría y toda la tienda, en ese
+  orden) y, entre iguales, el creado más recientemente.
+- El beneficio se compara como porcentaje de la línea: un importe fijo se expresa como porcentaje del precio por unidad,
+  redondeado a dos decimales y hasta 100 (sección `LINEA_VENTA`).
+- El alcance no admite condiciones de cliente, canal, medio de pago ni cupón. Rige en los canales donde la venta aplica
+  descuentos vigentes (sección `LINEA_VENTA`).
+
+**Baja**
+
+- No se elimina: se cancela. La categoría, el producto o la variante que son el alcance de un descuento quedan
+  utilizados, y su baja es lógica.
+
 ## STOCK_DISPONIBLE
 
 **Reglas**
