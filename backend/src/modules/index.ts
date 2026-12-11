@@ -25,6 +25,10 @@ import { productosVerificadoresUso } from './productos/productos.uso';
 import { VarianteFoto } from './productos/variante-foto.entity';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
+import { Descuento } from './descuentos/descuento.entity';
+import { descuentosProveedor } from './descuentos/descuentos.proveedor';
+import { descuentosOpenApi, descuentosRouter } from './descuentos/descuentos.routes';
+import { descuentosVerificadoresUso } from './descuentos/descuentos.uso';
 import { DatosFiscales } from './datos-fiscales/datos-fiscales.entity';
 import { datosFiscalesOpenApi, datosFiscalesRouter } from './datos-fiscales/datos-fiscales.routes';
 import { MedioPago } from './medios-pago/medio-pago.entity';
@@ -78,6 +82,13 @@ export const MODULOS: Modulo[] = [
   },
   { ruta: '/condiciones-de-pago', router: condicionesPagoRouter, openapi: condicionesPagoOpenApi },
   { ruta: '/tolerancias-compra', router: toleranciasCompraRouter, openapi: toleranciasCompraOpenApi },
+  {
+    ruta: '/descuentos',
+    router: descuentosRouter,
+    openapi: descuentosOpenApi,
+    verificadoresUso: descuentosVerificadoresUso,
+    proveedorDescuentos: descuentosProveedor,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -109,4 +120,5 @@ export const ENTIDADES: EntityClass<object>[] = [
   Comprobante,
   CondicionPago,
   ToleranciaCompra,
+  Descuento,
 ];

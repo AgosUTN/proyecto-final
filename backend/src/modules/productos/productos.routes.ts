@@ -66,7 +66,7 @@ productosRouter.delete(
   controller.eliminarFoto,
 );
 
-productosRouter.get('/', requirePermission('productos:leer'), validar({ query: productoPaginaSchema }), controller.listar);
+productosRouter.get('/', requirePermission('productos:leer', 'descuentos:editar'), validar({ query: productoPaginaSchema }), controller.listar);
 productosRouter.get('/:id', requirePermission('productos:leer'), validar({ params: idParamsSchema }), controller.obtener);
 productosRouter.post('/', requirePermission('productos:editar'), validar({ body: productoAltaSchema }), controller.crear);
 productosRouter.post(
@@ -189,7 +189,7 @@ export const productosOpenApi: DocRuta[] = [
     descripcion:
       'Búsqueda por nombre, código interno o SKU de una variante (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos ' +
       'inactivos se omiten salvo con `incluirInactivos=true`. El precio es el vigente y el stock, la suma de sus variantes.',
-    permiso: 'productos:leer',
+    permiso: ['productos:leer', 'descuentos:editar'],
     query: productoPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de productos.', esquema: respuestaPagina(productoFilaDto) },
   },
