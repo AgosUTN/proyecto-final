@@ -1,6 +1,7 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
 import { montoACentavos } from '../../shared/dinero';
 import { em } from '../../shared/db/orm';
+import { ejecutarTareasDeProducto, prepararEventoDeProducto } from '../../shared/db/eventos-producto';
 import { estaEnUso } from '../../shared/db/uso';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
@@ -385,16 +386,20 @@ export const productosService = {
   async eliminar(id: number): Promise<TipoBaja> {
     const producto = await buscarOFallar(Producto, id, { populate: ['variantes', 'precios', 'costos'] });
     if (await estaUtilizado(producto)) {
+      const tareas = producto.activo ? await prepararEventoDeProducto('DESACTIVADO', [id]) : [];
       cambiarEstado(producto, false);
       await em().flush();
+      ejecutarTareasDeProducto(tareas);
       return 'logica';
     }
+    const tareas = await prepararEventoDeProducto('ELIMINADO', [id]);
     await em().transactional(async () => {
       await stockService.eliminarDeVariantes(producto.variantes.getItems());
       await eliminarArchivosDeVariantes(producto.variantes.getItems());
       em().remove(producto);
       await em().flush();
     });
+    ejecutarTareasDeProducto(tareas);
     return 'fisica';
   },
 
@@ -412,12 +417,19 @@ export const productosService = {
 
   /** Desactiva varios productos con sus variantes: dejan de venderse y publicarse. Devuelve cuántos estaban activos. */
   async desactivar(ids: number[]): Promise<number> {
-    return em().transactional(async () => {
+    let tareas: Awaited<ReturnType<typeof prepararEventoDeProducto>> = [];
+    const cantidad = await em().transactional(async () => {
       const activos = (await productosSeleccionados(ids)).filter((p) => p.activo);
+      tareas = await prepararEventoDeProducto(
+        'DESACTIVADO',
+        activos.map((p) => p.id),
+      );
       for (const producto of activos) cambiarEstado(producto, false);
       await em().flush();
       return activos.length;
     });
+    ejecutarTareasDeProducto(tareas);
+    return cantidad;
   },
 
   /**
@@ -430,8 +442,10 @@ export const productosService = {
     const principal = producto.variantes.getItems().find((v) => v.esPrincipal);
     const sinFoto = !principal || principal.fotos.length === 0;
     if (producto.tipo === TipoProducto.BIEN && sinFoto) throw new ApiError(ERRORES.SIN_FOTO_PRINCIPAL);
+    const tareas = producto.activo ? [] : await prepararEventoDeProducto('ACTIVADO', [id]);
     cambiarEstado(producto, true);
     await em().flush();
+    ejecutarTareasDeProducto(tareas);
     em().clear();
     return this.obtener(id);
   },

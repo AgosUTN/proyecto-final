@@ -99,7 +99,7 @@ export const tiendanubeSimulado: TiendaOnline = {
 
   async datosTienda(acceso) {
     verificarAcceso(acceso);
-    return { nombre: 'Tienda simulada', url: null, ubicacionId: null };
+    return { nombre: 'Tienda simulada', url: 'https://tienda-simulada.test', ubicacionId: null };
   },
 
   async buscarPorSku(acceso, sku) {
@@ -127,7 +127,7 @@ export const tiendanubeSimulado: TiendaOnline = {
       imagenes: [],
     };
     productos.set(id, simulado);
-    return { id, variantes: simulado.variantes.map(registrada), url: null };
+    return { id, variantes: simulado.variantes.map(registrada), url: `https://tienda-simulada.test/productos/${id}` };
   },
 
   async actualizarProducto(acceso, productoId, datos) {

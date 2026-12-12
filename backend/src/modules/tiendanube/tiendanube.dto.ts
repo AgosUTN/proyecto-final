@@ -60,3 +60,13 @@ export const publicacionTiendanubeDto = z
   })
   .meta({ id: 'PublicacionTiendanube' });
 export type PublicacionTiendanubeDto = z.infer<typeof publicacionTiendanubeDto>;
+
+/** Estado de la publicación de un producto en el listado de productos. */
+export const publicacionResumenDto = z
+  .object({
+    productoId: z.number().int(),
+    estado: z.enum(EstadoPublicacion),
+    url: z.string().nullable(),
+  })
+  .meta({ id: 'PublicacionTiendanubeResumen' });
+export type PublicacionResumenDto = z.infer<typeof publicacionResumenDto>;

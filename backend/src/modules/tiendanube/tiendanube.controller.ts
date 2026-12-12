@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express';
-import type { AplicacionTiendanubeDto, ProductoIdParamsDto, RetornoQueryDto } from './tiendanube.schemas';
+import type {
+  AplicacionTiendanubeDto,
+  ProductoIdParamsDto,
+  PublicacionesQueryDto,
+  RetornoQueryDto,
+} from './tiendanube.schemas';
 import { categoriasTiendaService } from './tiendanube.categorias';
 import { TiendanubeMapper } from './tiendanube.mapper';
 import { publicacionService } from './tiendanube.publicacion';
@@ -45,6 +50,11 @@ export const controller = {
   async retorno(_req: Request, res: Response) {
     const { code, state }: RetornoQueryDto = res.locals.validado.query;
     res.redirect(302, service.direccionDeRetorno(await service.completarVinculacion(code, state)));
+  },
+
+  async publicaciones(_req: Request, res: Response) {
+    const { ids }: PublicacionesQueryDto = res.locals.validado.query;
+    res.json({ datos: (await publicacionService.listar(ids)).map(TiendanubeMapper.resumen) });
   },
 
   async publicacion(_req: Request, res: Response) {

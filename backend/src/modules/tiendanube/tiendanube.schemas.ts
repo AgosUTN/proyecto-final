@@ -8,6 +8,18 @@ export const retornoQuerySchema = z.object({
 });
 export type RetornoQueryDto = z.infer<typeof retornoQuerySchema>;
 
+/** Productos del listado cuyas publicaciones se consultan: identificadores separados por comas, hasta 100. */
+export const publicacionesQuerySchema = z
+  .object({
+    ids: z
+      .string()
+      .trim()
+      .regex(/^\d{1,10}(,\d{1,10}){0,99}$/)
+      .transform((ids) => [...new Set(ids.split(',').map(Number))]),
+  })
+  .strict();
+export type PublicacionesQueryDto = z.infer<typeof publicacionesQuerySchema>;
+
 export const productoIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });

@@ -138,11 +138,14 @@ Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PA
   aplicación anterior.
 - Antes de publicar un producto por primera vez se busca en Tiendanube por el SKU de sus variantes. Si ya existe un
   producto con alguno de esos SKU, la publicación se rechaza (`TIENDANUBE_SKU_EXISTENTE`), para no duplicarlo.
-- Estados de la publicación: `PUBLICANDO`, `PUBLICADO`, `ERROR` (con el motivo que informa Tiendanube) y
-  `DESVINCULADO` (el producto ya no existe en Tiendanube y se ofrece publicarlo de nuevo).
+- Estados de la publicación: `PUBLICANDO`, `PUBLICADO`, `OCULTO` (el producto se desactivó o se dio de baja en el
+  sistema), `ERROR` (con el motivo que informa Tiendanube) y `DESVINCULADO` (el producto ya no existe en Tiendanube y
+  se ofrece publicarlo de nuevo).
 - Ninguna solicitud a Tiendanube se hace con una transacción abierta: el estado se registra antes y después, cada vez
   en su propia transacción.
-- Desactivar un producto publicado lo oculta en Tiendanube; activarlo de nuevo lo vuelve a mostrar.
+- Desactivar un producto publicado lo oculta en Tiendanube; activarlo de nuevo lo publica con sus datos actuales. Se
+  hace después de confirmar el cambio y sin demorarlo: si Tiendanube no responde, la publicación queda en `ERROR` y
+  publicarla de nuevo reintenta ocultar el producto.
 
 **Baja**
 

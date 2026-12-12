@@ -1,5 +1,6 @@
 import type { Router } from 'express';
 import type { ProveedorDescuentos } from '../db/descuentos';
+import type { ManejadorProducto } from '../db/eventos-producto';
 import type { ManejadorVenta } from '../db/eventos-venta';
 import type { VerificadorUso } from '../db/uso';
 import type { DocRuta } from '../openapi/tipos';
@@ -17,6 +18,8 @@ export interface Modulo {
   verificadoresUso?: VerificadorUso[];
   /** Lo que el módulo hace cuando una venta se completa o se cancela (`shared/db/eventos-venta.ts`). */
   manejadoresVenta?: ManejadorVenta[];
+  /** Lo que el módulo hace cuando un producto se activa, se desactiva o se elimina (`shared/db/eventos-producto.ts`). */
+  manejadoresProducto?: ManejadorProducto[];
   /** Descuentos vigentes de una línea de venta, si el módulo administra las promociones (`shared/db/descuentos.ts`). */
   proveedorDescuentos?: ProveedorDescuentos;
 }

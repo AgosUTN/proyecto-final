@@ -26,7 +26,7 @@ backend/src/
 ├─ config/
 │  └─ env.ts                    variables de entorno validadas con Zod; si falta una, el servidor no arranca
 ├─ shared/
-│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts, eventos-venta.ts y descuentos.ts
+│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts, eventos-venta.ts, eventos-producto.ts y descuentos.ts
 │  ├─ http/                     api-error.ts, error-handler.ts, validar.ts, paginacion.ts, buscar-o-fallar.ts
 │  ├─ auth/                     autenticar.ts, require-permission.ts, permisos.ts, sesion.ts (JWT y cookies)
 │  ├─ openapi/                  armado del documento y publicación en /api/docs
@@ -747,6 +747,14 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   publicación (decisiones de implementación, `PUBLICACION_TIENDANUBE`). Los identificadores que asigna Tiendanube se
   guardan como texto en tablas técnicas, fuera del modelo de dominio, y el de cada variante se vincula por su id,
   nunca por el SKU. Una huella de lo enviado evita repetir una actualización sin cambios.
+- **Cambios de estado del producto.** Desactivar, activar o dar de baja un producto publicado lo oculta o lo vuelve a
+  publicar en Tiendanube. Productos no conoce a la tienda: `tiendanube.eventos.ts` declara un manejador de producto
+  (`shared/db/eventos-producto.ts`, `manejadoresProducto` en `modules/index.ts`), que funciona como los de venta
+  (sección 7.8), con dos diferencias: lee lo que necesita antes del cambio (con la baja física, la publicación se
+  elimina con el producto) y su tarea se ejecuta después de confirmarlo, en segundo plano, con su propio EntityManager;
+  una falla se registra y no revierte el cambio. Los tests esperan esas tareas con `esperarTareasDeProducto`.
+- **Estados para el listado.** `GET /api/tiendanube/productos?ids=1,2` devuelve el estado de la publicación de hasta
+  100 productos, para la columna del listado.
 - **Categorías.** `POST /api/tiendanube/categorias/importar` (`parametros:editar`) importa las categorías de la tienda:
   vincula o crea cada una con el servicio de categorías e informa las omitidas con su motivo.
 - **Sin transacciones abiertas.** Ninguna solicitud a Tiendanube se hace dentro de una transacción: el estado de la

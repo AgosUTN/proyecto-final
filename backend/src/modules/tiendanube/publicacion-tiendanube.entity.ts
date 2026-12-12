@@ -10,6 +10,8 @@ export enum EstadoPublicacion {
   /** La publicación está en curso o se interrumpió antes de terminar. */
   PUBLICANDO = 'PUBLICANDO',
   PUBLICADO = 'PUBLICADO',
+  /** El producto está publicado pero oculto en la tienda, porque se desactivó o se dio de baja en el sistema. */
+  OCULTO = 'OCULTO',
   /** Tiendanube rechazó la última solicitud o no respondió; `ultimoError` informa el motivo. */
   ERROR = 'ERROR',
   /** El producto ya no existe en Tiendanube. */

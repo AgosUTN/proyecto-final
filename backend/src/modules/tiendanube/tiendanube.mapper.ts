@@ -2,7 +2,7 @@ import { env } from '../../config/env';
 import type { AplicacionTiendanube } from './aplicacion-tiendanube.entity';
 import type { ConexionTiendanube } from './conexion-tiendanube.entity';
 import type { PublicacionTiendanube } from './publicacion-tiendanube.entity';
-import type { ConexionTiendanubeDto, PublicacionTiendanubeDto } from './tiendanube.dto';
+import type { ConexionTiendanubeDto, PublicacionResumenDto, PublicacionTiendanubeDto } from './tiendanube.dto';
 
 export const TiendanubeMapper = {
   conexion: (c: ConexionTiendanube | null, a: AplicacionTiendanube | null): ConexionTiendanubeDto => ({
@@ -19,6 +19,12 @@ export const TiendanubeMapper = {
           .filter(Boolean)
       : [],
     fechaVinculacion: c?.fechaVinculacion.toISOString() ?? null,
+  }),
+
+  resumen: (p: PublicacionTiendanube): PublicacionResumenDto => ({
+    productoId: p.producto.id,
+    estado: p.estado,
+    url: p.url ?? null,
   }),
 
   publicacion: (

@@ -9,6 +9,7 @@ import { env } from './config/env';
 import { MODULOS } from './modules';
 import { autenticar } from './shared/auth/autenticar';
 import { registrarProveedorDeDescuentos } from './shared/db/descuentos';
+import { registrarManejadoresDeProducto } from './shared/db/eventos-producto';
 import { registrarManejadoresDeVenta } from './shared/db/eventos-venta';
 import { registrarVerificadoresDeUso } from './shared/db/uso';
 import { errorHandler, rutaInexistente } from './shared/http/error-handler';
@@ -59,6 +60,7 @@ export function crearApp(orm: MikroORM): Express {
   publicarDocumentacion(app, crearDocumento(gruposDocumentados()));
   registrarVerificadoresDeUso(MODULOS.flatMap((modulo) => modulo.verificadoresUso ?? []));
   registrarManejadoresDeVenta(MODULOS.flatMap((modulo) => modulo.manejadoresVenta ?? []));
+  registrarManejadoresDeProducto(MODULOS.flatMap((modulo) => modulo.manejadoresProducto ?? []));
   for (const modulo of MODULOS) {
     if (modulo.proveedorDescuentos) registrarProveedorDeDescuentos(modulo.proveedorDescuentos);
   }

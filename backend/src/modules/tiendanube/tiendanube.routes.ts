@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { requirePermission } from '../../shared/auth/require-permission';
 import { validar } from '../../shared/http/validar';
 import { respuestaDatos } from '../../shared/openapi/esquemas';
@@ -8,12 +9,14 @@ import {
   conexionTiendanubeDto,
   direccionAutorizacionDto,
   importacionCategoriasDto,
+  publicacionResumenDto,
   publicacionTiendanubeDto,
 } from './tiendanube.dto';
 import { ERRORES } from './tiendanube.errors';
 import {
   aplicacionTiendanubeSchema,
   productoIdParamsSchema,
+  publicacionesQuerySchema,
   retornoQuerySchema,
   sinParametrosSchema,
 } from './tiendanube.schemas';
@@ -49,6 +52,12 @@ tiendanubeRouter.delete(
   requirePermission('parametros:editar'),
   validar({ query: sinParametrosSchema }),
   controller.desvincular,
+);
+tiendanubeRouter.get(
+  '/productos',
+  requirePermission('productos:leer', 'productos:editar'),
+  validar({ query: publicacionesQuerySchema }),
+  controller.publicaciones,
 );
 tiendanubeRouter.get(
   '/productos/:id',
@@ -144,6 +153,21 @@ export const tiendanubeOpenApi: DocRuta[] = [
       status: 200,
       descripcion: 'Tienda desvinculada.',
       esquema: respuestaDatos(conexionTiendanubeDto),
+    },
+  },
+  {
+    metodo: 'get',
+    ruta: '/productos',
+    resumen: 'Obtener el estado de la publicación de varios productos',
+    descripcion:
+      'Para la columna Tiendanube del listado de productos. Los productos que nunca se publicaron no figuran en la ' +
+      'respuesta.',
+    permiso: ['productos:leer', 'productos:editar'],
+    query: publicacionesQuerySchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Publicaciones de los productos indicados.',
+      esquema: respuestaDatos(z.array(publicacionResumenDto)),
     },
   },
   {

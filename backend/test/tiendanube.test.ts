@@ -15,6 +15,8 @@ import {
   tiendaSimulada,
 } from '../src/modules/tiendanube/tiendanube-simulado';
 import { descripcionHtml, importe } from '../src/modules/tiendanube/tiendanube.armado';
+import { esperarTareasDeProducto } from '../src/shared/db/eventos-producto';
+import { registrarVerificadorDeUso } from '../src/shared/db/uso';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 
@@ -444,6 +446,116 @@ describe('Integración con Tiendanube', () => {
         .set('Cookie', lectura)
         .expect(403);
       await request(contexto.app).get(`/api/tiendanube/productos/${producto.id}`).set('Cookie', lectura).expect(200);
+    });
+  });
+
+  describe('Cambios de estado de un producto publicado', () => {
+    async function publicado(): Promise<{ producto: ProductoCreado; idExterno: string }> {
+      await vincular();
+      const producto = await crearProducto();
+      await activar(producto);
+      const { body } = await publicar(producto).expect(200);
+      return { producto, idExterno: body.datos.idExterno };
+    }
+
+    const estado = async (producto: ProductoCreado) =>
+      (await request(contexto.app).get(`/api/tiendanube/productos/${producto.id}`).set('Cookie', cookie).expect(200))
+        .body.datos;
+
+    it('oculta en Tiendanube el producto desactivado y lo vuelve a mostrar al activarlo', async () => {
+      const { producto, idExterno } = await publicado();
+      await request(contexto.app)
+        .post('/api/productos/desactivar')
+        .set('Cookie', cookie)
+        .send({ ids: [producto.id] })
+        .expect(200);
+      await esperarTareasDeProducto();
+      expect(tiendaSimulada().productos.get(idExterno)!.visible).toBe(false);
+      expect((await estado(producto)).estado).toBe('OCULTO');
+
+      await request(contexto.app).post(`/api/productos/${producto.id}/activar`).set('Cookie', cookie).expect(200);
+      await esperarTareasDeProducto();
+      expect(tiendaSimulada().productos.get(idExterno)!.visible).toBe(true);
+      expect((await estado(producto)).estado).toBe('PUBLICADO');
+    });
+
+    it('la baja física oculta el producto en Tiendanube y no lo elimina', async () => {
+      const { producto, idExterno } = await publicado();
+      const { body } = await request(contexto.app)
+        .delete(`/api/productos/${producto.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(body.datos.baja).toBe('fisica');
+      await esperarTareasDeProducto();
+      expect(tiendaSimulada().productos.get(idExterno)).toMatchObject({ visible: false });
+    });
+
+    it('la baja lógica oculta el producto en Tiendanube', async () => {
+      const { producto, idExterno } = await publicado();
+      const quitar = registrarVerificadorDeUso({
+        recurso: 'producto',
+        modulo: 'ventas',
+        enUso: async (id) => id === producto.id,
+      });
+      try {
+        const { body } = await request(contexto.app)
+          .delete(`/api/productos/${producto.id}`)
+          .set('Cookie', cookie)
+          .expect(200);
+        expect(body.datos.baja).toBe('logica');
+      } finally {
+        quitar();
+      }
+      await esperarTareasDeProducto();
+      expect(tiendaSimulada().productos.get(idExterno)!.visible).toBe(false);
+      expect((await estado(producto)).estado).toBe('OCULTO');
+    });
+
+    it('si Tiendanube no responde al ocultarlo, informa el error y permite reintentar desde la publicación', async () => {
+      const { producto, idExterno } = await publicado();
+      const ocultar = vi
+        .spyOn(tiendanubeSimulado, 'cambiarVisibilidad')
+        .mockRejectedValueOnce(new TiendanubeNoDisponible('Sin respuesta.'));
+      await request(contexto.app)
+        .post('/api/productos/desactivar')
+        .set('Cookie', cookie)
+        .send({ ids: [producto.id] })
+        .expect(200);
+      await esperarTareasDeProducto();
+      const conError = await estado(producto);
+      expect(conError.estado).toBe('ERROR');
+      expect(conError.ultimoError).toContain('No se pudo ocultar');
+      expect(tiendaSimulada().productos.get(idExterno)!.visible).toBe(true);
+
+      const { body } = await publicar(producto).expect(200);
+      expect(body.datos.estado).toBe('OCULTO');
+      expect(ocultar).toHaveBeenCalledTimes(2);
+      expect(tiendaSimulada().productos.get(idExterno)!.visible).toBe(false);
+    });
+
+    it('no se comunica con Tiendanube por un producto que nunca se publicó', async () => {
+      await vincular();
+      const producto = await crearProducto();
+      await activar(producto);
+      const ocultar = vi.spyOn(tiendanubeSimulado, 'cambiarVisibilidad');
+      await request(contexto.app)
+        .post('/api/productos/desactivar')
+        .set('Cookie', cookie)
+        .send({ ids: [producto.id] })
+        .expect(200);
+      await esperarTareasDeProducto();
+      expect(ocultar).not.toHaveBeenCalled();
+    });
+
+    it('informa el estado de la publicación de varios productos para el listado', async () => {
+      const { producto } = await publicado();
+      const { body } = await request(contexto.app)
+        .get(`/api/tiendanube/productos?ids=${producto.id},999999`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(body.datos).toEqual([{ productoId: producto.id, estado: 'PUBLICADO', url: expect.any(String) }]);
+      const invalido = await request(contexto.app).get('/api/tiendanube/productos?ids=a,b').set('Cookie', cookie);
+      expect(invalido.status).toBe(400);
     });
   });
 

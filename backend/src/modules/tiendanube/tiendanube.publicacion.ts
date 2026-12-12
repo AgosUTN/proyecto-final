@@ -1,4 +1,5 @@
 import { em } from '../../shared/db/orm';
+import { logger } from '../../shared/logger';
 import { ApiError } from '../../shared/http/api-error';
 import { archivosService } from '../archivos/archivos.service';
 import { Categoria } from '../categorias/categoria.entity';
@@ -252,12 +253,74 @@ async function actualizar(contexto: Contexto, armada: PublicacionArmada): Promis
   await actualizarVariantes(contexto, armada);
 }
 
+/** Texto del error para guardarlo en la publicación: el mensaje y, si lo hay, el motivo que informó Tiendanube. */
+function mensajeDeError(error: unknown): string {
+  return error instanceof ApiError ? [error.message, error.detalle].filter(Boolean).join(' ') : 'Error interno.';
+}
+
+/** El producto ya no existe en Tiendanube: se quitan sus vínculos y se ofrece publicarlo de nuevo. */
+async function desvincular(publicacion: PublicacionTiendanube): Promise<void> {
+  await em().nativeDelete(VarianteTiendanube, { publicacion });
+  await em().nativeDelete(FotoTiendanube, { publicacion });
+  publicacion.estado = EstadoPublicacion.DESVINCULADO;
+  publicacion.ultimoError = null;
+  publicacion.huella = null;
+}
+
 /** Si el error es la inexistencia del producto en Tiendanube. */
 function productoInexistente(error: unknown): boolean {
   return error instanceof TiendanubeRechazo && error.status === 404;
 }
 
+/** Publicación de un producto que se oculta: su identificador en Tiendanube se conserva aunque el producto se elimine. */
+export interface PublicacionAOcultar {
+  productoId: number;
+  idExterno: string;
+}
+
 export const publicacionService = {
+  /**
+   * Oculta los productos en Tiendanube (decisiones de implementación, `PUBLICACION_TIENDANUBE`: la baja en la tienda es
+   * siempre lógica). La publicación que sigue existiendo pasa a `OCULTO`, a `DESVINCULADO` si el producto ya no existe
+   * en Tiendanube o a `ERROR` con el motivo. Resuelve con el error del último producto que no pudo ocultarse.
+   */
+  async ocultar(publicaciones: PublicacionAOcultar[]): Promise<{ error: unknown }> {
+    const { acceso } = await tiendanubeService.acceso();
+    let ultimoError: unknown = null;
+    for (const { productoId, idExterno } of publicaciones) {
+      const publicacion = await this.obtener(productoId);
+      try {
+        await tiendaOnline.cambiarVisibilidad(acceso, idExterno, false);
+        if (publicacion) {
+          publicacion.estado = EstadoPublicacion.OCULTO;
+          publicacion.ultimoError = null;
+          publicacion.fechaSincronizacion = new Date();
+        }
+      } catch (error) {
+        if (productoInexistente(error)) {
+          if (publicacion) await desvincular(publicacion);
+        } else {
+          ultimoError = errorDeTiendanube(error);
+          logger.warn({ err: error, productoId, idExterno }, 'No se pudo ocultar el producto en Tiendanube');
+          if (publicacion) {
+            publicacion.estado = EstadoPublicacion.ERROR;
+            publicacion.ultimoError =
+              `No se pudo ocultar el producto en la tienda. ${mensajeDeError(ultimoError)}`.trim();
+          }
+        }
+      }
+      // Al volver a activarlo, la publicación se envía completa
+      if (publicacion) publicacion.huella = null;
+      await em().flush();
+    }
+    return { error: ultimoError };
+  },
+
+  /** Publicaciones de los productos indicados; los que nunca se publicaron no figuran. */
+  listar(productoIds: number[]): Promise<PublicacionTiendanube[]> {
+    return em().find(PublicacionTiendanube, { producto: { $in: productoIds } }, { orderBy: { producto: 'asc' } });
+  },
+
   /** Publicación de un producto, o `null` si nunca se publicó. */
   obtener(productoId: number): Promise<PublicacionTiendanube | null> {
     return em().findOne(PublicacionTiendanube, { producto: productoId });
@@ -280,9 +343,17 @@ export const publicacionService = {
     const { acceso, ubicacionId } = await tiendanubeService.acceso();
     const producto = await productoCompleto(productoId);
     if (producto.tipo === TipoProducto.SERVICIO) throw new ApiError(ERRORES.PRODUCTO_SERVICIO);
-    if (!producto.activo) throw new ApiError(ERRORES.PRODUCTO_INACTIVO);
 
     let publicacion = await this.obtener(productoId);
+    if (!producto.activo) {
+      // Un producto inactivo no se publica; si ya estaba publicado, se reintenta ocultarlo
+      if (!publicacion?.idExterno || publicacion.estado === EstadoPublicacion.DESVINCULADO) {
+        throw new ApiError(ERRORES.PRODUCTO_INACTIVO);
+      }
+      const resultado = await this.ocultar([{ productoId, idExterno: publicacion.idExterno }]);
+      if (resultado.error) throw resultado.error;
+      return publicacion;
+    }
     const enCurso =
       publicacion?.estado === EstadoPublicacion.PUBLICANDO &&
       Date.now() - publicacion.fechaUltimaModificacion.getTime() < PUBLICACION_INTERRUMPIDA_MS;
@@ -323,20 +394,13 @@ export const publicacionService = {
     } catch (error) {
       if (publicacion.idExterno && productoInexistente(error)) {
         // El producto se eliminó en Tiendanube: se desvincula y se ofrece publicarlo de nuevo
-        await em().nativeDelete(VarianteTiendanube, { publicacion });
-        await em().nativeDelete(FotoTiendanube, { publicacion });
-        publicacion.estado = EstadoPublicacion.DESVINCULADO;
-        publicacion.ultimoError = null;
-        publicacion.huella = null;
+        await desvincular(publicacion);
         await em().flush();
         return publicacion;
       }
       const traducido = errorDeTiendanube(error);
       publicacion.estado = EstadoPublicacion.ERROR;
-      publicacion.ultimoError =
-        traducido instanceof ApiError
-          ? [traducido.message, traducido.detalle].filter(Boolean).join(' ')
-          : 'Error interno.';
+      publicacion.ultimoError = mensajeDeError(traducido);
       publicacion.huella = null;
       await em().flush();
       throw traducido;

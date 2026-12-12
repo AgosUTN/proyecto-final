@@ -41,6 +41,7 @@ import { StockDisponible } from './stock/stock-disponible.entity';
 import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
 import { AplicacionTiendanube } from './tiendanube/aplicacion-tiendanube.entity';
+import { tiendanubeManejadoresProducto } from './tiendanube/tiendanube.eventos';
 import { ConexionTiendanube } from './tiendanube/conexion-tiendanube.entity';
 import {
   CategoriaTiendanube,
@@ -92,7 +93,12 @@ export const MODULOS: Modulo[] = [
   },
   { ruta: '/condiciones-de-pago', router: condicionesPagoRouter, openapi: condicionesPagoOpenApi },
   { ruta: '/tolerancias-compra', router: toleranciasCompraRouter, openapi: toleranciasCompraOpenApi },
-  { ruta: '/tiendanube', router: tiendanubeRouter, openapi: tiendanubeOpenApi },
+  {
+    ruta: '/tiendanube',
+    router: tiendanubeRouter,
+    openapi: tiendanubeOpenApi,
+    manejadoresProducto: tiendanubeManejadoresProducto,
+  },
   { ruta: '/tiendanube-retorno', router: tiendanubeRetornoRouter, openapi: tiendanubeRetornoOpenApi, publico: true },
 ];
 
