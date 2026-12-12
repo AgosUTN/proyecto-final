@@ -2,6 +2,7 @@ import { components } from '@core/http/generated/api';
 
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
+type Publicacion = components['schemas']['PublicacionTiendanube'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -41,4 +42,21 @@ export function estadoDeAutorizacion(
   return motivoRechazo
     ? { texto: 'Rechazado por ARCA', tono: 'error' }
     : { texto: 'Pendiente de autorización', tono: 'adv' };
+}
+
+/**
+ * Publicación de un producto en la tienda online (decisiones de implementación, `PUBLICACION_TIENDANUBE`). `null`: el
+ * producto nunca se publicó.
+ */
+export const ESTADO_PUBLICACION: Record<NonNullable<Publicacion['estado']>, Estado> = {
+  PUBLICANDO: { texto: 'Publicando', tono: 'info' },
+  PUBLICADO: { texto: 'Publicado', tono: 'exito' },
+  OCULTO: { texto: 'Oculto en la tienda', tono: 'neutro' },
+  ERROR: { texto: 'Con error', tono: 'error' },
+  DESVINCULADO: { texto: 'Desvinculado', tono: 'adv' },
+};
+
+/** Estado de la publicación de un producto, con el de un producto que nunca se publicó. */
+export function estadoDePublicacion(estado: Publicacion['estado']): Estado {
+  return estado ? ESTADO_PUBLICACION[estado] : { texto: 'Sin publicar', tono: 'neutro' };
 }

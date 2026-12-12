@@ -78,6 +78,11 @@ async function crear() {
     }
     responderOpciones();
     await esperar();
+    // Con las filas a la vista, la página consulta el estado de la publicación de los bienes
+    for (const req of backend.match((r) => r.url === 'tiendanube/productos')) {
+      req.flush({ datos: [] });
+    }
+    await esperar();
   };
   const cortar = async () => {
     for (const req of [
@@ -179,5 +184,44 @@ describe('ProductosPage', () => {
     expect(harness.routeNativeElement?.textContent).toContain(
       'Ningún producto coincide con los filtros',
     );
+  });
+
+  it('decisión PUBLICACION_TIENDANUBE: publica la selección de a un producto e informa los que no se publicaron', async () => {
+    const { responder, raiz, texto, boton, backend } = await crear();
+    await responder();
+    expect(texto()).toContain('Sin publicar');
+
+    (
+      raiz.querySelector(
+        '[aria-label="Seleccionar todas las filas de esta página"]',
+      ) as HTMLInputElement
+    ).click();
+    await esperar();
+    boton('Publicar en la tienda')!.click();
+    await esperar();
+
+    // De a uno: la segunda solicitud sale recién con la respuesta de la primera
+    backend.expectOne('tiendanube/productos/7/publicar').flush({ datos: { productoId: 7 } });
+    backend.expectNone('tiendanube/productos/7/publicar');
+    await esperar();
+    backend.expectOne('tiendanube/productos/8/publicar').flush(
+      {
+        status: 409,
+        code: 'TIENDANUBE_RECHAZO',
+        mensaje: 'Rechazo.',
+        detalle: 'Nombre inválido',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await esperar();
+    for (const req of backend.match((r) => r.url === 'tiendanube/productos')) {
+      req.flush({ datos: [{ productoId: 7, estado: 'PUBLICADO', url: null }] });
+    }
+    await esperar();
+
+    expect(texto()).toContain('Un producto no se publicó.');
+    expect(texto()).toContain('«Vaso alto de vidrio»');
+    expect(texto()).toContain('Nombre inválido');
+    expect(texto()).toContain('Publicado');
   });
 });

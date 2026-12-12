@@ -340,6 +340,19 @@
             <p class="formulario__nota">El producto no tiene proveedores asignados.</p>
           }
         </section>
+
+        @if (muestraTienda() && producto(); as p) {
+          <app-publicacion-tienda
+            [publicacion]="publicacionTienda()"
+            [cargando]="publicacion.isLoading() && publicacionTienda() === undefined"
+            [errorCarga]="errorPublicacion()"
+            [activo]="p.activo"
+            [puedePublicar]="puedeEditar()"
+            [publicando]="publicando()"
+            [error]="errorPublicar()"
+            (publicar)="publicarEnTienda()"
+          />
+        }
       </app-seccion-formulario>
 
       <app-seccion-formulario seccion="tolerancias" titulo="Tolerancias de compra" ancha>

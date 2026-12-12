@@ -11,14 +11,15 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, filter, switchMap } from 'rxjs';
+import { Observable, catchError, concatMap, filter, from, map, of, switchMap, toArray } from 'rxjs';
+import { Estado, estadoDePublicacion } from '@core/estados/estados';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError } from '@core/http/error-catalog';
-import { Paginado } from '@shared/data-access/api.types';
+import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { PageQuery, pageQueryDesdeUrl } from '@shared/data-access/page-query';
 import {
   AccionMenu,
@@ -45,6 +46,7 @@ import {
 import { abrirCambiarCategoria } from '../components/cambiar-categoria';
 import { fuenteCategoriasHoja } from '../data-access/referencias';
 import { AccionMasivaDto } from '../data-access/models/producto-alta.dto';
+import { PublicacionResumenDto } from '../data-access/models/producto-detalle.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
 import { ProductoFilaDto, TipoProducto } from '../data-access/models/producto-fila.dto';
 import { ProductosApi } from '../data-access/productos.api';
@@ -156,6 +158,31 @@ export default class ProductosPage {
     this.lista.hasValue() ? this.lista.value().datos : [],
   );
   protected readonly total = computed(() => (this.lista.hasValue() ? this.lista.value().total : 0));
+
+  /** Estado de la publicación en la tienda online de los bienes de la página. Los servicios no se publican. */
+  protected readonly publicaciones = httpResource<Respuesta<PublicacionResumenDto[]>>(() =>
+    this.api.publicacionesUrl(
+      this.filas()
+        .filter((p) => p.tipo === 'BIEN')
+        .map((p) => p.id),
+    ),
+  );
+  private readonly estadosTienda = computed(
+    () =>
+      new Map(
+        (this.publicaciones.hasValue() ? this.publicaciones.value().datos : []).map((p) => [
+          p.productoId,
+          p.estado,
+        ]),
+      ),
+  );
+  /** Estado de la publicación de un producto de la página; `null` mientras se consulta. */
+  protected estadoTienda(producto: ProductoFilaDto): Estado | null {
+    if (!this.publicaciones.hasValue()) return null;
+    return estadoDePublicacion(this.estadosTienda().get(producto.id) ?? null);
+  }
+  /** Avance de la publicación masiva: productos enviados sobre el total. */
+  protected readonly avancePublicacion = signal<string | null>(null);
   protected readonly errorCarga = computed(() =>
     this.lista.error() ? textoDeError(codigoDe(this.lista.error())) : null,
   );
@@ -199,6 +226,7 @@ export default class ProductosPage {
     { clave: 'precio', encabezado: 'Precio de venta', alinear: 'fin' },
     { clave: 'stockDisponible', encabezado: 'Stock disponible', alinear: 'fin' },
     { clave: 'estado', encabezado: 'Estado' },
+    { clave: 'tienda', encabezado: 'Tienda online', secundaria: true },
   ];
   protected readonly claveFila = (p: ProductoFilaDto) => p.id;
   protected readonly descripcionFila = (p: ProductoFilaDto) => p.nombre;
@@ -314,6 +342,65 @@ export default class ProductosPage {
           ),
         error: (error: unknown) => this.fallarMasiva(error),
       });
+  }
+
+  /**
+   * Publica en la tienda online los productos seleccionados, de a uno, para respetar el límite de solicitudes de
+   * Tiendanube. Informa cuántos se publicaron y el motivo de cada uno que no se publicó.
+   */
+  protected publicarSeleccion(): void {
+    const seleccionados = this.idsSeleccionados();
+    const nombres = new Map(this.filas().map((p) => [p.id, p.nombre]));
+    let enviados = 0;
+    this.avancePublicacion.set(`0 de ${seleccionados.length}`);
+    this.ejecutarPublicacion(seleccionados.length);
+    from(seleccionados)
+      .pipe(
+        concatMap((id) =>
+          this.api.publicarEnTienda(id).pipe(
+            map(() => null),
+            catchError((error: unknown) =>
+              of(
+                `«${nombres.get(id) ?? id}»: ${
+                  error instanceof ApiError
+                    ? textoDeErrorConDetalle(error.code, error.detalle)
+                    : textoDeError('')
+                }`,
+              ),
+            ),
+            map((falla) => {
+              enviados++;
+              this.avancePublicacion.set(`${enviados} de ${seleccionados.length}`);
+              return falla;
+            }),
+          ),
+        ),
+        toArray(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resultados) => {
+        const fallas = resultados.filter((falla): falla is string => falla !== null);
+        const publicados = seleccionados.length - fallas.length;
+        this.avancePublicacion.set(null);
+        this.procesando.set(false);
+        this.publicaciones.reload();
+        this.seleccion.set([]);
+        if (publicados > 0)
+          this.toasts.exito(
+            publicados === 1
+              ? '1 producto publicado en la tienda.'
+              : `${publicados} productos publicados en la tienda.`,
+          );
+        if (fallas.length)
+          this.errorAccion.set(
+            `${fallas.length === 1 ? 'Un producto no se publicó' : `${fallas.length} productos no se publicaron`}. ${fallas.join(' ')}`,
+          );
+      });
+  }
+
+  private ejecutarPublicacion(cantidad: number): void {
+    this.errorAccion.set(null);
+    this.procesando.set(cantidad > 0);
   }
 
   protected desactivarSeleccion(): void {

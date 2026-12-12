@@ -30,7 +30,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
 import { esLectura, selloDeActivo, modoFormulario } from '@shared/forms/lectura';
@@ -59,6 +59,7 @@ import {
   ToastService,
 } from '@shared/ui';
 import { abrirFotosVariante } from '../components/fotos-drawer';
+import { PublicacionTienda } from '../components/publicacion-tienda';
 import { FOTO_TAMANIO_MAXIMO, TIPOS_FOTO } from '../components/fotos-variante';
 import { abrirHistorialVigencias } from '../components/historial-vigencias';
 import { abrirRegistrarVigencia, TipoVigencia } from '../components/registrar-vigencia';
@@ -66,6 +67,7 @@ import { CategoriaOpcionDto, ToleranciasGeneralesDto } from '../data-access/mode
 import {
   FotoDto,
   ProductoDetalleDto,
+  PublicacionTiendaDto,
   VarianteDto,
 } from '../data-access/models/producto-detalle.dto';
 import { TipoProducto } from '../data-access/models/producto-fila.dto';
@@ -184,6 +186,7 @@ function numeroONulo(valor: number | null): number | null {
     Skeleton,
     Sello,
     Segmentado,
+    PublicacionTienda,
     ArsPipe,
     FechaPipe,
   ],
@@ -232,6 +235,25 @@ export default class ProductoFormPage implements FichaIncrustable {
   });
   /** Producto en edición. Se reemplaza con la respuesta de cada registro de precio o costo. */
   protected readonly producto = signal<ProductoDetalleDto | null>(null);
+
+  /** Bloque «Tienda online»: solo para un bien guardado, fuera de la ficha en un modal. Los servicios no se publican. */
+  protected readonly muestraTienda = computed(
+    () => this.modo() !== 'ficha' && this.producto()?.tipo === 'BIEN',
+  );
+  private readonly idPublicable = computed(() => (this.muestraTienda() ? this.idProducto() : null));
+  protected readonly publicacion = httpResource<Respuesta<PublicacionTiendaDto>>(() => {
+    const id = this.idPublicable();
+    return id ? this.api.publicacionUrl(id) : undefined;
+  });
+  /** Publicación con su estado (nulo si nunca se publicó); `undefined` mientras no se consultó. */
+  protected readonly publicacionTienda = computed(() =>
+    this.publicacion.hasValue() ? this.publicacion.value().datos : undefined,
+  );
+  protected readonly errorPublicacion = computed(() =>
+    this.publicacion.error() ? textoDeError(codigoDe(this.publicacion.error())) : null,
+  );
+  protected readonly publicando = signal(false);
+  protected readonly errorPublicar = signal<string | null>(null);
 
   /** Tipo elegido en el alta. En la edición rige el del producto guardado, que no se modifica. */
   private readonly tipoAlta = signal<TipoProducto>('BIEN');
@@ -669,6 +691,49 @@ export default class ProductoFormPage implements FichaIncrustable {
       });
   }
 
+  /** Publica el producto en la tienda online, o actualiza su publicación, con los datos guardados. */
+  protected publicarEnTienda(): void {
+    const producto = this.producto();
+    if (!producto || this.publicando()) return;
+    this.publicando.set(true);
+    this.errorPublicar.set(null);
+    this.api
+      .publicarEnTienda(producto.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (publicacion) => {
+          this.publicando.set(false);
+          this.publicacion.set({ datos: publicacion });
+          this.toasts.exito(
+            publicacion.estado === 'OCULTO'
+              ? 'Producto oculto en la tienda.'
+              : publicacion.estado === 'DESVINCULADO'
+                ? 'El producto ya no existe en la tienda. Puede publicarse nuevamente.'
+                : 'Producto publicado en la tienda.',
+          );
+        },
+        error: (error: unknown) => {
+          this.publicando.set(false);
+          this.errorPublicar.set(
+            error instanceof ApiError
+              ? textoDeErrorConDetalle(error.code, error.detalle)
+              : textoDeError(''),
+          );
+          this.publicacion.reload();
+        },
+      });
+  }
+
+  /**
+   * Activar o desactivar un producto publicado lo publica u oculta en la tienda después de confirmar el cambio, sin
+   * demorarlo: la publicación se consulta de nuevo unos instantes después.
+   */
+  private recargarPublicacion(): void {
+    if (!this.muestraTienda()) return;
+    const temporizador = setTimeout(() => this.publicacion.reload(), 2000);
+    this.destroyRef.onDestroy(() => clearTimeout(temporizador));
+  }
+
   protected activar(): void {
     const producto = this.producto();
     if (!producto) return;
@@ -682,6 +747,7 @@ export default class ProductoFormPage implements FichaIncrustable {
           this.cambiandoEstado.set(false);
           this.producto.set(actualizado);
           this.toasts.exito('Producto activado.');
+          this.recargarPublicacion();
         },
         error: (error: unknown) => {
           this.cambiandoEstado.set(false);
@@ -718,6 +784,7 @@ export default class ProductoFormPage implements FichaIncrustable {
           this.cambiandoEstado.set(false);
           this.producto.set(actualizado);
           this.toasts.exito('Producto desactivado.');
+          this.recargarPublicacion();
         },
         error: (error: unknown) => {
           this.cambiandoEstado.set(false);

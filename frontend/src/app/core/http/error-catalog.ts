@@ -201,6 +201,27 @@ const TEXTOS: Record<string, string> = {
   COMPROBANTE_VENTA_NO_CANCELADA:
     'La nota de crédito por el saldo se emite solo para una venta cancelada.',
   COMPROBANTE_SIN_SALDO: 'El comprobante original ya tiene notas de crédito por todo su importe.',
+
+  // Tienda online en Tiendanube
+  TIENDANUBE_APLICACION_NO_CONFIGURADA:
+    'Los datos de la aplicación de Tiendanube no están configurados. Se configuran en Parámetros › Tiendanube.',
+  TIENDANUBE_SECRETO_REQUERIDO:
+    'La clave secreta es obligatoria al configurar la aplicación por primera vez o al cambiar su identificador.',
+  TIENDANUBE_NO_VINCULADA:
+    'La tienda online no está vinculada. La vinculación se realiza en Parámetros › Tiendanube.',
+  TIENDANUBE_CREDENCIAL_INVALIDA:
+    'Tiendanube no acepta la credencial de la tienda. Es necesario vincularla nuevamente en Parámetros › Tiendanube.',
+  TIENDANUBE_RECHAZO: 'Tiendanube rechazó la solicitud.',
+  TIENDANUBE_NO_DISPONIBLE:
+    'Tiendanube no respondió la solicitud. Es posible reintentarla en unos minutos.',
+  TIENDANUBE_PRODUCTO_SERVICIO: 'Los servicios no se publican en la tienda online.',
+  TIENDANUBE_PRODUCTO_INACTIVO:
+    'El producto está inactivo. Para publicarlo es necesario activarlo.',
+  TIENDANUBE_SIN_PRECIO: 'El producto no tiene un precio de venta vigente mayor que cero.',
+  TIENDANUBE_SKU_EXISTENTE:
+    'La tienda online ya tiene un producto con el SKU de una de las variantes. Para no duplicarlo, el producto no se publicó.',
+  TIENDANUBE_PUBLICACION_EN_CURSO:
+    'La publicación del producto está en curso. Es posible reintentarla en unos instantes.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';

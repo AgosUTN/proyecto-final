@@ -115,6 +115,20 @@
     >
       Desactivar
     </button>
+    <button
+      appBoton="secundario"
+      tamanio="sm"
+      type="button"
+      [disabled]="procesando()"
+      [cargando]="avancePublicacion() !== null"
+      (click)="publicarSeleccion()"
+    >
+      @if (avancePublicacion(); as avance) {
+        Publicando {{ avance }}
+      } @else {
+        Publicar en la tienda
+      }
+    </button>
   </ng-container>
 
   @if (errorAccion(); as mensaje) {
@@ -181,6 +195,14 @@
       <app-sello tono="exito">Activo</app-sello>
     } @else {
       <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appCelda="tienda" let-p>
+    @if (p.tipo === 'SERVICIO') {
+      <span class="t-sec">No se publica</span>
+    } @else if (estadoTienda(p); as estado) {
+      <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
     }
   </ng-template>
 

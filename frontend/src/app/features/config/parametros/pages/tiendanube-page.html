@@ -1,0 +1,248 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="tiendanube"
+  [opciones]="secciones"
+  [seleccion]="'tiendanube'"
+  (seleccionChange)="irA($event)"
+/>
+
+<div id="tiendanube">
+  @if (errorCarga(); as mensaje) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la conexión con Tiendanube"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else {
+    <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      @if (avisoVinculacion(); as aviso) {
+        <app-alerta tono="error" rol="alert" [titulo]="aviso.titulo">{{ aviso.texto }}</app-alerta>
+      }
+      @if (errorAccion(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="Los cambios no se guardaron.">{{
+          mensaje
+        }}</app-alerta>
+      }
+
+      <section class="ficha" aria-labelledby="tiendanube-aplicacion-titulo">
+        <div class="ficha__cuerpo formulario__campos">
+          <h2 id="tiendanube-aplicacion-titulo" class="t-panel">Aplicación de Tiendanube</h2>
+          <p class="formulario__intro">
+            Datos de la aplicación del negocio en el portal de socios de Tiendanube. Con ellos el
+            sistema solicita la autorización de la tienda y se identifica ante Tiendanube.
+          </p>
+          @if (detalle.isLoading() && !conexion()) {
+            <app-skeleton [anchos]="['70%', '50%', '60%']" />
+          } @else {
+            <div class="grilla-campos">
+              <app-campo
+                etiqueta="Identificador de la aplicación"
+                obligatorio
+                ayuda="El número que asigna el portal de socios."
+                [error]="errorDe('appId')"
+              >
+                <input
+                  appInput
+                  formControlName="appId"
+                  inputmode="numeric"
+                  maxlength="20"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Clave secreta"
+                [obligatorio]="!configurada()"
+                [ayuda]="ayudaSecreto()"
+                [error]="errorDe('secreto')"
+              >
+                <input
+                  appInput
+                  type="password"
+                  formControlName="secreto"
+                  maxlength="200"
+                  autocomplete="new-password"
+                  spellcheck="false"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Nombre de la aplicación"
+                obligatorio
+                ayuda="Con el correo electrónico, identifica al sistema ante Tiendanube."
+                [error]="errorDe('nombre')"
+              >
+                <input appInput formControlName="nombre" maxlength="100" autocomplete="off" />
+              </app-campo>
+              <app-campo
+                etiqueta="Correo electrónico de contacto"
+                obligatorio
+                [error]="errorDe('correoContacto')"
+              >
+                <input
+                  appInput
+                  type="email"
+                  formControlName="correoContacto"
+                  maxlength="254"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </app-campo>
+              <app-campo
+                class="ocupa-3"
+                etiqueta="Dirección de redirección"
+                ayuda="Se registra en la aplicación, en el portal de socios. Requiere HTTPS."
+              >
+                <input appInput [value]="direccionRetorno" readonly spellcheck="false" />
+              </app-campo>
+              <div class="tiendanube__copiar">
+                <button appBoton="secundario" type="button" (click)="copiarDireccion()">
+                  {{ copiada() ? 'Dirección copiada' : 'Copiar dirección' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="ficha" aria-labelledby="tiendanube-vinculacion-titulo">
+        <div class="ficha__cuerpo formulario__campos">
+          <div class="tiendanube__titulo">
+            <h2 id="tiendanube-vinculacion-titulo" class="t-panel">Tienda online</h2>
+            @if (conexion()) {
+              <app-sello [tono]="selloConexion().tono">{{ selloConexion().texto }}</app-sello>
+            }
+          </div>
+          @if (errorVinculacion(); as mensaje) {
+            <app-alerta tono="error" rol="alert" titulo="La operación no se completó.">{{
+              mensaje
+            }}</app-alerta>
+          }
+          @if (conexion(); as c) {
+            @if (c.vinculada) {
+              <dl class="formulario__datos">
+                <div>
+                  <dt class="t-etiqueta">Tienda</dt>
+                  <dd>
+                    @if (c.urlTienda) {
+                      <a [href]="c.urlTienda" target="_blank" rel="noopener">{{
+                        c.nombreTienda
+                      }}</a>
+                    } @else {
+                      {{ c.nombreTienda }}
+                    }
+                  </dd>
+                </div>
+                <div>
+                  <dt class="t-etiqueta">Número de tienda</dt>
+                  <dd class="num">{{ c.tiendaId }}</dd>
+                </div>
+                <div>
+                  <dt class="t-etiqueta">Fecha de vinculación</dt>
+                  <dd class="num">{{ c.fechaVinculacion | fecha: 'hora' }}</dd>
+                </div>
+                <div>
+                  <dt class="t-etiqueta">Permisos otorgados</dt>
+                  <dd>{{ c.permisos.join(', ') || 'Sin permisos informados' }}</dd>
+                </div>
+              </dl>
+              <div class="tiendanube__acciones">
+                <button
+                  appBoton="secundario"
+                  type="button"
+                  (click)="vincular()"
+                  [cargando]="vinculando()"
+                >
+                  Vincular nuevamente
+                </button>
+                <button appBoton="peligro" type="button" (click)="desvincular()">
+                  Desvincular tienda
+                </button>
+              </div>
+            } @else {
+              <p class="formulario__intro">
+                La vinculación abre Tiendanube para que la tienda autorice a la aplicación y vuelve
+                a esta pantalla con el resultado. Se realiza una sola vez: la autorización no vence.
+              </p>
+              <div class="tiendanube__acciones">
+                <button
+                  appBoton="secundario"
+                  type="button"
+                  (click)="vincular()"
+                  [cargando]="vinculando()"
+                  [disabled]="!c.aplicacion"
+                >
+                  Vincular tienda
+                </button>
+                @if (!c.aplicacion) {
+                  <span class="t-peq t-sec">Requiere los datos de la aplicación guardados.</span>
+                }
+              </div>
+            }
+          } @else {
+            <app-skeleton [anchos]="['60%', '40%']" />
+          }
+        </div>
+      </section>
+
+      <section class="ficha" aria-labelledby="tiendanube-categorias-titulo">
+        <div class="ficha__cuerpo formulario__campos">
+          <h2 id="tiendanube-categorias-titulo" class="t-panel">Categorías</h2>
+          <p class="formulario__intro">
+            Al publicar un producto, su categoría se crea en la tienda si no existe. La importación
+            hace lo inverso: crea en el sistema las categorías de la tienda que faltan y vincula las
+            que tienen el mismo nombre en el mismo nivel.
+          </p>
+          @if (errorImportacion(); as mensaje) {
+            <app-alerta tono="error" rol="alert" titulo="Las categorías no se importaron.">{{
+              mensaje
+            }}</app-alerta>
+          }
+          @if (importacion(); as resultado) {
+            <app-alerta
+              [tono]="resultado.omitidas.length ? 'adv' : 'exito'"
+              rol="status"
+              [titulo]="resumenImportacion(resultado)"
+            >
+              @if (resultado.omitidas.length) {
+                <ul class="tiendanube__omitidas">
+                  @for (omitida of resultado.omitidas; track $index) {
+                    <li>«{{ omitida.nombre }}». {{ omitida.motivo }}</li>
+                  }
+                </ul>
+              } @else {
+                Las categorías de la tienda están disponibles en el sistema.
+              }
+            </app-alerta>
+          }
+          <div class="tiendanube__acciones">
+            <button
+              appBoton="secundario"
+              type="button"
+              (click)="importarCategorias()"
+              [cargando]="importando()"
+              [disabled]="!conexion()?.vinculada"
+            >
+              Importar categorías de Tiendanube
+            </button>
+            @if (conexion() && !conexion()?.vinculada) {
+              <span class="t-peq t-sec">Requiere la tienda vinculada.</span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <app-barra-acciones [aviso]="aviso()">
+        <button appBoton="primario" type="submit" [cargando]="guardando()">Guardar cambios</button>
+      </app-barra-acciones>
+    </form>
+  }
+</div>

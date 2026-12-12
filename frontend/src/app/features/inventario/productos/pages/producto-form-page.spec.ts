@@ -19,6 +19,20 @@ async function responderGenerales(backend: HttpTestingController) {
   await esperar();
   for (const req of backend.match('tolerancias-compra')) req.flush({ datos: GENERALES });
   await esperar();
+  // Un bien guardado consulta además su publicación en la tienda online
+  for (const req of backend.match((r) => r.url.startsWith('tiendanube/productos/')))
+    req.flush({
+      datos: {
+        productoId: Number(req.request.url.split('/').pop()),
+        estado: null,
+        idExterno: null,
+        url: null,
+        ultimoError: null,
+        fechaSincronizacion: null,
+        avisos: [],
+      },
+    });
+  await esperar();
 }
 
 /** Deja correr la navegación y los efectos sin esperar las solicitudes pendientes. */
@@ -296,12 +310,51 @@ describe('Formulario de producto', () => {
       'Datos generales',
       'Precio y costo',
       'Proveedores *',
+      'Tienda online',
       'Tolerancias de compra',
       'Variantes y stock',
     ]);
     expect(f.texto()).toContain('12 unidades disponibles; el mínimo del producto es 5.');
     expect(f.texto()).toContain('1 asignado');
     expect(f.texto()).toContain('49,7 %');
+  });
+
+  it('decisión PUBLICACION_TIENDANUBE: publica el producto en la tienda online y muestra su estado', async () => {
+    const f = await crear(
+      ['productos:leer', 'productos:editar'],
+      '/inventario/productos/1',
+      false,
+      {
+        ...PRODUCTO,
+        activo: true,
+      },
+    );
+    expect(f.texto()).toContain('Sin publicar');
+    f.boton('Publicar en la tienda')!.click();
+    await esperar();
+    const solicitud = f.backend.expectOne('tiendanube/productos/1/publicar');
+    expect(solicitud.request.method).toBe('POST');
+    solicitud.flush({
+      datos: {
+        productoId: 1,
+        estado: 'PUBLICADO',
+        idExterno: '900',
+        url: 'https://tienda.test/productos/900',
+        ultimoError: null,
+        fechaSincronizacion: '2026-12-12T03:00:00.000Z',
+        avisos: ['PESO'],
+      },
+    });
+    await f.harness.fixture.whenStable();
+    expect(f.texto()).toContain('Publicado');
+    expect(f.texto()).toContain('Falta el peso del producto.');
+    expect(f.boton('Actualizar en la tienda')).toBeDefined();
+  });
+
+  it('un producto inactivo muestra el estado de la publicación sin la acción de publicar', async () => {
+    const f = await crear(['productos:leer', 'productos:editar']);
+    expect(f.texto()).toContain('Un producto inactivo no se publica en la tienda.');
+    expect(f.boton('Publicar en la tienda')).toBeUndefined();
   });
 
   it('muestra la categoría y los proveedores asignados en sus selectores de referencia', async () => {

@@ -11,7 +11,11 @@ import {
   ProductoEdicionDto,
   RegistroVigenciaDto,
 } from './models/producto-alta.dto';
-import { HistorialDto, ProductoDetalleDto } from './models/producto-detalle.dto';
+import {
+  HistorialDto,
+  ProductoDetalleDto,
+  PublicacionTiendaDto,
+} from './models/producto-detalle.dto';
 import { ProductoFilaDto } from './models/producto-fila.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from './models/opciones.dto';
 
@@ -142,6 +146,23 @@ export class ProductosApi {
     return this.http.get<Paginado<CategoriaOpcionDto>>('categorias', {
       params: paramsDeConsulta({ pagina, tamanio, orden: 'nombre', q, filtros: { hoja: 'true' } }),
     });
+  }
+
+  /** Publicación del producto en la tienda online, para `httpResource<Respuesta<PublicacionTiendaDto>>`. */
+  publicacionUrl(id: number): string {
+    return `tiendanube/productos/${id}`;
+  }
+
+  /** Publica el producto en la tienda online o actualiza su publicación con los datos guardados. */
+  publicarEnTienda(id: number): Observable<PublicacionTiendaDto> {
+    return this.http
+      .post<Respuesta<PublicacionTiendaDto>>(`tiendanube/productos/${id}/publicar`, null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Estado de la publicación de los productos de una página del listado; sin productos, no consulta. */
+  publicacionesUrl(ids: number[]): HttpResourceRequest | undefined {
+    return ids.length ? { url: 'tiendanube/productos', params: { ids: ids.join(',') } } : undefined;
   }
 
   /** Proveedores activos que coinciden con la búsqueda, por razón social o CUIT (selector de referencia). */
