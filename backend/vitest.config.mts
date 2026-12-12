@@ -11,6 +11,7 @@ if (!process.env.DB_NAME.endsWith('_test')) process.env.DB_NAME = `${process.env
 process.env.SERVICIO_ARCA = 'simulado';
 process.env.SERVICIO_CORREO = 'simulado';
 process.env.PROCESADOR_PAGOS = 'simulado';
+process.env.SERVICIO_TIENDANUBE = 'simulado';
 
 export default defineConfig({
   // Decoradores legacy con metadata de tipos, igual que tsc (MikroORM usa ReflectMetadataProvider)

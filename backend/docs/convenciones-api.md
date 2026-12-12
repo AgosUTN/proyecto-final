@@ -718,6 +718,47 @@ servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
   respuesta. Los tests reinician ese estado con `reiniciarArcaSimulado` y simulan otras respuestas con
   `vi.spyOn(arcaSimulado, 'autorizar')`.
 
+### 7.12 Tienda online en Tiendanube
+
+La tienda online es Tiendanube (canal `ECOMMERCE_PROPIO`). El sistema publica en ella el catálogo, el precio y el stock
+a través de `modules/tiendanube`, que expone una interfaz única, `TiendaOnline` (`tiendanube.ts`): la autorización de la
+tienda y las operaciones sobre productos, variantes, fotos y categorías. Con qué servicio se opera lo decide la
+variable de entorno `SERVICIO_TIENDANUBE`:
+
+| Valor      | Servicio                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `simulado` | Por defecto. No se comunica con Tiendanube: guarda en memoria lo que se publica                    |
+| `api`      | API de Tiendanube, con la versión de `TIENDANUBE_API_VERSION` (`2025-03` por defecto)              |
+
+- Con `api`, `TIENDANUBE_APP_ID`, `TIENDANUBE_CLIENT_SECRET` y `TIENDANUBE_USER_AGENT` (nombre de la aplicación y
+  contacto) son obligatorias: si falta una, el servidor no arranca. Son los datos de la aplicación del negocio en el
+  portal de socios de Tiendanube.
+- **Vinculación.** `POST /api/tiendanube/conexion/vincular` (`parametros:editar`) devuelve la dirección de autorización
+  de Tiendanube, con un `state` firmado con `claveDerivada` que vence a los diez minutos. Tiendanube redirige al
+  retorno público `GET /api/tiendanube-retorno` (módulo con `publico: true`, como `auth`), que valida el `state`, canjea
+  el código por el token y redirige a Parámetros › Tiendanube con el resultado. El token no vence; se guarda cifrado en
+  la tabla `conexion_tiendanube` y ninguna respuesta lo devuelve. Con el simulador, la autorización vuelve
+  directamente al retorno.
+- **Publicación.** `POST /api/tiendanube/productos/:id/publicar` (`productos:editar`) publica el producto o actualiza su
+  publicación (decisiones de implementación, `PUBLICACION_TIENDANUBE`). Los identificadores que asigna Tiendanube se
+  guardan como texto en tablas técnicas, fuera del modelo de dominio, y el de cada variante se vincula por su id,
+  nunca por el SKU. Una huella de lo enviado evita repetir una actualización sin cambios.
+- **Sin transacciones abiertas.** Ninguna solicitud a Tiendanube se hace dentro de una transacción: el estado de la
+  publicación y cada identificador recibido se guardan con su propio `flush`, de modo que una publicación interrumpida
+  se retoma sin duplicar el producto.
+- **Cliente.** `tiendanube-api.ts` usa `fetch` con una espera máxima de 15 segundos, el header `Authorization: Bearer`
+  y el `User-Agent` de la aplicación. Ante un límite de solicitudes (429) espera lo que informa `x-rate-limit-reset`, y
+  ante un error interno o una falla de la conexión reintenta con una espera creciente, hasta cuatro intentos. Los
+  listados se recorren de a 200 con el header `Link`. Las fotos se suben con su contenido, porque las del sistema no
+  tienen una dirección pública.
+- **Errores.** `tiendaOnline` (`tiendanube.cliente.ts`) registra el motivo de cada falla y lanza `TiendanubeRechazo` (con
+  el status y el motivo de Tiendanube) o `TiendanubeNoDisponible`. El servicio los responde como 409
+  `TIENDANUBE_RECHAZO`, con el motivo en `detalle` (sección 5.1); 409 `TIENDANUBE_CREDENCIAL_INVALIDA` ante un 401; y 503
+  `TIENDANUBE_NO_DISPONIBLE`.
+- En el simulador, una variante con un precio terminado en ,97 se rechaza y la primera solicitud con uno terminado en
+  ,98 queda sin respuesta, como en ARCA. Los tests reinician la tienda con `reiniciarTiendanubeSimulado`, leen lo
+  publicado con `tiendaSimulada()` y prueban el cliente real con `vi.spyOn(globalThis, 'fetch')`.
+
 ---
 
 ## 8. Contrato OpenAPI
@@ -752,8 +793,8 @@ servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
   (`express-rate-limit`, sección 6.2).
 - Variables de entorno validadas en `config/env.ts` (por ejemplo, `JWT_SECRET` de al menos 32 caracteres; las
   `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9; las
-  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11); los secretos solo viven en `.env`, que no se
-  versiona.
+  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11; las `TIENDANUBE_*`, con `SERVICIO_TIENDANUBE=api`,
+  sección 7.12); los secretos solo viven en `.env`, que no se versiona.
 
 ---
 

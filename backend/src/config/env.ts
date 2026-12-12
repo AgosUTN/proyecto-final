@@ -59,16 +59,35 @@ const variables = z.object({
   /** Certificado y clave privada del negocio ante ARCA: el archivo PEM, codificado en base64. Obligatorios sin el simulador. */
   ARCA_CERTIFICADO: opcional(z.base64().min(1)),
   ARCA_CLAVE_PRIVADA: opcional(z.base64().min(1)),
+  /** Con qué servicio se publica el catálogo en la tienda online de Tiendanube (convenciones, sección 7.12). */
+  SERVICIO_TIENDANUBE: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['simulado', 'api']).default('simulado'),
+  ),
+  /** Aplicación de Tiendanube: su identificador y su clave secreta. Obligatorios con `SERVICIO_TIENDANUBE=api`. */
+  TIENDANUBE_APP_ID: opcional(z.string().trim().regex(/^\d{1,20}$/)),
+  TIENDANUBE_CLIENT_SECRET: opcional(z.string().trim().min(1).max(200)),
+  /** Identificación ante la API de Tiendanube: nombre de la aplicación y contacto, `Nombre (correo@empresa.com)`. */
+  TIENDANUBE_USER_AGENT: opcional(z.string().trim().min(3).max(200)),
+  /** Versión de la API de Tiendanube. */
+  TIENDANUBE_API_VERSION: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.string().regex(/^(\d{4}-\d{2}|v1)$/).default('2025-03'),
+  ),
 });
 
 /**
  * Con `SERVICIO_CORREO=smtp`, el servidor, el puerto y el remitente son obligatorios. Con `SERVICIO_ARCA` distinto de
- * `simulado`, el certificado y la clave privada.
+ * `simulado`, el certificado y la clave privada. Con `SERVICIO_TIENDANUBE=api`, los datos de la aplicación de
+ * Tiendanube.
  */
 const esquemaEnv = variables.superRefine((valores, contexto) => {
   const obligatorias: (keyof typeof valores)[] = [
     ...(valores.SERVICIO_CORREO === 'smtp' ? (['SMTP_HOST', 'SMTP_PORT', 'CORREO_REMITENTE'] as const) : []),
     ...(valores.SERVICIO_ARCA !== 'simulado' ? (['ARCA_CERTIFICADO', 'ARCA_CLAVE_PRIVADA'] as const) : []),
+    ...(valores.SERVICIO_TIENDANUBE === 'api'
+      ? (['TIENDANUBE_APP_ID', 'TIENDANUBE_CLIENT_SECRET', 'TIENDANUBE_USER_AGENT'] as const)
+      : []),
   ];
   for (const variable of obligatorias) {
     if (valores[variable] === undefined) {

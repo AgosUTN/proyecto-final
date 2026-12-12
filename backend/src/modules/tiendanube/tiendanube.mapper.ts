@@ -1,0 +1,35 @@
+import { env } from '../../config/env';
+import type { ConexionTiendanube } from './conexion-tiendanube.entity';
+import type { PublicacionTiendanube } from './publicacion-tiendanube.entity';
+import type { ConexionTiendanubeDto, PublicacionTiendanubeDto } from './tiendanube.dto';
+
+export const TiendanubeMapper = {
+  conexion: (c: ConexionTiendanube | null): ConexionTiendanubeDto => ({
+    vinculada: c !== null,
+    servicio: env.SERVICIO_TIENDANUBE,
+    tiendaId: c?.tiendaId ?? null,
+    nombreTienda: c?.nombreTienda ?? null,
+    urlTienda: c?.urlTienda ?? null,
+    permisos: c?.permisos
+      ? c.permisos
+          .split(',')
+          .map((permiso) => permiso.trim())
+          .filter(Boolean)
+      : [],
+    fechaVinculacion: c?.fechaVinculacion.toISOString() ?? null,
+  }),
+
+  publicacion: (
+    productoId: number,
+    p: PublicacionTiendanube | null,
+    avisos: PublicacionTiendanubeDto['avisos'],
+  ): PublicacionTiendanubeDto => ({
+    productoId,
+    estado: p?.estado ?? null,
+    idExterno: p?.idExterno ?? null,
+    url: p?.url ?? null,
+    ultimoError: p?.ultimoError ?? null,
+    fechaSincronizacion: p?.fechaSincronizacion?.toISOString() ?? null,
+    avisos,
+  }),
+};

@@ -40,6 +40,19 @@ import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
 import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
+import { ConexionTiendanube } from './tiendanube/conexion-tiendanube.entity';
+import {
+  CategoriaTiendanube,
+  FotoTiendanube,
+  PublicacionTiendanube,
+  VarianteTiendanube,
+} from './tiendanube/publicacion-tiendanube.entity';
+import {
+  tiendanubeOpenApi,
+  tiendanubeRetornoOpenApi,
+  tiendanubeRetornoRouter,
+  tiendanubeRouter,
+} from './tiendanube/tiendanube.routes';
 import { Usuario } from './usuarios/usuario.entity';
 import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
 import { CodigoVerificacion } from './verificacion/codigo-verificacion.entity';
@@ -78,6 +91,8 @@ export const MODULOS: Modulo[] = [
   },
   { ruta: '/condiciones-de-pago', router: condicionesPagoRouter, openapi: condicionesPagoOpenApi },
   { ruta: '/tolerancias-compra', router: toleranciasCompraRouter, openapi: toleranciasCompraOpenApi },
+  { ruta: '/tiendanube', router: tiendanubeRouter, openapi: tiendanubeOpenApi },
+  { ruta: '/tiendanube-retorno', router: tiendanubeRetornoRouter, openapi: tiendanubeRetornoOpenApi, publico: true },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -109,4 +124,9 @@ export const ENTIDADES: EntityClass<object>[] = [
   Comprobante,
   CondicionPago,
   ToleranciaCompra,
+  ConexionTiendanube,
+  PublicacionTiendanube,
+  VarianteTiendanube,
+  FotoTiendanube,
+  CategoriaTiendanube,
 ];

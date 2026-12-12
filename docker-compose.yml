@@ -55,6 +55,13 @@ services:
       SERVICIO_ARCA: ${SERVICIO_ARCA:-}
       ARCA_CERTIFICADO: ${ARCA_CERTIFICADO:-}
       ARCA_CLAVE_PRIVADA: ${ARCA_CLAVE_PRIVADA:-}
+      # Tiendanube: «simulado» (por defecto) publica en una tienda en memoria; «api» usa la API de Tiendanube, con la
+      # aplicación del negocio (identificador, clave secreta y contacto)
+      SERVICIO_TIENDANUBE: ${SERVICIO_TIENDANUBE:-}
+      TIENDANUBE_APP_ID: ${TIENDANUBE_APP_ID:-}
+      TIENDANUBE_CLIENT_SECRET: ${TIENDANUBE_CLIENT_SECRET:-}
+      TIENDANUBE_USER_AGENT: ${TIENDANUBE_USER_AGENT:-}
+      TIENDANUBE_API_VERSION: ${TIENDANUBE_API_VERSION:-}
       DS_API_URL: http://ds-api:8000
     command: [
         "./node_modules/.bin/nodemon",
