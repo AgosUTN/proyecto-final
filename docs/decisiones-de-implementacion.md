@@ -106,22 +106,65 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 ## PUBLICACION_TIENDANUBE
 
 Entidades que el modelo de dominio no enumera: el vínculo técnico entre el catálogo del sistema y la tienda online en
-Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PAGO`).
+Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PAGO`), y la configuración de su
+sincronización.
 
-**Reglas**
+**Tablas técnicas**
 
-- Tablas técnicas, como `acceso_arca`: `aplicacion_tiendanube` (una sola fila: los datos de la aplicación del negocio
-  en el portal de socios de Tiendanube, con la clave secreta cifrada), `conexion_tiendanube` (una sola fila: la tienda
-  vinculada y su credencial cifrada), `publicacion_tiendanube` (una por producto), `variante_tiendanube` (una por variante), `foto_tiendanube`
+- Como `acceso_arca`: `aplicacion_tiendanube` (una sola fila: los datos de la aplicación del negocio en el portal de
+  socios de Tiendanube, con la clave secreta cifrada), `conexion_tiendanube` (una sola fila: la tienda vinculada y su
+  credencial cifrada), `sincronizacion_tiendanube` (una sola fila: la configuración de la sincronización),
+  `publicacion_tiendanube` (una por producto agregado), `variante_tiendanube` (una por variante), `foto_tiendanube`
   (una por foto) y `categoria_tiendanube` (una por categoría). Guardan el identificador que asigna Tiendanube, como
   texto. No se auditan.
 - El vínculo de una variante se guarda por su identificador, nunca por el SKU, porque el SKU cambia al editar los
   atributos.
+
+**Configuración**
+
+- Se administra en Configuración › Integraciones › Tiendanube, con el permiso `parametros:editar`. Parámetros no tiene
+  una pestaña de Tiendanube.
+- Los datos de la aplicación (identificador, clave secreta, nombre y correo electrónico de contacto) se configuran ahí,
+  no en el entorno. Cambiar el identificador desvincula la tienda, porque su credencial la otorgó la aplicación
+  anterior.
+- Las categorías de Tiendanube se importan desde la configuración: cada una se vincula con la categoría del sistema que
+  tiene su nombre bajo la misma categoría superior o, si no existe, se crea con las reglas de las categorías (RNS-CAT).
+  Las que esas reglas impiden crear, como una subcategoría de una categoría con productos (RNS-CAT-06), se informan con
+  su motivo y no se importan. Sin descripción en Tiendanube, se crea con «Categoría importada de Tiendanube.».
+- Los parámetros de la sincronización no tienen valores iniciales: la sincronización automática está desactivada, la
+  frecuencia sin elegir, el stock de seguridad vacío y la hora de la actualización diaria vacía. El sistema no supone
+  ninguno.
+- La frecuencia es obligatoria para activar la sincronización automática (`TIENDANUBE_FRECUENCIA_REQUERIDA`). Valores
+  admitidos: cada 1, 5, 15 o 30 minutos.
+- El stock de seguridad son unidades por variante que no se publican: el stock publicado es el disponible menos el
+  stock de seguridad, nunca menor que 0. Vacío equivale a 0. Cambiarlo deja pendientes todos los productos publicados.
+- Sin hora de actualización diaria, no hay actualización diaria.
+
+**Productos agregados**
+
+- Un producto se agrega a la integración desde su formulario («Agregar a integración», en la cabecera) o desde el
+  listado de productos (acción de la fila y acción masiva), con el permiso `productos:editar`. Agregarlo no envía nada:
+  queda en estado `SIN_ENVIAR`.
+- Un servicio no se agrega (sección `PRODUCTO`): se informa con su motivo, como los demás productos omitidos.
+- La primera publicación es siempre manual, desde Integraciones («Actualizar seleccionados» o «Actualizar todos»).
+  Después, los cambios se envían solos si la sincronización automática está activa; si no, se envían desde
+  Integraciones.
+- Quitar un producto de la integración pide confirmación. Si el producto está en Tiendanube, se elimina de la tienda;
+  si Tiendanube no lo elimina, el producto sigue agregado. Si ya no existía en Tiendanube, solo se quita. El producto se
+  conserva en el sistema.
+- **Precio en la tienda:** cada producto agregado puede tener un precio propio para la tienda, por ejemplo para cubrir
+  la comisión del canal, con el permiso `precios:editar`. Vacío, se publica el precio de venta vigente. No modifica el
+  precio de venta del mostrador ni su historial (sección `PRODUCTO_PRECIO y PRODUCTO_COSTO`), y el descuento vigente se
+  aplica sobre él.
+
+**Qué se publica**
+
 - El sistema es la fuente de los datos que publica: nombre, descripción, categoría, variantes, precio, stock, peso,
-  medidas y fotos. Un cambio de esos datos hecho en el panel de Tiendanube se reemplaza en la siguiente actualización.
-- Solo se publican bienes activos con un precio vigente mayor que 0. Un servicio no se publica (sección `PRODUCTO`).
-- Se publican las variantes activas. Cada una lleva el precio vigente del producto, con impuestos incluidos, su stock
-  disponible, el peso del producto y sus medidas. Un producto sin peso o sin medidas se publica, con un aviso.
+  medidas y fotos. Un cambio de esos datos hecho en el panel de Tiendanube se reemplaza en el siguiente envío.
+- Solo se publican bienes activos con un precio mayor que 0, el de la tienda o el de venta vigente.
+- Se publican las variantes activas. Cada una lleva el precio del producto, con impuestos incluidos; como precio
+  promocional, ese precio con el descuento vigente para una unidad (sección `LINEA_VENTA`), si lo tiene; su stock
+  publicado, el peso del producto y sus medidas. Un producto sin peso o sin medidas se publica, con un aviso.
 - Atributos: Tamaño, Color y Material, en ese orden, solo los que tiene alguna variante del producto. Una variante sin
   valor en un atributo publicado lo publica como «Único».
 - La descripción se publica como texto, con cada línea en un párrafo.
@@ -129,29 +172,52 @@ Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PA
   con su primera foto, o con la de la principal si no tiene propias (RNS-STK-05).
 - Categoría: se publica la del producto. La rama de categorías que falte se crea en Tiendanube, de la raíz a la hoja;
   una categoría de Tiendanube con el mismo nombre bajo la misma categoría superior se vincula en lugar de crear otra.
-- Las categorías de Tiendanube se importan desde Parámetros: cada una se vincula con la categoría del sistema que tiene
-  su nombre bajo la misma categoría superior o, si no existe, se crea con las reglas de las categorías (RNS-CAT). Las
-  que esas reglas impiden crear, como una subcategoría de una categoría con productos (RNS-CAT-06), se informan con su
-  motivo y no se importan. Sin descripción en Tiendanube, se crea con «Categoría importada de Tiendanube.».
-- Los datos de la aplicación (identificador, clave secreta, nombre y correo electrónico de contacto) se configuran en
-  Parámetros, no en el entorno. Cambiar el identificador desvincula la tienda, porque su credencial la otorgó la
-  aplicación anterior.
 - Antes de publicar un producto por primera vez se busca en Tiendanube por el SKU de sus variantes. Si ya existe un
   producto con alguno de esos SKU, la publicación se rechaza (`TIENDANUBE_SKU_EXISTENTE`), para no duplicarlo.
-- Estados de la publicación: `PUBLICANDO`, `PUBLICADO`, `OCULTO` (el producto se desactivó o se dio de baja en el
-  sistema), `ERROR` (con el motivo que informa Tiendanube) y `DESVINCULADO` (el producto ya no existe en Tiendanube y
-  se ofrece publicarlo de nuevo).
+
+**Estados**
+
+- `SIN_ENVIAR` (agregado, nunca enviado), `PUBLICANDO`, `PUBLICADO`, `OCULTO` (el producto se desactivó o se dio de baja
+  en el sistema), `ERROR` (con el motivo que informa Tiendanube) y `DESVINCULADO` (el producto ya no existe en
+  Tiendanube).
+- **Pendiente de envío:** un producto publicado con cambios que todavía no se enviaron. No es un estado propio: se
+  muestra como «Pendiente de envío» y tiene su filtro en Integraciones.
+
+**Sincronización**
+
+- Dejan pendiente un producto publicado: la edición de sus datos, variantes o fotos, el registro de un precio, todo
+  movimiento de stock de sus variantes (ventas, cancelaciones y ajustes, dentro de la misma transacción) y el cambio de
+  su precio en la tienda. Un producto sin enviar no queda pendiente.
+- El envío no se hace al registrar el cambio: un proceso del backend revisa cada 30 segundos los pendientes y los
+  envía de a uno, sin una transacción abierta. Con la sincronización automática, envía los pendientes cuando pasó la
+  frecuencia desde el último envío; sin ella, solo los que se solicitaron desde Integraciones, que no esperan la
+  frecuencia.
+- Si llega un cambio mientras el producto se envía, queda pendiente para el envío siguiente.
+- Si solo cambiaron el precio o el stock, se actualizan solo las variantes. Un envío sin cambios respecto del anterior
+  no se repite.
 - Ninguna solicitud a Tiendanube se hace con una transacción abierta: el estado se registra antes y después, cada vez
   en su propia transacción.
-- Desactivar un producto publicado lo oculta en Tiendanube; activarlo de nuevo lo publica con sus datos actuales. Se
-  hace después de confirmar el cambio y sin demorarlo: si Tiendanube no responde, la publicación queda en `ERROR` y
-  publicarla de nuevo reintenta ocultar el producto.
+- Un rechazo de Tiendanube deja el producto en `ERROR`, con el motivo, hasta el próximo cambio o envío solicitado. Sin
+  respuesta de Tiendanube, el producto queda en `ERROR` y pendiente, y se reintenta con una espera creciente: 1, 2, 4,
+  8, 16, 32 y, desde entonces, 60 minutos.
+- Desactivar o dar de baja un producto publicado lo oculta en Tiendanube; activarlo de nuevo lo publica con sus datos
+  actuales. Se hace después de confirmar el cambio y sin demorarlo: si Tiendanube no responde, la publicación queda en
+  `ERROR` y enviarla de nuevo reintenta ocultar el producto. Un producto que nunca se envió no genera solicitudes.
+- **Actualización diaria:** a la hora configurada (hora de Argentina), todos los productos publicados quedan pendientes,
+  para que rijan los precios programados y los descuentos del día, y se verifica la tienda.
+- **Verificación de la tienda:** se ejecuta con la actualización diaria o desde la configuración. Recorre los
+  productos de Tiendanube: el producto publicado que ya no existe en la tienda queda `DESVINCULADO`; el que tiene un
+  precio, un precio promocional o un stock distinto del que corresponde se envía de nuevo, porque manda el sistema; y
+  se informan los productos de la tienda sin vínculo con el sistema. Se conserva el resultado de la última
+  verificación.
 
 **Baja**
 
-- La baja en Tiendanube es siempre lógica: dar de baja en el sistema un producto publicado, lógica o física, lo oculta
-  en Tiendanube y no lo elimina. Las filas de vínculo se eliminan con su producto, variante, foto o categoría.
-- Un producto eliminado en Tiendanube sigue en el sistema: su publicación pasa a `DESVINCULADO`.
+- Dar de baja en el sistema un producto publicado, lógica o física, lo oculta en Tiendanube y no lo elimina. Las filas
+  de vínculo se eliminan con su producto, variante, foto o categoría.
+- Un producto se elimina de Tiendanube solo al quitarlo de la integración.
+- Un producto eliminado en Tiendanube sigue en el sistema: su publicación pasa a `DESVINCULADO`. Agregarlo de nuevo lo
+  deja sin enviar.
 - Desvincular la tienda elimina la credencial y conserva los vínculos como referencia.
 
 ## PRODUCTO_PRECIO y PRODUCTO_COSTO

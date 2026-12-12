@@ -108,6 +108,29 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `122-producto-tienda-publicado.png` | Formulario con columna principal | Bloque «Tienda online» del producto publicado, con la última sincronización y «Actualizar en la tienda» |
 | `123-producto-tienda-error.png` | Formulario con columna principal | Producto cuya última solicitud a Tiendanube se rechazó, con el motivo informado |
 | `124-producto-tienda-oculto.png` | Formulario con columna principal | Producto inactivo oculto en la tienda |
+| `125-integraciones-tiendanube-escritorio.png` | Listado con estado | Configuración › Integraciones › Tiendanube: estado de la integración, filtros por estado con su cantidad y productos agregados |
+| `126-integraciones-tiendanube-notebook.png` | Listado con estado | Integraciones en notebook (1366 × 768) |
+| `127-integraciones-tiendanube-errores.png` | Listado con estado | Filtro «Con error», con el motivo de cada rechazo de Tiendanube |
+| `128-integraciones-tiendanube-sin-enviar.png` | Listado con estado | Productos agregados que todavía no se enviaron, con «Actualizar seleccionados» |
+| `129-integraciones-tiendanube-actualizar-todos.png` | Diálogo de confirmación | Confirmación de «Actualizar todos» |
+| `130-integraciones-tiendanube-en-curso.png` | Listado con estado | Actualización en curso, con el avance del envío |
+| `131-integraciones-tiendanube-sin-vincular.png` | Estado vacío | Integración sin la tienda vinculada, con «Configurar Tiendanube» |
+| `132-integraciones-tiendanube-configuracion.png` | Formulario que entra en pantalla | Configuración de Tiendanube: aplicación, tienda y sincronización, en escritorio |
+| `133-integraciones-tiendanube-verificacion.png` | Formulario que entra en pantalla | Resultado de la verificación de la tienda: desvinculados, corregidos y sin vínculo |
+| `134-integraciones-tiendanube-telefono.png` | Teléfono | Integraciones en teléfono, con la tabla apilada |
+| `135-producto-agregar-integracion.png` | Formulario con columna principal | Menú «Agregar a integración» de un producto sin agregar |
+| `136-producto-agregado-a-tiendanube.png` | Formulario con columna principal | Producto recién agregado a Tiendanube, con la notificación y «Ir a Integraciones» |
+| `137-producto-integraciones-menu.png` | Formulario con columna principal | Menú de un producto agregado: estado, fecha, «Ver en Integraciones» y «Quitar de Tiendanube» |
+| `138-productos-agregar-integracion.png` | Listado con acción masiva | «Agregar a integración» de los productos seleccionados |
+| `139-integraciones-precio-en-la-tienda.png` | Drawer de acción | Precio en la tienda: precio de venta o precio propio, con la diferencia |
+| `140-integraciones-precio-en-la-tienda-telefono.png` | Drawer en teléfono | Precio en la tienda en teléfono |
+| `141-integraciones-tiendanube-tablet.png` | Listado con estado | Integraciones en tablet |
+| `142-integraciones-tiendanube-configuracion-telefono.png` | Formulario en teléfono | Configuración en teléfono: pestaña Sincronización |
+| `143-integraciones-tiendanube-sin-sincronizacion.png` | Listado con estado | Integración vinculada con la sincronización automática desactivada |
+| `144-integraciones-tiendanube-configuracion-telefono-aplicacion.png` | Formulario en teléfono | Configuración en teléfono: pestaña Aplicación |
+| `145-integraciones-tiendanube-configuracion-telefono-tienda.png` | Formulario en teléfono | Configuración en teléfono: pestaña Tienda |
+| `146-integraciones-tiendanube-configuracion-notebook.png` | Formulario que entra en pantalla | Configuración en notebook (1366 × 768) |
+| `147-integraciones-tiendanube-configuracion-tablet.png` | Formulario que entra en pantalla | Configuración en tablet |
 
 ## Advertencias
 
@@ -119,6 +142,9 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
   08/12/2026.
 - Los mockups 55 a 71 y 90 a 124 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
   API simulada. Los mockups 55 a 59 se actualizaron con la autorización de ARCA y la venta por redes sociales.
+- Los mockups 125 a 147 son la propuesta visual de Configuración › Integraciones, aprobada el 12/12/2026. Reemplazan a
+  117 a 119 (Parámetros › Tiendanube) y a los bloques «Tienda online» del producto de 121 a 124, que se conservan como
+  registro de la primera versión.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
   crédito (44, con el tipo «Nota de crédito»); detalle de una recepción y resolución de sus incidencias (40 en solo

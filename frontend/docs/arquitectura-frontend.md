@@ -286,7 +286,8 @@ frontend/src/
       │  ├─ usuarios/          usuarios y roles
       │  ├─ categorias/        árbol de categorías
       │  ├─ descuentos/        promociones y descuentos
-      │  └─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
+      │  ├─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
+      │  └─ integraciones/     Tiendanube: productos agregados, envío, precio en la tienda y sincronización
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
       ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
@@ -755,16 +756,21 @@ Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la
 cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
 dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago, Política de devolución, Datos fiscales, Tolerancias de compra y Tiendanube: `/config/parametros`,
-`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales`,
-`/config/parametros/tolerancias-de-compra` y `/config/parametros/tiendanube`, con los datos de la aplicación, la
-vinculación de la tienda y la importación de categorías; las tarifas de envío se incorporan con los pedidos), `auditoria`,
+venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de compra: `/config/parametros`,
+`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales` y
+`/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos; la ruta anterior
+`/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (una pestaña por
+integración, hoy Tiendanube: `/config/integraciones/tiendanube`, con el estado de la integración y los productos
+agregados, filtros por estado, envío de los seleccionados o de todos con su avance y precio en la tienda en un drawer; y
+`/config/integraciones/tiendanube/configuracion`, con las secciones Aplicación, Tienda y Sincronización, que incluye la
+verificación de la tienda), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
-stock, no tiene precio de venta y se activa sin fotos; publicación de un bien en Tiendanube desde el formulario, con su
-estado, y desde el listado, con la columna «Tienda online» y la acción masiva, que publica de a un producto), `inventario/stock`
+stock, no tiene precio de venta y se activa sin fotos; «Agregar a integración» de un bien desde la cabecera del
+formulario, con su estado en Tiendanube y la opción de quitarlo, y desde el listado, con la columna «Tienda online», la
+acción de la fila y la acción masiva; agregarlo no envía nada: la publicación se opera desde `config/integraciones`), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
@@ -814,7 +820,7 @@ sesión no tiene `productos:editar`.
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
-| `config/parametros` (Tiendanube) | `/config/parametros/tiendanube` | Conexión de la tienda online; la publicación de cada producto se opera desde `inventario/productos` | CUU2.1 | `parametros:editar`; la publicación, `productos:editar` |
+| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar` |
 | `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |
