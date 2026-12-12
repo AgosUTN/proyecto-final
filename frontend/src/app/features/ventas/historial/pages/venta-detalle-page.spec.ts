@@ -12,6 +12,7 @@ import { BreadcrumbService } from '@core/navigation/breadcrumbs';
 import { DialogoService, ToastService } from '@shared/ui';
 import { DatosFactura } from '../components/emitir-factura';
 import {
+  CompraTiendaDto,
   ComprobanteDto,
   MovimientoDeVentaDto,
   VentaDetalleDto,
@@ -808,5 +809,65 @@ describe('VentaDetallePage', () => {
     await esperar();
 
     expect(texto()).toContain('La venta no existe');
+  });
+
+  describe('venta de la tienda online', () => {
+    const COMPRA: CompraTiendaDto = {
+      id: 7,
+      idExterno: '900001',
+      numero: '1050',
+      fechaCompra: '2026-12-06T14:05:00.000Z',
+      comprador: 'Luciana Ferreyra',
+      documento: '30123456',
+      entrega: 'ENVIO',
+      medioPago: 'CREDITO',
+      medioInformado: 'Mercado Pago · tarjeta de crédito',
+      total: 110380,
+      diferencia: 0,
+      venta: { id: 412, numero: 'V-00412', estado: 'COMPLETADA' },
+      estado: 'PAGADA',
+      motivo: null,
+      fechaPago: '2026-12-06T14:05:00.000Z',
+      fechaCancelacion: null,
+      descartadaPor: null,
+      fechaImportacion: '2026-12-06T14:07:00.000Z',
+      url: 'https://bazar.mitiendanube.com/admin/orders/900001',
+    };
+    const deLaTienda = (cambios: Partial<VentaDetalleDto> = {}) =>
+      venta({ canal: 'ECOMMERCE_PROPIO', vendedor: null, ...cambios });
+
+    it('decisión COMPRA_TIENDANUBE: muestra la compra de Tiendanube y no ofrece cancelar la venta', async () => {
+      const f = await crear(deLaTienda());
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: COMPRA });
+      await esperar();
+      expect(f.texto()).toContain(
+        'con la compra n.º 1050 de Tiendanube. La cancelación se realiza desde Tiendanube.',
+      );
+      const tienda = f.panel('Tienda online').textContent?.replace(/\s+/g, ' ');
+      expect(tienda).toContain('N.º 1050');
+      expect(tienda).toContain('Mercado Pago · tarjeta de crédito');
+      expect(tienda).toContain('Pagada');
+      expect(f.panel('Pago').textContent).toContain('Tiendanube');
+      expect(f.boton('Cancelar venta')).toBeUndefined();
+      expect(f.boton('Emitir factura')).toBeDefined();
+    });
+
+    it('la venta pendiente de pago en la tienda no informa un cobro rechazado ni ofrece cobrarla', async () => {
+      const f = await crear(deLaTienda({ estado: 'PENDIENTE', cobroEnProceso: false }));
+      f.backend
+        .expectOne('tiendanube/compras/venta/412')
+        .flush({ datos: { ...COMPRA, estado: 'PENDIENTE_PAGO', fechaPago: null } });
+      await esperar();
+      expect(f.texto()).not.toContain('El cobro fue rechazado.');
+      expect(f.boton('Cobrar')).toBeUndefined();
+      expect(f.boton('Cancelar venta')).toBeUndefined();
+      expect(f.panel('Tienda online').textContent).toContain('Pendiente');
+    });
+
+    it('las demás ventas no consultan la compra de la tienda', async () => {
+      const f = await crear();
+      f.backend.expectNone('tiendanube/compras/venta/412');
+      expect(f.panel('Tienda online')).toBeUndefined();
+    });
   });
 });

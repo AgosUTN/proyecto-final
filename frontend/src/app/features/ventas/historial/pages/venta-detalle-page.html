@@ -196,7 +196,11 @@
             <app-estado-vacio
               tabla-vacia
               titulo="Sin movimientos de stock"
-              texto="El stock de los productos se descuenta al confirmarse el cobro de la venta."
+              [texto]="
+                deLaTienda()
+                  ? 'El stock de los productos se descuenta al registrarse el pago en Tiendanube.'
+                  : 'El stock de los productos se descuenta al confirmarse el cobro de la venta.'
+              "
             />
           }
         </app-tabla>
@@ -204,6 +208,57 @@
     </div>
 
     <div class="detalle__lateral">
+      @if (deLaTienda()) {
+        <app-panel titulo="Tienda online" sinRelleno>
+          @if (estadoCompra(); as e) {
+            <app-sello panel-acciones [tono]="e.tono">{{ e.texto }}</app-sello>
+          }
+          @if (compra(); as c) {
+            <dl class="datos">
+              <div>
+                <dt>Compra en Tiendanube</dt>
+                <dd class="venta__compra">
+                  <span class="num">N.º {{ c.numero }}</span>
+                  @if (c.url) {
+                    <a [href]="c.url" target="_blank" rel="noopener">Ver en Tiendanube</a>
+                  }
+                </dd>
+              </div>
+              @if (c.estado === 'CON_PROBLEMA' && c.motivo) {
+                <div>
+                  <dt>Motivo</dt>
+                  <dd class="venta__motivo">{{ c.motivo }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Medio informado por Tiendanube</dt>
+                <dd>{{ c.medioInformado ?? medios[c.medioPago] }}</dd>
+              </div>
+              <div>
+                <dt>Fecha de pago</dt>
+                <dd class="num">
+                  @if (c.fechaPago) {
+                    {{ c.fechaPago | fecha: 'hora' }}
+                  } @else {
+                    Pendiente
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Importada</dt>
+                <dd class="num">{{ c.fechaImportacion | fecha: 'hora' }}</dd>
+              </div>
+            </dl>
+          } @else if (compraTienda.isLoading()) {
+            <app-skeleton [anchos]="['70%', '50%', '60%']" />
+          } @else {
+            <p class="venta__sin-compra t-sec">
+              Los datos de la compra en Tiendanube no están disponibles.
+            </p>
+          }
+        </app-panel>
+      }
+
       <app-panel titulo="Comprador" sinRelleno>
         @if (v.clienteMayoristaId !== null && veFichaMayorista()) {
           <a
@@ -353,6 +408,12 @@
             <dt>Medio de pago</dt>
             <dd>{{ medios[v.medioPago] }}</dd>
           </div>
+          @if (deLaTienda()) {
+            <div>
+              <dt>Cobrado por</dt>
+              <dd>Tiendanube</dd>
+            </div>
+          }
           <div>
             <dt>Importe</dt>
             <dd class="num">{{ v.totalNeto | ars }}</dd>

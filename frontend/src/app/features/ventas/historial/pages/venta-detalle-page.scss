@@ -122,3 +122,19 @@
     min-width: 0;
   }
 }
+
+.venta__compra {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--esp-2);
+}
+
+.venta__motivo {
+  color: var(--error);
+}
+
+.venta__sin-compra {
+  margin: 0;
+  padding: var(--esp-4) var(--esp-5);
+  font: var(--t-peq);
+}

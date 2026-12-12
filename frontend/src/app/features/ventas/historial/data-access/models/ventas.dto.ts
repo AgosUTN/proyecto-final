@@ -24,3 +24,6 @@ export type VendedorDto = components['schemas']['Vendedor'];
 
 /** Movimiento de stock que originó una venta (contrato: `MovimientoStockFila`). */
 export type MovimientoDeVentaDto = components['schemas']['MovimientoStockFila'];
+
+/** Compra de la tienda online que registró la venta (contrato: `CompraTiendanube`). */
+export type CompraTiendaDto = components['schemas']['CompraTiendanube'];

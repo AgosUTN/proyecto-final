@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, catchError, filter, map, of, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import {
+  ESTADO_COMPRA_TIENDA,
   ESTADO_FACTURACION,
   ESTADO_VENTA,
   Estado,
@@ -55,6 +56,7 @@ import {
 } from '@shared/ui';
 import { abrirEmitirFactura } from '../components/emitir-factura';
 import {
+  CompraTiendaDto,
   ComprobanteDeVentaDto,
   ComprobanteDto,
   CuotaDto,
@@ -122,6 +124,19 @@ export default class VentaDetallePage {
   protected readonly venta = computed(() =>
     this.detalle.hasValue() ? this.detalle.value().datos : null,
   );
+  /** Venta que ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube. */
+  protected readonly deLaTienda = computed(() => this.venta()?.canal === 'ECOMMERCE_PROPIO');
+  protected readonly compraTienda = httpResource<Respuesta<CompraTiendaDto | null>>(() => {
+    const venta = this.venta();
+    return venta?.canal === 'ECOMMERCE_PROPIO' ? this.api.compraTiendaUrl(venta.id) : undefined;
+  });
+  protected readonly compra = computed(() =>
+    this.compraTienda.hasValue() ? this.compraTienda.value().datos : null,
+  );
+  protected readonly estadoCompra = computed(() => {
+    const compra = this.compra();
+    return compra ? ESTADO_COMPRA_TIENDA[compra.estado] : null;
+  });
   protected readonly inexistente = computed(
     () => codigoDe(this.detalle.error()) === 'NO_ENCONTRADO',
   );
@@ -150,6 +165,11 @@ export default class VentaDetallePage {
     const venta = this.venta();
     if (!venta) return null;
     const fecha = new FechaPipe().transform(venta.fecha, 'hora');
+    if (venta.canal === 'ECOMMERCE_PROPIO') {
+      const compra = this.compra();
+      const origen = compra ? `, con la compra n.º ${compra.numero} de Tiendanube` : '';
+      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.`;
+    }
     const vendedor = venta.vendedor ? ` por ${venta.vendedor}` : '';
     return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.`;
   });
@@ -300,14 +320,18 @@ export default class VentaDetallePage {
    */
   protected readonly cobroRechazado = computed(() => {
     const venta = this.venta();
-    return venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso;
+    return (
+      venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso && venta.canal !== 'ECOMMERCE_PROPIO'
+    );
   });
 
   private readonly registra = computed(() => this.auth.puede('ventas:registrar'));
+  /** El cobro y la cancelación de una venta de la tienda online se gestionan en Tiendanube. */
+  private readonly gestionaElSistema = computed(() => !!this.venta() && !this.deLaTienda());
 
   /** El cobro pasó al procesador de pagos y todavía no se conoce su resultado. */
   protected readonly puedeConfirmar = computed(
-    () => this.registra() && this.venta()?.cobroEnProceso === true,
+    () => this.registra() && this.gestionaElSistema() && this.venta()?.cobroEnProceso === true,
   );
   /** Con el cobro rechazado, quien registra ventas la cobra con otro medio de pago. */
   protected readonly puedeCobrar = computed(() => this.registra() && this.cobroRechazado());
@@ -344,7 +368,7 @@ export default class VentaDetallePage {
   /** La venta sin cobrar la cancela quien la registra; la cobrada exige el permiso de cancelación (RNS-VENTA-16). */
   protected readonly puedeCancelar = computed(() => {
     const venta = this.venta();
-    if (!venta || venta.cobroEnProceso) return false;
+    if (!venta || venta.cobroEnProceso || !this.gestionaElSistema()) return false;
     if (venta.estado === 'PENDIENTE') return this.registra() || this.auth.puede('ventas:cancelar');
     return (
       (venta.estado === 'COMPLETADA' || venta.estado === 'ENTREGADA') &&

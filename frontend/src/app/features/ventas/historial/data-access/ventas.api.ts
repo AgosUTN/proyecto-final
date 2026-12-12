@@ -33,6 +33,14 @@ export class VentasApi {
   }
 
   /**
+   * Compra de la tienda online que registró la venta, para `httpResource<Respuesta<CompraTiendaDto | null>>`. Solo
+   * corresponde a las ventas del canal de la tienda online (decisiones de implementación, `COMPRA_TIENDANUBE`).
+   */
+  compraTiendaUrl(ventaId: number): string {
+    return `tiendanube/compras/venta/${ventaId}`;
+  }
+
+  /**
    * Movimientos de stock que originó una venta, del más antiguo al más reciente: su salida y, si se canceló, su
    * reversión (RNS-MOV-08). Para `httpResource<Paginado<MovimientoDeVentaDto>>`; exige el permiso de consultar stock.
    */
