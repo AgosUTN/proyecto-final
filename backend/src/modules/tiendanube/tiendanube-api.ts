@@ -4,6 +4,7 @@ import {
   TiendanubeRechazo,
   type AccesoTienda,
   type CompraEnTienda,
+  type DireccionCompraEnTienda,
   type DatosProductoTienda,
   type EstadoPagoTienda,
   type TiendaOnline,
@@ -323,10 +324,54 @@ function envioPagado(orden: Json): string {
   return (Math.max(0, deducido) / 100).toFixed(2);
 }
 
+/** Si el envío va a un punto de retiro de un transportista, como la sucursal de un correo. */
+function vaAPuntoDeRetiro(envio: Json): boolean {
+  return (
+    envio.type === "pickup" &&
+    (envio.extras as Json | undefined)?.shippable === true
+  );
+}
+
 /**
- * Si la compra se entrega en el local: ninguno de sus envíos sale hacia el comprador ni hacia un punto de retiro de un
- * transportista (`shippable`).
+ * Dirección de entrega de la orden. Si el comprador retira en el punto de un transportista, es la de ese punto, que solo
+ * informa el detalle de la orden; el destinatario es siempre el de la compra.
  */
+function direccionDe(orden: Json): DireccionCompraEnTienda | null {
+  const propia = (orden.shipping_address ?? null) as Json | null;
+  const punto = enviosDe(orden)
+    .filter(vaAPuntoDeRetiro)
+    .map((envio) => (envio.pickup_details as Json | null | undefined)?.address)
+    .find((direccion) => textoLeido((direccion as Json | undefined)?.street)) as
+    | Json
+    | undefined;
+  if (!propia && !punto) return null;
+  const destinatario = {
+    nombre: textoLeido(propia?.name),
+    telefono: textoLeido(propia?.phone),
+  };
+  if (punto) {
+    return {
+      ...destinatario,
+      calle: textoLeido(punto.street),
+      numero: textoLeido(punto.number),
+      piso: textoLeido(punto.floor),
+      codigoPostal: textoLeido(punto.zipcode),
+      localidad: textoLeido(punto.city) ?? textoLeido(punto.locality),
+      provincia: textoLeido((punto.province as Json | undefined)?.name),
+    };
+  }
+  return {
+    ...destinatario,
+    calle: textoLeido(propia?.address),
+    numero: textoLeido(propia?.number),
+    piso: textoLeido(propia?.floor),
+    codigoPostal: textoLeido(propia?.zipcode),
+    localidad: textoLeido(propia?.city) ?? textoLeido(propia?.locality),
+    provincia: textoLeido(propia?.province),
+  };
+}
+
+/** Si la compra se entrega en el local: ninguno de sus envíos sale hacia el comprador ni hacia un punto de retiro. */
 function seRetira(orden: Json): boolean {
   const envios = enviosDe(orden);
   return (
@@ -334,18 +379,21 @@ function seRetira(orden: Json): boolean {
     envios.every(
       (envio) =>
         envio.type === "non-shippable" ||
-        (envio.type === "pickup" &&
-          (envio.extras as Json | undefined)?.shippable !== true),
+        (envio.type === "pickup" && !vaAPuntoDeRetiro(envio)),
     )
   );
 }
 
-/** Un cupón o una promoción pueden descontar del envío: el importe del envío se toma del detalle de la orden. */
+/**
+ * Si hace falta el detalle de la orden, que el listado no trae completo: un cupón o una promoción pueden descontar del
+ * envío, cuyo costo informa el detalle, igual que la dirección de un punto de retiro.
+ */
 function requiereDetalle(orden: Json): boolean {
   const promocion = orden.promotional_discount as Json | null | undefined;
   return (
     centavosLeidos(orden.discount_coupon) > 0 ||
-    centavosLeidos(promocion?.total_discount_amount) > 0
+    centavosLeidos(promocion?.total_discount_amount) > 0 ||
+    enviosDe(orden).some(vaAPuntoDeRetiro)
   );
 }
 
@@ -362,7 +410,6 @@ async function leerOrden(acceso: AccesoTienda, ordenId: string): Promise<Json | 
 
 /** Compra de la tienda a partir de una orden de la API. */
 function compraLeida(orden: Json): CompraEnTienda {
-  const envio = (orden.shipping_address ?? null) as Json | null;
   const detalles = (orden.payment_details ?? {}) as Json;
   const productos = Array.isArray(orden.products)
     ? (orden.products as Json[])
@@ -394,18 +441,7 @@ function compraLeida(orden: Json): CompraEnTienda {
       razonSocial: textoLeido(orden.billing_business_name),
     },
     retiro: seRetira(orden),
-    direccion: envio
-      ? {
-          nombre: textoLeido(envio.name),
-          telefono: textoLeido(envio.phone),
-          calle: textoLeido(envio.address),
-          numero: textoLeido(envio.number),
-          piso: textoLeido(envio.floor),
-          codigoPostal: textoLeido(envio.zipcode),
-          localidad: textoLeido(envio.city) ?? textoLeido(envio.locality),
-          provincia: textoLeido(envio.province),
-        }
-      : null,
+    direccion: direccionDe(orden),
     lineas: productos.map((producto) => ({
       varianteId:
         producto.variant_id === null || producto.variant_id === undefined

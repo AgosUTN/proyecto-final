@@ -822,18 +822,62 @@ describe("Lectura de las compras en la API de Tiendanube", () => {
   });
 
   it("reconoce el retiro en el local y lo distingue del punto de retiro de un transportista", async () => {
-    responder([
+    const punto = orden({ id: 2, fulfillments: [envio("pickup", true)] });
+    responder(
+      [
       orden({ id: 1, total: "4.75", fulfillments: [envio("pickup", false)] }),
-      orden({ id: 2, fulfillments: [envio("pickup", true)] }),
+      punto,
       orden({ id: 3, total: "4.75", fulfillments: [envio("non-shippable", false)] }),
       orden({ id: 4, fulfillments: [envio("pickup", false), envio("ship", true)] }),
-    ]);
+      ],
+      punto,
+    );
     expect((await leer()).map((c) => [c.id, c.retiro, c.envio])).toEqual([
       ["1", true, "0.00"],
       ["2", false, "2500.00"],
       ["3", true, "0.00"],
       ["4", false, "2500.00"],
     ]);
+  });
+
+  it("entrega en la dirección del punto de retiro de un transportista, que informa el detalle", async () => {
+    const enPunto = orden({
+      shipping_address: { name: "Lucía Fernández", phone: "341 555-0142", address: "", city: "Rosario", province: "Santa Fe", zipcode: "2000" },
+      fulfillments: [envio("pickup", true)],
+    });
+    const detallado = envio("pickup", true, 2500);
+    const fetch = responder([enPunto], {
+      ...enPunto,
+      fulfillments: [
+        {
+          ...detallado,
+          shipping: {
+            ...detallado.shipping,
+            pickup_details: {
+              location_id: "S2000",
+              name: "Correo Argentino · Rosario Centro",
+              address: { street: "Córdoba", number: "721", floor: null, locality: "Centro", city: "Rosario", zipcode: "2000", province: { code: "S", name: "Santa Fe" } },
+            },
+          },
+        },
+      ],
+    });
+    const [compra] = await leer();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(compra).toMatchObject({
+      retiro: false,
+      envio: "2500.00",
+      direccion: {
+        nombre: "Lucía Fernández",
+        telefono: "341 555-0142",
+        calle: "Córdoba",
+        numero: "721",
+        piso: null,
+        codigoPostal: "2000",
+        localidad: "Rosario",
+        provincia: "Santa Fe",
+      },
+    });
   });
 
   it("con un cupón toma el costo del envío del detalle de la compra", async () => {
