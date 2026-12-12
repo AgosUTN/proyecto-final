@@ -253,6 +253,9 @@ function cuerpoVariante(
   };
 }
 
+/** Parámetro que agrega a cada orden sus envíos: la forma de entrega y, en el detalle, su costo. */
+const CON_ENVIOS = "aggregates=fulfillment_orders";
+
 /** Importe que informa Tiendanube (`"14900.00"` o un número), normalizado con dos decimales; `null` si no tiene. */
 function importeLeido(valor: unknown): string | null {
   if (valor === null || valor === undefined || valor === "") return null;
@@ -282,6 +285,81 @@ function estadoPago(valor: unknown): EstadoPagoTienda {
   return "PENDIENTE";
 }
 
+/** Importe de la orden en centavos; 0 si no lo informa. */
+function centavosLeidos(valor: unknown): number {
+  return Math.round(Number(importeLeido(valor) ?? 0) * 100);
+}
+
+/** Envíos de la orden (`fulfillments`). Sin el agregado `fulfillment_orders`, la API solo informa sus identificadores. */
+function enviosDe(orden: Json): Json[] {
+  const envios = Array.isArray(orden.fulfillments) ? orden.fulfillments : [];
+  return envios.flatMap((envio: Json | string) =>
+    typeof envio === "object" && envio?.shipping
+      ? [envio.shipping as Json]
+      : [],
+  );
+}
+
+/**
+ * Envío que pagó el comprador. La orden no lo informa como un importe propio. Su detalle trae el costo de cada envío; el
+ * listado, no, y se obtiene de los demás importes: total = subtotal − descuentos + envío.
+ */
+function envioPagado(orden: Json): string {
+  const total = centavosLeidos(orden.total);
+  const subtotal = centavosLeidos(orden.subtotal);
+  const costos = enviosDe(orden).map(
+    (envio) => (envio.consumer_cost as Json | null | undefined)?.value,
+  );
+  if (costos.length > 0 && costos.every((costo) => importeLeido(costo) !== null)) {
+    const informado = costos.reduce<number>(
+      (suma, costo) => suma + centavosLeidos(costo),
+      0,
+    );
+    const productos = total - informado;
+    if (productos >= 0 && productos <= subtotal)
+      return (informado / 100).toFixed(2);
+  }
+  const deducido = total - subtotal + centavosLeidos(orden.discount);
+  return (Math.max(0, deducido) / 100).toFixed(2);
+}
+
+/**
+ * Si la compra se entrega en el local: ninguno de sus envíos sale hacia el comprador ni hacia un punto de retiro de un
+ * transportista (`shippable`).
+ */
+function seRetira(orden: Json): boolean {
+  const envios = enviosDe(orden);
+  return (
+    envios.length > 0 &&
+    envios.every(
+      (envio) =>
+        envio.type === "non-shippable" ||
+        (envio.type === "pickup" &&
+          (envio.extras as Json | undefined)?.shippable !== true),
+    )
+  );
+}
+
+/** Un cupón o una promoción pueden descontar del envío: el importe del envío se toma del detalle de la orden. */
+function requiereDetalle(orden: Json): boolean {
+  const promocion = orden.promotional_discount as Json | null | undefined;
+  return (
+    centavosLeidos(orden.discount_coupon) > 0 ||
+    centavosLeidos(promocion?.total_discount_amount) > 0
+  );
+}
+
+/** Orden con el detalle de sus envíos, o `null` si no existe. */
+async function leerOrden(acceso: AccesoTienda, ordenId: string): Promise<Json | null> {
+  const respuesta = await enviar({
+    metodo: "GET",
+    url: urlTienda(acceso, `orders/${ordenId}?${CON_ENVIOS}`),
+    token: acceso.token,
+    userAgent: acceso.userAgent,
+  });
+  return respuesta.status === 404 ? null : leerJson<Json>(respuesta);
+}
+
 /** Compra de la tienda a partir de una orden de la API. */
 function compraLeida(orden: Json): CompraEnTienda {
   const envio = (orden.shipping_address ?? null) as Json | null;
@@ -303,7 +381,7 @@ function compraLeida(orden: Json): CompraEnTienda {
     fechaPago: fechaLeida(orden.paid_at),
     fechaCancelacion: fechaLeida(orden.cancelled_at),
     total: importeLeido(orden.total) ?? "0.00",
-    envio: importeLeido(orden.shipping_cost_customer) ?? "0.00",
+    envio: envioPagado(orden),
     metodoPago: textoLeido(detalles.method),
     nombreMedioPago: textoLeido(orden.gateway_name ?? orden.gateway),
     comprador: {
@@ -315,7 +393,7 @@ function compraLeida(orden: Json): CompraEnTienda {
       documento: documento || null,
       razonSocial: textoLeido(orden.billing_business_name),
     },
-    retiro: orden.shipping_pickup_type === "pickup",
+    retiro: seRetira(orden),
     direccion: envio
       ? {
           nombre: textoLeido(envio.name),
@@ -577,9 +655,16 @@ export const tiendanubeApi: TiendaOnline = {
   async listarCompras(acceso, desde) {
     const ordenes = await listar<Json>(
       acceso,
-      `orders?status=any&updated_at_min=${encodeURIComponent(desde.toISOString())}`,
+      `orders?status=any&${CON_ENVIOS}&updated_at_min=${encodeURIComponent(desde.toISOString())}`,
     );
-    return ordenes
+    const completas: Json[] = [];
+    for (const orden of ordenes) {
+      const detalle = requiereDetalle(orden)
+        ? await leerOrden(acceso, id(orden.id))
+        : null;
+      completas.push(detalle ?? orden);
+    }
+    return completas
       .map(compraLeida)
       .sort(
         (a, b) =>
@@ -588,13 +673,7 @@ export const tiendanubeApi: TiendaOnline = {
   },
 
   async obtenerCompra(acceso, compraId) {
-    const respuesta = await enviar({
-      metodo: "GET",
-      url: urlTienda(acceso, `orders/${compraId}`),
-      token: acceso.token,
-      userAgent: acceso.userAgent,
-    });
-    if (respuesta.status === 404) return null;
-    return compraLeida(await leerJson<Json>(respuesta));
+    const orden = await leerOrden(acceso, compraId);
+    return orden && compraLeida(orden);
   },
 };

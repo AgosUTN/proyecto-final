@@ -384,6 +384,36 @@ describe("Compras de la tienda online", () => {
       });
     });
 
+    it("registra el envío y el descuento por el medio de pago, que solo se aplica a los productos", async () => {
+      compra("522", {
+        total: "11050.00",
+        envio: "2500.00",
+        metodoPago: "wire_transfer",
+        retiro: false,
+        direccion: {
+          nombre: "Lucía Fernández",
+          telefono: null,
+          calle: "San Martín",
+          numero: "1450",
+          piso: null,
+          codigoPostal: "2000",
+          localidad: "Rosario",
+          provincia: "Santa Fe",
+        },
+      });
+      await importar().expect(200);
+      const fila = await filaDe("522");
+      expect(fila).toMatchObject({ diferencia: 0, motivo: null });
+      const { body } = await e.obtener(fila.venta!.id).expect(200);
+      expect(body.datos).toMatchObject({
+        totalBruto: 9000,
+        totalDescuentos: 450,
+        totalEnvio: 2500,
+        totalNeto: 11050,
+      });
+      expect(body.datos.lineas[0].descuentoAplicado).toBe(5);
+    });
+
     it("procesa dos veces la misma compra sin registrar otra venta", async () => {
       compra("507");
       await importar().expect(200);
@@ -745,6 +775,81 @@ describe("Lectura de las compras en la API de Tiendanube", () => {
     vi.restoreAllMocks();
   });
 
+  /** Envío de una orden, con la forma en que lo informa la API 2025-03. */
+  const envio = (type: string, shippable: boolean, costo?: number) => ({
+    id: "01M9",
+    shipping: {
+      type,
+      extras: { shippable },
+      ...(costo === undefined
+        ? {}
+        : { consumer_cost: { value: costo, currency: "ARS" } }),
+    },
+  });
+  const orden = (cambios: Record<string, unknown>) => ({
+    id: 102,
+    number: 102,
+    status: "open",
+    payment_status: "pending",
+    created_at: "2026-12-12T19:50:55+0000",
+    updated_at: "2026-12-12T19:50:55+0000",
+    subtotal: "5.00",
+    discount: "0.25",
+    discount_coupon: null,
+    discount_gateway: "0.25",
+    promotional_discount: { total_discount_amount: "0.00" },
+    total: "2504.75",
+    fulfillments: [envio("ship", true)],
+    products: [{ variant_id: 101, name: "Copa", price: "5.00", quantity: 1 }],
+    ...cambios,
+  });
+  const responder = (...cuerpos: unknown[]) => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    for (const cuerpo of cuerpos)
+      fetch.mockResolvedValueOnce(
+        new Response(JSON.stringify(cuerpo), { status: 200 }),
+      );
+    return fetch;
+  };
+  const leer = () =>
+    tiendanubeApi.listarCompras(acceso, new Date("2026-12-12T00:00:00Z"));
+
+  it("obtiene el envío de una compra con descuento por el medio de pago", async () => {
+    const fetch = responder([orden({})]);
+    const [compra] = await leer();
+    expect(compra).toMatchObject({ envio: "2500.00", total: "2504.75", retiro: false });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconoce el retiro en el local y lo distingue del punto de retiro de un transportista", async () => {
+    responder([
+      orden({ id: 1, total: "4.75", fulfillments: [envio("pickup", false)] }),
+      orden({ id: 2, fulfillments: [envio("pickup", true)] }),
+      orden({ id: 3, total: "4.75", fulfillments: [envio("non-shippable", false)] }),
+      orden({ id: 4, fulfillments: [envio("pickup", false), envio("ship", true)] }),
+    ]);
+    expect((await leer()).map((c) => [c.id, c.retiro, c.envio])).toEqual([
+      ["1", true, "0.00"],
+      ["2", false, "2500.00"],
+      ["3", true, "0.00"],
+      ["4", false, "2500.00"],
+    ]);
+  });
+
+  it("con un cupón toma el costo del envío del detalle de la compra", async () => {
+    // Cupón de envío gratis: descuenta los 2500 del envío y no de los productos
+    const conCupon = { subtotal: "3000.00", discount: "2500.00", discount_coupon: "2500.00", discount_gateway: "0.00", total: "3000.00" };
+    const fetch = responder(
+      [orden(conCupon)],
+      orden({ ...conCupon, fulfillments: [envio("ship", true, 0)] }),
+    );
+    const [compra] = await leer();
+    expect(String(fetch.mock.calls[1]![0])).toBe(
+      "https://api.tiendanube.com/2025-03/123/orders/102?aggregates=fulfillment_orders",
+    );
+    expect(compra).toMatchObject({ envio: "0.00", total: "3000.00" });
+  });
+
   it("lee las órdenes modificadas desde un instante y las convierte en compras", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -759,13 +864,14 @@ describe("Lectura de las compras en la API de Tiendanube", () => {
             paid_at: "2026-12-06T11:10:00+0000",
             cancelled_at: null,
             total: "10200.00",
-            shipping_cost_customer: "1200.00",
+            subtotal: "9000.00",
+            discount: "0.00",
             gateway_name: "Mercado Pago",
             payment_details: { method: "credit_card" },
             contact_name: "Lucía Fernández",
             contact_identification: "30.111.222",
             billing_business_name: null,
-            shipping_pickup_type: "ship",
+            fulfillments: [envio("ship", true)],
             shipping_address: {
               name: "Lucía Fernández",
               phone: "+54 341 555-0142",
@@ -790,7 +896,7 @@ describe("Lectura de las compras en la API de Tiendanube", () => {
       new Date("2026-12-06T00:00:00Z"),
     );
     expect(String(fetch.mock.calls[0]![0])).toBe(
-      "https://api.tiendanube.com/2025-03/123/orders?status=any&updated_at_min=2026-12-06T00%3A00%3A00.000Z&per_page=200",
+      "https://api.tiendanube.com/2025-03/123/orders?status=any&aggregates=fulfillment_orders&updated_at_min=2026-12-06T00%3A00%3A00.000Z&per_page=200",
     );
     expect(compra).toEqual({
       id: "450789469",
