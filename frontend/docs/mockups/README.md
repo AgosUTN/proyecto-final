@@ -100,17 +100,24 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `114-usuarios-verificacion-telefono.png` | Listado en teléfono | Usuarios apilados como lista, con el estado de la verificación |
 | `115-perfil-menu-alto.png` | Estructura | Menú lateral completo con el bloque del usuario fijo al pie, acceso al perfil |
 | `116-perfil-menu-telefono.png` | Estructura en teléfono | Menú lateral como drawer en teléfono, con el bloque del usuario al pie |
+| `117-parametros-tiendanube-escritorio.png` | Formulario de parámetros | Parámetros › Tiendanube: datos de la aplicación, dirección de redirección y tienda vinculada |
+| `118-parametros-tiendanube-categorias.png` | Formulario de parámetros | Importación de las categorías de la tienda, con las creadas, las vinculadas y las omitidas con su motivo |
+| `119-parametros-tiendanube-telefono.png` | Formulario en teléfono | Parámetros › Tiendanube en teléfono |
+| `120-productos-tienda-listado.png` | Listado | Productos con la columna del estado de la publicación en Tiendanube |
+| `121-productos-tienda-masiva.png` | Listado con acción masiva | Publicación en Tiendanube de los productos seleccionados, con el motivo de cada uno que no se publicó |
+| `122-producto-tienda-publicado.png` | Formulario con columna principal | Bloque «Tienda online» del producto publicado, con la última sincronización y «Actualizar en la tienda» |
+| `123-producto-tienda-error.png` | Formulario con columna principal | Producto cuya última solicitud a Tiendanube se rechazó, con el motivo informado |
+| `124-producto-tienda-oculto.png` | Formulario con columna principal | Producto inactivo oculto en la tienda |
 
 ## Advertencias
 
 - Los datos son ilustrativos: no se copian como datos de prueba.
 - La búsqueda global, las notificaciones y el bloque de usuario del menú lateral requieren API y autenticación;
   no se implementan hasta que existan.
-- Pantallas sin mockup propio: evaluación de devoluciones y tienda online. Requieren una propuesta visual antes de
-  implementarse.
+- Pantalla sin mockup propio: evaluación de devoluciones. Requiere una propuesta visual antes de implementarse.
 - Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Aprobada el
   08/12/2026.
-- Los mockups 55 a 71 y 90 a 116 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
+- Los mockups 55 a 71 y 90 a 124 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
   API simulada. Los mockups 55 a 59 se actualizaron con la autorización de ARCA y la venta por redes sociales.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
