@@ -261,6 +261,11 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - La compra queda CON_PROBLEMA, sin venta, si uno de sus productos no está vinculado con una variante del sistema, si su
   total no coincide con los productos y el envío, si el documento del comprador no es un DNI ni un CUIT válido o si la
   dirección de entrega no se reconoce.
+- El total de la compra se separa en productos y envío. El envío es el que pagó el comprador y se registra en
+  `total_envio`. El descuento de la tienda, como el de un medio de pago, se aplica a los productos, con un porcentaje
+  por línea. La factura incluye los dos conceptos y su total es el importe cobrado.
+- Una compra con un retiro personalizado de la tienda se entrega en el local y no exige una dirección. La que se envía a
+  un punto de retiro de un transportista es una venta con envío.
 - Si al registrarse el pago el stock no alcanza (RNS-VMO-03) o una variante está inactiva, la venta sigue PENDIENTE y
   la compra queda CON_PROBLEMA, con el producto en el motivo.
 - Reintentar una compra con problema la lee de nuevo en Tiendanube y la procesa. Se reintenta después de resolver su
