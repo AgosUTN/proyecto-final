@@ -1,0 +1,80 @@
+import { centavosAMonto } from '../../shared/dinero';
+import type { LineaOrdenCompra } from './linea-orden-compra.entity';
+import type { OrdenCompra } from './orden-compra.entity';
+import type { CantidadesLinea } from './ordenes-compra.cantidades';
+import type {
+  LineaOrdenCompraDto,
+  OrdenCompraDetalleDto,
+  OrdenCompraFilaDto,
+  VarianteElegibleDto,
+} from './ordenes-compra.dto';
+import type { DetalleOrden, VarianteElegible } from './ordenes-compra.service';
+
+/** Requiere `variante.producto` cargado. */
+function linea(l: LineaOrdenCompra, cantidades: CantidadesLinea): LineaOrdenCompraDto {
+  const v = l.variante;
+  return {
+    id: l.id,
+    varianteId: v.id,
+    codigoSku: v.codigoSku,
+    productoId: v.producto.id,
+    producto: v.producto.nombre,
+    tipo: v.producto.tipo,
+    color: v.color ?? null,
+    material: v.material ?? null,
+    tamanio: v.tamanio ?? null,
+    cantidadSolicitada: l.cantidadSolicitada,
+    precioUnitario: centavosAMonto(l.precioUnitario),
+    subtotal: centavosAMonto(l.subtotal),
+    cantidadRecibida: cantidades.recibida,
+    cantidadConsumida: cantidades.consumida,
+    cantidadFacturada: cantidades.facturada,
+    cantidadPendiente: cantidades.pendiente,
+  };
+}
+
+/** Requiere `proveedor` y `lineas.variante.producto` cargados; el detalle, también `condicionPago`. */
+export const OrdenCompraMapper = {
+  fila: (o: OrdenCompra): OrdenCompraFilaDto => ({
+    id: o.id,
+    numeroOrden: o.numeroOrden,
+    fechaEmision: o.fechaEmision,
+    fechaEntregaEstimada: o.fechaEntregaEstimada,
+    estado: o.estado,
+    // Todas las líneas son del mismo tipo: rige el de la primera
+    tipo: o.lineas.getItems()[0]!.variante.producto.tipo,
+    proveedorId: o.proveedor.id,
+    proveedor: o.proveedor.razonSocial,
+    montoTotal: centavosAMonto(o.montoTotal),
+  }),
+
+  detalle: ({ orden: o, cantidades }: DetalleOrden): OrdenCompraDetalleDto => ({
+    ...OrdenCompraMapper.fila(o),
+    cuitProveedor: o.proveedor.cuit,
+    condicionPagoId: o.condicionPago.id,
+    condicionPago: o.condicionPago.nombre,
+    cantidadCuotas: o.cantidadCuotas,
+    diasPrimeraCuota: o.diasPrimeraCuota,
+    diasEntreCuotas: o.diasEntreCuotas,
+    tasaInteresMoraAnual: o.tasaInteresMoraAnual,
+    observaciones: o.observaciones ?? null,
+    motivoCierre: o.motivoCierre ?? null,
+    fechaCierre: o.fechaCierre?.toISOString() ?? null,
+    lineas: o.lineas.getItems().map((l) => linea(l, cantidades.get(l)!)),
+  }),
+};
+
+/** Requiere `producto` cargado en la variante. */
+export const VarianteElegibleMapper = {
+  fila: ({ variante: v, costoVigente }: VarianteElegible): VarianteElegibleDto => ({
+    varianteId: v.id,
+    codigoSku: v.codigoSku,
+    productoId: v.producto.id,
+    producto: v.producto.nombre,
+    tipo: v.producto.tipo,
+    color: v.color ?? null,
+    material: v.material ?? null,
+    tamanio: v.tamanio ?? null,
+    costoVigente: costoVigente === null ? null : centavosAMonto(costoVigente),
+  }),
+};

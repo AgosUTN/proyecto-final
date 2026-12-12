@@ -530,7 +530,8 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
 - Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
   agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor), `stock` (variante con
-  movimientos) y `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas).
+  movimientos), `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas) y `ordenes-compra`
+  (proveedor con órdenes, variante y producto con líneas de orden).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -561,7 +562,8 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `ClienteMayorista`, `CondicionPago`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
+  `Categoria`, `ClienteMayorista`, `CondicionPago`, `OrdenCompra`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol`,
+  `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
   marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en

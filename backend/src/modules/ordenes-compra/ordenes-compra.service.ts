@@ -1,0 +1,293 @@
+import {
+  DeadlockException,
+  LockMode,
+  UniqueConstraintViolationException,
+  type FilterQuery,
+} from '@mikro-orm/mysql';
+import { em } from '../../shared/db/orm';
+import { MONTO_MAXIMO, montoACentavos } from '../../shared/dinero';
+import { diaEnArgentina, sumarDias } from '../../shared/fecha';
+import { ApiError } from '../../shared/http/api-error';
+import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
+import { escaparLike, paginar } from '../../shared/http/paginacion';
+import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
+import { ProductoVariante } from '../productos/producto-variante.entity';
+import { costosVigentes } from '../productos/productos.precios';
+import { Proveedor } from '../proveedores/proveedor.entity';
+import { LineaOrdenCompra } from './linea-orden-compra.entity';
+import { EstadoOrdenCompra, OrdenCompra } from './orden-compra.entity';
+import {
+  cantidadesDeLineas,
+  cantidadesPendientesPorVariante,
+  type CantidadesLinea,
+} from './ordenes-compra.cantidades';
+import { ERRORES } from './ordenes-compra.errors';
+import { siguienteNumeroDeOrden } from './ordenes-compra.numero';
+import type {
+  CierreConFaltanteDto,
+  OrdenCompraAltaDto,
+  OrdenCompraPaginaDto,
+  VarianteElegiblePaginaDto,
+} from './ordenes-compra.schemas';
+
+/** Orden con las cantidades derivadas de cada línea. */
+export interface DetalleOrden {
+  orden: OrdenCompra;
+  cantidades: Map<LineaOrdenCompra, CantidadesLinea>;
+}
+
+/** Variante elegible con el costo vigente de su producto, en centavos; `null` si todavía no rige ninguno. */
+export interface VarianteElegible {
+  variante: ProductoVariante;
+  costoVigente: number | null;
+}
+
+const POBLAR_FILA = ['proveedor', 'lineas.variante.producto'] as const;
+const POBLAR_DETALLE = ['proveedor', 'condicionPago', 'lineas.variante.producto'] as const;
+
+/** Intentos del alta ante dos órdenes simultáneas que obtienen el mismo número. */
+const INTENTOS_NUMERACION = 5;
+const CENTAVOS_MAXIMOS = montoACentavos(MONTO_MAXIMO);
+
+/**
+ * Si el alta puede reintentarse: el índice único de `numero_orden` la rechazó porque otra alta tomó el mismo número, o
+ * InnoDB la eligió como víctima de un bloqueo mutuo entre altas que esperaban ese número. En ambos casos la transacción
+ * se revirtió entera.
+ */
+function esNumeroRepetido(error: unknown): boolean {
+  if (error instanceof DeadlockException) return true;
+  return error instanceof UniqueConstraintViolationException && error.message.includes('numero_orden');
+}
+
+/** Orden bloqueada hasta el fin de la transacción, para que dos cambios de estado no se pisen. */
+function bloquear(id: number): Promise<OrdenCompra> {
+  return em().findOneOrFail(OrdenCompra, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+}
+
+/**
+ * Si la orden tiene recepciones o facturas no anuladas, que impiden cancelarla (decisiones de implementación,
+ * ORDEN_COMPRA). Esos documentos se incorporan con sus módulos: hasta entonces, ninguna orden los tiene.
+ */
+async function tieneDocumentosVigentes(_orden: OrdenCompra): Promise<boolean> {
+  return false;
+}
+
+interface LineaResuelta {
+  variante: ProductoVariante;
+  cantidadSolicitada: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+/**
+ * Resuelve las líneas del alta (decisiones de implementación, ORDEN_COMPRA): cada variante una sola vez, activa, de un
+ * producto activo que tenga al proveedor entre los suyos (RNS-OC-10) y del mismo tipo que las demás líneas. Cada error
+ * apunta a la variante de su línea.
+ */
+async function resolverLineas(lineas: OrdenCompraAltaDto['lineas'], proveedor: Proveedor): Promise<LineaResuelta[]> {
+  const campo = (indice: number) => `lineas.${indice}.varianteId`;
+
+  const vistas = new Set<number>();
+  lineas.forEach((linea, indice) => {
+    if (vistas.has(linea.varianteId)) throw new ApiError(ERRORES.VARIANTE_REPETIDA, { campo: campo(indice) });
+    vistas.add(linea.varianteId);
+  });
+
+  const encontradas = await em().find(
+    ProductoVariante,
+    { id: { $in: [...vistas] } },
+    { populate: ['producto', 'producto.proveedores'] },
+  );
+  const variantes = new Map(encontradas.map((variante) => [variante.id, variante]));
+
+  const resueltas = lineas.map((linea, indice): LineaResuelta => {
+    const variante = variantes.get(linea.varianteId);
+    if (!variante?.activo || !variante.producto.activo) {
+      throw new ApiError(ERRORES.VARIANTE_NO_DISPONIBLE, { campo: campo(indice) });
+    }
+    if (!variante.producto.proveedores.getItems().some((p) => p.id === proveedor.id)) {
+      throw new ApiError(ERRORES.VARIANTE_DE_OTRO_PROVEEDOR, { campo: campo(indice) });
+    }
+    const precioUnitario = montoACentavos(linea.precioUnitario);
+    return {
+      variante,
+      cantidadSolicitada: linea.cantidadSolicitada,
+      precioUnitario,
+      subtotal: linea.cantidadSolicitada * precioUnitario,
+    };
+  });
+
+  // Una orden es de bienes o de servicios: rige el tipo de la primera línea
+  const tipo = resueltas[0]!.variante.producto.tipo;
+  const distinta = resueltas.findIndex((linea) => linea.variante.producto.tipo !== tipo);
+  if (distinta >= 0) throw new ApiError(ERRORES.TIPOS_MEZCLADOS, { campo: campo(distinta) });
+
+  return resueltas;
+}
+
+/** Órdenes de compra a proveedores (CUU5.2): alta, consulta, cancelación y cierre con faltante. */
+export const ordenesCompraService = {
+  listar(query: OrdenCompraPaginaDto) {
+    const condiciones: FilterQuery<OrdenCompra>[] = [];
+    if (query.estado) condiciones.push({ estado: query.estado });
+    if (query.proveedorId !== undefined) condiciones.push({ proveedor: query.proveedorId });
+    if (query.desde) condiciones.push({ fechaEmision: { $gte: query.desde } });
+    if (query.hasta) condiciones.push({ fechaEmision: { $lte: query.hasta } });
+    if (query.q) {
+      const patron = `%${escaparLike(query.q)}%`;
+      const digitos = query.q.replace(/\D/g, '');
+      condiciones.push({
+        $or: [
+          { numeroOrden: { $like: patron } },
+          { proveedor: { razonSocial: { $like: patron } } },
+          // El CUIT se guarda sin guiones: se busca por sus dígitos
+          ...(digitos.length > 0 ? [{ proveedor: { cuit: { $like: `%${digitos}%` } } }] : []),
+        ],
+      });
+    }
+    return paginar(em(), OrdenCompra, query, {
+      where: { $and: condiciones } as FilterQuery<OrdenCompra>,
+      populate: [...POBLAR_FILA],
+      ordenes: {
+        // El número es correlativo dentro del año: el id sigue el mismo orden
+        fecha: (direccion) => ({ fechaEmision: direccion }),
+        numero: (direccion) => ({ id: direccion }),
+        proveedor: (direccion) => ({ proveedor: { razonSocial: direccion } }),
+        total: (direccion) => ({ montoTotal: direccion }),
+      },
+    });
+  },
+
+  /** Orden con sus líneas y sus cantidades. `refresh`: los cambios de estado la modifican en su transacción. */
+  async obtener(id: number): Promise<DetalleOrden> {
+    const orden = await buscarOFallar(OrdenCompra, id, { populate: [...POBLAR_DETALLE], refresh: true });
+    return { orden, cantidades: await cantidadesDeLineas(orden.lineas.getItems()) };
+  },
+
+  /**
+   * Guarda una orden de compra (CUU5.2; decisiones de implementación, ORDEN_COMPRA): queda emitida, en estado ENVIADA,
+   * con su número, sus fechas y las copias de la condición de pago y de la tasa de mora del proveedor. Si otra alta
+   * simultánea tomó el mismo número, el índice único rechaza esta y se reintenta en una transacción nueva.
+   */
+  async crear(dto: OrdenCompraAltaDto): Promise<DetalleOrden> {
+    for (let intento = 1; ; intento++) {
+      try {
+        const id = await em().transactional(() => registrar(dto));
+        return ordenesCompraService.obtener(id);
+      } catch (error) {
+        if (!esNumeroRepetido(error) || intento === INTENTOS_NUMERACION) throw error;
+      }
+    }
+  },
+
+  /**
+   * Cancela una orden ENVIADA sin recepciones ni facturas no anuladas (reemplaza RNS-OC-08 en la condición para
+   * cancelar). Una orden guardada no se elimina.
+   */
+  async cancelar(id: number): Promise<DetalleOrden> {
+    await em().transactional(async () => {
+      const orden = await bloquear(id);
+      if (orden.estado !== EstadoOrdenCompra.ENVIADA) throw new ApiError(ERRORES.NO_CANCELABLE);
+      if (await tieneDocumentosVigentes(orden)) throw new ApiError(ERRORES.CON_DOCUMENTOS);
+      orden.estado = EstadoOrdenCompra.CANCELADA;
+    });
+    return ordenesCompraService.obtener(id);
+  },
+
+  /**
+   * Cierra con faltante una orden PARCIALMENTE_RECIBIDA (RNS-OC-07): pasa a COMPLETADA_CON_FALTANTE con su motivo y su
+   * fecha, deja de admitir remitos y facturas, y lo no recibido deja de contar como pendiente.
+   */
+  async cerrarConFaltante(id: number, dto: CierreConFaltanteDto): Promise<DetalleOrden> {
+    await em().transactional(async () => {
+      const orden = await bloquear(id);
+      if (orden.estado !== EstadoOrdenCompra.PARCIALMENTE_RECIBIDA) throw new ApiError(ERRORES.NO_CERRABLE);
+      orden.estado = EstadoOrdenCompra.COMPLETADA_CON_FALTANTE;
+      orden.motivoCierre = dto.motivo;
+      orden.fechaCierre = new Date();
+    });
+    return ordenesCompraService.obtener(id);
+  },
+
+  /**
+   * Variantes que pueden agregarse a una orden del proveedor (decisiones de implementación, ORDEN_COMPRA): activas, de
+   * productos activos que lo tienen entre sus proveedores (RNS-OC-10) y, si se indica, del tipo de las demás líneas.
+   * Cada una con el costo vigente de su producto, que precarga el precio de la línea.
+   */
+  async variantesElegibles(query: VarianteElegiblePaginaDto) {
+    const condiciones: FilterQuery<ProductoVariante>[] = [
+      { activo: true, producto: { activo: true, proveedores: query.proveedorId } },
+    ];
+    if (query.tipo) condiciones.push({ producto: { tipo: query.tipo } });
+    if (query.q) {
+      const patron = `%${escaparLike(query.q)}%`;
+      condiciones.push({
+        $or: [
+          { codigoSku: { $like: patron } },
+          { producto: { nombre: { $like: patron } } },
+          { producto: { codigoInterno: { $like: patron } } },
+        ],
+      });
+    }
+    const pagina = await paginar(em(), ProductoVariante, query, {
+      where: { $and: condiciones } as FilterQuery<ProductoVariante>,
+      populate: ['producto'],
+      ordenes: {
+        producto: (direccion) => ({ producto: { nombre: direccion }, codigoSku: direccion }),
+        sku: (direccion) => ({ codigoSku: direccion }),
+      },
+    });
+    const costos = await costosVigentes([...new Set(pagina.datos.map((variante) => variante.producto.id))]);
+    return {
+      ...pagina,
+      datos: pagina.datos.map(
+        (variante): VarianteElegible => ({ variante, costoVigente: costos.get(variante.producto.id) ?? null }),
+      ),
+    };
+  },
+
+  /**
+   * Cantidad pendiente de recibir de cada variante de bien (RNS-MOV-07). La usa el stock en su listado y su detalle;
+   * las variantes sin nada pendiente no figuran.
+   */
+  cantidadesPendientes(varianteIds: number[]): Promise<Map<number, number>> {
+    return cantidadesPendientesPorVariante(varianteIds);
+  },
+};
+
+/** Un intento del alta, dentro de su transacción. Devuelve el id de la orden guardada. */
+async function registrar(dto: OrdenCompraAltaDto): Promise<number> {
+  // RNS-OC-09: un proveedor inactivo no recibe nuevas órdenes de compra
+  const proveedor = await em().findOne(Proveedor, { id: dto.proveedorId });
+  if (!proveedor?.activo) throw new ApiError(ERRORES.PROVEEDOR_NO_DISPONIBLE, { campo: 'proveedorId' });
+  const condicion = await em().findOne(CondicionPago, { id: dto.condicionPagoId });
+  if (!condicion?.activo) throw new ApiError(ERRORES.CONDICION_NO_DISPONIBLE, { campo: 'condicionPagoId' });
+
+  const lineas = await resolverLineas(dto.lineas, proveedor);
+  const montoTotal = lineas.reduce((total, linea) => total + linea.subtotal, 0);
+  if (montoTotal > CENTAVOS_MAXIMOS) throw new ApiError(ERRORES.MONTO_EXCEDIDO, { campo: 'lineas' });
+  // RNS-OC-09: el monto total no es menor que el monto mínimo de compra del proveedor
+  if (montoTotal < proveedor.montoMinimoCompra) throw new ApiError(ERRORES.MONTO_MINIMO, { campo: 'lineas' });
+
+  const fechaEmision = diaEnArgentina();
+  const orden = em().create(OrdenCompra, {
+    numeroOrden: await siguienteNumeroDeOrden(Number(fechaEmision.slice(0, 4))),
+    fechaEmision,
+    fechaEntregaEstimada: sumarDias(fechaEmision, proveedor.plazoEntregaDias),
+    estado: EstadoOrdenCompra.ENVIADA,
+    montoTotal,
+    observaciones: dto.observaciones,
+    // Copias: la orden conserva estos valores aunque después cambien la condición o el proveedor
+    cantidadCuotas: condicion.cantidadCuotas,
+    diasPrimeraCuota: condicion.diasPrimeraCuota,
+    diasEntreCuotas: condicion.diasEntreCuotas,
+    tasaInteresMoraAnual: proveedor.tasaInteresMoraAnual,
+    motivoCierre: null,
+    fechaCierre: null,
+    proveedor,
+    condicionPago: condicion,
+  });
+  for (const linea of lineas) em().create(LineaOrdenCompra, { orden, ...linea });
+  await em().flush();
+  return orden.id;
+}

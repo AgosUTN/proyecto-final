@@ -5477,7 +5477,7 @@ export interface paths {
                     orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
+                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "ORDEN_COMPRA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
                     idEntidad?: number;
                     usuarioId?: number;
                     accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -9447,6 +9447,602 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ordenes-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las órdenes de compra
+         * @description Búsqueda por número, razón social o CUIT del proveedor (`q`). Filtros por estado, proveedor y rango de días de emisión (`desde` y `hasta`, inclusive). Lo más reciente primero, salvo otra dirección.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "numero" | "proveedor" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+                    proveedorId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de órdenes de compra. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Guardar una orden de compra
+         * @description La orden queda emitida, en estado ENVIADA, con el número siguiente del año (`OC-AAAA-NNNN`), la fecha de emisión, la de entrega estimada (emisión más el plazo de entrega del proveedor) y las copias de la condición de pago y de la tasa de mora del proveedor. De 1 a 100 líneas, cada variante una sola vez y todas del mismo tipo. El monto total no es menor que el monto mínimo de compra del proveedor (RNS-OC-09). Los errores de una línea apuntan a `lineas.N.varianteId`.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrdenCompraAlta"];
+                };
+            };
+            responses: {
+                /** @description Orden guardada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `ORDEN_COMPRA_PROVEEDOR_NO_DISPONIBLE`: El proveedor no existe o está inactivo y no recibe nuevas órdenes de compra.
+                 *
+                 *     `ORDEN_COMPRA_CONDICION_NO_DISPONIBLE`: La condición de pago no existe o está inactiva.
+                 *
+                 *     `ORDEN_COMPRA_VARIANTE_REPETIDA`: La variante figura en otra línea de la orden. Cada variante se incluye una sola vez.
+                 *
+                 *     `ORDEN_COMPRA_VARIANTE_NO_DISPONIBLE`: La variante no existe o está inactiva, o su producto está inactivo.
+                 *
+                 *     `ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR`: El producto de la variante no tiene al proveedor de la orden entre sus proveedores.
+                 *
+                 *     `ORDEN_COMPRA_TIPOS_MEZCLADOS`: Todas las líneas de una orden deben ser bienes o todas servicios.
+                 *
+                 *     `ORDEN_COMPRA_MONTO_MINIMO`: El monto total de la orden es menor que el monto mínimo de compra del proveedor.
+                 *
+                 *     `ORDEN_COMPRA_MONTO_EXCEDIDO`: El monto total de la orden supera el importe máximo admitido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/variantes-elegibles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar las variantes que pueden agregarse a una orden
+         * @description Variantes activas de productos activos que tienen al proveedor entre sus proveedores (RNS-OC-10) y, con `tipo`, del tipo de las demás líneas. Búsqueda por SKU, nombre o código interno del producto (`q`). Cada una con el costo vigente de su producto, que precarga el precio de la línea.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "producto" | "sku";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId: number;
+                    tipo?: "BIEN" | "SERVICIO";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de variantes elegibles. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VarianteElegibleOrdenCompra"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una orden de compra
+         * @description Cabecera, condición de pago copiada y líneas con sus cantidades recibida, consumida, facturada y pendiente.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la orden. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar una orden de compra
+         * @description Solo una orden ENVIADA sin recepciones ni facturas no anuladas.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Orden cancelada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `ORDEN_COMPRA_NO_CANCELABLE`: Solo se cancela una orden de compra en estado Enviada.
+                 *
+                 *     `ORDEN_COMPRA_CON_DOCUMENTOS`: La orden de compra tiene recepciones o facturas registradas y no puede cancelarse.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}/cerrar-con-faltante": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cerrar una orden de compra con faltante
+         * @description Solo una orden PARCIALMENTE_RECIBIDA, con un motivo de hasta 500 caracteres (RNS-OC-07). Pasa a COMPLETADA_CON_FALTANTE, deja de admitir remitos y facturas, y lo no recibido deja de contar como pendiente.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrdenCompraCierreConFaltante"];
+                };
+            };
+            responses: {
+                /** @description Orden cerrada con faltante. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ORDEN_COMPRA_NO_CERRABLE`: Solo se cierra con faltante una orden de compra en estado Parcialmente recibida. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9802,6 +10398,20 @@ export interface components {
             toleranciaCantidadPorcentaje: number;
             toleranciaTotalPorcentaje: number;
         };
+        OrdenCompraAlta: {
+            proveedorId: number;
+            condicionPagoId: number;
+            observaciones?: string | null;
+            lineas: components["schemas"]["LineaOrdenCompraAlta"][];
+        };
+        LineaOrdenCompraAlta: {
+            varianteId: number;
+            cantidadSolicitada: number;
+            precioUnitario: number;
+        };
+        OrdenCompraCierreConFaltante: {
+            motivo: string;
+        };
         ApiError: {
             status: number;
             code: string;
@@ -10091,7 +10701,7 @@ export interface components {
             usuarioId: number;
             usuario: string;
             /** @enum {string} */
-            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
+            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "ORDEN_COMPRA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
             idEntidad: number;
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -10402,6 +11012,78 @@ export interface components {
             toleranciaTotalPorcentaje: number;
             /** Format: date-time */
             fechaUltimaModificacion: string;
+        };
+        OrdenCompraFila: {
+            id: number;
+            numeroOrden: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            proveedorId: number;
+            proveedor: string;
+            montoTotal: number;
+        };
+        OrdenCompraDetalle: {
+            id: number;
+            numeroOrden: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            proveedorId: number;
+            proveedor: string;
+            montoTotal: number;
+            cuitProveedor: string;
+            condicionPagoId: number;
+            condicionPago: string;
+            cantidadCuotas: number;
+            diasPrimeraCuota: number;
+            diasEntreCuotas: number;
+            tasaInteresMoraAnual: number;
+            observaciones: string | null;
+            motivoCierre: string | null;
+            fechaCierre: string | null;
+            lineas: components["schemas"]["LineaOrdenCompra"][];
+        };
+        LineaOrdenCompra: {
+            id: number;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidadSolicitada: number;
+            precioUnitario: number;
+            subtotal: number;
+            cantidadRecibida: number;
+            cantidadConsumida: number;
+            cantidadFacturada: number;
+            cantidadPendiente: number;
+        };
+        VarianteElegibleOrdenCompra: {
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            costoVigente: number | null;
         };
     };
     responses: never;

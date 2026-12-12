@@ -1,6 +1,7 @@
 import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
 import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { em } from '../../shared/db/orm';
+import { ordenesCompraService } from '../ordenes-compra/ordenes-compra.service';
 import { ApiError } from '../../shared/http/api-error';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { ProductoVariante } from '../productos/producto-variante.entity';
@@ -33,6 +34,8 @@ export interface VarianteConTotal {
   totalProducto: number;
   /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
   precioVigente: number | null;
+  /** Pedido a proveedores y todavía no recibido (RNS-MOV-07). */
+  pendiente: number;
 }
 
 export interface DetalleStock extends VarianteConTotal {
@@ -199,6 +202,7 @@ export const stockService = {
     const productos = [...new Set(pagina.datos.map((v) => v.producto.id))];
     const totales = await totalesPorProducto(productos);
     const precios = await preciosVigentes(productos);
+    const pendientes = await ordenesCompraService.cantidadesPendientes(pagina.datos.map((variante) => variante.id));
     return {
       ...pagina,
       datos: pagina.datos.map(
@@ -206,6 +210,7 @@ export const stockService = {
           variante,
           totalProducto: totales.get(variante.producto.id) ?? 0,
           precioVigente: precios.get(variante.producto.id) ?? null,
+          pendiente: pendientes.get(variante.id) ?? 0,
         }),
       ),
     };
@@ -245,6 +250,7 @@ export const stockService = {
     const variante = await varianteConStock(varianteId, POBLAR_VARIANTE);
     const totales = await totalesPorProducto([variante.producto.id]);
     const precios = await preciosVigentes([variante.producto.id]);
+    const pendientes = await ordenesCompraService.cantidadesPendientes([variante.id]);
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
@@ -254,6 +260,7 @@ export const stockService = {
       variante,
       totalProducto: totales.get(variante.producto.id) ?? 0,
       precioVigente: precios.get(variante.producto.id) ?? null,
+      pendiente: pendientes.get(variante.id) ?? 0,
       ultimosMovimientos,
     };
   },

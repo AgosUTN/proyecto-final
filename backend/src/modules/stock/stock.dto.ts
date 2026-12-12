@@ -38,7 +38,10 @@ export const stockFilaDto = z
     disponible: z.number().int(),
     /** Derivada de los pedidos (RNS-MOV-07); vale 0 hasta que se implementen. */
     reservada: z.number().int(),
-    /** Derivada de las órdenes de compra (RNS-MOV-07); vale 0 hasta que se implementen. */
+    /**
+     * Pedido a proveedores y todavía no recibido (RNS-MOV-07): solicitada menos recibida en las órdenes Enviada o
+     * Parcialmente recibida.
+     */
     pendiente: z.number().int(),
     /** Suma del stock disponible de todas las variantes del producto. */
     totalProducto: z.number().int(),

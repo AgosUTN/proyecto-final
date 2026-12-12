@@ -446,6 +446,8 @@ Solicitud formal de compra a proveedor. Trazabilidad de compras.
 | `dias_primera_cuota` | Integer | sí | Copia de la condición de pago al guardar |
 | `dias_entre_cuotas` | Integer | sí | Copia de la condición de pago al guardar |
 | `tasa_interes_mora_anual` | Decimal | sí | Copia del proveedor al guardar |
+| `motivo_cierre` | Text | no | Motivo del cierre con faltante |
+| `fecha_cierre` | Timestamp | no | Fecha del cierre con faltante |
 
 **Relaciones**
 
@@ -770,6 +772,7 @@ Cambios a entidades, atributos y relaciones que el equipo aprobó después de la
 | 2026-12-06 | Tolerancias de compra: base general y tolerancia propia por producto. | `TOLERANCIA_COMPRA` (nueva), `PRODUCTO` |
 | 2026-12-06 | Productos de tipo servicio: sin stock y sin precio de venta. | `PRODUCTO`, `PRODUCTO_VARIANTE`, `PRODUCTO_PRECIO`, `STOCK_DISPONIBLE` |
 | 2026-12-06 | Estados y registro del circuito de compra: la orden de compra no tiene borrador y nace ENVIADA (sin BORRADOR ni CONFIRMADA y con COMPLETADA_CON_FALTANTE) y sus observaciones son opcionales; la recepción no tiene estado, la registra un solo usuario en el rol «Receptor» y el archivo del remito y sus observaciones son opcionales; el compromiso de pago guarda PENDIENTE, PAGADO o EN_RECLAMO y el motivo del reclamo; el pago registra el interés por mora; el saldo deudor de la cuenta corriente es la suma de las cuotas sin pagar menos el saldo a favor. | `ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `USUARIO`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR` |
+| 2026-12-12 | Cierre con faltante de la orden de compra: la orden guarda el motivo y la fecha del cierre. | `ORDEN_COMPRA` |
 
 ## Observaciones abiertas
 

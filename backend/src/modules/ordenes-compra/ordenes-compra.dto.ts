@@ -1,0 +1,88 @@
+import { z } from 'zod';
+import { TipoProducto } from '../productos/producto.entity';
+import { EstadoOrdenCompra } from './orden-compra.entity';
+
+export const ordenCompraFilaDto = z
+  .object({
+    id: z.number().int(),
+    /** `OC-2026-0001`. */
+    numeroOrden: z.string(),
+    /** Día de emisión (`2026-12-12`). */
+    fechaEmision: z.iso.date(),
+    fechaEntregaEstimada: z.iso.date(),
+    estado: z.enum(EstadoOrdenCompra),
+    /** Una orden es de bienes o de servicios. */
+    tipo: z.enum(TipoProducto),
+    proveedorId: z.number().int(),
+    proveedor: z.string(),
+    montoTotal: z.number(),
+  })
+  .meta({ id: 'OrdenCompraFila' });
+export type OrdenCompraFilaDto = z.infer<typeof ordenCompraFilaDto>;
+
+export const lineaOrdenCompraDto = z
+  .object({
+    id: z.number().int(),
+    varianteId: z.number().int(),
+    codigoSku: z.string(),
+    productoId: z.number().int(),
+    producto: z.string(),
+    tipo: z.enum(TipoProducto),
+    color: z.string().nullable(),
+    material: z.string().nullable(),
+    tamanio: z.string().nullable(),
+    cantidadSolicitada: z.number().int(),
+    precioUnitario: z.number(),
+    subtotal: z.number(),
+    /** Unidades conformes o aceptadas de las recepciones registradas. */
+    cantidadRecibida: z.number().int(),
+    /** Tomada por los remitos o las facturas que consumieron la línea. */
+    cantidadConsumida: z.number().int(),
+    /** Facturas menos notas de crédito. */
+    cantidadFacturada: z.number().int(),
+    /**
+     * Lo que falta recibir (bien) o facturar (servicio) en una orden Enviada o Parcialmente recibida; 0 en los demás
+     * estados.
+     */
+    cantidadPendiente: z.number().int(),
+  })
+  .meta({ id: 'LineaOrdenCompra' });
+export type LineaOrdenCompraDto = z.infer<typeof lineaOrdenCompraDto>;
+
+export const ordenCompraDetalleDto = ordenCompraFilaDto
+  .extend({
+    /** CUIT del proveedor, con 11 dígitos. */
+    cuitProveedor: z.string(),
+    condicionPagoId: z.number().int(),
+    /** Nombre actual de la condición elegida; los valores que rigen son las copias de la orden. */
+    condicionPago: z.string(),
+    /** Copias de la condición de pago al guardar. */
+    cantidadCuotas: z.number().int(),
+    diasPrimeraCuota: z.number().int(),
+    diasEntreCuotas: z.number().int(),
+    /** Copia de la tasa de mora del proveedor al guardar. */
+    tasaInteresMoraAnual: z.number(),
+    observaciones: z.string().nullable(),
+    /** Del cierre con faltante; nulos en los demás estados. */
+    motivoCierre: z.string().nullable(),
+    fechaCierre: z.iso.datetime().nullable(),
+    lineas: z.array(lineaOrdenCompraDto),
+  })
+  .meta({ id: 'OrdenCompraDetalle' });
+export type OrdenCompraDetalleDto = z.infer<typeof ordenCompraDetalleDto>;
+
+export const varianteElegibleDto = z
+  .object({
+    varianteId: z.number().int(),
+    codigoSku: z.string(),
+    productoId: z.number().int(),
+    producto: z.string(),
+    tipo: z.enum(TipoProducto),
+    color: z.string().nullable(),
+    material: z.string().nullable(),
+    tamanio: z.string().nullable(),
+    /** Costo vigente del producto (RNS-STK-18), que precarga el precio de la línea; nulo si todavía no rige ninguno. */
+    costoVigente: z.number().nullable(),
+  })
+  .meta({ id: 'VarianteElegibleOrdenCompra' });
+export type VarianteElegibleDto = z.infer<typeof varianteElegibleDto>;

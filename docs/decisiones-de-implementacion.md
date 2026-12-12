@@ -122,8 +122,11 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
   (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
 - `/cantidad_reservada` (vendido en ventas completadas cuyo pedido no se despachó) y `/cantidad_pendiente` (pedido a
-  proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07). Hasta que esas
-  entidades se implementen, valen 0.
+  proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07). Hasta que se implementen
+  los pedidos, `/cantidad_reservada` vale 0.
+- `/cantidad_pendiente` es la suma, por variante, de la cantidad pendiente de sus líneas de órdenes de compra ENVIADA o
+  PARCIALMENTE_RECIBIDA: la solicitada menos la recibida (sección `ORDEN_COMPRA`). Las órdenes canceladas, completadas
+  o cerradas con faltante no suman.
 - Una variante se informa «sin stock» con `cantidad_disponible` en 0, y «stock bajo» cuando la suma de las variantes
   de su producto es menor que `PRODUCTO.stock_minimo`.
 - No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
@@ -485,8 +488,24 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Condición de pago: obligatoria y activa. Se precarga con la habitual del proveedor. Al guardarse, la orden graba
   `cantidad_cuotas`, `dias_primera_cuota` y `dias_entre_cuotas` de la condición, y `tasa_interes_mora_anual` del
   proveedor. Desde entonces usa esos valores aunque después cambien la condición o el proveedor.
+- `numero_orden` es único. Dos órdenes guardadas al mismo tiempo no reciben el mismo número.
 - Una orden guardada no se edita. Para cambiarla, se cancela y se crea otra.
 - `observaciones`: opcional, hasta 1000 caracteres.
+- Líneas: de 1 a 100 por orden. Una variante aparece una sola vez por orden. `cantidad_solicitada` es un entero mayor
+  que 0.
+- Variantes elegibles: activas, de productos activos que tengan al proveedor de la orden entre sus proveedores
+  (RNS-OC-10), y del mismo tipo (bien o servicio) que las demás líneas.
+- `precio_unitario`: se precarga con el costo vigente del producto y quien carga la orden lo puede cambiar. Mayor que
+  0, con hasta dos decimales. `subtotal` es `cantidad_solicitada` × `precio_unitario` y `monto_total` es la suma de los
+  `subtotal`.
+- La única fecha de entrega es la de la cabecera (`fecha_entrega_estimada`): las líneas no llevan fecha.
+- Cantidad pendiente de una línea: en una orden ENVIADA o PARCIALMENTE_RECIBIDA, `cantidad_solicitada` menos
+  `cantidad_recibida_total` en un bien, y menos `/cantidad_facturada` en un servicio, nunca menor que 0. En los demás
+  estados es 0. La cantidad pendiente del stock (RNS-MOV-07) suma la de las líneas de bienes.
+- Cierre con faltante (RNS-OC-07): acción «Cerrar con faltante», solo con la orden en PARCIALMENTE_RECIBIDA, con el
+  permiso `compras:gestionar` y un motivo obligatorio de hasta 500 caracteres. La orden pasa a COMPLETADA_CON_FALTANTE
+  y guarda `motivo_cierre` y `fecha_cierre`. Desde entonces no admite remitos ni facturas, y lo no recibido deja de
+  contar como pendiente.
 - Todas las líneas de una orden son del mismo tipo de producto: una orden es de bienes o de servicios. Como cada factura
   corresponde a una sola orden, una factura es toda de bienes o toda de servicios. Una línea de servicio no se recibe ni
   genera stock, y no cuenta como cantidad pendiente (RNS-MOV-07).
