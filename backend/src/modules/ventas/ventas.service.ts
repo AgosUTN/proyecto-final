@@ -167,14 +167,54 @@ async function cobrar(venta: Venta): Promise<void> {
   await em().flush();
 }
 
+/** Canales en los que cada venta decide si lleva pedido: la registra un vendedor o ingresa desde la tienda online. */
+const CANALES_CON_ENTREGA_POR_VENTA: readonly NombreCanalVenta[] = [
+  ...CANALES_DE_VENTA_MANUAL,
+  NombreCanalVenta.ECOMMERCE_PROPIO,
+];
+
 /**
- * Si la venta lleva pedido (decisiones de implementación, VENTA). En las que registra un vendedor, mostrador y redes
- * sociales, lo decide cada venta: lleva pedido la que se registró con sus datos de entrega (CUU12.1). En las demás lo
- * indica `requiere_envio` de su canal (RNS-CAN-01).
+ * Si la venta lleva pedido (decisiones de implementación, VENTA). En mostrador, redes sociales y la tienda online lo
+ * decide cada venta: lleva pedido la que tiene sus datos de entrega (CUU12.1); la compra de la tienda que se retira en
+ * el local no los tiene. En las demás lo indica `requiere_envio` de su canal (RNS-CAN-01).
  */
 export function llevaPedido(venta: Venta): boolean {
-  const manual = (CANALES_DE_VENTA_MANUAL as readonly NombreCanalVenta[]).includes(venta.canal.nombre);
-  return manual ? !!venta.nombreDestinatario : venta.canal.requiereEnvio;
+  return CANALES_CON_ENTREGA_POR_VENTA.includes(venta.canal.nombre)
+    ? !!venta.nombreDestinatario
+    : venta.canal.requiereEnvio;
+}
+
+/**
+ * Deja cancelada una venta bloqueada (RNS-VENTA-05): si estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04);
+ * deja sus líneas canceladas y avisa a los módulos que reaccionan a la cancelación (nota de crédito, pedido), que
+ * pueden impedirla.
+ */
+export async function anular(venta: Venta): Promise<void> {
+  if (venta.estado !== EstadoVenta.PENDIENTE) {
+    // RNS-VMO-04: un movimiento de reversión por cada movimiento de venta; los originales no se modifican
+    const lineas = venta.lineas.getItems().filter((linea) => linea.estado === EstadoLineaVenta.VIGENTE);
+    lineas.sort((a, b) => a.variante.id - b.variante.id);
+    for (const linea of lineas) {
+      await stockService.registrarMovimiento({
+        variante: linea.variante,
+        tipo: TipoMovimientoStock.REVERSION_VENTA,
+        cantidad: linea.cantidad,
+        lineaVenta: linea,
+      });
+    }
+  }
+  for (const linea of venta.lineas) linea.estado = EstadoLineaVenta.CANCELADA;
+  venta.estado = EstadoVenta.CANCELADA;
+  await em().flush();
+  await notificarEventoDeVenta('CANCELADA', venta.id);
+}
+
+/**
+ * La venta de la tienda online se cobra y se cancela en Tiendanube (decisiones de implementación, VENTA): el sistema
+ * no la cancela, no le cambia el medio de pago ni consulta su cobro.
+ */
+function rechazarSiEsDeLaTienda(venta: Venta): void {
+  if (venta.canal.nombre === NombreCanalVenta.ECOMMERCE_PROPIO) throw new ApiError(ERRORES.GESTIONADA_EN_LA_TIENDA);
 }
 
 /** Estados desde los que una venta pasa a CANCELADA (RNS-VENTA-05). */
@@ -285,11 +325,14 @@ interface DatosDeVenta {
 
 /**
  * Crea una venta pendiente con sus líneas y sus importes congelados (RNS-VENTA-07/10/11/14). Las cuotas las agrega
- * quien la registra. RNS-VENTA-06: en una venta manual el vendedor es obligatorio y es quien tiene la sesión.
+ * quien la registra. RNS-VENTA-06: en una venta manual el vendedor es obligatorio y es quien tiene la sesión; la venta
+ * automática, como la que ingresa desde la tienda online, no tiene vendedor.
  */
-export function crearVenta(datos: DatosDeVenta): Venta {
-  const vendedorId = contextoSesion.usuarioId();
-  if (vendedorId === null) throw new Error('El registro de una venta manual requiere una sesión (RNS-VENTA-06).');
+export function crearVenta(datos: DatosDeVenta, opciones: { automatica?: boolean } = {}): Venta {
+  const vendedorId = opciones.automatica ? null : contextoSesion.usuarioId();
+  if (vendedorId === null && !opciones.automatica) {
+    throw new Error('El registro de una venta manual requiere una sesión (RNS-VENTA-06).');
+  }
 
   const { calculo, receptor, entrega } = datos;
   const venta = em().create(Venta, {
@@ -310,7 +353,7 @@ export function crearVenta(datos: DatosDeVenta): Venta {
     direccionDestino: entrega ? Object.assign(new Direccion(), entrega.direccion) : null,
     canal: datos.canal,
     medioPago: datos.medioPago,
-    vendedor: em().getReference(Usuario, vendedorId),
+    vendedor: vendedorId === null ? null : em().getReference(Usuario, vendedorId),
     clienteMayorista: datos.clienteMayorista ?? null,
   });
   datos.lineas.forEach((linea, indice) => {
@@ -464,6 +507,7 @@ export const ventasService = {
   async cancelar(id: number, permisos: { cancelaVentasCobradas: boolean }): Promise<Venta> {
     await em().transactional(async () => {
       const venta = await bloquear(id);
+      rechazarSiEsDeLaTienda(venta);
       if (!ESTADOS_CANCELABLES.includes(venta.estado)) throw new ApiError(ERRORES.NO_CANCELABLE);
       const cobrada = venta.estado !== EstadoVenta.PENDIENTE;
       if (cobrada && !permisos.cancelaVentasCobradas) throw new ApiError(ERRORES_GENERALES.SIN_PERMISO);
@@ -472,24 +516,7 @@ export const ventasService = {
         throw new ApiError(ERRORES.PEDIDO_ENTREGADO);
       }
 
-      if (cobrada) {
-        // RNS-VMO-04: un movimiento de reversión por cada movimiento de venta; los originales no se modifican
-        const lineas = venta.lineas.getItems().filter((linea) => linea.estado === EstadoLineaVenta.VIGENTE);
-        lineas.sort((a, b) => a.variante.id - b.variante.id);
-        for (const linea of lineas) {
-          await stockService.registrarMovimiento({
-            variante: linea.variante,
-            tipo: TipoMovimientoStock.REVERSION_VENTA,
-            cantidad: linea.cantidad,
-            lineaVenta: linea,
-          });
-        }
-      }
-      for (const linea of venta.lineas) linea.estado = EstadoLineaVenta.CANCELADA;
-      venta.estado = EstadoVenta.CANCELADA;
-      await em().flush();
-
-      await notificarEventoDeVenta('CANCELADA', venta.id);
+      await anular(venta);
       await reintegrarCobro(venta);
     });
     return ventasService.obtener(id);
@@ -543,6 +570,7 @@ export const ventasService = {
   async confirmarCobro(id: number): Promise<Venta> {
     const estado = await em().transactional(async () => {
       const venta = await bloquear(id);
+      rechazarSiEsDeLaTienda(venta);
       if (venta.estado !== EstadoVenta.PENDIENTE) throw new ApiError(ERRORES.ESTADO_INVALIDO);
       const cuota = venta.cuotas.getItems().find((c) => c.referenciaPagoExterna);
       if (!cuota?.referenciaPagoExterna) throw new ApiError(ERRORES.SIN_COBRO_EN_PROCESO);
@@ -567,6 +595,7 @@ export const ventasService = {
   async cambiarMedioPago(id: number, dto: CambioMedioPagoDto): Promise<Venta> {
     await em().transactional(async () => {
       const venta = await bloquear(id);
+      rechazarSiEsDeLaTienda(venta);
       if (venta.estado !== EstadoVenta.PENDIENTE) throw new ApiError(ERRORES.ESTADO_INVALIDO);
       if (venta.cuotas.getItems().some((cuota) => cuota.referenciaPagoExterna)) {
         throw new ApiError(ERRORES.COBRO_EN_PROCESO);

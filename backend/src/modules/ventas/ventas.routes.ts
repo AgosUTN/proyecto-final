@@ -176,7 +176,7 @@ export const ventasOpenApi: DocRuta[] = [
     permiso: 'ventas:registrar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Venta con el resultado del cobro.', esquema: respuestaDatos(ventaDetalleDto) },
-    errores: [ERRORES.ESTADO_INVALIDO, ERRORES.SIN_COBRO_EN_PROCESO, ERRORES.COBRO_RECHAZADO, ERRORES.STOCK_INSUFICIENTE],
+    errores: [ERRORES.ESTADO_INVALIDO, ERRORES.GESTIONADA_EN_LA_TIENDA, ERRORES.SIN_COBRO_EN_PROCESO, ERRORES.COBRO_RECHAZADO, ERRORES.STOCK_INSUFICIENTE],
   },
   {
     metodo: 'post',
@@ -189,7 +189,7 @@ export const ventasOpenApi: DocRuta[] = [
     params: idParamsSchema,
     body: cambioMedioPagoSchema,
     respuesta: { status: 200, descripcion: 'Venta con su medio de pago nuevo.', esquema: respuestaDatos(ventaDetalleDto) },
-    errores: [ERRORES.ESTADO_INVALIDO, ERRORES.COBRO_EN_PROCESO, ERRORES.STOCK_INSUFICIENTE],
+    errores: [ERRORES.ESTADO_INVALIDO, ERRORES.GESTIONADA_EN_LA_TIENDA, ERRORES.COBRO_EN_PROCESO, ERRORES.STOCK_INSUFICIENTE],
   },
   {
     metodo: 'post',
@@ -203,7 +203,7 @@ export const ventasOpenApi: DocRuta[] = [
     permiso: ['ventas:cancelar', 'ventas:registrar'],
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Venta cancelada.', esquema: respuestaDatos(ventaDetalleDto) },
-    errores: [ERRORES.NO_CANCELABLE, ERRORES.PEDIDO_ENTREGADO, ERRORES.COBRO_EN_PROCESO, ERRORES.REINTEGRO_RECHAZADO],
+    errores: [ERRORES.NO_CANCELABLE, ERRORES.GESTIONADA_EN_LA_TIENDA, ERRORES.PEDIDO_ENTREGADO, ERRORES.COBRO_EN_PROCESO, ERRORES.REINTEGRO_RECHAZADO],
   },
   {
     metodo: 'post',

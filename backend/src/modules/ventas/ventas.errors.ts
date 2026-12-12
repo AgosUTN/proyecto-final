@@ -71,6 +71,11 @@ export const ERRORES = {
     code: 'VENTA_PEDIDO_ENTREGADO',
     mensaje: 'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
   },
+  GESTIONADA_EN_LA_TIENDA: {
+    status: 409,
+    code: 'VENTA_GESTIONADA_EN_LA_TIENDA',
+    mensaje: 'La venta ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube.',
+  },
   REINTEGRO_RECHAZADO: {
     status: 409,
     code: 'VENTA_REINTEGRO_RECHAZADO',

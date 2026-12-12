@@ -17,6 +17,14 @@ export const contextoSesion = {
     return almacen.run({ usuarioId }, fn);
   },
 
+  /**
+   * Ejecuta `fn` fuera de la sesión en curso: lo que registre es automático, sin usuario. Lo usa la importación de las
+   * compras de la tienda online, aunque la solicite un usuario.
+   */
+  sinSesion<T>(fn: () => T): T {
+    return almacen.exit(fn);
+  },
+
   /** Identificador del usuario de la sesión, o `null` si no hay sesión. */
   usuarioId(): number | null {
     return almacen.getStore()?.usuarioId ?? null;
