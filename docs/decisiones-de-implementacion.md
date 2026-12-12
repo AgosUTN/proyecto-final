@@ -137,8 +137,9 @@ Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PA
 
 **Baja**
 
-- Eliminar un producto publicado lo elimina también en Tiendanube. Las filas de vínculo se eliminan con su producto,
-  variante, foto o categoría.
+- La baja en Tiendanube es siempre lógica: dar de baja en el sistema un producto publicado, lógica o física, lo oculta
+  en Tiendanube y no lo elimina. Las filas de vínculo se eliminan con su producto, variante, foto o categoría.
+- Un producto eliminado en Tiendanube sigue en el sistema: su publicación pasa a `DESVINCULADO`.
 - Desvincular la tienda elimina la credencial y conserva los vínculos como referencia.
 
 ## PRODUCTO_PRECIO y PRODUCTO_COSTO
