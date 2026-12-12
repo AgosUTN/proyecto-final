@@ -338,6 +338,14 @@
         <app-menu-acciones etiqueta="Acciones del registro de ejemplo" [acciones]="accionesMenu" />
       </div>
       <div class="fila">
+        <span class="t-sec">Menú con texto, detalle, estado y marca</span>
+        <app-menu-acciones
+          texto="Agregar a integración"
+          etiqueta="Agregar a integración"
+          [acciones]="accionesIntegracion"
+        />
+      </div>
+      <div class="fila">
         <a appBoton="secundario" routerLink="/sistema/formulario">Ver el formulario de ejemplo</a>
       </div>
     </div>

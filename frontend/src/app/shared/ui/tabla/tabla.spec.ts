@@ -119,6 +119,7 @@ class AnfitrionGrupos {
       encabezado: 'Reservado',
       alinear: 'fin',
       secundaria: true,
+      ocultaEnTablet: true,
       valor: () => 0,
     },
   ];
@@ -169,6 +170,8 @@ describe('Tabla: filas agrupadas', () => {
   it('marca las columnas secundarias y, sin agrupar, muestra solo las filas', async () => {
     const { fixture, raiz, grupos } = await crearGrupos();
     expect(raiz.querySelector('th.tabla__secundaria')?.textContent).toContain('Reservado');
+    expect(raiz.querySelectorAll('.tabla__oculta-en-tablet').length).toBeGreaterThan(1);
+    expect(raiz.querySelector('th.tabla__oculta-en-tablet')?.textContent).toContain('Reservado');
     fixture.componentInstance.agrupar.set(false);
     await fixture.whenStable();
     expect(grupos()).toHaveLength(0);

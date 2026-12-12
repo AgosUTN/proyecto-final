@@ -384,6 +384,15 @@ th[aria-sort='descending'] .tabla__orden {
   }
 }
 
+// Tablet: de 640 a 959 px. En teléfono las filas se apilan y rige .tabla__secundaria.
+@include m.desde(sm) {
+  @include m.hasta(md) {
+    .tabla .tabla__oculta-en-tablet {
+      display: none !important;
+    }
+  }
+}
+
 @include m.hasta(sm) {
   .tabla--apilable {
     .tabla__secundaria {
