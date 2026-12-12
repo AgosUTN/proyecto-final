@@ -201,7 +201,9 @@ describe('ProductosPage', () => {
     await esperar();
 
     // De a uno: la segunda solicitud sale recién con la respuesta de la primera
-    backend.expectOne('tiendanube/productos/7/publicar').flush({ datos: { productoId: 7 } });
+    backend
+      .expectOne('tiendanube/productos/7/publicar')
+      .flush({ datos: { productoId: 7, estado: 'PUBLICADO' } });
     backend.expectNone('tiendanube/productos/7/publicar');
     await esperar();
     backend.expectOne('tiendanube/productos/8/publicar').flush(

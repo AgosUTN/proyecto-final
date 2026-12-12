@@ -15,67 +15,67 @@ const TEXTO_AVISO: Record<PublicacionTiendaDto['avisos'][number], string> = {
  * actualizar (decisiones de implementación, `PUBLICACION_TIENDANUBE`). Presentacional: la página consulta y publica.
  */
 @Component({
-  selector: 'app-publicacion-tienda',
+  // El bloque es el propio elemento: la columna del formulario separa a sus bloques hijos con un filete
+  selector: 'section[appPublicacionTienda]',
+  host: { class: 'bloque-formulario', 'aria-labelledby': 'titulo-tienda' },
   imports: [Sello, Alerta, Boton, Skeleton, FechaPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="bloque-formulario" aria-labelledby="titulo-tienda">
-      <div class="bloque-formulario__cabecera">
-        <h2 class="bloque-formulario__titulo" id="titulo-tienda">Tienda online</h2>
-        @if (publicacion() !== undefined) {
-          <span class="bloque-formulario__resumen">
-            <app-sello [tono]="estado().tono">{{ estado().texto }}</app-sello>
-          </span>
-        }
-      </div>
+    <div class="bloque-formulario__cabecera">
+      <h2 class="bloque-formulario__titulo" id="titulo-tienda">Tienda online</h2>
+      @if (publicacion() !== undefined) {
+        <span class="bloque-formulario__resumen">
+          <app-sello [tono]="estado().tono">{{ estado().texto }}</app-sello>
+        </span>
+      }
+    </div>
 
-      @if (cargando()) {
-        <app-skeleton [anchos]="['70%', '40%']" />
-      } @else if (errorCarga()) {
-        <app-alerta tono="error" titulo="No fue posible consultar la publicación.">{{
-          errorCarga()
-        }}</app-alerta>
-      } @else {
-        @if (publicacion(); as p) {
-          @if (p.ultimoError) {
-            <app-alerta tono="error" titulo="La última solicitud a Tiendanube no se completó.">{{
-              p.ultimoError
-            }}</app-alerta>
-          }
-          @if (p.fechaSincronizacion) {
-            <p class="formulario__nota">
-              Última sincronización: {{ p.fechaSincronizacion | fecha: 'hora' }}.
-              @if (p.url && p.estado === 'PUBLICADO') {
-                <a [href]="p.url" target="_blank" rel="noopener">Ver en la tienda</a>
-              }
-            </p>
-          }
-        }
-        @if (avisos(); as texto) {
-          <app-alerta tono="adv" titulo="Tiendanube no podrá calcular el envío.">
-            Falta {{ texto }}.
-          </app-alerta>
-        }
-        @if (error(); as mensaje) {
-          <app-alerta tono="error" rol="alert" titulo="La publicación no se completó.">{{
-            mensaje
+    @if (cargando()) {
+      <app-skeleton [anchos]="['70%', '40%']" />
+    } @else if (errorCarga()) {
+      <app-alerta tono="error" titulo="No fue posible consultar la publicación.">{{
+        errorCarga()
+      }}</app-alerta>
+    } @else {
+      @if (publicacion(); as p) {
+        @if (p.ultimoError) {
+          <app-alerta tono="error" titulo="La última solicitud a Tiendanube no se completó.">{{
+            p.ultimoError
           }}</app-alerta>
         }
-        <p class="formulario__nota">{{ nota() }}</p>
-        @if (puedePublicar() && accion(); as texto) {
-          <div>
-            <button
-              appBoton="secundario"
-              type="button"
-              [cargando]="publicando()"
-              (click)="publicar.emit()"
-            >
-              {{ texto }}
-            </button>
-          </div>
+        @if (p.fechaSincronizacion) {
+          <p class="formulario__nota">
+            Última sincronización: {{ p.fechaSincronizacion | fecha: 'hora' }}.
+            @if (p.url && p.estado === 'PUBLICADO') {
+              <a [href]="p.url" target="_blank" rel="noopener">Ver en la tienda</a>
+            }
+          </p>
         }
       }
-    </section>
+      @if (avisos(); as texto) {
+        <app-alerta tono="adv" titulo="Tiendanube no podrá calcular el envío.">
+          Falta {{ texto }}.
+        </app-alerta>
+      }
+      @if (error(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="La publicación no se completó.">{{
+          mensaje
+        }}</app-alerta>
+      }
+      <p class="formulario__nota">{{ nota() }}</p>
+      @if (puedePublicar() && accion(); as texto) {
+        <div>
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="publicando()"
+            (click)="publicar.emit()"
+          >
+            {{ texto }}
+          </button>
+        </div>
+      }
+    }
   `,
 })
 export class PublicacionTienda {
@@ -122,6 +122,6 @@ export class PublicacionTienda {
         : 'Un producto inactivo no se publica en la tienda.';
     if (this.publicacion()?.estado === 'DESVINCULADO')
       return 'El producto ya no existe en Tiendanube. Puede publicarse nuevamente.';
-    return 'Se publican los datos guardados: variantes activas, precio vigente, stock, fotos y categoría. Los cambios hechos en el panel de Tiendanube se reemplazan.';
+    return 'Se publican los datos guardados. Los cambios hechos en el panel de Tiendanube se reemplazan.';
   });
 }

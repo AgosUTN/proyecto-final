@@ -358,7 +358,16 @@ export default class ProductosPage {
       .pipe(
         concatMap((id) =>
           this.api.publicarEnTienda(id).pipe(
-            map(() => null),
+            // Un producto inactivo queda oculto, y uno eliminado en Tiendanube, desvinculado: no cuentan como publicados
+            map(({ estado }) =>
+              estado === 'PUBLICADO'
+                ? null
+                : `«${nombres.get(id) ?? id}»: ${
+                    estado === 'DESVINCULADO'
+                      ? 'El producto ya no existe en Tiendanube. Puede publicarse nuevamente.'
+                      : 'El producto está inactivo y se mantiene oculto en la tienda.'
+                  }`,
+            ),
             catchError((error: unknown) =>
               of(
                 `«${nombres.get(id) ?? id}»: ${

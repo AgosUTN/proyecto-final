@@ -148,7 +148,6 @@ export default class TiendanubePage {
   protected readonly importando = signal(false);
   protected readonly errorImportacion = signal<string | null>(null);
   protected readonly importacion = signal<ImportacionCategoriasDto | null>(null);
-  protected readonly copiada = signal(false);
 
   /** Aviso del resultado de la vinculación con el que volvió el navegador, si no fue exitosa. */
   protected readonly avisoVinculacion = computed(() => {
@@ -235,10 +234,9 @@ export default class TiendanubePage {
   }
 
   protected copiarDireccion(): void {
-    void navigator.clipboard?.writeText(this.direccionRetorno).then(() => {
-      this.copiada.set(true);
-      this.toasts.exito('Dirección copiada.');
-    });
+    void navigator.clipboard
+      ?.writeText(this.direccionRetorno)
+      .then(() => this.toasts.exito('Dirección copiada.'));
   }
 
   protected guardar(): void {
@@ -357,11 +355,21 @@ export default class TiendanubePage {
   }
 
   /** Resumen de la importación: cuántas categorías se crearon y cuántas se vincularon con las existentes. */
-  protected resumenImportacion(resultado: ImportacionCategoriasDto): string {
+  protected resumenImportacion({
+    creadas,
+    vinculadas,
+    omitidas,
+  }: ImportacionCategoriasDto): string {
+    if (creadas === 0 && vinculadas === 0)
+      return omitidas.length
+        ? 'Ninguna categoría se importó.'
+        : 'Las categorías de la tienda ya estaban disponibles en el sistema.';
     const partes = [
-      `${resultado.creadas} ${resultado.creadas === 1 ? 'categoría creada' : 'categorías creadas'}`,
-      `${resultado.vinculadas} ${resultado.vinculadas === 1 ? 'vinculada' : 'vinculadas'} con categorías existentes`,
-    ];
+      creadas ? `${creadas} ${creadas === 1 ? 'categoría creada' : 'categorías creadas'}` : null,
+      vinculadas
+        ? `${vinculadas} ${vinculadas === 1 ? 'categoría vinculada' : 'categorías vinculadas'} con una existente`
+        : null,
+    ].filter(Boolean);
     return `${partes.join(' y ')}.`;
   }
 }

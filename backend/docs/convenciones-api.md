@@ -766,7 +766,8 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   listados se recorren de a 200 con el header `Link`. Las fotos se suben con su contenido, porque las del sistema no
   tienen una dirección pública.
 - **Errores.** `tiendaOnline` (`tiendanube.cliente.ts`) registra el motivo de cada falla y lanza `TiendanubeRechazo` (con
-  el status y el motivo de Tiendanube) o `TiendanubeNoDisponible`. El servicio los responde como 409
+  el status y el motivo de Tiendanube, en texto: de una respuesta JSON, su descripción o los mensajes de cada campo, como
+  `price: is invalid`) o `TiendanubeNoDisponible`. El servicio los responde como 409
   `TIENDANUBE_RECHAZO`, con el motivo en `detalle` (sección 5.1); 409 `TIENDANUBE_CREDENCIAL_INVALIDA` ante un 401; y 503
   `TIENDANUBE_NO_DISPONIBLE`.
 - En el simulador, una variante con un precio terminado en ,97 se rechaza y la primera solicitud con uno terminado en

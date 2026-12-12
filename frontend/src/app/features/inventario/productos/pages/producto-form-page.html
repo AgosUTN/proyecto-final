@@ -342,7 +342,8 @@
         </section>
 
         @if (muestraTienda() && producto(); as p) {
-          <app-publicacion-tienda
+          <section
+            appPublicacionTienda
             [publicacion]="publicacionTienda()"
             [cargando]="publicacion.isLoading() && publicacionTienda() === undefined"
             [errorCarga]="errorPublicacion()"
@@ -351,7 +352,7 @@
             [publicando]="publicando()"
             [error]="errorPublicar()"
             (publicar)="publicarEnTienda()"
-          />
+          ></section>
         }
       </app-seccion-formulario>
 

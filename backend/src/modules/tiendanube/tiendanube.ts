@@ -165,17 +165,44 @@ export class TiendanubeNoDisponible extends Error {
   }
 }
 
+/**
+ * Motivo de un rechazo de Tiendanube en texto. Tiendanube responde los errores en JSON: con `description` o `message`,
+ * o con los mensajes de cada campo (`{"price":["is invalid"]}` → `price: is invalid`). Otro texto queda igual.
+ */
+export function motivoLegible(texto: string): string {
+  let cuerpo: unknown;
+  try {
+    cuerpo = JSON.parse(texto);
+  } catch {
+    return texto;
+  }
+  if (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) return texto;
+  const datos = cuerpo as Record<string, unknown>;
+  if (typeof datos['description'] === 'string' && datos['description']) return datos['description'];
+  if (typeof datos['message'] === 'string' && datos['message']) return datos['message'];
+  const campos = Object.entries(datos).flatMap(([campo, valor]) => {
+    const mensajes = (Array.isArray(valor) ? valor : [valor]).filter((m): m is string => typeof m === 'string');
+    return mensajes.length ? [`${campo}: ${mensajes.join(', ')}`] : [];
+  });
+  return campos.length ? campos.join('; ') : texto;
+}
+
 /** Tiendanube respondió y rechazó la solicitud: datos inválidos, credencial revocada o registro inexistente. */
 export class TiendanubeRechazo extends Error {
+  /** Lo que informó Tiendanube, en texto (`motivoLegible`). */
+  readonly detalle: string;
+
   /**
    * @param status status HTTP de la respuesta: 401 credencial inválida, 404 registro inexistente, 422 datos inválidos.
-   * @param detalle lo que informó Tiendanube, sin modificar.
+   * @param respuesta lo que respondió Tiendanube.
    */
   constructor(
     readonly status: number,
-    readonly detalle: string,
+    respuesta: string,
   ) {
+    const detalle = motivoLegible(respuesta);
     super(`Tiendanube rechazó la solicitud (${status}): ${detalle}`);
     this.name = 'TiendanubeRechazo';
+    this.detalle = detalle;
   }
 }

@@ -137,7 +137,7 @@ describe('Parámetros › Tiendanube', () => {
       },
     });
     await f.harness.fixture.whenStable();
-    expect(f.texto()).toContain('2 categorías creadas y 1 vinculada con categorías existentes.');
+    expect(f.texto()).toContain('2 categorías creadas y 1 categoría vinculada con una existente.');
     expect(f.texto()).toContain('«Templados». La categoría superior tiene productos.');
   });
 });

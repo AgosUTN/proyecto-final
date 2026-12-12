@@ -7,7 +7,7 @@ import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { StockDisponible } from '../src/modules/stock/stock-disponible.entity';
 import { AplicacionTiendanube } from '../src/modules/tiendanube/aplicacion-tiendanube.entity';
 import { ConexionTiendanube } from '../src/modules/tiendanube/conexion-tiendanube.entity';
-import { TiendanubeNoDisponible, TiendanubeRechazo } from '../src/modules/tiendanube/tiendanube';
+import { TiendanubeNoDisponible, TiendanubeRechazo, motivoLegible } from '../src/modules/tiendanube/tiendanube';
 import { tiendanubeApi } from '../src/modules/tiendanube/tiendanube-api';
 import {
   reiniciarTiendanubeSimulado,
@@ -365,14 +365,25 @@ describe('Integración con Tiendanube', () => {
       const { body } = await publicar(producto).expect(409);
       expect(body).toMatchObject({
         code: 'TIENDANUBE_RECHAZO',
-        detalle: '{"price":["is invalid"]}',
+        detalle: 'price: is invalid',
       });
       const { body: estado } = await request(contexto.app)
         .get(`/api/tiendanube/productos/${producto.id}`)
         .set('Cookie', cookie)
         .expect(200);
       expect(estado.datos.estado).toBe('ERROR');
-      expect(estado.datos.ultimoError).toContain('is invalid');
+      expect(estado.datos.ultimoError).toContain('price: is invalid');
+    });
+
+    it('presenta en texto el motivo que Tiendanube informa en JSON', () => {
+      expect(motivoLegible('{"price":["is invalid"],"values":["is too long","is blank"]}')).toBe(
+        'price: is invalid; values: is too long, is blank',
+      );
+      expect(
+        motivoLegible('{"code":422,"message":"Unprocessable Entity","description":"Variants cannot be repeated"}'),
+      ).toBe('Variants cannot be repeated');
+      expect(motivoLegible('Not found')).toBe('Not found');
+      expect(motivoLegible('[1,2]')).toBe('[1,2]');
     });
 
     it('responde 503 si Tiendanube no responde y permite reintentar', async () => {
@@ -668,7 +679,7 @@ describe('Cliente de la API de Tiendanube', () => {
     expect(error).toBeInstanceOf(TiendanubeRechazo);
     expect(error).toMatchObject({
       status: 422,
-      detalle: '{"name":["can\'t be blank"]}',
+      detalle: "name: can't be blank",
     });
   });
 

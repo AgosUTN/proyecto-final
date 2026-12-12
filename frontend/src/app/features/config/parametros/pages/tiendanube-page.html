@@ -45,6 +45,7 @@
           } @else {
             <div class="grilla-campos">
               <app-campo
+                class="ocupa-2"
                 etiqueta="Identificador de la aplicación"
                 obligatorio
                 ayuda="El número que asigna el portal de socios."
@@ -60,6 +61,7 @@
                 />
               </app-campo>
               <app-campo
+                class="ocupa-2"
                 etiqueta="Clave secreta"
                 [obligatorio]="!configurada()"
                 [ayuda]="ayudaSecreto()"
@@ -75,6 +77,7 @@
                 />
               </app-campo>
               <app-campo
+                class="ocupa-2"
                 etiqueta="Nombre de la aplicación"
                 obligatorio
                 ayuda="Con el correo electrónico, identifica al sistema ante Tiendanube."
@@ -83,6 +86,7 @@
                 <input appInput formControlName="nombre" maxlength="100" autocomplete="off" />
               </app-campo>
               <app-campo
+                class="ocupa-2"
                 etiqueta="Correo electrónico de contacto"
                 obligatorio
                 [error]="errorDe('correoContacto')"
@@ -97,17 +101,21 @@
                 />
               </app-campo>
               <app-campo
-                class="ocupa-3"
+                class="ocupa-todo"
                 etiqueta="Dirección de redirección"
                 ayuda="Se registra en la aplicación, en el portal de socios. Requiere HTTPS."
               >
+                <button
+                  campo-accion
+                  class="campo__accion"
+                  type="button"
+                  aria-label="Copiar la dirección de redirección"
+                  (click)="copiarDireccion()"
+                >
+                  Copiar
+                </button>
                 <input appInput [value]="direccionRetorno" readonly spellcheck="false" />
               </app-campo>
-              <div class="tiendanube__copiar">
-                <button appBoton="secundario" type="button" (click)="copiarDireccion()">
-                  {{ copiada() ? 'Dirección copiada' : 'Copiar dirección' }}
-                </button>
-              </div>
             </div>
           }
         </div>
@@ -218,8 +226,6 @@
                     <li>«{{ omitida.nombre }}». {{ omitida.motivo }}</li>
                   }
                 </ul>
-              } @else {
-                Las categorías de la tienda están disponibles en el sistema.
               }
             </app-alerta>
           }
