@@ -167,6 +167,15 @@
         >
           <input appInput="num" type="number" />
         </app-campo>
+        <app-campo
+          class="ocupa-2"
+          etiqueta="Texto en solo lectura"
+          ayuda="Con lecturaTexto, el valor se alinea a la izquierda, como un texto."
+          valorLectura="Bienes"
+          lecturaTexto
+        >
+          <input appInput type="text" />
+        </app-campo>
       </div>
     </div>
   </app-panel>
@@ -295,6 +304,83 @@
           value="12"
         />
       </span>
+    </div>
+  </app-panel>
+
+  <app-panel
+    titulo="Líneas de un documento"
+    variante="seccion"
+    descripcion="Una fila editable por línea, con controles de 32 px y las etiquetas solo para lectores de pantalla. Cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles. Al pie, «Agregar línea» a la izquierda y los totales a la derecha (orden de compra)."
+  >
+    <div
+      class="lineas"
+      style="--lineas-columnas: 32px minmax(0, 1fr) 104px 168px 120px 32px"
+    >
+      <div class="lineas__tabla">
+        <div class="lineas__encabezado" aria-hidden="true">
+          <span class="lineas__num">N.º</span>
+          <span>Registro</span>
+          <span class="lineas__num">Cantidad</span>
+          <span class="lineas__num">Precio unitario</span>
+          <span class="lineas__num">Subtotal</span>
+          <span></span>
+        </div>
+        @for (linea of [controlLineaUno, controlLineaDos]; track $index; let i = $index) {
+          <div class="lineas__fila" role="group" [attr.aria-label]="'Línea ' + (i + 1)">
+            <span class="lineas__numero">{{ i + 1 }}</span>
+            <app-selector-referencia
+              class="lineas__celda--ancha"
+              [etiqueta]="'Registro de la línea ' + (i + 1)"
+              etiquetaOculta
+              tamanio="sm"
+              [fuente]="fuenteSimple"
+              [actual]="i === 0 ? actualReferencia : actualLinea"
+              [formControl]="linea"
+            />
+            <app-campo etiqueta="Cantidad">
+              <input appInput="num" type="number" [value]="i === 0 ? 24 : 0" />
+            </app-campo>
+            <app-campo
+              etiqueta="Precio unitario"
+              prefijo="$"
+              [error]="i === 1 ? 'Debe ser mayor que 0.' : null"
+            >
+              <input appInput="num" type="text" value="4.950" />
+            </app-campo>
+            <span class="lineas__cifra">
+              <span class="lineas__etiqueta">Subtotal</span>
+              <span>{{ i === 0 ? '$118.800' : '—' }}</span>
+            </span>
+            <span class="lineas__quitar">
+              <button
+                appBoton="neutro"
+                tamanio="sm"
+                soloIcono
+                type="button"
+                [attr.aria-label]="'Quitar la línea ' + (i + 1)"
+              >
+                <app-icono nombre="eliminar" [tamanio]="16" />
+              </button>
+            </span>
+          </div>
+        }
+      </div>
+      <div class="lineas__pie">
+        <div class="lineas__agregar">
+          <button appBoton="terciario" tamanio="sm" type="button">
+            <app-icono nombre="mas" />Agregar línea
+          </button>
+          <p class="formulario__nota">Qué registros se pueden agregar y cuántas líneas admite el documento.</p>
+        </div>
+        <div class="lineas__totales">
+          <app-totales
+            [renglones]="[{ etiqueta: 'Unidades', valor: '24' }]"
+            etiquetaTotal="Total del documento"
+            total="$118.800"
+            nota="Una cuota de $118.800."
+          />
+        </div>
+      </div>
     </div>
   </app-panel>
 

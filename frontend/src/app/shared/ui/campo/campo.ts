@@ -48,6 +48,11 @@ export class Campo {
    * número crudo de un input numérico no se muestra (design-system.md, «Ver y solo lectura»).
    */
   readonly valorLectura = input<string | null>(null);
+  /**
+   * El valor de lectura es un texto, no una cifra: se alinea a la izquierda (`Bienes`, `14/11/2026`, el plan de cuotas
+   * de una condición de pago).
+   */
+  readonly lecturaTexto = input(false, { transform: booleanAttribute });
 
   private readonly base = `campo-${++siguienteId}`;
   readonly idEtiqueta = `${this.base}-etiqueta`;

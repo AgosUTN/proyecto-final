@@ -251,7 +251,8 @@ frontend/src/
    │  │                        menu-acciones · barra-acciones · totales · atajos · referencia (selector de
    │  │                        referencia, lista completa, ficha en un modal)
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado)
+   │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado) · vencimientos.ts (texto
+   │  │                        de los vencimientos de un plan de cuotas: condiciones de pago y órdenes de compra)
    │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
    └─ features/
@@ -749,7 +750,12 @@ venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales` y
 `/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
+búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
+de pago precargada con la habitual y una fila editable por línea, con las variantes elegibles del proveedor y el costo
+vigente como precio; ficha en `/compras/ordenes/:id/ver`, con la condición copiada y lo pedido, recibido, facturado y
+pendiente de cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; las sugerencias
+de reposición y el PDF se incorporan en otra etapa), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
@@ -776,7 +782,8 @@ y facturación en lote de las ventas seleccionadas, que informa las facturas pen
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
 «Ver» de otros formularios con las claves `categoria`, `usuario`, `rol`, `proveedor`, `producto` y `cliente-mayorista`;
-condiciones de pago registra `condicion-pago`. Los productos se muestran en solo lectura también en `:id` cuando la
+condiciones de pago registra `condicion-pago`, y órdenes de compra, `orden-compra` (la orden emitida no se edita: su
+única vista es la ficha). Los productos se muestran en solo lectura también en `:id` cuando la
 sesión no tiene `productos:editar`.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
@@ -794,7 +801,7 @@ sesión no tiene `productos:editar`.
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
 | `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
-| `compras/ordenes` | `/compras/ordenes` | Sugerencias, borrador, emisión en PDF, seguimiento | CUU5.1, 5.2 | `compras:gestionar` |
+| `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación y cierre con faltante; sugerencias y PDF (pendientes) | CUU5.1, 5.2 | `compras:gestionar`; la emisión, también `proveedores:gestionar` |
 | `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
 | `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |
 | `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |

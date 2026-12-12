@@ -1,0 +1,367 @@
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrada() ? null : bajada()">
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
+    }
+    @if (disponibles().cerrarConFaltante) {
+      <button cabecera-acciones appBoton="secundario" type="button" (click)="cerrarConFaltante()">
+        Cerrar con faltante
+      </button>
+    }
+    @if (disponibles().cancelar) {
+      <button cabecera-acciones appBoton="secundario" type="button" (click)="cancelar()">
+        Cancelar orden
+      </button>
+    }
+  </app-cabecera>
+}
+
+@if (noEncontrada()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="La orden de compra solicitada no existe"
+      texto="Volver al listado para seleccionar otra orden."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/ordenes">Ir a órdenes de compra</a>
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="No fue posible cargar la orden de compra"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="emitir()"
+    novalidate
+  >
+    @if (errorAccion(); as mensaje) {
+      <app-alerta
+        tono="error"
+        rol="alert"
+        [titulo]="lectura() ? 'La acción no se completó.' : 'La orden no se emitió.'"
+        >{{ mensaje }}</app-alerta
+      >
+    }
+    @if (errorProveedor(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="No fue posible cargar las condiciones del proveedor.">
+        {{ mensaje }}
+        @if (proveedor(); as p) {
+          <button appBoton="terciario" tamanio="sm" type="button" (click)="cargarProveedor(p.id)">
+            Reintentar
+          </button>
+        }
+      </app-alerta>
+    }
+
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones de la orden de compra"
+      pestanas="telefono"
+      [secciones]="estado()"
+    >
+      <app-seccion-formulario seccion="orden" titulo="Proveedor y condiciones" ancha>
+        @if (cargando()) {
+          <app-skeleton [anchos]="['80%', '60%', '70%']" />
+        } @else {
+          @let o = orden();
+          <div class="grilla-campos">
+            <app-selector-referencia
+              class="ocupa-2"
+              etiqueta="Proveedor"
+              obligatorio
+              formControlName="proveedorId"
+              [fuente]="fuenteProveedor"
+              [actual]="proveedorActual()"
+              [ayuda]="lectura() ? null : ayudaProveedor()"
+              [error]="errorDe('proveedorId')"
+              (seleccion)="elegirProveedor($event)"
+            />
+            <app-campo
+              etiqueta="Tipo de orden"
+              ayuda="Lo define la primera línea. Una orden no mezcla bienes y servicios."
+              lecturaTexto
+              [valorLectura]="tipo() ? textosTipo[tipo()!] : '—'"
+            />
+            <app-campo
+              etiqueta="Fecha de emisión"
+              ayuda="Se fija al emitir la orden."
+              lecturaTexto
+              [valorLectura]="(o ? o.fechaEmision : hoy) | fecha"
+            />
+            <app-selector-referencia
+              class="ocupa-2"
+              etiqueta="Condición de pago"
+              obligatorio
+              formControlName="condicionPagoId"
+              [fuente]="fuenteCondicion"
+              [actual]="condicionActual()"
+              [ayuda]="lectura() ? null : ayudaCondicion()"
+              [error]="errorDe('condicionPagoId')"
+            />
+            <app-campo
+              etiqueta="Interés por mora anual"
+              ayuda="Del proveedor. La orden lo copia al emitirse."
+              [valorLectura]="
+                o
+                  ? (o.tasaInteresMoraAnual | porcentaje: 2)
+                  : datosProveedor()
+                    ? (datosProveedor()!.tasaInteresMoraAnual | porcentaje: 2)
+                    : '—'
+              "
+            />
+            <app-campo
+              etiqueta="Entrega estimada"
+              ayuda="Emisión más el plazo de entrega del proveedor. Se fija al emitir la orden."
+              lecturaTexto
+              [valorLectura]="
+                o
+                  ? (o.fechaEntregaEstimada | fecha)
+                  : entregaEstimada()
+                    ? (entregaEstimada() | fecha)
+                    : '—'
+              "
+            />
+            @if (o) {
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Cuotas acordadas"
+                lecturaTexto
+                [valorLectura]="planLectura()"
+              />
+            }
+            @if (!o || o.observaciones) {
+              <app-campo
+                class="ocupa-todo"
+                etiqueta="Observaciones"
+                [ayuda]="'Opcional. Hasta ' + observacionesMaximas + ' caracteres.'"
+                [error]="errorDe('observaciones')"
+              >
+                <textarea
+                  appInput
+                  rows="2"
+                  [attr.maxlength]="observacionesMaximas"
+                  formControlName="observaciones"
+                ></textarea>
+              </app-campo>
+            }
+            @if (o?.motivoCierre; as motivo) {
+              <app-campo class="ocupa-todo" etiqueta="Motivo del cierre con faltante">
+                <textarea appInput rows="2" disabled [value]="motivo"></textarea>
+              </app-campo>
+            }
+          </div>
+          @if (o) {
+            <p class="formulario__nota orden__nota">
+              La condición de pago y el interés se copiaron al emitir la orden y rigen aunque después
+              cambien en sus maestros.
+            </p>
+          }
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="lineas" titulo="Líneas" ancha>
+        <div seccion-cabecera class="bloque-formulario__resumen orden__resumen">
+          @if (lectura() ? resumenLectura() : resumenLineas(); as resumen) {
+            <span class="bloque-formulario__meta">{{ resumen }}</span>
+          }
+        </div>
+
+        @if (lectura()) {
+          @if (orden(); as o) {
+            <app-tabla
+              etiqueta="Líneas de la orden"
+              [columnas]="columnasLectura()"
+              [filas]="filasLectura()"
+              [claveFila]="claveLectura"
+              [descripcionFila]="descripcionLectura"
+              densidad="compacta"
+            >
+              <ng-template appCelda="variante" let-l>
+                <span class="celda-principal">{{ nombreVariante(l) }}</span>
+                <span class="celda-secundaria num">{{ l.codigoSku }}</span>
+              </ng-template>
+              <ng-template appCelda="recibida" let-l>
+                <span class="num">{{ l.cantidadRecibida }}</span>
+              </ng-template>
+              <ng-template appCelda="pendiente" let-l>
+                <span class="num" [class.orden__pendiente]="l.cantidadPendiente > 0">{{
+                  l.cantidadPendiente
+                }}</span>
+              </ng-template>
+              <ng-template appCelda="subtotal" let-l>
+                <span class="num celda-principal">{{ l.subtotal | ars }}</span>
+              </ng-template>
+            </app-tabla>
+            <div class="lineas__pie orden__pie">
+              <p class="formulario__nota lineas__agregar">
+                {{
+                  o.tipo === 'SERVICIO'
+                    ? 'Lo facturado y lo pendiente se actualizan con cada factura asociada a la orden.'
+                    : 'Lo recibido, lo facturado y lo pendiente se actualizan con cada remito y cada factura asociados a la orden.'
+                }}
+              </p>
+              <div class="lineas__totales">
+                <app-totales
+                  [renglones]="[
+                    { etiqueta: 'Unidades', valor: unidadesLectura().toLocaleString('es-AR') },
+                  ]"
+                  etiquetaTotal="Total de la orden"
+                  [total]="o.montoTotal | ars"
+                />
+              </div>
+            </div>
+          } @else {
+            <app-skeleton [anchos]="['90%', '90%']" />
+          }
+        } @else if (!proveedor()) {
+          <app-estado-vacio
+            titulo="Seleccionar el proveedor"
+            texto="Las líneas ofrecen las variantes activas de los productos que provee el proveedor de la orden."
+          />
+        } @else {
+          <div class="lineas orden__lineas" formArrayName="lineas">
+            @if (lineas.length) {
+              <div class="lineas__tabla">
+                <div class="lineas__encabezado" aria-hidden="true">
+                  <span class="lineas__num">N.º</span>
+                  <span>Variante</span>
+                  <span class="lineas__num">Cantidad</span>
+                  <span class="lineas__num">Precio unitario</span>
+                  <span class="lineas__num">Subtotal</span>
+                  <span></span>
+                </div>
+                @for (linea of lineas.controls; track linea; let i = $index) {
+                  <div
+                    class="lineas__fila"
+                    role="group"
+                    [attr.aria-label]="'Línea ' + (i + 1)"
+                    [formGroupName]="i"
+                  >
+                    <span class="lineas__numero">{{ i + 1 }}</span>
+                    <app-selector-referencia
+                      class="lineas__celda--ancha"
+                      [etiqueta]="'Variante de la línea ' + (i + 1)"
+                      etiquetaOculta
+                      tamanio="sm"
+                      placeholder="SKU o nombre del producto"
+                      formControlName="varianteId"
+                      [fuente]="fuenteDe(linea)"
+                      [error]="errorDeLinea(linea, 'varianteId')"
+                      (seleccion)="elegirVariante(linea, $event)"
+                    />
+                    <app-campo etiqueta="Cantidad" [error]="errorDeLinea(linea, 'cantidadSolicitada')">
+                      <input
+                        appInput="num"
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        step="1"
+                        [max]="cantidadMaxima"
+                        formControlName="cantidadSolicitada"
+                      />
+                    </app-campo>
+                    <app-campo
+                      etiqueta="Precio unitario"
+                      prefijo="$"
+                      [error]="errorDeLinea(linea, 'precioUnitario')"
+                    >
+                      <input
+                        appInput="num"
+                        appImporte
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        formControlName="precioUnitario"
+                      />
+                    </app-campo>
+                    @let subtotalLinea = subtotal(i);
+                    <span class="lineas__cifra">
+                      <span class="lineas__etiqueta">Subtotal</span>
+                      <span>{{ subtotalLinea === null ? '—' : (subtotalLinea | ars) }}</span>
+                    </span>
+                    <span class="lineas__quitar">
+                      <button
+                        appBoton="neutro"
+                        tamanio="sm"
+                        soloIcono
+                        type="button"
+                        [attr.aria-label]="'Quitar la línea ' + (i + 1)"
+                        (click)="quitarLinea(i)"
+                      >
+                        <app-icono nombre="eliminar" [tamanio]="16" />
+                      </button>
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="lineas__pie">
+              <div class="lineas__agregar">
+                <button
+                  appBoton="terciario"
+                  tamanio="sm"
+                  type="button"
+                  [disabled]="lineas.length >= lineasMaximas"
+                  (click)="agregarLinea()"
+                >
+                  <app-icono nombre="mas" />Agregar línea
+                </button>
+                <p class="formulario__nota">
+                  Variantes activas de los productos que provee {{ proveedor()?.razonSocial }}. El
+                  precio se precarga con el costo vigente y puede cambiarse. Hasta
+                  {{ lineasMaximas }} líneas por orden.
+                </p>
+              </div>
+              <div class="lineas__totales">
+                <app-totales
+                  [renglones]="[
+                    { etiqueta: 'Unidades', valor: totales().unidades.toLocaleString('es-AR') },
+                  ]"
+                  etiquetaTotal="Total de la orden"
+                  [total]="totales().total | ars"
+                  [nota]="notaTotales()"
+                />
+                @if (avisoDelMinimo(); as aviso) {
+                  <p #avisoMinimo class="campo__error orden__aviso" aria-live="polite">
+                    <app-icono nombre="alerta" [tamanio]="14" />
+                    <span>{{ aviso }}</span>
+                  </p>
+                }
+                @if (errorLineas(); as mensaje) {
+                  <p class="campo__error orden__aviso" role="alert">
+                    <app-icono nombre="alerta" [tamanio]="14" />
+                    <span>{{ mensaje }}</span>
+                  </p>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </app-seccion-formulario>
+    </app-secciones-formulario>
+
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()" [secciones]="ficha">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/compras/ordenes">Volver</a>
+        } @else {
+          <a appBoton="terciario" routerLink="/compras/ordenes">Cancelar</a>
+          <button appBoton="primario" type="submit" [cargando]="guardando()">Emitir orden</button>
+        }
+      </app-barra-acciones>
+    }
+  </form>
+}

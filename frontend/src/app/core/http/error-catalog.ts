@@ -79,6 +79,27 @@ const TEXTOS: Record<string, string> = {
   // Condiciones de pago
   CONDICION_PAGO_NOMBRE_DUPLICADO: 'Ya existe una condición de pago con ese nombre.',
 
+  // Órdenes de compra
+  ORDEN_COMPRA_PROVEEDOR_NO_DISPONIBLE:
+    'El proveedor no existe o está inactivo y no recibe nuevas órdenes de compra.',
+  ORDEN_COMPRA_CONDICION_NO_DISPONIBLE:
+    'La condición de pago no existe o está inactiva. Debe seleccionarse una condición activa.',
+  ORDEN_COMPRA_VARIANTE_REPETIDA:
+    'La variante figura en otra línea de la orden. Cada variante se incluye una sola vez.',
+  ORDEN_COMPRA_VARIANTE_NO_DISPONIBLE:
+    'La variante no existe o está inactiva, o su producto está inactivo.',
+  ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR:
+    'El producto de la variante no tiene al proveedor de la orden entre sus proveedores.',
+  ORDEN_COMPRA_TIPOS_MEZCLADOS: 'Todas las líneas de una orden deben ser bienes o todas servicios.',
+  ORDEN_COMPRA_MONTO_MINIMO:
+    'El total de la orden no alcanza el monto mínimo de compra del proveedor.',
+  ORDEN_COMPRA_MONTO_EXCEDIDO: 'El total de la orden supera el importe máximo admitido.',
+  ORDEN_COMPRA_NO_CANCELABLE: 'Solo se cancela una orden de compra en estado Enviada.',
+  ORDEN_COMPRA_CON_DOCUMENTOS:
+    'La orden de compra tiene remitos o facturas registrados y no puede cancelarse.',
+  ORDEN_COMPRA_NO_CERRABLE:
+    'Solo se cierra con faltante una orden de compra en estado Parcialmente recibida.',
+
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:
     'La categoría superior tiene productos asignados y no admite subcategorías.',

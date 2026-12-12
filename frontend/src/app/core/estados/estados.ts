@@ -2,6 +2,7 @@ import { components } from '@core/http/generated/api';
 
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
+type OrdenCompra = components['schemas']['OrdenCompraFila'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -26,6 +27,18 @@ export const ESTADO_FACTURACION: Record<Venta['estadoFacturacion'], Estado> = {
   FACTURADA: { texto: 'Facturada', tono: 'exito' },
   PENDIENTE_FACTURACION: { texto: 'Pendiente de facturación', tono: 'adv' },
   SIN_FACTURAR: { texto: 'Sin facturar', tono: 'neutro' },
+};
+
+/**
+ * Estados de una orden de compra (decisiones de implementación, ORDEN_COMPRA). Enviada y parcialmente recibida esperan
+ * remitos y facturas; la completada con faltante se cerró sin recibir todo lo pedido (RNS-OC-07).
+ */
+export const ESTADO_ORDEN_COMPRA: Record<OrdenCompra['estado'], Estado> = {
+  ENVIADA: { texto: 'Enviada', tono: 'info' },
+  PARCIALMENTE_RECIBIDA: { texto: 'Parcialmente recibida', tono: 'info' },
+  COMPLETADA: { texto: 'Completada', tono: 'exito' },
+  COMPLETADA_CON_FALTANTE: { texto: 'Completada con faltante', tono: 'adv' },
+  CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
 };
 
 /**

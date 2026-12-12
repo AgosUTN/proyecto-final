@@ -19,6 +19,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   CLIENTE_MAYORISTA: 'Cliente mayorista',
   CONDICION_PAGO: 'Condición de pago',
   TOLERANCIA_COMPRA: 'Tolerancias de compra',
+  ORDEN_COMPRA: 'Orden de compra',
 };
 
 export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
@@ -91,6 +92,17 @@ const TEXTOS_CAMPO: Record<string, string> = {
   tolerancia_precio_porcentaje: 'Tolerancia de precio',
   tolerancia_cantidad_porcentaje: 'Tolerancia de cantidad',
   tolerancia_total_porcentaje: 'Tolerancia del total',
+  tasa_interes_mora_anual: 'Interés por mora anual',
+  numero_orden: 'Número de orden',
+  fecha_emision: 'Fecha de emisión',
+  fecha_entrega_estimada: 'Entrega estimada',
+  estado: 'Estado',
+  monto_total: 'Monto total',
+  observaciones: 'Observaciones',
+  motivo_cierre: 'Motivo del cierre',
+  fecha_cierre: 'Fecha del cierre',
+  proveedor_id: 'Proveedor',
+  condicion_pago_id: 'Condición de pago',
   ...camposDeDireccion('direccion_fiscal', 'Dirección fiscal'),
   ...camposDeDireccion('direccion_entrega', 'Dirección de entrega'),
 };

@@ -162,6 +162,9 @@ export default class SistemaPage {
   protected readonly controlLectura = new FormControl<number | null>(1);
   protected readonly controlMultipleLectura = new FormControl<number[]>([1, 3]);
   protected readonly controlChico = new FormControl<number | null>(1);
+  protected readonly actualLinea = registroEjemplo(3);
+  protected readonly controlLineaUno = new FormControl<number | null>(1);
+  protected readonly controlLineaDos = new FormControl<number | null>(3);
 
   protected readonly columnas: ColumnaTabla<FilaEjemplo>[] = [
     { clave: 'nombre', encabezado: 'Nombre', ordenable: true, principal: true },
