@@ -730,19 +730,25 @@ variable de entorno `SERVICIO_TIENDANUBE`:
 | `simulado` | Por defecto. No se comunica con Tiendanube: guarda en memoria lo que se publica                    |
 | `api`      | API de Tiendanube, con la versión de `TIENDANUBE_API_VERSION` (`2025-03` por defecto)              |
 
-- Con `api`, `TIENDANUBE_APP_ID`, `TIENDANUBE_CLIENT_SECRET` y `TIENDANUBE_USER_AGENT` (nombre de la aplicación y
-  contacto) son obligatorias: si falta una, el servidor no arranca. Son los datos de la aplicación del negocio en el
-  portal de socios de Tiendanube.
+- **Aplicación.** Los datos de la aplicación del negocio en el portal de socios de Tiendanube se configuran en
+  Parámetros › Tiendanube, no en el entorno: `PUT /api/tiendanube/aplicacion` (`parametros:editar`) guarda el
+  identificador, el nombre y el correo electrónico de contacto (con ellos arma el `User-Agent`, `Nombre (correo)`) y la
+  clave secreta, cifrada en la tabla `aplicacion_tiendanube`. La clave nunca se devuelve; sin ella, se conserva la
+  guardada. Sin aplicación configurada, la vinculación responde 409 `TIENDANUBE_APLICACION_NO_CONFIGURADA`.
 - **Vinculación.** `POST /api/tiendanube/conexion/vincular` (`parametros:editar`) devuelve la dirección de autorización
   de Tiendanube, con un `state` firmado con `claveDerivada` que vence a los diez minutos. Tiendanube redirige al
   retorno público `GET /api/tiendanube-retorno` (módulo con `publico: true`, como `auth`), que valida el `state`, canjea
-  el código por el token y redirige a Parámetros › Tiendanube con el resultado. El token no vence; se guarda cifrado en
+  el código por el token y redirige a Parámetros › Tiendanube con el resultado, con una dirección relativa. La dirección
+  de redirección que se registra en la aplicación es `https://<origen del sistema>/api/tiendanube-retorno`: la abre el
+  navegador, de modo que funciona también en desarrollo, con el frontend en HTTPS (arquitectura del frontend, 5.12). El token no vence; se guarda cifrado en
   la tabla `conexion_tiendanube` y ninguna respuesta lo devuelve. Con el simulador, la autorización vuelve
   directamente al retorno.
 - **Publicación.** `POST /api/tiendanube/productos/:id/publicar` (`productos:editar`) publica el producto o actualiza su
   publicación (decisiones de implementación, `PUBLICACION_TIENDANUBE`). Los identificadores que asigna Tiendanube se
   guardan como texto en tablas técnicas, fuera del modelo de dominio, y el de cada variante se vincula por su id,
   nunca por el SKU. Una huella de lo enviado evita repetir una actualización sin cambios.
+- **Categorías.** `POST /api/tiendanube/categorias/importar` (`parametros:editar`) importa las categorías de la tienda:
+  vincula o crea cada una con el servicio de categorías e informa las omitidas con su motivo.
 - **Sin transacciones abiertas.** Ninguna solicitud a Tiendanube se hace dentro de una transacción: el estado de la
   publicación y cada identificador recibido se guardan con su propio `flush`, de modo que una publicación interrumpida
   se retoma sin duplicar el producto.
@@ -793,8 +799,7 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   (`express-rate-limit`, sección 6.2).
 - Variables de entorno validadas en `config/env.ts` (por ejemplo, `JWT_SECRET` de al menos 32 caracteres; las
   `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9; las
-  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11; las `TIENDANUBE_*`, con `SERVICIO_TIENDANUBE=api`,
-  sección 7.12); los secretos solo viven en `.env`, que no se versiona.
+  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11; los datos de Tiendanube, en Parámetros, sección 7.12); los secretos solo viven en `.env`, que no se versiona.
 
 ---
 

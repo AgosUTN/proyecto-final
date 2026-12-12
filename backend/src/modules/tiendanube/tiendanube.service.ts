@@ -1,16 +1,18 @@
 import { randomBytes } from 'node:crypto';
-import { env } from '../../config/env';
 import { cifrar, descifrar, huella, iguales } from '../../shared/cifrado';
 import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { logger } from '../../shared/logger';
+import { AplicacionTiendanube } from './aplicacion-tiendanube.entity';
 import { ConexionTiendanube } from './conexion-tiendanube.entity';
-import { TiendanubeNoDisponible, TiendanubeRechazo, type AccesoTienda } from './tiendanube';
+import { TiendanubeNoDisponible, TiendanubeRechazo, type AccesoTienda, type AplicacionTienda } from './tiendanube';
 import { tiendaOnline } from './tiendanube.cliente';
+import type { AplicacionTiendanubeDto } from './tiendanube.schemas';
 import { ERRORES } from './tiendanube.errors';
 
 /** Usos de las claves derivadas de la integración (convenciones, sección 6.1). */
 const USO_CREDENCIAL = 'tiendanube-credencial';
+const USO_SECRETO = 'tiendanube-secreto';
 const USO_AUTORIZACION = 'tiendanube-autorizacion';
 
 /** Vigencia del pedido de autorización: el tiempo para completarla en Tiendanube. */
@@ -46,7 +48,53 @@ export function errorDeTiendanube(error: unknown): unknown {
   return error;
 }
 
+/** `User-Agent` que exige la API de Tiendanube: nombre de la aplicación y correo electrónico de contacto. */
+function userAgent(aplicacion: AplicacionTiendanube): string {
+  return `${aplicacion.nombre} (${aplicacion.correoContacto})`;
+}
+
 export const tiendanubeService = {
+  /** Aplicación de Tiendanube configurada en Parámetros, o `null` si no se configuró. */
+  aplicacion(): Promise<AplicacionTiendanube | null> {
+    return em().findOne(AplicacionTiendanube, { id: { $gt: 0 } }, { orderBy: { id: 'desc' } });
+  },
+
+  /** Datos de la aplicación para operar con Tiendanube; 409 si no se configuraron. */
+  async datosAplicacion(): Promise<AplicacionTienda> {
+    const aplicacion = await this.aplicacion();
+    const secreto = aplicacion ? descifrar(aplicacion.secreto, USO_SECRETO) : null;
+    if (!aplicacion || !secreto) throw new ApiError(ERRORES.APLICACION_NO_CONFIGURADA);
+    return { appId: aplicacion.appId, secreto, userAgent: userAgent(aplicacion) };
+  },
+
+  /**
+   * Guarda los datos de la aplicación. La clave secreta se conserva si no se informa, salvo al configurarla por primera
+   * vez o al cambiar el identificador. Cambiar el identificador desvincula la tienda, porque su credencial la otorgó la
+   * aplicación anterior.
+   */
+  async guardarAplicacion(dto: AplicacionTiendanubeDto): Promise<void> {
+    const actual = await this.aplicacion();
+    const cambiaAplicacion = actual !== null && actual.appId !== dto.appId;
+    if (dto.secreto === null && (actual === null || cambiaAplicacion)) {
+      throw new ApiError(ERRORES.SECRETO_REQUERIDO, { campo: 'secreto' });
+    }
+    await em().transactional(async () => {
+      const aplicacion =
+        actual ??
+        em().create(AplicacionTiendanube, {
+          appId: dto.appId,
+          secreto: '',
+          nombre: dto.nombre,
+          correoContacto: dto.correoContacto,
+        });
+      aplicacion.appId = dto.appId;
+      aplicacion.nombre = dto.nombre;
+      aplicacion.correoContacto = dto.correoContacto;
+      if (dto.secreto !== null) aplicacion.secreto = cifrar(dto.secreto, USO_SECRETO);
+      if (cambiaAplicacion) await em().nativeDelete(ConexionTiendanube, {});
+    });
+  },
+
   /** Tienda vinculada, o `null` si no hay ninguna. */
   conexion(): Promise<ConexionTiendanube | null> {
     return em().findOne(ConexionTiendanube, { id: { $gt: 0 } }, { orderBy: { id: 'desc' } });
@@ -60,15 +108,17 @@ export const tiendanubeService = {
     const conexion = await this.conexion();
     const token = conexion ? descifrar(conexion.credencial, USO_CREDENCIAL) : null;
     if (!conexion || !token) throw new ApiError(ERRORES.NO_VINCULADA);
+    const aplicacion = await this.datosAplicacion();
     return {
-      acceso: { tiendaId: conexion.tiendaId, token },
+      acceso: { tiendaId: conexion.tiendaId, token, userAgent: aplicacion.userAgent },
       ubicacionId: conexion.ubicacionId ?? null,
     };
   },
 
   /** Dirección de Tiendanube donde se autoriza la aplicación, con un `state` firmado que vence en diez minutos. */
-  iniciarVinculacion(): { direccion: string } {
-    return { direccion: tiendaOnline.direccionAutorizacion(emitirEstado()) };
+  async iniciarVinculacion(): Promise<{ direccion: string }> {
+    const aplicacion = await this.datosAplicacion();
+    return { direccion: tiendaOnline.direccionAutorizacion(aplicacion.appId, emitirEstado()) };
   },
 
   /**
@@ -78,11 +128,14 @@ export const tiendanubeService = {
   async completarVinculacion(codigo: string | undefined, estado: string | undefined): Promise<ResultadoVinculacion> {
     if (!estadoValido(estado)) return 'vencida';
     if (!codigo) return 'rechazada';
+    const aplicacion = await this.datosAplicacion().catch(() => null);
+    if (!aplicacion) return 'rechazada';
     try {
-      const autorizacion = await tiendaOnline.autorizar(codigo);
+      const autorizacion = await tiendaOnline.autorizar(aplicacion, codigo);
       const acceso = {
         tiendaId: autorizacion.tiendaId,
         token: autorizacion.token,
+        userAgent: aplicacion.userAgent,
       };
       const datos = await tiendaOnline.datosTienda(acceso);
       await em().transactional(async () => {
@@ -111,8 +164,11 @@ export const tiendanubeService = {
     await em().nativeDelete(ConexionTiendanube, {});
   },
 
-  /** Dirección de la pantalla de Parámetros a la que vuelve el navegador con el resultado de la vinculación. */
+  /**
+   * Dirección de la pantalla de Parámetros a la que vuelve el navegador con el resultado de la vinculación. Es relativa:
+   * el retorno llega por el mismo origen que la aplicación, en desarrollo y en producción.
+   */
   direccionDeRetorno(resultado: ResultadoVinculacion): string {
-    return `${env.CORS_ORIGIN.replace(/\/$/, '')}/config/parametros/tiendanube?vinculacion=${resultado}`;
+    return `/config/parametros/tiendanube?vinculacion=${resultado}`;
   },
 };

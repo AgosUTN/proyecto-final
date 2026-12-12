@@ -110,8 +110,9 @@ Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PA
 
 **Reglas**
 
-- Tablas técnicas, como `acceso_arca`: `conexion_tiendanube` (una sola fila: la tienda vinculada y su credencial
-  cifrada), `publicacion_tiendanube` (una por producto), `variante_tiendanube` (una por variante), `foto_tiendanube`
+- Tablas técnicas, como `acceso_arca`: `aplicacion_tiendanube` (una sola fila: los datos de la aplicación del negocio
+  en el portal de socios de Tiendanube, con la clave secreta cifrada), `conexion_tiendanube` (una sola fila: la tienda
+  vinculada y su credencial cifrada), `publicacion_tiendanube` (una por producto), `variante_tiendanube` (una por variante), `foto_tiendanube`
   (una por foto) y `categoria_tiendanube` (una por categoría). Guardan el identificador que asigna Tiendanube, como
   texto. No se auditan.
 - El vínculo de una variante se guarda por su identificador, nunca por el SKU, porque el SKU cambia al editar los
@@ -126,7 +127,15 @@ Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PA
 - La descripción se publica como texto, con cada línea en un párrafo.
 - Fotos: primero las de la variante principal y después las de cada variante, en su orden. Cada variante se muestra
   con su primera foto, o con la de la principal si no tiene propias (RNS-STK-05).
-- Categoría: se publica la del producto. La rama de categorías que falte se crea en Tiendanube, de la raíz a la hoja.
+- Categoría: se publica la del producto. La rama de categorías que falte se crea en Tiendanube, de la raíz a la hoja;
+  una categoría de Tiendanube con el mismo nombre bajo la misma categoría superior se vincula en lugar de crear otra.
+- Las categorías de Tiendanube se importan desde Parámetros: cada una se vincula con la categoría del sistema que tiene
+  su nombre bajo la misma categoría superior o, si no existe, se crea con las reglas de las categorías (RNS-CAT). Las
+  que esas reglas impiden crear, como una subcategoría de una categoría con productos (RNS-CAT-06), se informan con su
+  motivo y no se importan. Sin descripción en Tiendanube, se crea con «Categoría importada de Tiendanube.».
+- Los datos de la aplicación (identificador, clave secreta, nombre y correo electrónico de contacto) se configuran en
+  Parámetros, no en el entorno. Cambiar el identificador desvincula la tienda, porque su credencial la otorgó la
+  aplicación anterior.
 - Antes de publicar un producto por primera vez se busca en Tiendanube por el SKU de sus variantes. Si ya existe un
   producto con alguno de esos SKU, la publicación se rechaza (`TIENDANUBE_SKU_EXISTENTE`), para no duplicarlo.
 - Estados de la publicación: `PUBLICANDO`, `PUBLICADO`, `ERROR` (con el motivo que informa Tiendanube) y

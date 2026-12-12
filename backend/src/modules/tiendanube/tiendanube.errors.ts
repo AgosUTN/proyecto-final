@@ -1,6 +1,17 @@
 import type { DefinicionError } from '../../shared/http/api-error';
 
 export const ERRORES = {
+  APLICACION_NO_CONFIGURADA: {
+    status: 409,
+    code: 'TIENDANUBE_APLICACION_NO_CONFIGURADA',
+    mensaje: 'Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Parámetros.',
+  },
+  SECRETO_REQUERIDO: {
+    status: 409,
+    code: 'TIENDANUBE_SECRETO_REQUERIDO',
+    mensaje:
+      'La clave secreta de la aplicación es obligatoria al configurarla por primera vez o al cambiar su identificador.',
+  },
   NO_VINCULADA: {
     status: 409,
     code: 'TIENDANUBE_NO_VINCULADA',

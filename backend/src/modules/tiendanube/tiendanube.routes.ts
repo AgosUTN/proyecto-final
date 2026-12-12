@@ -4,9 +4,19 @@ import { validar } from '../../shared/http/validar';
 import { respuestaDatos } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { controller } from './tiendanube.controller';
-import { conexionTiendanubeDto, direccionAutorizacionDto, publicacionTiendanubeDto } from './tiendanube.dto';
+import {
+  conexionTiendanubeDto,
+  direccionAutorizacionDto,
+  importacionCategoriasDto,
+  publicacionTiendanubeDto,
+} from './tiendanube.dto';
 import { ERRORES } from './tiendanube.errors';
-import { productoIdParamsSchema, retornoQuerySchema, sinParametrosSchema } from './tiendanube.schemas';
+import {
+  aplicacionTiendanubeSchema,
+  productoIdParamsSchema,
+  retornoQuerySchema,
+  sinParametrosSchema,
+} from './tiendanube.schemas';
 
 export const tiendanubeRouter = Router();
 
@@ -15,6 +25,18 @@ tiendanubeRouter.get(
   requirePermission('parametros:editar'),
   validar({ query: sinParametrosSchema }),
   controller.conexion,
+);
+tiendanubeRouter.put(
+  '/aplicacion',
+  requirePermission('parametros:editar'),
+  validar({ body: aplicacionTiendanubeSchema }),
+  controller.guardarAplicacion,
+);
+tiendanubeRouter.post(
+  '/categorias/importar',
+  requirePermission('parametros:editar'),
+  validar({ query: sinParametrosSchema }),
+  controller.importarCategorias,
 );
 tiendanubeRouter.post(
   '/conexion/vincular',
@@ -63,6 +85,39 @@ export const tiendanubeOpenApi: DocRuta[] = [
     },
   },
   {
+    metodo: 'put',
+    ruta: '/aplicacion',
+    resumen: 'Guardar los datos de la aplicación de Tiendanube',
+    descripcion:
+      'Identificador, nombre, correo electrónico de contacto y clave secreta de la aplicación del negocio en el portal ' +
+      'de socios de Tiendanube. Con `secreto` nulo se conserva la clave guardada. Cambiar el identificador desvincula ' +
+      'la tienda.',
+    permiso: 'parametros:editar',
+    body: aplicacionTiendanubeSchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Estado de la vinculación con los datos guardados.',
+      esquema: respuestaDatos(conexionTiendanubeDto),
+    },
+    errores: [ERRORES.SECRETO_REQUERIDO],
+  },
+  {
+    metodo: 'post',
+    ruta: '/categorias/importar',
+    resumen: 'Importar las categorías de la tienda online',
+    descripcion:
+      'Vincula cada categoría de Tiendanube con la del sistema que tiene su nombre bajo la misma categoría superior o, ' +
+      'si no existe, la crea con las reglas de las categorías. Informa las que no se importaron, con el motivo.',
+    permiso: 'parametros:editar',
+    query: sinParametrosSchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Resultado de la importación.',
+      esquema: respuestaDatos(importacionCategoriasDto),
+    },
+    errores: [...ERRORES_DE_TIENDANUBE, ERRORES.APLICACION_NO_CONFIGURADA],
+  },
+  {
     metodo: 'post',
     ruta: '/conexion/vincular',
     resumen: 'Iniciar la vinculación de la tienda online',
@@ -76,6 +131,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
       descripcion: 'Dirección de autorización.',
       esquema: respuestaDatos(direccionAutorizacionDto),
     },
+    errores: [ERRORES.APLICACION_NO_CONFIGURADA],
   },
   {
     metodo: 'delete',
@@ -122,6 +178,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     },
     errores: [
       ...ERRORES_DE_TIENDANUBE,
+      ERRORES.APLICACION_NO_CONFIGURADA,
       ERRORES.PRODUCTO_SERVICIO,
       ERRORES.PRODUCTO_INACTIVO,
       ERRORES.SIN_PRECIO,

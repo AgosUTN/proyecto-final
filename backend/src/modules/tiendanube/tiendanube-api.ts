@@ -41,6 +41,20 @@ function leerTexto(valor: unknown): string {
   return '';
 }
 
+/** Texto de un HTML de Tiendanube, sin etiquetas ni espacios repetidos. */
+function textoPlano(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function id(valor: unknown): string {
   if (typeof valor !== 'number' && typeof valor !== 'string') {
     throw new TiendanubeNoDisponible('Tiendanube respondió sin el identificador del registro.');
@@ -68,6 +82,7 @@ function paginaSiguiente(respuesta: Response): string | null {
 interface Solicitud {
   metodo: Metodo;
   url: string;
+  userAgent: string;
   token?: string;
   cuerpo?: unknown;
 }
@@ -77,9 +92,9 @@ interface Solicitud {
  * un error interno o una falla de la conexión, reintenta con una espera creciente. Resuelve con la respuesta de un
  * status 2xx o 404; lanza `TiendanubeRechazo` con cualquier otro 4xx y `TiendanubeNoDisponible` si no obtiene respuesta.
  */
-async function enviar({ metodo, url, token, cuerpo }: Solicitud): Promise<Response> {
+async function enviar({ metodo, url, userAgent, token, cuerpo }: Solicitud): Promise<Response> {
   const headers: Record<string, string> = {
-    'User-Agent': env.TIENDANUBE_USER_AGENT ?? '',
+    'User-Agent': userAgent,
     Accept: 'application/json',
   };
   if (token) {
@@ -146,6 +161,7 @@ async function api<T>(acceso: AccesoTienda, metodo: Metodo, ruta: string, cuerpo
     metodo,
     url: urlTienda(acceso, ruta),
     token: acceso.token,
+    userAgent: acceso.userAgent,
     cuerpo,
   });
   if (respuesta.status === 404) {
@@ -164,6 +180,7 @@ async function listar<T>(acceso: AccesoTienda, ruta: string): Promise<T[]> {
       metodo: 'GET',
       url,
       token: acceso.token,
+      userAgent: acceso.userAgent,
     });
     if (respuesta.status === 404) break;
     elementos.push(...(await leerJson<T[]>(respuesta)));
@@ -220,17 +237,18 @@ function varianteRegistrada(variante: VarianteApi): VarianteRegistrada {
  * suben con su contenido, porque las del sistema no tienen una dirección pública.
  */
 export const tiendanubeApi: TiendaOnline = {
-  direccionAutorizacion(state) {
-    return `${URL_AUTORIZACION}/${env.TIENDANUBE_APP_ID}/authorize?state=${encodeURIComponent(state)}`;
+  direccionAutorizacion(appId, state) {
+    return `${URL_AUTORIZACION}/${encodeURIComponent(appId)}/authorize?state=${encodeURIComponent(state)}`;
   },
 
-  async autorizar(codigo) {
+  async autorizar(aplicacion, codigo) {
     const respuesta = await enviar({
       metodo: 'POST',
       url: `${URL_AUTORIZACION}/authorize/token`,
+      userAgent: aplicacion.userAgent,
       cuerpo: {
-        client_id: env.TIENDANUBE_APP_ID,
-        client_secret: env.TIENDANUBE_CLIENT_SECRET,
+        client_id: aplicacion.appId,
+        client_secret: aplicacion.secreto,
         grant_type: 'authorization_code',
         code: codigo,
       },
@@ -272,6 +290,7 @@ export const tiendanubeApi: TiendaOnline = {
       metodo: 'GET',
       url: urlTienda(acceso, `products/sku/${encodeURIComponent(sku)}`),
       token: acceso.token,
+      userAgent: acceso.userAgent,
     });
     if (respuesta.status === 404) return null;
     return id((await leerJson<Json>(respuesta)).id);
@@ -356,5 +375,21 @@ export const tiendanubeApi: TiendaOnline = {
       parent: padreId ? Number(padreId) : null,
     });
     return id(creada.id);
+  },
+
+  async listarCategorias(acceso) {
+    const categorias = await listar<{ id: unknown; name: unknown; description?: unknown; parent?: unknown }>(
+      acceso,
+      'categories',
+    );
+    return categorias.map((categoria) => ({
+      id: id(categoria.id),
+      nombre: leerTexto(categoria.name).trim(),
+      descripcion: textoPlano(leerTexto(categoria.description)),
+      padreId:
+        categoria.parent === null || categoria.parent === undefined || categoria.parent === 0
+          ? null
+          : id(categoria.parent),
+    }));
   },
 };

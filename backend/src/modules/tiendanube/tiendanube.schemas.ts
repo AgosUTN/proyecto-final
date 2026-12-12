@@ -13,5 +13,23 @@ export const productoIdParamsSchema = z.object({
 });
 export type ProductoIdParamsDto = z.infer<typeof productoIdParamsSchema>;
 
+/** Datos de la aplicación de Tiendanube (Parámetros › Tiendanube). */
+export const aplicacionTiendanubeSchema = z
+  .object({
+    /** Identificador de la aplicación en el portal de socios de Tiendanube. */
+    appId: z
+      .string()
+      .trim()
+      .regex(/^\d{1,20}$/),
+    /** Nombre con el que la aplicación se identifica ante Tiendanube. */
+    nombre: z.string().trim().min(1).max(100),
+    correoContacto: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+    /** Clave secreta; `null` conserva la guardada. Nunca se devuelve. */
+    secreto: z.string().trim().min(1).max(200).nullable(),
+  })
+  .strict()
+  .meta({ id: 'AplicacionTiendanube' });
+export type AplicacionTiendanubeDto = z.infer<typeof aplicacionTiendanubeSchema>;
+
 /** Las rutas de la conexión no reciben parámetros. */
 export const sinParametrosSchema = z.object({}).strict();

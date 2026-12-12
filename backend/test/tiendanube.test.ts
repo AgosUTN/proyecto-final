@@ -5,6 +5,7 @@ import { ProductoPrecio } from '../src/modules/productos/producto-precio.entity'
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
 import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
 import { StockDisponible } from '../src/modules/stock/stock-disponible.entity';
+import { AplicacionTiendanube } from '../src/modules/tiendanube/aplicacion-tiendanube.entity';
 import { ConexionTiendanube } from '../src/modules/tiendanube/conexion-tiendanube.entity';
 import { TiendanubeNoDisponible, TiendanubeRechazo } from '../src/modules/tiendanube/tiendanube';
 import { tiendanubeApi } from '../src/modules/tiendanube/tiendanube-api';
@@ -59,7 +60,21 @@ describe('Integración con Tiendanube', () => {
     vi.restoreAllMocks();
   });
 
+  const APLICACION = {
+    appId: '12345',
+    nombre: 'ERP Champagne Florentina',
+    correoContacto: 'sistemas@bazar.test',
+    secreto: 'secreto-de-prueba',
+  };
+
+  const configurarAplicacion = (datos: Partial<typeof APLICACION> | { secreto: null } = {}) =>
+    request(contexto.app)
+      .put('/api/tiendanube/aplicacion')
+      .set('Cookie', cookie)
+      .send({ ...APLICACION, ...datos });
+
   async function vincular(): Promise<void> {
+    await configurarAplicacion().expect(200);
     const { body } = await request(contexto.app)
       .post('/api/tiendanube/conexion/vincular')
       .set('Cookie', cookie)
@@ -148,9 +163,53 @@ describe('Integración con Tiendanube', () => {
     request(contexto.app).post(`/api/tiendanube/productos/${producto.id}/publicar`).set('Cookie', cookie);
 
   describe('Conexión de la tienda', () => {
+    it('guarda los datos de la aplicación sin devolver la clave secreta y la conserva si no se informa', async () => {
+      const { body } = await configurarAplicacion().expect(200);
+      expect(body.datos.aplicacion).toEqual({
+        appId: '12345',
+        nombre: 'ERP Champagne Florentina',
+        correoContacto: 'sistemas@bazar.test',
+      });
+      expect(JSON.stringify(body)).not.toContain('secreto-de-prueba');
+      await configurarAplicacion({ nombre: 'ERP del bazar', secreto: null }).expect(200);
+      const fork = contexto.orm.em.fork();
+      const guardada = await fork.findOneOrFail(AplicacionTiendanube, { id: { $gt: 0 } });
+      expect(guardada.nombre).toBe('ERP del bazar');
+      expect(guardada.secreto).not.toContain('secreto-de-prueba');
+      expect(guardada.secreto.length).toBeGreaterThan(0);
+    });
+
+    it('exige la clave secreta al configurar la aplicación por primera vez o al cambiar su identificador', async () => {
+      const primera = await configurarAplicacion({ secreto: null }).expect(409);
+      expect(primera.body).toMatchObject({
+        code: 'TIENDANUBE_SECRETO_REQUERIDO',
+        campos: { secreto: 'TIENDANUBE_SECRETO_REQUERIDO' },
+      });
+      await vincular();
+      const cambio = await configurarAplicacion({ appId: '999', secreto: null }).expect(409);
+      expect(cambio.body.code).toBe('TIENDANUBE_SECRETO_REQUERIDO');
+      // Con otra aplicación, la credencial anterior deja de servir: la tienda se desvincula
+      const { body } = await configurarAplicacion({ appId: '999' }).expect(200);
+      expect(body.datos).toMatchObject({ vinculada: false, aplicacion: { appId: '999' } });
+    });
+
+    it('rechaza un identificador de aplicación o un correo electrónico con formato inválido', async () => {
+      const { body } = await configurarAplicacion({ appId: 'abc', correoContacto: 'sin-arroba' }).expect(400);
+      expect(body.campos).toMatchObject({ appId: 'FORMATO_INVALIDO', correoContacto: 'FORMATO_INVALIDO' });
+    });
+
+    it('exige la aplicación configurada para vincular la tienda', async () => {
+      const { body } = await request(contexto.app)
+        .post('/api/tiendanube/conexion/vincular')
+        .set('Cookie', cookie)
+        .expect(409);
+      expect(body.code).toBe('TIENDANUBE_APLICACION_NO_CONFIGURADA');
+    });
+
     it('informa que no hay una tienda vinculada', async () => {
       const { body } = await request(contexto.app).get('/api/tiendanube/conexion').set('Cookie', cookie).expect(200);
       expect(body.datos).toMatchObject({
+        aplicacion: null,
         vinculada: false,
         servicio: 'simulado',
         tiendaId: null,
@@ -173,6 +232,7 @@ describe('Integración con Tiendanube', () => {
     });
 
     it('rechaza el retorno con un state adulterado o sin código', async () => {
+      await configurarAplicacion().expect(200);
       const { body } = await request(contexto.app)
         .post('/api/tiendanube/conexion/vincular')
         .set('Cookie', cookie)
@@ -328,7 +388,7 @@ describe('Integración con Tiendanube', () => {
       const producto = await crearProducto();
       await activar(producto);
       await tiendanubeSimulado.crearProducto(
-        { tiendaId: '1000001', token: 'token-simulado' },
+        { tiendaId: '1000001', token: 'token-simulado', userAgent: 'Prueba (prueba@bazar.test)' },
         {
           nombre: 'Cargado a mano',
           descripcion: '',
@@ -386,10 +446,75 @@ describe('Integración con Tiendanube', () => {
       await request(contexto.app).get(`/api/tiendanube/productos/${producto.id}`).set('Cookie', lectura).expect(200);
     });
   });
+
+  describe('Importación de categorías', () => {
+    const ACCESO = { tiendaId: '1000001', token: 'token-simulado', userAgent: 'Prueba (prueba@bazar.test)' };
+    const importar = () => request(contexto.app).post('/api/tiendanube/categorias/importar').set('Cookie', cookie);
+
+    it('crea en el sistema las categorías de Tiendanube que no existen y vincula las que ya existen', async () => {
+      await vincular();
+      const fork = contexto.orm.em.fork();
+      fork.create(Categoria, { nombre: 'Cocina', descripcion: 'Artículos de cocina', padre: null });
+      await fork.flush();
+      const cocina = await tiendanubeSimulado.crearCategoria(ACCESO, 'COCINA', null);
+      const tazas = await tiendanubeSimulado.crearCategoria(ACCESO, 'Tazas', cocina);
+      await tiendanubeSimulado.crearCategoria(ACCESO, 'Jardín', null);
+      tiendaSimulada().categorias.get(tazas)!.descripcion = 'Tazas de cerámica';
+
+      const { body } = await importar().expect(200);
+      expect(body.datos).toEqual({ creadas: 2, vinculadas: 1, omitidas: [] });
+      const categorias = await contexto.orm.em
+        .fork()
+        .find(Categoria, {}, { populate: ['padre'], orderBy: { id: 'asc' } });
+      expect(categorias.map((c) => [c.nombre, c.padre?.nombre ?? null, c.descripcion])).toEqual([
+        ['Cocina', null, 'Artículos de cocina'],
+        // Primero las categorías raíz y después sus subcategorías
+        ['Jardín', null, 'Categoría importada de Tiendanube.'],
+        ['Tazas', 'Cocina', 'Tazas de cerámica'],
+      ]);
+
+      // Una segunda importación no duplica nada
+      expect((await importar().expect(200)).body.datos).toEqual({ creadas: 0, vinculadas: 0, omitidas: [] });
+    });
+
+    it('RNS-CAT-06: informa la categoría que no puede crearse debajo de una categoría con productos', async () => {
+      await vincular();
+      const producto = await crearProducto();
+      const fork = contexto.orm.em.fork();
+      const vasos = await fork.findOneOrFail(Categoria, { nombre: 'Vasos' }, { populate: ['padre'] });
+      expect(vasos.padre?.nombre).toBe('Cocina');
+      expect(producto.id).toBeGreaterThan(0);
+      const cocina = await tiendanubeSimulado.crearCategoria(ACCESO, 'Cocina', null);
+      const enTienda = await tiendanubeSimulado.crearCategoria(ACCESO, 'Vasos', cocina);
+      await tiendanubeSimulado.crearCategoria(ACCESO, 'Templados', enTienda);
+
+      const { body } = await importar().expect(200);
+      expect(body.datos.vinculadas).toBe(2);
+      expect(body.datos.omitidas).toEqual([{ nombre: 'Templados', motivo: expect.stringContaining('productos') }]);
+    });
+
+    it('al publicar, vincula la categoría que ya existe en Tiendanube en lugar de crear otra igual', async () => {
+      await vincular();
+      const cocina = await tiendanubeSimulado.crearCategoria(ACCESO, 'Cocina', null);
+      const producto = await crearProducto();
+      await activar(producto);
+      const { body } = await publicar(producto).expect(200);
+      const { productos, categorias } = tiendaSimulada();
+      expect(categorias.size).toBe(2);
+      expect(categorias.get(productos.get(body.datos.idExterno)!.categoriaId!)).toMatchObject({
+        nombre: 'Vasos',
+        padreId: cocina,
+      });
+    });
+
+    it('exige una tienda vinculada', async () => {
+      expect((await importar().expect(409)).body.code).toBe('TIENDANUBE_NO_VINCULADA');
+    });
+  });
 });
 
 describe('Cliente de la API de Tiendanube', () => {
-  const acceso = { tiendaId: '123', token: 'token-de-prueba' };
+  const acceso = { tiendaId: '123', token: 'token-de-prueba', userAgent: 'ERP del bazar (sistemas@bazar.test)' };
   const respuesta = (status: number, cuerpo: unknown, headers: Record<string, string> = {}) =>
     new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), {
       status,
@@ -407,6 +532,7 @@ describe('Cliente de la API de Tiendanube', () => {
     expect(url).toBe('https://api.tiendanube.com/2025-03/123/categories');
     expect(opciones?.headers).toMatchObject({
       Authorization: 'Bearer token-de-prueba',
+      'User-Agent': 'ERP del bazar (sistemas@bazar.test)',
       'Content-Type': 'application/json; charset=utf-8',
     });
     expect(JSON.parse(String(opciones?.body))).toEqual({

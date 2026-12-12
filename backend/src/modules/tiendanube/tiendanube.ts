@@ -4,14 +4,36 @@
  * dos decimales y punto (`"14900.00"`), y los identificadores que asigna Tiendanube, como texto.
  */
 
-/** Credencial para operar sobre una tienda: su identificador y el token que otorgó la autorización. */
+/**
+ * Aplicación del negocio en el portal de socios de Tiendanube, configurada en Parámetros: su identificador, su clave
+ * secreta y la identificación que exige la API (`Nombre (correo@empresa.com)`).
+ */
+export interface AplicacionTienda {
+  appId: string;
+  secreto: string;
+  userAgent: string;
+}
+
+/** Credencial para operar sobre una tienda: su identificador, el token que otorgó la autorización y la aplicación. */
 export interface AccesoTienda {
   tiendaId: string;
   token: string;
+  userAgent: string;
+}
+
+/** Categoría tal como figura en la tienda. */
+export interface CategoriaTienda {
+  id: string;
+  nombre: string;
+  /** Texto plano, sin HTML. */
+  descripcion: string;
+  padreId: string | null;
 }
 
 /** Resultado de canjear el código de autorización de la tienda. */
-export interface Autorizacion extends AccesoTienda {
+export interface Autorizacion {
+  tiendaId: string;
+  token: string;
   /** Permisos otorgados a la aplicación, separados por comas: `write_products,read_locations`. */
   permisos: string;
 }
@@ -92,9 +114,9 @@ export interface ImagenTienda {
  */
 export interface TiendaOnline {
   /** Dirección de Tiendanube donde la tienda autoriza a la aplicación. `state` vuelve sin cambios en el retorno. */
-  direccionAutorizacion(state: string): string;
+  direccionAutorizacion(appId: string, state: string): string;
   /** Canjea el código de autorización por la credencial de la tienda. */
-  autorizar(codigo: string): Promise<Autorizacion>;
+  autorizar(aplicacion: AplicacionTienda, codigo: string): Promise<Autorizacion>;
   datosTienda(acceso: AccesoTienda): Promise<DatosTienda>;
 
   /** Identificador del producto que tiene una variante con ese SKU, o `null` si no hay ninguno. */
@@ -131,6 +153,8 @@ export interface TiendaOnline {
 
   /** Crea una categoría, como subcategoría de `padreId` o en la raíz, y resuelve con su identificador. */
   crearCategoria(acceso: AccesoTienda, nombre: string, padreId: string | null): Promise<string>;
+  /** Todas las categorías de la tienda. */
+  listarCategorias(acceso: AccesoTienda): Promise<CategoriaTienda[]>;
 }
 
 /** Tiendanube no respondió: caída, tiempo de espera agotado, límite de solicitudes o error interno del servicio. */

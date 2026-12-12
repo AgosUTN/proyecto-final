@@ -1,8 +1,18 @@
 import { z } from 'zod';
 import { EstadoPublicacion } from './publicacion-tiendanube.entity';
 
+export const aplicacionConfiguradaDto = z
+  .object({
+    appId: z.string(),
+    nombre: z.string(),
+    correoContacto: z.string(),
+  })
+  .meta({ id: 'AplicacionTiendanubeConfigurada' });
+
 export const conexionTiendanubeDto = z
   .object({
+    /** Datos de la aplicación de Tiendanube; `null` si no se configuraron. La clave secreta nunca se devuelve. */
+    aplicacion: aplicacionConfiguradaDto.nullable(),
     vinculada: z.boolean(),
     /** `simulado`: la tienda es una simulación en memoria, sin comunicación con Tiendanube. */
     servicio: z.enum(['simulado', 'api']),
@@ -24,6 +34,16 @@ export const direccionAutorizacionDto = z
   })
   .meta({ id: 'DireccionAutorizacionTiendanube' });
 export type DireccionAutorizacionDto = z.infer<typeof direccionAutorizacionDto>;
+
+export const importacionCategoriasDto = z
+  .object({
+    creadas: z.number().int(),
+    vinculadas: z.number().int(),
+    /** Categorías de Tiendanube que no se importaron, con el motivo. */
+    omitidas: z.array(z.object({ nombre: z.string(), motivo: z.string() })),
+  })
+  .meta({ id: 'ImportacionCategoriasTiendanube' });
+export type ImportacionCategoriasDto = z.infer<typeof importacionCategoriasDto>;
 
 export const publicacionTiendanubeDto = z
   .object({

@@ -29,7 +29,7 @@ const TOKEN = 'token-simulado';
 
 let siguienteId = 1;
 const productos = new Map<string, ProductoSimulado>();
-const categorias = new Map<string, { nombre: string; padreId: string | null }>();
+const categorias = new Map<string, { nombre: string; padreId: string | null; descripcion?: string }>();
 const solicitudesSinRespuesta = new Set<string>();
 
 function nuevoId(): string {
@@ -84,11 +84,11 @@ function registrada(variante: { id: string; sku: string; valores: string[] }): V
  * hasta que el servidor se reinicia. La autorización vuelve directamente al retorno del sistema.
  */
 export const tiendanubeSimulado: TiendaOnline = {
-  direccionAutorizacion(state) {
+  direccionAutorizacion(_appId, state) {
     return `/api/tiendanube-retorno?code=codigo-simulado&state=${encodeURIComponent(state)}`;
   },
 
-  async autorizar(codigo) {
+  async autorizar(_aplicacion, codigo) {
     if (!codigo) throw new TiendanubeRechazo(400, 'The authorization code is invalid');
     return {
       tiendaId: TIENDA_ID,
@@ -213,6 +213,16 @@ export const tiendanubeSimulado: TiendaOnline = {
     const id = nuevoId();
     categorias.set(id, { nombre, padreId });
     return id;
+  },
+
+  async listarCategorias(acceso) {
+    verificarAcceso(acceso);
+    return [...categorias].map(([id, categoria]) => ({
+      id,
+      nombre: categoria.nombre,
+      descripcion: categoria.descripcion ?? '',
+      padreId: categoria.padreId,
+    }));
   },
 };
 

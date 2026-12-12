@@ -64,11 +64,6 @@ const variables = z.object({
     (valor) => (valor === '' ? undefined : valor),
     z.enum(['simulado', 'api']).default('simulado'),
   ),
-  /** Aplicación de Tiendanube: su identificador y su clave secreta. Obligatorios con `SERVICIO_TIENDANUBE=api`. */
-  TIENDANUBE_APP_ID: opcional(z.string().trim().regex(/^\d{1,20}$/)),
-  TIENDANUBE_CLIENT_SECRET: opcional(z.string().trim().min(1).max(200)),
-  /** Identificación ante la API de Tiendanube: nombre de la aplicación y contacto, `Nombre (correo@empresa.com)`. */
-  TIENDANUBE_USER_AGENT: opcional(z.string().trim().min(3).max(200)),
   /** Versión de la API de Tiendanube. */
   TIENDANUBE_API_VERSION: z.preprocess(
     (valor) => (valor === '' ? undefined : valor),
@@ -78,16 +73,12 @@ const variables = z.object({
 
 /**
  * Con `SERVICIO_CORREO=smtp`, el servidor, el puerto y el remitente son obligatorios. Con `SERVICIO_ARCA` distinto de
- * `simulado`, el certificado y la clave privada. Con `SERVICIO_TIENDANUBE=api`, los datos de la aplicación de
- * Tiendanube.
+ * `simulado`, el certificado y la clave privada.
  */
 const esquemaEnv = variables.superRefine((valores, contexto) => {
   const obligatorias: (keyof typeof valores)[] = [
     ...(valores.SERVICIO_CORREO === 'smtp' ? (['SMTP_HOST', 'SMTP_PORT', 'CORREO_REMITENTE'] as const) : []),
     ...(valores.SERVICIO_ARCA !== 'simulado' ? (['ARCA_CERTIFICADO', 'ARCA_CLAVE_PRIVADA'] as const) : []),
-    ...(valores.SERVICIO_TIENDANUBE === 'api'
-      ? (['TIENDANUBE_APP_ID', 'TIENDANUBE_CLIENT_SECRET', 'TIENDANUBE_USER_AGENT'] as const)
-      : []),
   ];
   for (const variable of obligatorias) {
     if (valores[variable] === undefined) {

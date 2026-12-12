@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
-import type { ProductoIdParamsDto, RetornoQueryDto } from './tiendanube.schemas';
+import type { AplicacionTiendanubeDto, ProductoIdParamsDto, RetornoQueryDto } from './tiendanube.schemas';
+import { categoriasTiendaService } from './tiendanube.categorias';
 import { TiendanubeMapper } from './tiendanube.mapper';
 import { publicacionService } from './tiendanube.publicacion';
 import { tiendanubeService as service } from './tiendanube.service';
@@ -12,18 +13,33 @@ async function publicacionDto(productoId: number) {
   return TiendanubeMapper.publicacion(productoId, publicacion, avisos);
 }
 
+async function conexionDto() {
+  const [conexion, aplicacion] = await Promise.all([service.conexion(), service.aplicacion()]);
+  return TiendanubeMapper.conexion(conexion, aplicacion);
+}
+
 export const controller = {
   async conexion(_req: Request, res: Response) {
-    res.json({ datos: TiendanubeMapper.conexion(await service.conexion()) });
+    res.json({ datos: await conexionDto() });
+  },
+
+  async guardarAplicacion(_req: Request, res: Response) {
+    const dto: AplicacionTiendanubeDto = res.locals.validado.body;
+    await service.guardarAplicacion(dto);
+    res.json({ datos: await conexionDto() });
   },
 
   async vincular(_req: Request, res: Response) {
-    res.json({ datos: service.iniciarVinculacion() });
+    res.json({ datos: await service.iniciarVinculacion() });
   },
 
   async desvincular(_req: Request, res: Response) {
     await service.desvincular();
-    res.json({ datos: TiendanubeMapper.conexion(null) });
+    res.json({ datos: await conexionDto() });
+  },
+
+  async importarCategorias(_req: Request, res: Response) {
+    res.json({ datos: await categoriasTiendaService.importar() });
   },
 
   async retorno(_req: Request, res: Response) {

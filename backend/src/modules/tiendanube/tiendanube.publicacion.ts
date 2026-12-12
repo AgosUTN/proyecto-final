@@ -12,7 +12,8 @@ import {
   PublicacionTiendanube,
   VarianteTiendanube,
 } from './publicacion-tiendanube.entity';
-import { TiendanubeRechazo, type AccesoTienda, type ActualizacionVariante } from './tiendanube';
+import { TiendanubeRechazo, type AccesoTienda, type ActualizacionVariante, type CategoriaTienda } from './tiendanube';
+import { categoriaExistenteEnTienda } from './tiendanube.categorias';
 import { armarPublicacion, avisosDeEnvio, precioVigente, type PublicacionArmada } from './tiendanube.armado';
 import { tiendaOnline } from './tiendanube.cliente';
 import { ERRORES } from './tiendanube.errors';
@@ -57,13 +58,17 @@ async function ramaDeCategorias(categoria: Categoria): Promise<Categoria[]> {
  */
 async function categoriaEnTienda(acceso: AccesoTienda, categoria: Categoria): Promise<string> {
   let padreId: string | null = null;
+  const enTienda: { lista?: CategoriaTienda[] } = {};
   for (const nivel of await ramaDeCategorias(categoria)) {
     const vinculo: CategoriaTiendanube | null = await em().findOne(CategoriaTiendanube, { categoria: nivel });
     if (vinculo) {
       padreId = vinculo.idExterno;
       continue;
     }
-    const idExterno = await tiendaOnline.crearCategoria(acceso, nivel.nombre, padreId);
+    // Una categoría con el mismo nombre que ya existe en la tienda se vincula en lugar de crear otra igual
+    const idExterno: string =
+      (await categoriaExistenteEnTienda(acceso, nivel.nombre, padreId, enTienda)) ??
+      (await tiendaOnline.crearCategoria(acceso, nivel.nombre, padreId));
     em().create(CategoriaTiendanube, { categoria: nivel, idExterno });
     await em().flush();
     padreId = idExterno;

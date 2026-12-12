@@ -1,10 +1,12 @@
 import { env } from '../../config/env';
+import type { AplicacionTiendanube } from './aplicacion-tiendanube.entity';
 import type { ConexionTiendanube } from './conexion-tiendanube.entity';
 import type { PublicacionTiendanube } from './publicacion-tiendanube.entity';
 import type { ConexionTiendanubeDto, PublicacionTiendanubeDto } from './tiendanube.dto';
 
 export const TiendanubeMapper = {
-  conexion: (c: ConexionTiendanube | null): ConexionTiendanubeDto => ({
+  conexion: (c: ConexionTiendanube | null, a: AplicacionTiendanube | null): ConexionTiendanubeDto => ({
+    aplicacion: a ? { appId: a.appId, nombre: a.nombre, correoContacto: a.correoContacto } : null,
     vinculada: c !== null,
     servicio: env.SERVICIO_TIENDANUBE,
     tiendaId: c?.tiendaId ?? null,

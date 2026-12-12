@@ -731,6 +731,11 @@ location /        { try_files $uri $uri/ /index.html; }
 Al servir todo desde el mismo origen no se requiere configuración de CORS. El `Dockerfile` multi-stage actual se
 mantiene.
 
+En desarrollo, el servidor de Angular atiende por HTTPS (`ng serve --ssl`, con un certificado propio que el navegador
+pide aceptar la primera vez), como en producción: la vinculación con Tiendanube redirige a
+`https://<origen>/api/tiendanube-retorno` (convenciones de la API, sección 7.12), y llevarla a producción solo cambia
+el origen.
+
 ### 5.13 Mercado Pago (al final de la entrega)
 
 - Se usa en el checkout de la tienda (CUU2.1), en el POS para débito y crédito (CUU1.2) y en los reintegros de

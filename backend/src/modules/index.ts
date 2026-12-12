@@ -40,6 +40,7 @@ import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
 import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
+import { AplicacionTiendanube } from './tiendanube/aplicacion-tiendanube.entity';
 import { ConexionTiendanube } from './tiendanube/conexion-tiendanube.entity';
 import {
   CategoriaTiendanube,
@@ -124,6 +125,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   Comprobante,
   CondicionPago,
   ToleranciaCompra,
+  AplicacionTiendanube,
   ConexionTiendanube,
   PublicacionTiendanube,
   VarianteTiendanube,
