@@ -131,6 +131,20 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `145-integraciones-tiendanube-configuracion-telefono-tienda.png` | Formulario en teléfono | Configuración en teléfono: pestaña Tienda |
 | `146-integraciones-tiendanube-configuracion-notebook.png` | Formulario que entra en pantalla | Configuración en notebook (1366 × 768) |
 | `147-integraciones-tiendanube-configuracion-tablet.png` | Formulario que entra en pantalla | Configuración en tablet |
+| `148-tiendanube-compras-escritorio.png` | Listado con estado | Integraciones › Tiendanube › Compras de la tienda: filtros por estado con su cantidad, comprador, entrega, medio de pago, venta registrada y estado con su motivo |
+| `149-tiendanube-compras-notebook.png` | Listado con estado | Compras de la tienda en notebook (1366 × 768) |
+| `150-tiendanube-compras-con-problema.png` | Listado con estado | Compras con problema: aviso y menú de la fila con «Reintentar» y «Descartar compra» |
+| `151-tiendanube-compras-descartar.png` | Listado con estado | Confirmación para descartar una compra con problema |
+| `152-tiendanube-compras-tablet.png` | Listado con estado | Compras de la tienda en tablet |
+| `153-tiendanube-compras-telefono.png` | Teléfono | Compras de la tienda en teléfono |
+| `154-tiendanube-compras-sin-importar.png` | Listado con estado | Importación de compras desactivada: invitación a configurarla |
+| `155-tiendanube-productos-con-pestanas.png` | Listado con estado | Productos agregados con las secciones de Tiendanube |
+| `156-tiendanube-configuracion-compras.png` | Formulario que entra en pantalla | Configuración con el bloque «Compras de la tienda» |
+| `157-tiendanube-configuracion-sin-permiso.png` | Formulario que entra en pantalla | Tienda vinculada sin el permiso de lectura de órdenes |
+| `158-tiendanube-configuracion-compras-telefono.png` | Formulario en teléfono | Configuración en teléfono: pestaña Sincronización con las compras de la tienda |
+| `159-venta-tienda-online-escritorio.png` | Detalle | Venta de la tienda online: compra en Tiendanube, cobro en la tienda y movimientos automáticos, sin «Cancelar venta» |
+| `160-venta-tienda-online-telefono.png` | Detalle | Venta de la tienda online en teléfono |
+| `161-tiendanube-compras-importadas.png` | Listado con estado | Notificación del resultado de la importación de compras |
 
 ## Advertencias
 
@@ -145,6 +159,7 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 - Los mockups 125 a 147 son la propuesta visual de Configuración › Integraciones, aprobada el 12/12/2026. Reemplazan a
   117 a 119 (Parámetros › Tiendanube) y a los bloques «Tienda online» del producto de 121 a 124, que se conservan como
   registro de la primera versión.
+- Los mockups 148 a 161 son la propuesta visual de las compras de la tienda online, aprobada el 12/12/2026.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
   crédito (44, con el tipo «Nota de crédito»); detalle de una recepción y resolución de sus incidencias (40 en solo

@@ -773,6 +773,19 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   `sincronizacionService.ciclo()`.
 - **Estados para el listado.** `GET /api/tiendanube/productos?ids=1,2` devuelve el estado de la publicación de hasta
   100 productos, para la columna del listado.
+- **Compras de la tienda.** Las compras de Tiendanube se importan como ventas de la tienda online (decisiones de
+  implementación, `COMPRA_TIENDANUBE`). El sincronizador las importa en cada ciclo, antes de enviar los productos, con
+  la frecuencia de la sincronización (5 minutos sin ella), si la importación está activa (`importarCompras` e
+  `importarDesde` en `PUT /api/tiendanube/sincronizacion`); `POST /api/tiendanube/compras/importar` lo solicita en el
+  momento. Lee las órdenes modificadas desde la importación anterior (`orders?updated_at_min`), y requiere que la
+  tienda se haya vinculado con el permiso `read_orders` (409 `TIENDANUBE_SIN_PERMISO_COMPRAS`). Cada compra se procesa
+  con su propio EntityManager, fuera de la sesión: sus movimientos de stock no tienen usuario. Tiendanube no conoce a
+  ventas: registra, cobra y cancela la venta con `ventasTiendaService` (`ventas-tienda.service.ts`), y la venta de la
+  tienda responde 409 `VENTA_GESTIONADA_EN_LA_TIENDA` a la cancelación, la confirmación del cobro y el cambio de medio
+  de pago. `GET /api/tiendanube/compras` (`parametros:editar`) lista las compras con filtros por estado y entrega;
+  `POST /api/tiendanube/compras/:id/reintentar` (`parametros:editar`) y `POST /api/tiendanube/compras/:id/descartar`
+  (`ventas:cancelar`) resuelven las que tienen un problema; `GET /api/tiendanube/compras/venta/:ventaId` (`ventas:leer`
+  o `ventas:registrar`) informa la compra de una venta, o `null`.
 - **Categorías.** `POST /api/tiendanube/categorias/importar` (`parametros:editar`) importa las categorías de la tienda:
   vincula o crea cada una con el servicio de categorías e informa las omitidas con su motivo.
 - **Sin transacciones abiertas.** Ninguna solicitud a Tiendanube se hace dentro de una transacción: el estado de la
@@ -790,7 +803,8 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   `TIENDANUBE_NO_DISPONIBLE`.
 - En el simulador, una variante con un precio terminado en ,97 se rechaza y la primera solicitud con uno terminado en
   ,98 queda sin respuesta, como en ARCA. Los tests reinician la tienda con `reiniciarTiendanubeSimulado`, leen lo
-  publicado con `tiendaSimulada()` y prueban el cliente real con `vi.spyOn(globalThis, 'fetch')`.
+  publicado con `tiendaSimulada()`, registran o modifican compras de la tienda con `registrarCompraSimulada` y
+  prueban el cliente real con `vi.spyOn(globalThis, 'fetch')`.
 
 ---
 

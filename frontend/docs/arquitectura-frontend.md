@@ -287,7 +287,7 @@ frontend/src/
       │  ├─ categorias/        árbol de categorías
       │  ├─ descuentos/        promociones y descuentos
       │  ├─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
-      │  └─ integraciones/     Tiendanube: productos agregados, envío, precio en la tienda y sincronización
+      │  └─ integraciones/     Tiendanube: productos agregados, envío, precio en la tienda, sincronización y compras
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
       ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
@@ -761,9 +761,11 @@ venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de
 `/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos; la ruta anterior
 `/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (una pestaña por
 integración, hoy Tiendanube: `/config/integraciones/tiendanube`, con el estado de la integración y los productos
-agregados, filtros por estado, envío de los seleccionados o de todos con su avance y precio en la tienda en un drawer; y
+agregados, filtros por estado, envío de los seleccionados o de todos con su avance y precio en la tienda en un drawer;
+`/config/integraciones/tiendanube/compras`, con las compras de la tienda importadas como ventas, filtros por estado y
+entrega, importación en el momento y el reintento o el descarte de las compras con problema; y
 `/config/integraciones/tiendanube/configuracion`, con las secciones Aplicación, Tienda y Sincronización, que incluye la
-verificación de la tienda), `auditoria`,
+verificación de la tienda y la importación de las compras), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
@@ -784,7 +786,8 @@ en el local o envío con el destinatario, la dirección y el costo que se inform
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; las devoluciones y el pedido se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; la venta de la tienda online muestra su compra en Tiendanube y no se cobra
+ni se cancela desde el sistema; las devoluciones y el pedido se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
@@ -820,7 +823,7 @@ sesión no tiene `productos:editar`.
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
-| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar` |
+| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda, compras de la tienda importadas como ventas y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar`; descartar una compra, `ventas:cancelar` |
 | `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |

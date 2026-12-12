@@ -220,6 +220,58 @@ sincronización.
   deja sin enviar.
 - Desvincular la tienda elimina la credencial y conserva los vínculos como referencia.
 
+## COMPRA_TIENDANUBE
+
+Entidad técnica que el modelo de dominio no enumera: cada compra de la tienda online en Tiendanube que el sistema
+importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
+
+**Tabla técnica**
+
+- `compra_tiendanube`: una fila por compra importada, con el identificador que asigna Tiendanube (texto), su número, el
+  comprador y su documento, la forma de entrega, el medio de pago, el total, la venta registrada (0..1), el estado, el
+  motivo de un problema y la diferencia de redondeo. No se audita.
+
+**Importación**
+
+- Se activa en Configuración › Integraciones › Tiendanube, con el día desde el que se importan las compras, obligatorio
+  para activarla. Las compras anteriores a ese día no se importan.
+- Requiere la tienda vinculada con el permiso de lectura de órdenes de Tiendanube (`read_orders`). Sin él, la
+  importación no se realiza y la configuración lo advierte.
+- Se ejecuta con la frecuencia de la sincronización (cada 5 minutos si no tiene una) y antes del envío de los
+  productos, para que el stock publicado descuente lo vendido. También se solicita desde el listado de compras. Lee las
+  compras modificadas desde la importación anterior; no se usan notificaciones de Tiendanube.
+- Procesar de nuevo una compra ya importada no registra otra venta: solo aplica su pago o su cancelación.
+
+**Estados**
+
+- PENDIENTE_PAGO: la venta está registrada y PENDIENTE, a la espera del pago.
+- PAGADA: la venta está COMPLETADA o ENTREGADA.
+- CON_PROBLEMA: la compra no se registró o su pago no se aplicó; el motivo lo indica.
+- CANCELADA: la compra se canceló, se anuló o se abandonó en Tiendanube; su venta, si la tenía, se cancela.
+- DESCARTADA: la compra se descartó desde el sistema.
+
+**Reglas**
+
+- La compra se registra como venta PENDIENTE al importarse, sin reservar stock (RNS-VMO-01), y la venta se completa
+  cuando Tiendanube informa el pago (sección `VENTA`).
+- Una compra que llega cancelada o anulada sin haberse registrado no genera una venta.
+- La compra queda CON_PROBLEMA, sin venta, si uno de sus productos no está vinculado con una variante del sistema, si su
+  total no coincide con los productos y el envío, si el documento del comprador no es un DNI ni un CUIT válido o si la
+  dirección de entrega no se reconoce.
+- Si al registrarse el pago el stock no alcanza (RNS-VMO-03) o una variante está inactiva, la venta sigue PENDIENTE y
+  la compra queda CON_PROBLEMA, con el producto en el motivo.
+- Reintentar una compra con problema la lee de nuevo en Tiendanube y la procesa. Se reintenta después de resolver su
+  motivo.
+- Descartar una compra con problema, con el permiso de cancelar ventas, cancela su venta pendiente y deja de procesar la
+  compra. La compra se conserva en Tiendanube, donde se cancela y se reintegra el pago. Es irreversible y registra quién
+  la descartó.
+- El listado de compras se consulta con el permiso `parametros:editar`; el detalle de la venta muestra su compra a quien
+  consulta las ventas.
+
+**Baja**
+
+- No se elimina. Las filas se conservan aunque se desvincule la tienda.
+
 ## PRODUCTO_PRECIO y PRODUCTO_COSTO
 
 **Reglas**
@@ -264,7 +316,8 @@ sincronización.
 - El ajuste manual (CUU9.5) registra un AJUSTE_INVENTARIO o una PÉRDIDA. La cantidad se ingresa como diferencia o como
   cantidad contada; en ese caso, el sistema calcula la diferencia con el stock registrado.
 - Registra el usuario que lo generó (RNS-MOV-04): cada movimiento se asocia con 0..1 `USUARIO`, relación que el
-  diagrama no dibuja. Los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario.
+  diagrama no dibuja. Los movimientos automáticos, como los de las ventas de Mercado Libre y de la tienda online, no
+  tienen usuario, aunque un usuario solicite la importación que los origina.
 - Los movimientos de una venta y los de su cancelación informan la venta que los originó, a través de su línea
   (RNS-MOV-08). El historial de movimientos muestra su número y admite filtrarlos por ella; el detalle de la venta los
   lista para quien consulta el stock.
@@ -331,7 +384,8 @@ sincronización.
   en cero. Una variante figura en una sola línea.
 - Venta con envío (CUU12.1): en las ventas que registra un vendedor, la venta lleva pedido cuando se registra con sus
   datos de entrega; sin ellos, se retira en el local. `requiere_envio` del canal indica si esos datos se admiten
-  (RNS-CAN-01). En los demás canales, la venta lleva pedido si su canal tiene `requiere_envio`.
+  (RNS-CAN-01). En la tienda online, la venta lleva pedido si la compra se envía a domicilio y se entrega en el local
+  si se retira. En los demás canales, la venta lleva pedido si su canal tiene `requiere_envio`.
 - Atributos nuevos y opcionales `nombre_destinatario` (hasta 150 caracteres), `telefono_contacto` (hasta 30
   caracteres, opcional) y `direccion_destino` (tipo `Direccion`): los datos de entrega de la venta con envío. Llevan
   los nombres de `PEDIDO`, que los copia al crearse cuando la venta se completa. El destinatario y la dirección se
@@ -363,6 +417,16 @@ sincronización.
   registra la venta, que es quien administra a los clientes mayoristas. La autorización no se guarda: la venta conserva
   a su vendedor.
 - Un cliente suspendido por mora no compra, con o sin autorización (RNS-CLI-05; CUU7.2).
+- Venta de la tienda online (`ECOMMERCE_PROPIO`): ingresa con la importación de las compras de Tiendanube (sección
+  `COMPRA_TIENDANUBE`). No tiene vendedor y su `fecha_venta` es la de la compra en la tienda. Queda PENDIENTE, sin
+  reservar stock, hasta que Tiendanube informa el pago; entonces descuenta el stock (VENTA_ECOMMERCE), su cuota queda
+  pagada y pasa a COMPLETADA o, si se retira en el local, a ENTREGADA.
+- El cobro de la venta de la tienda online lo hace Tiendanube: el procesador de pagos no interviene, y en el sistema no
+  se confirma el cobro ni se cambia el medio de pago.
+- La venta de la tienda online queda PENDIENTE_FACTURACION. El receptor es consumidor final, identificado con el DNI o
+  el CUIT que informó el comprador en la tienda.
+- Los precios de sus líneas son los que cobró la tienda. Si los precios del negocio no incluyen el IVA
+  (`DATOS_FISCALES`), se registran sin él.
 - Es un evento de negocio: no se audita (RNS-AUD-05).
 
 **Baja**
@@ -375,6 +439,9 @@ sincronización.
 - Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
   la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
   de un cobro, la venta no se cancela. La referencia del reintegro no se guarda: la conserva el procesador.
+- La venta de la tienda online no se cancela desde el sistema. Se cancela cuando su compra se cancela o se anula en
+  Tiendanube, o cuando se descarta la compra (sección `COMPRA_TIENDANUBE`). La cancelación revierte el stock
+  descontado y emite la nota de crédito de su comprobante, sin reintegrar el cobro, que se reintegra en Tiendanube.
 
 ## LINEA_VENTA
 
@@ -401,6 +468,10 @@ sincronización.
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
   venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
   ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.
+- Venta de la tienda online: las líneas de una misma variante se registran en una, con el precio unitario promedio. El
+  descuento de la compra (cupones y promociones de Tiendanube) se reparte entre las líneas en proporción a su importe,
+  como el porcentaje de cada una, con dos decimales. La diferencia de redondeo entre lo cobrado por Tiendanube y el
+  total de la venta se informa en la compra (sección `COMPRA_TIENDANUBE`). No se aplican descuentos vigentes.
 
 ## CANAL_VENTA y MEDIO_PAGO
 
@@ -416,6 +487,10 @@ sincronización.
   TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
   verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
   EFECTIVO y TRANSFERENCIA.
+- Medio de pago de una venta de la tienda online, según el que informa Tiendanube: tarjeta de crédito, CREDITO; tarjeta
+  de débito, DEBITO; efectivo, Rapipago y Pago Fácil, EFECTIVO; transferencia, incluida la transferencia manual que
+  confirma el negocio, Pix, dinero en cuenta y cualquier otro medio, TRANSFERENCIA. La compra conserva el medio que
+  informó Tiendanube.
 - Procesador de pagos simulado: hasta la integración con Mercado Pago, rechaza los cobros cuyo importe termina en
   ,99, para poder probar el rechazo. La regla se retira con la integración.
 
