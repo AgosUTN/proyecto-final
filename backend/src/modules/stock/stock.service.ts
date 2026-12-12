@@ -1,20 +1,28 @@
-import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
-import { contextoSesion } from '../../shared/auth/contexto-sesion';
-import { em } from '../../shared/db/orm';
-import { ApiError } from '../../shared/http/api-error';
-import { escaparLike, paginar } from '../../shared/http/paginacion';
-import { ProductoVariante } from '../productos/producto-variante.entity';
-import { TipoProducto } from '../productos/producto.entity';
-import { preciosVigentes } from '../productos/productos.precios';
-import { Usuario } from '../usuarios/usuario.entity';
-import type { LineaVenta } from '../ventas/linea-venta.entity';
-import { MovimientoStock, TipoMovimientoStock } from './movimiento-stock.entity';
-import { StockDisponible } from './stock-disponible.entity';
-import { ERRORES } from './stock.errors';
-import type { AjusteStockDto, MovimientoPaginaDto, StockPaginaDto } from './stock.schemas';
+import { LockMode, type FilterQuery } from "@mikro-orm/mysql";
+import { contextoSesion } from "../../shared/auth/contexto-sesion";
+import { notificarCambioDeStock } from "../../shared/db/eventos-stock";
+import { em } from "../../shared/db/orm";
+import { ApiError } from "../../shared/http/api-error";
+import { escaparLike, paginar } from "../../shared/http/paginacion";
+import { ProductoVariante } from "../productos/producto-variante.entity";
+import { TipoProducto } from "../productos/producto.entity";
+import { preciosVigentes } from "../productos/productos.precios";
+import { Usuario } from "../usuarios/usuario.entity";
+import type { LineaVenta } from "../ventas/linea-venta.entity";
+import {
+  MovimientoStock,
+  TipoMovimientoStock,
+} from "./movimiento-stock.entity";
+import { StockDisponible } from "./stock-disponible.entity";
+import { ERRORES } from "./stock.errors";
+import type {
+  AjusteStockDto,
+  MovimientoPaginaDto,
+  StockPaginaDto,
+} from "./stock.schemas";
 
 /** Nivel de stock de un producto, según la suma del stock disponible de sus variantes. */
-export type NivelStock = 'BAJO' | 'SIN_STOCK';
+export type NivelStock = "BAJO" | "SIN_STOCK";
 
 /** Movimiento que registra otro módulo (ventas, compras, devoluciones) o el ajuste manual. */
 export interface DatosMovimiento {
@@ -39,8 +47,13 @@ export interface DetalleStock extends VarianteConTotal {
   ultimosMovimientos: MovimientoStock[];
 }
 
-const POBLAR_VARIANTE = ['producto', 'producto.categoria', 'stock'] as const;
-const POBLAR_MOVIMIENTO = ['variante', 'variante.producto', 'usuario', 'lineaVenta'] as const;
+const POBLAR_VARIANTE = ["producto", "producto.categoria", "stock"] as const;
+const POBLAR_MOVIMIENTO = [
+  "variante",
+  "variante.producto",
+  "usuario",
+  "lineaVenta",
+] as const;
 
 /** RNS-MOV-06: signo de la cantidad según el tipo. El ajuste de inventario admite ambos, nunca 0. */
 const SIGNO: Record<TipoMovimientoStock, 1 | -1 | 0> = {
@@ -66,14 +79,23 @@ function bloquear(varianteId: number): Promise<StockDisponible> {
 }
 
 /** Aplica un movimiento sobre un stock ya bloqueado. */
-function aplicar(stock: StockDisponible, datos: DatosMovimiento): MovimientoStock {
+function aplicar(
+  stock: StockDisponible,
+  datos: DatosMovimiento,
+): MovimientoStock {
   const signo = SIGNO[datos.tipo];
-  if (datos.cantidad === 0 || (signo !== 0 && Math.sign(datos.cantidad) !== signo)) {
+  if (
+    datos.cantidad === 0 ||
+    (signo !== 0 && Math.sign(datos.cantidad) !== signo)
+  ) {
     // Error de programación de quien registra el movimiento, no del usuario
-    throw new Error(`Cantidad ${datos.cantidad} incompatible con el tipo de movimiento ${datos.tipo} (RNS-MOV-06).`);
+    throw new Error(
+      `Cantidad ${datos.cantidad} incompatible con el tipo de movimiento ${datos.tipo} (RNS-MOV-06).`,
+    );
   }
   // RNS-MOV-02: el stock disponible nunca es negativo
-  if (stock.cantidadDisponible + datos.cantidad < 0) throw new ApiError(ERRORES.NEGATIVO, { campo: 'cantidad' });
+  if (stock.cantidadDisponible + datos.cantidad < 0)
+    throw new ApiError(ERRORES.NEGATIVO, { campo: "cantidad" });
 
   // RNS-MOV-01: el movimiento actualiza el stock disponible
   stock.cantidadDisponible += datos.cantidad;
@@ -95,7 +117,10 @@ function aplicar(stock: StockDisponible, datos: DatosMovimiento): MovimientoStoc
  * Variante de un bien (404 si no existe o es de un servicio): la de un servicio no tiene stock ni movimientos
  * (decisiones de implementación, STOCK_DISPONIBLE), y no se consulta ni se ajusta.
  */
-function varianteConStock<P extends string = never>(varianteId: number, populate?: readonly P[]) {
+function varianteConStock<P extends string = never>(
+  varianteId: number,
+  populate?: readonly P[],
+) {
   return em().findOneOrFail(
     ProductoVariante,
     { id: varianteId, producto: { tipo: TipoProducto.BIEN } },
@@ -104,16 +129,20 @@ function varianteConStock<P extends string = never>(varianteId: number, populate
 }
 
 /** Total de stock disponible de cada producto, sumando todas sus variantes. */
-async function totalesPorProducto(productoIds: number[]): Promise<Map<number, number>> {
+async function totalesPorProducto(
+  productoIds: number[],
+): Promise<Map<number, number>> {
   if (productoIds.length === 0) return new Map();
-  const filas: { id: number; total: number | string }[] = await em().getConnection().execute(
-    `select v.producto_id as id, coalesce(sum(s.cantidad_disponible), 0) as total
+  const filas: { id: number; total: number | string }[] = await em()
+    .getConnection()
+    .execute(
+      `select v.producto_id as id, coalesce(sum(s.cantidad_disponible), 0) as total
        from producto_variante v
        left join stock_disponible s on s.variante_id = v.id
-      where v.producto_id in (${productoIds.map(() => '?').join(', ')})
+      where v.producto_id in (${productoIds.map(() => "?").join(", ")})
       group by v.producto_id`,
-    productoIds,
-  );
+      productoIds,
+    );
   return new Map(filas.map((fila) => [Number(fila.id), Number(fila.total)]));
 }
 
@@ -135,23 +164,27 @@ export const stockService = {
    * 0). Lo usan los listados de productos y de stock para filtrar. Los servicios no tienen stock y no figuran.
    */
   async productosPorNivel(nivel: NivelStock): Promise<number[]> {
-    const condicion = nivel === 'BAJO' ? '< p.stock_minimo' : '= 0';
-    const filas: { id: number }[] = await em().getConnection().execute(
-      `select p.id from producto p
+    const condicion = nivel === "BAJO" ? "< p.stock_minimo" : "= 0";
+    const filas: { id: number }[] = await em()
+      .getConnection()
+      .execute(
+        `select p.id from producto p
          left join producto_variante v on v.producto_id = p.id
          left join stock_disponible s on s.variante_id = v.id
        where p.tipo = ?
        group by p.id, p.stock_minimo
        having coalesce(sum(s.cantidad_disponible), 0) ${condicion}`,
-      [TipoProducto.BIEN],
-    );
+        [TipoProducto.BIEN],
+      );
     return filas.map((fila) => Number(fila.id));
   },
 
   /** Elimina el stock de las variantes que se eliminan. Lo confirma el flush de quien lo llama. */
   async eliminarDeVariantes(variantes: ProductoVariante[]): Promise<void> {
     if (variantes.length === 0) return;
-    const stocks = await em().find(StockDisponible, { variante: { $in: variantes } });
+    const stocks = await em().find(StockDisponible, {
+      variante: { $in: variantes },
+    });
     for (const stock of stocks) em().remove(stock);
   },
 
@@ -160,7 +193,11 @@ export const stockService = {
    * llama ya está dentro de una transacción, participa de ella.
    */
   registrarMovimiento(datos: DatosMovimiento): Promise<MovimientoStock> {
-    return em().transactional(async () => aplicar(await bloquear(datos.variante.id), datos));
+    return em().transactional(async () => {
+      const movimiento = aplicar(await bloquear(datos.variante.id), datos);
+      await notificarCambioDeStock([datos.variante.id]);
+      return movimiento;
+    });
   },
 
   /**
@@ -168,13 +205,20 @@ export const stockService = {
    * tiene stock (decisiones de implementación, PRODUCTO). Es también la búsqueda de variantes de las ventas.
    */
   async listar(query: StockPaginaDto) {
-    const condiciones: FilterQuery<ProductoVariante>[] = [{ producto: { tipo: TipoProducto.BIEN } }];
+    const condiciones: FilterQuery<ProductoVariante>[] = [
+      { producto: { tipo: TipoProducto.BIEN } },
+    ];
     if (query.activo !== undefined) condiciones.push({ activo: query.activo });
-    if (query.categoriaId !== undefined) condiciones.push({ producto: { categoria: query.categoriaId } });
-    if (query.nivel === 'SIN_STOCK') condiciones.push({ stock: { cantidadDisponible: 0 } });
-    if (query.nivel === 'BAJO') {
-      const productos = await stockService.productosPorNivel('BAJO');
-      condiciones.push({ producto: { $in: productos }, stock: { cantidadDisponible: { $gt: 0 } } });
+    if (query.categoriaId !== undefined)
+      condiciones.push({ producto: { categoria: query.categoriaId } });
+    if (query.nivel === "SIN_STOCK")
+      condiciones.push({ stock: { cantidadDisponible: 0 } });
+    if (query.nivel === "BAJO") {
+      const productos = await stockService.productosPorNivel("BAJO");
+      condiciones.push({
+        producto: { $in: productos },
+        stock: { cantidadDisponible: { $gt: 0 } },
+      });
     }
     if (query.q) {
       const patron = `%${escaparLike(query.q)}%`;
@@ -191,9 +235,14 @@ export const stockService = {
       where: { $and: condiciones } as FilterQuery<ProductoVariante>,
       populate: [...POBLAR_VARIANTE],
       ordenes: {
-        producto: (direccion) => ({ producto: { nombre: direccion }, codigoSku: direccion }),
+        producto: (direccion) => ({
+          producto: { nombre: direccion },
+          codigoSku: direccion,
+        }),
         sku: (direccion) => ({ codigoSku: direccion }),
-        disponible: (direccion) => ({ stock: { cantidadDisponible: direccion } }),
+        disponible: (direccion) => ({
+          stock: { cantidadDisponible: direccion },
+        }),
       },
     });
     const productos = [...new Set(pagina.datos.map((v) => v.producto.id))];
@@ -201,20 +250,20 @@ export const stockService = {
     const precios = await preciosVigentes(productos);
     return {
       ...pagina,
-      datos: pagina.datos.map(
-        (variante): VarianteConTotal => ({
-          variante,
-          totalProducto: totales.get(variante.producto.id) ?? 0,
-          precioVigente: precios.get(variante.producto.id) ?? null,
-        }),
-      ),
+      datos: pagina.datos.map((variante): VarianteConTotal => ({
+        variante,
+        totalProducto: totales.get(variante.producto.id) ?? 0,
+        precioVigente: precios.get(variante.producto.id) ?? null,
+      })),
     };
   },
 
   /** Cifras para la bajada del listado, con el mismo criterio de nivel que el filtro. Solo cuenta las variantes de bienes. */
   async resumen() {
-    const [fila] = (await em().getConnection().execute(
-      `select count(*) as variantes,
+    const [fila] = (await em()
+      .getConnection()
+      .execute(
+        `select count(*) as variantes,
               count(distinct v.producto_id) as productos,
               coalesce(sum(case when coalesce(s.cantidad_disponible, 0) = 0 then 1 else 0 end), 0) as sin_stock,
               coalesce(sum(case when coalesce(s.cantidad_disponible, 0) > 0 and t.total < p.stock_minimo
@@ -226,13 +275,13 @@ export const stockService = {
                  from producto_variante v2
                  left join stock_disponible s2 on s2.variante_id = v2.id
                 group by v2.producto_id) t on t.producto_id = v.producto_id`,
-      [TipoProducto.BIEN],
-    )) as Record<string, number | string>[];
+        [TipoProducto.BIEN],
+      )) as Record<string, number | string>[];
     return {
-      variantes: Number(fila?.['variantes'] ?? 0),
-      productos: Number(fila?.['productos'] ?? 0),
-      sinStock: Number(fila?.['sin_stock'] ?? 0),
-      bajoMinimo: Number(fila?.['bajo_minimo'] ?? 0),
+      variantes: Number(fila?.["variantes"] ?? 0),
+      productos: Number(fila?.["productos"] ?? 0),
+      sinStock: Number(fila?.["sin_stock"] ?? 0),
+      bajoMinimo: Number(fila?.["bajo_minimo"] ?? 0),
     };
   },
 
@@ -248,7 +297,11 @@ export const stockService = {
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
-      { populate: [...POBLAR_MOVIMIENTO], orderBy: [{ fechaMovimiento: 'desc' }, { id: 'desc' }], limit: 10 },
+      {
+        populate: [...POBLAR_MOVIMIENTO],
+        orderBy: [{ fechaMovimiento: "desc" }, { id: "desc" }],
+        limit: 10,
+      },
     );
     return {
       variante,
@@ -263,7 +316,8 @@ export const stockService = {
     if (query.varianteId !== undefined) where.variante = query.varianteId;
     if (query.tipo !== undefined) where.tipo = query.tipo;
     if (query.usuarioId !== undefined) where.usuario = query.usuarioId;
-    if (query.ventaId !== undefined) where.lineaVenta = { venta: query.ventaId };
+    if (query.ventaId !== undefined)
+      where.lineaVenta = { venta: query.ventaId };
     if (query.desde || query.hasta) {
       where.fechaMovimiento = {
         ...(query.desde && { $gte: query.desde }),
@@ -290,19 +344,29 @@ export const stockService = {
    * motivo (RNS-MOV-03). La cantidad contada se convierte en diferencia con el stock bloqueado, para que no quede
    * desfasada si el stock cambió desde la consulta. La variante de un servicio no tiene stock y responde 404.
    */
-  async ajustar(varianteId: number, dto: AjusteStockDto): Promise<DetalleStock> {
+  async ajustar(
+    varianteId: number,
+    dto: AjusteStockDto,
+  ): Promise<DetalleStock> {
     const variante = await varianteConStock(varianteId);
     await em().transactional(async () => {
       const stock = await bloquear(varianteId);
       let cantidad = dto.cantidad;
-      if (dto.modo === 'CONTEO') {
+      if (dto.modo === "CONTEO") {
         cantidad = dto.cantidad - stock.cantidadDisponible;
-        if (cantidad === 0) throw new ApiError(ERRORES.SIN_DIFERENCIA, { campo: 'cantidad' });
+        if (cantidad === 0)
+          throw new ApiError(ERRORES.SIN_DIFERENCIA, { campo: "cantidad" });
       } else if (dto.tipo === TipoMovimientoStock.PERDIDA) {
         // En la pérdida se informan las unidades perdidas: se descuentan
         cantidad = -dto.cantidad;
       }
-      aplicar(stock, { variante, tipo: dto.tipo, cantidad, motivo: dto.motivo });
+      aplicar(stock, {
+        variante,
+        tipo: dto.tipo,
+        cantidad,
+        motivo: dto.motivo,
+      });
+      await notificarCambioDeStock([varianteId]);
     });
     return stockService.obtener(varianteId);
   },

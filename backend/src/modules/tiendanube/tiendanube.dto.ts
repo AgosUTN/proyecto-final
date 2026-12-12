@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { EstadoPublicacion } from './publicacion-tiendanube.entity';
+import { z } from "zod";
+import { EstadoPublicacion } from "./publicacion-tiendanube.entity";
 
 export const aplicacionConfiguradaDto = z
   .object({
@@ -7,7 +7,7 @@ export const aplicacionConfiguradaDto = z
     nombre: z.string(),
     correoContacto: z.string(),
   })
-  .meta({ id: 'AplicacionTiendanubeConfigurada' });
+  .meta({ id: "AplicacionTiendanubeConfigurada" });
 
 export const conexionTiendanubeDto = z
   .object({
@@ -15,7 +15,7 @@ export const conexionTiendanubeDto = z
     aplicacion: aplicacionConfiguradaDto.nullable(),
     vinculada: z.boolean(),
     /** `simulado`: la tienda es una simulación en memoria, sin comunicación con Tiendanube. */
-    servicio: z.enum(['simulado', 'api']),
+    servicio: z.enum(["simulado", "api"]),
     tiendaId: z.string().nullable(),
     nombreTienda: z.string().nullable(),
     urlTienda: z.string().nullable(),
@@ -24,7 +24,7 @@ export const conexionTiendanubeDto = z
     /** Fecha y hora de la vinculación (ISO 8601, UTC). */
     fechaVinculacion: z.iso.datetime().nullable(),
   })
-  .meta({ id: 'ConexionTiendanube' });
+  .meta({ id: "ConexionTiendanube" });
 export type ConexionTiendanubeDto = z.infer<typeof conexionTiendanubeDto>;
 
 export const direccionAutorizacionDto = z
@@ -32,7 +32,7 @@ export const direccionAutorizacionDto = z
     /** Dirección a la que se dirige el navegador para autorizar la aplicación en la tienda. */
     direccion: z.string(),
   })
-  .meta({ id: 'DireccionAutorizacionTiendanube' });
+  .meta({ id: "DireccionAutorizacionTiendanube" });
 export type DireccionAutorizacionDto = z.infer<typeof direccionAutorizacionDto>;
 
 export const importacionCategoriasDto = z
@@ -42,23 +42,29 @@ export const importacionCategoriasDto = z
     /** Categorías de Tiendanube que no se importaron, con el motivo. */
     omitidas: z.array(z.object({ nombre: z.string(), motivo: z.string() })),
   })
-  .meta({ id: 'ImportacionCategoriasTiendanube' });
+  .meta({ id: "ImportacionCategoriasTiendanube" });
 export type ImportacionCategoriasDto = z.infer<typeof importacionCategoriasDto>;
 
 export const publicacionTiendanubeDto = z
   .object({
     productoId: z.number().int(),
-    /** `null` si el producto nunca se publicó. */
+    /** `null` si el producto no se agregó a la integración. */
     estado: z.enum(EstadoPublicacion).nullable(),
+    /** Si hay cambios del producto que todavía no se enviaron a Tiendanube. */
+    pendiente: z.boolean(),
+    /** Precio propio en la tienda; `null` publica el precio de venta vigente. */
+    precioTienda: z.number().nullable(),
     idExterno: z.string().nullable(),
     url: z.string().nullable(),
     ultimoError: z.string().nullable(),
     /** Fecha y hora de la última sincronización exitosa (ISO 8601, UTC). */
     fechaSincronizacion: z.iso.datetime().nullable(),
+    /** Fecha y hora en que el producto se agregó a la integración; `null` si no está agregado. */
+    fechaAgregado: z.iso.datetime().nullable(),
     /** Datos que faltan para que Tiendanube calcule el envío: `PESO`, `MEDIDAS`. */
-    avisos: z.array(z.enum(['PESO', 'MEDIDAS'])),
+    avisos: z.array(z.enum(["PESO", "MEDIDAS"])),
   })
-  .meta({ id: 'PublicacionTiendanube' });
+  .meta({ id: "PublicacionTiendanube" });
 export type PublicacionTiendanubeDto = z.infer<typeof publicacionTiendanubeDto>;
 
 /** Estado de la publicación de un producto en el listado de productos. */
@@ -68,5 +74,114 @@ export const publicacionResumenDto = z
     estado: z.enum(EstadoPublicacion),
     url: z.string().nullable(),
   })
-  .meta({ id: 'PublicacionTiendanubeResumen' });
+  .meta({ id: "PublicacionTiendanubeResumen" });
 export type PublicacionResumenDto = z.infer<typeof publicacionResumenDto>;
+
+/** Producto agregado a la integración, para el listado de Integraciones › Tiendanube. */
+export const publicacionFilaDto = z
+  .object({
+    productoId: z.number().int(),
+    nombre: z.string(),
+    codigoInterno: z.string(),
+    /** Nombre de la categoría, con el de su categoría padre: «Mesa › Copas». */
+    categoria: z.string(),
+    /** Dirección de la primera foto de la variante principal; nula si no tiene fotos. */
+    fotoPrincipal: z.string().nullable(),
+    /** Si el producto está activo en el sistema. */
+    activo: z.boolean(),
+    /** Variantes activas, las que se publican. */
+    variantes: z.number().int(),
+    /** Precio que se publica: el propio de la tienda o, sin él, el de venta vigente. */
+    precioPublicado: z.number().nullable(),
+    /** Si el precio publicado es el propio de la tienda. */
+    precioPropio: z.boolean(),
+    /** Precio propio de la tienda; nulo si se publica el de venta. */
+    precioTienda: z.number().nullable(),
+    /** Precio de venta vigente del producto, con el instante desde el que rige; nulo si no rige ninguno. */
+    precioVenta: z
+      .object({ valor: z.number(), desde: z.iso.datetime() })
+      .nullable(),
+    /** Stock que se publica: el disponible de las variantes activas menos el stock de seguridad. */
+    stockPublicado: z.number().int(),
+    estado: z.enum(EstadoPublicacion),
+    pendiente: z.boolean(),
+    ultimoError: z.string().nullable(),
+    url: z.string().nullable(),
+    fechaSincronizacion: z.iso.datetime().nullable(),
+    /** Fecha y hora en que el producto se agregó a la integración. */
+    fechaAgregado: z.iso.datetime(),
+  })
+  .meta({ id: "PublicacionTiendanubeFila" });
+export type PublicacionFilaDto = z.infer<typeof publicacionFilaDto>;
+
+export const resultadoVerificacionDto = z
+  .object({
+    fecha: z.iso.datetime(),
+    desvinculados: z.array(
+      z.object({ productoId: z.number().int(), nombre: z.string() }),
+    ),
+    corregidos: z.array(
+      z.object({ productoId: z.number().int(), nombre: z.string() }),
+    ),
+    sinVinculo: z.array(
+      z.object({
+        idExterno: z.string(),
+        nombre: z.string(),
+        sku: z.string().nullable(),
+      }),
+    ),
+  })
+  .meta({ id: "VerificacionTiendanube" });
+
+/** Configuración y estado de la sincronización, con la cantidad de productos en cada estado. */
+export const sincronizacionTiendanubeDto = z
+  .object({
+    automatica: z.boolean(),
+    frecuenciaMinutos: z.number().int().nullable(),
+    stockSeguridad: z.number().int().nullable(),
+    horaDiaria: z.string().nullable(),
+    ultimaEjecucion: z.iso.datetime().nullable(),
+    /** Próximo envío automático; `null` si la sincronización automática no está activa. */
+    proximaEjecucion: z.iso.datetime().nullable(),
+    ultimaVerificacion: resultadoVerificacionDto.nullable(),
+    conteos: z.object({
+      todos: z.number().int(),
+      sinEnviar: z.number().int(),
+      publicados: z.number().int(),
+      pendientes: z.number().int(),
+      conError: z.number().int(),
+      ocultos: z.number().int(),
+      desvinculados: z.number().int(),
+    }),
+    /** Envío solicitado desde Integraciones que está en curso; `null` si no hay ninguno. */
+    envio: z
+      .object({ total: z.number().int(), restantes: z.number().int() })
+      .nullable(),
+  })
+  .meta({ id: "SincronizacionTiendanube" });
+export type SincronizacionTiendanubeDto = z.infer<
+  typeof sincronizacionTiendanubeDto
+>;
+
+export const resultadoAgregarDto = z
+  .object({
+    agregados: z.number().int(),
+    /** Productos que ya estaban agregados. */
+    existentes: z.number().int(),
+    /** Productos que no se agregaron, con el motivo. */
+    omitidos: z.array(
+      z.object({
+        productoId: z.number().int(),
+        nombre: z.string(),
+        motivo: z.string(),
+      }),
+    ),
+  })
+  .meta({ id: "ResultadoAgregarTiendanube" });
+
+export const envioSolicitadoDto = z
+  .object({
+    /** Productos cuyo envío quedó solicitado. */
+    solicitados: z.number().int(),
+  })
+  .meta({ id: "EnvioSolicitadoTiendanube" });

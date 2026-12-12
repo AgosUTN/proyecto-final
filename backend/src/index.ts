@@ -1,32 +1,41 @@
-import 'reflect-metadata';
-import { MikroORM, RequestContext } from '@mikro-orm/mysql';
-import { crearApp } from './app';
-import { env } from './config/env';
-import { ENTIDADES } from './modules';
-import { datosFiscalesService } from './modules/datos-fiscales/datos-fiscales.service';
-import { canalesVentaService } from './modules/canales-venta/canales-venta.service';
-import { condicionesPagoService } from './modules/condiciones-pago/condiciones-pago.service';
-import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
-import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
-import { toleranciasCompraService } from './modules/tolerancias-compra/tolerancias-compra.service';
-import { usuariosService } from './modules/usuarios/usuarios.service';
-import { configuracionOrm } from './shared/db/mikro-orm.config';
-import { logger } from './shared/logger';
+import "reflect-metadata";
+import { MikroORM, RequestContext } from "@mikro-orm/mysql";
+import { crearApp } from "./app";
+import { env } from "./config/env";
+import { ENTIDADES } from "./modules";
+import { datosFiscalesService } from "./modules/datos-fiscales/datos-fiscales.service";
+import { canalesVentaService } from "./modules/canales-venta/canales-venta.service";
+import { condicionesPagoService } from "./modules/condiciones-pago/condiciones-pago.service";
+import { mediosPagoService } from "./modules/medios-pago/medios-pago.service";
+import { politicaDevolucionService } from "./modules/politica-devolucion/politica-devolucion.service";
+import { toleranciasCompraService } from "./modules/tolerancias-compra/tolerancias-compra.service";
+import { iniciarSincronizador } from "./modules/tiendanube/tiendanube.sincronizacion";
+import { usuariosService } from "./modules/usuarios/usuarios.service";
+import { configuracionOrm } from "./shared/db/mikro-orm.config";
+import { logger } from "./shared/logger";
 
 /** Crea el administrador inicial si la base no tiene usuarios (convenciones, sección 7.5). */
 async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
   const { ADMIN_USUARIO, ADMIN_EMAIL, ADMIN_CONTRASENA } = env;
   const datos =
     ADMIN_USUARIO && ADMIN_EMAIL && ADMIN_CONTRASENA
-      ? { nombreUsuario: ADMIN_USUARIO, email: ADMIN_EMAIL, contrasena: ADMIN_CONTRASENA }
+      ? {
+          nombreUsuario: ADMIN_USUARIO,
+          email: ADMIN_EMAIL,
+          contrasena: ADMIN_CONTRASENA,
+        }
       : null;
 
-  const resultado = await RequestContext.create(orm.em, () => usuariosService.asegurarAdministradorInicial(datos));
-  if (resultado === 'creado') {
-    logger.info(`Se creó el administrador inicial «${ADMIN_USUARIO}» con el rol «Administrador».`);
-  } else if (resultado === 'sin-datos') {
+  const resultado = await RequestContext.create(orm.em, () =>
+    usuariosService.asegurarAdministradorInicial(datos),
+  );
+  if (resultado === "creado") {
+    logger.info(
+      `Se creó el administrador inicial «${ADMIN_USUARIO}» con el rol «Administrador».`,
+    );
+  } else if (resultado === "sin-datos") {
     logger.warn(
-      'La base no tiene usuarios y faltan ADMIN_USUARIO, ADMIN_EMAIL o ADMIN_CONTRASENA: no se creó el administrador inicial.',
+      "La base no tiene usuarios y faltan ADMIN_USUARIO, ADMIN_EMAIL o ADMIN_CONTRASENA: no se creó el administrador inicial.",
     );
   }
 }
@@ -45,18 +54,24 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
     tolerancias: await toleranciasCompraService.asegurarRegistro(),
     contado: await condicionesPagoService.asegurarContado(),
   }));
-  if (creados.canales || creados.medios || creados.politica || creados.datosFiscales || creados.tolerancias) {
+  if (
+    creados.canales ||
+    creados.medios ||
+    creados.politica ||
+    creados.datosFiscales ||
+    creados.tolerancias
+  ) {
     const registros = [
-      ...(creados.politica ? ['la política de devolución'] : []),
-      ...(creados.datosFiscales ? ['los datos fiscales'] : []),
-      ...(creados.tolerancias ? ['las tolerancias de compra'] : []),
+      ...(creados.politica ? ["la política de devolución"] : []),
+      ...(creados.datosFiscales ? ["los datos fiscales"] : []),
+      ...(creados.tolerancias ? ["las tolerancias de compra"] : []),
     ];
     logger.info(
       `Catálogos fijos creados: ${creados.canales} canales de venta, ${creados.medios} medios de pago` +
-        `${registros.map((r) => `, ${r}`).join('')}.`,
+        `${registros.map((r) => `, ${r}`).join("")}.`,
     );
   }
-  if (creados.contado) logger.info('Se creó la condición de pago «Contado».');
+  if (creados.contado) logger.info("Se creó la condición de pago «Contado».");
 }
 
 async function main() {
@@ -66,18 +81,20 @@ async function main() {
   await orm.schema.update({ safe: true });
   await asegurarAdministradorInicial(orm);
   await asegurarCatalogosFijos(orm);
-  if (env.SERVICIO_CORREO === 'simulado' && env.NODE_ENV === 'production') {
+  if (env.SERVICIO_CORREO === "simulado" && env.NODE_ENV === "production") {
     logger.warn(
-      'SERVICIO_CORREO es «simulado»: los códigos de verificación no se envían por correo electrónico y solo quedan en este registro.',
+      "SERVICIO_CORREO es «simulado»: los códigos de verificación no se envían por correo electrónico y solo quedan en este registro.",
     );
   }
 
   crearApp(orm).listen(env.PORT, () => {
     logger.info(`API de negocio escuchando en el puerto ${env.PORT}`);
   });
+  // Envía a Tiendanube los cambios pendientes (convenciones, sección 7.12)
+  iniciarSincronizador(orm);
 }
 
 main().catch((error: unknown) => {
-  logger.fatal({ err: error }, 'No se pudo iniciar la API de negocio');
+  logger.fatal({ err: error }, "No se pudo iniciar la API de negocio");
   process.exit(1);
 });

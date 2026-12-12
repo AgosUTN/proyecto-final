@@ -1,4 +1,4 @@
-import { env } from '../../config/env';
+import { env } from "../../config/env";
 import {
   TiendanubeNoDisponible,
   TiendanubeRechazo,
@@ -7,7 +7,7 @@ import {
   type TiendaOnline,
   type VarianteRegistrada,
   type VarianteTienda,
-} from './tiendanube';
+} from "./tiendanube";
 
 /** Espera máxima de cada solicitud. */
 const ESPERA_MAXIMA_MS = 15_000;
@@ -19,10 +19,10 @@ const PAUSA_MAXIMA_MS = 10_000;
 const LARGO_DETALLE = 1000;
 const POR_PAGINA = 200;
 
-const URL_API = 'https://api.tiendanube.com';
-const URL_AUTORIZACION = 'https://www.tiendanube.com/apps';
+const URL_API = "https://api.tiendanube.com";
+const URL_AUTORIZACION = "https://www.tiendanube.com/apps";
 
-type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Metodo = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type Json = Record<string, unknown>;
 
 /** Texto multilenguaje de Tiendanube, en el idioma del negocio. */
@@ -32,32 +32,35 @@ function texto(valor: string): { es: string } {
 
 /** Primer texto de un valor multilenguaje (`{ es, pt, en }`) o el texto mismo. */
 function leerTexto(valor: unknown): string {
-  if (typeof valor === 'string') return valor;
-  if (valor && typeof valor === 'object') {
+  if (typeof valor === "string") return valor;
+  if (valor && typeof valor === "object") {
     const textos = valor as Record<string, unknown>;
-    const elegido = textos.es ?? Object.values(textos).find((t) => typeof t === 'string');
-    if (typeof elegido === 'string') return elegido;
+    const elegido =
+      textos.es ?? Object.values(textos).find((t) => typeof t === "string");
+    if (typeof elegido === "string") return elegido;
   }
-  return '';
+  return "";
 }
 
 /** Texto de un HTML de Tiendanube, sin etiquetas ni espacios repetidos. */
 function textoPlano(html: string): string {
   return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function id(valor: unknown): string {
-  if (typeof valor !== 'number' && typeof valor !== 'string') {
-    throw new TiendanubeNoDisponible('Tiendanube respondió sin el identificador del registro.');
+  if (typeof valor !== "number" && typeof valor !== "string") {
+    throw new TiendanubeNoDisponible(
+      "Tiendanube respondió sin el identificador del registro.",
+    );
   }
   return String(valor);
 }
@@ -68,14 +71,19 @@ function pausa(ms: number): Promise<void> {
 
 /** Milisegundos que informa `x-rate-limit-reset`, acotados a la espera máxima. */
 function esperaInformada(respuesta: Response, porDefecto: number): number {
-  const informada = Number(respuesta.headers.get('x-rate-limit-reset'));
-  return Math.min(Number.isFinite(informada) && informada > 0 ? informada : porDefecto, PAUSA_MAXIMA_MS);
+  const informada = Number(respuesta.headers.get("x-rate-limit-reset"));
+  return Math.min(
+    Number.isFinite(informada) && informada > 0 ? informada : porDefecto,
+    PAUSA_MAXIMA_MS,
+  );
 }
 
 /** Dirección de la página siguiente según el header `Link`, o `null` si es la última. */
 function paginaSiguiente(respuesta: Response): string | null {
-  const enlaces = respuesta.headers.get('link');
-  const siguiente = enlaces?.split(',').find((enlace) => /rel="?next"?/.test(enlace));
+  const enlaces = respuesta.headers.get("link");
+  const siguiente = enlaces
+    ?.split(",")
+    .find((enlace) => /rel="?next"?/.test(enlace));
   return siguiente?.match(/<([^>]+)>/)?.[1] ?? null;
 }
 
@@ -92,17 +100,25 @@ interface Solicitud {
  * un error interno o una falla de la conexión, reintenta con una espera creciente. Resuelve con la respuesta de un
  * status 2xx o 404; lanza `TiendanubeRechazo` con cualquier otro 4xx y `TiendanubeNoDisponible` si no obtiene respuesta.
  */
-async function enviar({ metodo, url, userAgent, token, cuerpo }: Solicitud): Promise<Response> {
+async function enviar({
+  metodo,
+  url,
+  userAgent,
+  token,
+  cuerpo,
+}: Solicitud): Promise<Response> {
   const headers: Record<string, string> = {
-    'User-Agent': userAgent,
-    Accept: 'application/json',
+    "User-Agent": userAgent,
+    Accept: "application/json",
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
     // La versión anterior de la API identifica la credencial con este header
-    if (env.TIENDANUBE_API_VERSION === 'v1') headers.Authentication = `bearer ${token}`;
+    if (env.TIENDANUBE_API_VERSION === "v1")
+      headers.Authentication = `bearer ${token}`;
   }
-  if (cuerpo !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';
+  if (cuerpo !== undefined)
+    headers["Content-Type"] = "application/json; charset=utf-8";
 
   let ultimoError: unknown;
   for (let intento = 1; intento <= INTENTOS; intento++) {
@@ -122,23 +138,34 @@ async function enviar({ metodo, url, userAgent, token, cuerpo }: Solicitud): Pro
 
     if (respuesta.status === 429 || respuesta.status >= 500) {
       ultimoError = new Error(`Tiendanube respondió ${respuesta.status}.`);
-      if (intento < INTENTOS) await pausa(respuesta.status === 429 ? esperaInformada(respuesta, 1000) : 1000 * intento);
+      if (intento < INTENTOS)
+        await pausa(
+          respuesta.status === 429
+            ? esperaInformada(respuesta, 1000)
+            : 1000 * intento,
+        );
       continue;
     }
     if (respuesta.ok || respuesta.status === 404) {
       // Con el balde casi vacío, se espera a que se libere antes de la próxima solicitud
       if (
-        Number(respuesta.headers.get('x-rate-limit-remaining')) <= 1 &&
-        respuesta.headers.has('x-rate-limit-remaining')
+        Number(respuesta.headers.get("x-rate-limit-remaining")) <= 1 &&
+        respuesta.headers.has("x-rate-limit-remaining")
       ) {
         await pausa(Math.min(esperaInformada(respuesta, 500), 1000));
       }
       return respuesta;
     }
-    const detalle = (await respuesta.text().catch(() => '')).slice(0, LARGO_DETALLE);
-    throw new TiendanubeRechazo(respuesta.status, detalle || respuesta.statusText);
+    const detalle = (await respuesta.text().catch(() => "")).slice(
+      0,
+      LARGO_DETALLE,
+    );
+    throw new TiendanubeRechazo(
+      respuesta.status,
+      detalle || respuesta.statusText,
+    );
   }
-  throw new TiendanubeNoDisponible('Tiendanube no respondió la solicitud.', {
+  throw new TiendanubeNoDisponible("Tiendanube no respondió la solicitud.", {
     cause: ultimoError,
   });
 }
@@ -147,7 +174,10 @@ async function leerJson<T>(respuesta: Response): Promise<T> {
   try {
     return (await respuesta.json()) as T;
   } catch (error) {
-    throw new TiendanubeNoDisponible('Tiendanube respondió con un formato que no se reconoce.', { cause: error });
+    throw new TiendanubeNoDisponible(
+      "Tiendanube respondió con un formato que no se reconoce.",
+      { cause: error },
+    );
   }
 }
 
@@ -156,7 +186,12 @@ function urlTienda(acceso: AccesoTienda, ruta: string): string {
 }
 
 /** Solicitud a la API de la tienda. Un 404 se informa como rechazo, salvo que se indique lo contrario. */
-async function api<T>(acceso: AccesoTienda, metodo: Metodo, ruta: string, cuerpo?: unknown): Promise<T> {
+async function api<T>(
+  acceso: AccesoTienda,
+  metodo: Metodo,
+  ruta: string,
+  cuerpo?: unknown,
+): Promise<T> {
   const respuesta = await enviar({
     metodo,
     url: urlTienda(acceso, ruta),
@@ -165,19 +200,24 @@ async function api<T>(acceso: AccesoTienda, metodo: Metodo, ruta: string, cuerpo
     cuerpo,
   });
   if (respuesta.status === 404) {
-    throw new TiendanubeRechazo(404, (await respuesta.text().catch(() => '')).slice(0, LARGO_DETALLE) || 'Not found');
+    throw new TiendanubeRechazo(
+      404,
+      (await respuesta.text().catch(() => "")).slice(0, LARGO_DETALLE) ||
+        "Not found",
+    );
   }
-  if (metodo === 'DELETE') return {} as T;
+  if (metodo === "DELETE") return {} as T;
   return leerJson<T>(respuesta);
 }
 
 /** Todas las páginas de un listado, de a 200 elementos, siguiendo el header `Link`. */
 async function listar<T>(acceso: AccesoTienda, ruta: string): Promise<T[]> {
   const elementos: T[] = [];
-  let url: string | null = `${urlTienda(acceso, ruta)}${ruta.includes('?') ? '&' : '?'}per_page=${POR_PAGINA}`;
+  let url: string | null =
+    `${urlTienda(acceso, ruta)}${ruta.includes("?") ? "&" : "?"}per_page=${POR_PAGINA}`;
   while (url) {
     const respuesta: Response = await enviar({
-      metodo: 'GET',
+      metodo: "GET",
       url,
       token: acceso.token,
       userAgent: acceso.userAgent,
@@ -194,17 +234,28 @@ function nivelesDeStock(stock: number, ubicacionId: string | null) {
   return [{ stock, ...(ubicacionId ? { location_id: ubicacionId } : {}) }];
 }
 
-function cuerpoVariante(variante: VarianteTienda, ubicacionId: string | null): Json {
+function cuerpoVariante(
+  variante: VarianteTienda,
+  ubicacionId: string | null,
+): Json {
   return {
     sku: variante.sku,
     values: variante.valores.map(texto),
     price: variante.precio,
+    promotional_price: variante.precioPromocional,
     inventory_levels: nivelesDeStock(variante.stock, ubicacionId),
     weight: variante.peso,
     height: variante.alto,
     width: variante.ancho,
     depth: variante.profundidad,
   };
+}
+
+/** Importe que informa Tiendanube (`"14900.00"` o un número), normalizado con dos decimales; `null` si no tiene. */
+function importeLeido(valor: unknown): string | null {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero.toFixed(2) : null;
 }
 
 function cuerpoDatos(datos: DatosProductoTienda): Json {
@@ -243,41 +294,53 @@ export const tiendanubeApi: TiendaOnline = {
 
   async autorizar(aplicacion, codigo) {
     const respuesta = await enviar({
-      metodo: 'POST',
+      metodo: "POST",
       url: `${URL_AUTORIZACION}/authorize/token`,
       userAgent: aplicacion.userAgent,
       cuerpo: {
         client_id: aplicacion.appId,
         client_secret: aplicacion.secreto,
-        grant_type: 'authorization_code',
+        grant_type: "authorization_code",
         code: codigo,
       },
     });
     const datos = await leerJson<Json>(respuesta);
     const token = datos.access_token;
     const tiendaId = datos.user_id ?? datos.store_id;
-    if (typeof token !== 'string' || tiendaId === undefined) {
-      const motivo = leerTexto(datos.error_description) || leerTexto(datos.error) || 'Autorización rechazada.';
+    if (typeof token !== "string" || tiendaId === undefined) {
+      const motivo =
+        leerTexto(datos.error_description) ||
+        leerTexto(datos.error) ||
+        "Autorización rechazada.";
       throw new TiendanubeRechazo(respuesta.status === 404 ? 404 : 400, motivo);
     }
     return {
       token,
       tiendaId: id(tiendaId),
-      permisos: typeof datos.scope === 'string' ? datos.scope : '',
+      permisos: typeof datos.scope === "string" ? datos.scope : "",
     };
   },
 
   async datosTienda(acceso) {
-    const tienda = await api<Json>(acceso, 'GET', 'store');
+    const tienda = await api<Json>(acceso, "GET", "store");
     let ubicacionId: string | null = null;
     try {
-      const ubicaciones = await listar<{ id: unknown; is_default?: boolean }>(acceso, 'locations');
-      if (ubicaciones.length > 1) ubicacionId = id((ubicaciones.find((u) => u.is_default) ?? ubicaciones[0])!.id);
+      const ubicaciones = await listar<{ id: unknown; is_default?: boolean }>(
+        acceso,
+        "locations",
+      );
+      if (ubicaciones.length > 1)
+        ubicacionId = id(
+          (ubicaciones.find((u) => u.is_default) ?? ubicaciones[0])!.id,
+        );
     } catch (error) {
       // Sin el permiso de ubicaciones, el stock se informa en la única ubicación de la tienda
       if (!(error instanceof TiendanubeRechazo)) throw error;
     }
-    const url = typeof tienda.url_with_protocol === 'string' ? tienda.url_with_protocol.replace(/\/$/, '') : null;
+    const url =
+      typeof tienda.url_with_protocol === "string"
+        ? tienda.url_with_protocol.replace(/\/$/, "")
+        : null;
     return {
       nombre: leerTexto(tienda.name) || `Tienda ${acceso.tiendaId}`,
       url,
@@ -287,7 +350,7 @@ export const tiendanubeApi: TiendaOnline = {
 
   async buscarPorSku(acceso, sku) {
     const respuesta = await enviar({
-      metodo: 'GET',
+      metodo: "GET",
       url: urlTienda(acceso, `products/sku/${encodeURIComponent(sku)}`),
       token: acceso.token,
       userAgent: acceso.userAgent,
@@ -301,37 +364,40 @@ export const tiendanubeApi: TiendaOnline = {
       id: unknown;
       variants?: VarianteApi[];
       canonical_url?: unknown;
-    }>(acceso, 'POST', 'products', {
+    }>(acceso, "POST", "products", {
       ...cuerpoDatos(producto),
       variants: producto.variantes.map((v) => cuerpoVariante(v, ubicacionId)),
     });
     return {
       id: id(creado.id),
       variantes: (creado.variants ?? []).map(varianteRegistrada),
-      url: typeof creado.canonical_url === 'string' ? creado.canonical_url : null,
+      url:
+        typeof creado.canonical_url === "string" ? creado.canonical_url : null,
     };
   },
 
   async actualizarProducto(acceso, productoId, datos) {
-    await api(acceso, 'PUT', `products/${productoId}`, cuerpoDatos(datos));
+    await api(acceso, "PUT", `products/${productoId}`, cuerpoDatos(datos));
   },
 
   async cambiarVisibilidad(acceso, productoId, visible) {
-    await api(acceso, 'PUT', `products/${productoId}`, { published: visible });
+    await api(acceso, "PUT", `products/${productoId}`, { published: visible });
   },
 
   async eliminarProducto(acceso, productoId) {
-    await api(acceso, 'DELETE', `products/${productoId}`);
+    await api(acceso, "DELETE", `products/${productoId}`);
   },
 
   async listarVariantes(acceso, productoId) {
-    return (await listar<VarianteApi>(acceso, `products/${productoId}/variants`)).map(varianteRegistrada);
+    return (
+      await listar<VarianteApi>(acceso, `products/${productoId}/variants`)
+    ).map(varianteRegistrada);
   },
 
   async crearVariante(acceso, productoId, variante, ubicacionId) {
     const creada = await api<VarianteApi>(
       acceso,
-      'POST',
+      "POST",
       `products/${productoId}/variants`,
       cuerpoVariante(variante, ubicacionId),
     );
@@ -342,7 +408,7 @@ export const tiendanubeApi: TiendaOnline = {
     if (variantes.length === 0) return;
     await api(
       acceso,
-      'PATCH',
+      "PATCH",
       `products/${productoId}/variants`,
       variantes.map((variante) => ({
         id: Number(variante.id),
@@ -353,41 +419,73 @@ export const tiendanubeApi: TiendaOnline = {
   },
 
   async eliminarVariante(acceso, productoId, varianteId) {
-    await api(acceso, 'DELETE', `products/${productoId}/variants/${varianteId}`);
+    await api(
+      acceso,
+      "DELETE",
+      `products/${productoId}/variants/${varianteId}`,
+    );
   },
 
   async subirImagen(acceso, productoId, imagen) {
-    const subida = await api<{ id: unknown }>(acceso, 'POST', `products/${productoId}/images`, {
-      filename: imagen.nombreArchivo,
-      attachment: imagen.contenido.toString('base64'),
-      position: imagen.posicion,
-    });
+    const subida = await api<{ id: unknown }>(
+      acceso,
+      "POST",
+      `products/${productoId}/images`,
+      {
+        filename: imagen.nombreArchivo,
+        attachment: imagen.contenido.toString("base64"),
+        position: imagen.posicion,
+      },
+    );
     return id(subida.id);
   },
 
   async eliminarImagen(acceso, productoId, imagenId) {
-    await api(acceso, 'DELETE', `products/${productoId}/images/${imagenId}`);
+    await api(acceso, "DELETE", `products/${productoId}/images/${imagenId}`);
   },
 
   async crearCategoria(acceso, nombre, padreId) {
-    const creada = await api<{ id: unknown }>(acceso, 'POST', 'categories', {
+    const creada = await api<{ id: unknown }>(acceso, "POST", "categories", {
       name: texto(nombre),
       parent: padreId ? Number(padreId) : null,
     });
     return id(creada.id);
   },
 
+  async listarProductos(acceso) {
+    const productos = await listar<{
+      id: unknown;
+      name: unknown;
+      variants?: (VarianteApi & Json)[];
+    }>(acceso, "products");
+    return productos.map((producto) => ({
+      id: id(producto.id),
+      nombre: leerTexto(producto.name).trim(),
+      variantes: (producto.variants ?? []).map((variante) => ({
+        id: id(variante.id),
+        sku: variante.sku ?? null,
+        precio: importeLeido(variante["price"]),
+        precioPromocional: importeLeido(variante["promotional_price"]),
+        stock: typeof variante["stock"] === "number" ? variante["stock"] : null,
+      })),
+    }));
+  },
+
   async listarCategorias(acceso) {
-    const categorias = await listar<{ id: unknown; name: unknown; description?: unknown; parent?: unknown }>(
-      acceso,
-      'categories',
-    );
+    const categorias = await listar<{
+      id: unknown;
+      name: unknown;
+      description?: unknown;
+      parent?: unknown;
+    }>(acceso, "categories");
     return categorias.map((categoria) => ({
       id: id(categoria.id),
       nombre: leerTexto(categoria.name).trim(),
       descripcion: textoPlano(leerTexto(categoria.description)),
       padreId:
-        categoria.parent === null || categoria.parent === undefined || categoria.parent === 0
+        categoria.parent === null ||
+        categoria.parent === undefined ||
+        categoria.parent === 0
           ? null
           : id(categoria.parent),
     }));

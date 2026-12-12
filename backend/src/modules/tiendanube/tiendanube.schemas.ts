@@ -1,4 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
+import { montoPositivoSchema } from "../../shared/dinero";
+import { esquemaPagina } from "../../shared/http/paginacion";
 
 /** Parámetros del retorno de la autorización: los que agrega Tiendanube a la dirección de redirección. */
 export const retornoQuerySchema = z.object({
@@ -15,7 +17,7 @@ export const publicacionesQuerySchema = z
       .string()
       .trim()
       .regex(/^\d{1,10}(,\d{1,10}){0,99}$/)
-      .transform((ids) => [...new Set(ids.split(',').map(Number))]),
+      .transform((ids) => [...new Set(ids.split(",").map(Number))]),
   })
   .strict();
 export type PublicacionesQueryDto = z.infer<typeof publicacionesQuerySchema>;
@@ -25,7 +27,7 @@ export const productoIdParamsSchema = z.object({
 });
 export type ProductoIdParamsDto = z.infer<typeof productoIdParamsSchema>;
 
-/** Datos de la aplicación de Tiendanube (Parámetros › Tiendanube). */
+/** Datos de la aplicación de Tiendanube (Integraciones › Tiendanube). */
 export const aplicacionTiendanubeSchema = z
   .object({
     /** Identificador de la aplicación en el portal de socios de Tiendanube. */
@@ -40,8 +42,81 @@ export const aplicacionTiendanubeSchema = z
     secreto: z.string().trim().min(1).max(200).nullable(),
   })
   .strict()
-  .meta({ id: 'AplicacionTiendanube' });
-export type AplicacionTiendanubeDto = z.infer<typeof aplicacionTiendanubeSchema>;
+  .meta({ id: "AplicacionTiendanube" });
+export type AplicacionTiendanubeDto = z.infer<
+  typeof aplicacionTiendanubeSchema
+>;
 
 /** Las rutas de la conexión no reciben parámetros. */
 export const sinParametrosSchema = z.object({}).strict();
+
+/** Frecuencias de la sincronización automática, en minutos. */
+export const FRECUENCIAS_SINCRONIZACION = [1, 5, 15, 30, 60] as const;
+
+/** Configuración de la sincronización con Tiendanube; todos los parámetros admiten quedar vacíos. */
+export const configuracionSincronizacionSchema = z
+  .object({
+    automatica: z.boolean(),
+    frecuenciaMinutos: z.literal(FRECUENCIAS_SINCRONIZACION).nullable(),
+    stockSeguridad: z.number().int().min(0).max(100000).nullable(),
+    /** Hora de la actualización diaria en Argentina, `HH:MM`. */
+    horaDiaria: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .nullable(),
+  })
+  .strict()
+  .meta({ id: "ConfiguracionSincronizacionTiendanube" });
+export type ConfiguracionSincronizacionDto = z.infer<
+  typeof configuracionSincronizacionSchema
+>;
+
+/** Productos que se agregan a la integración, hasta 100. */
+export const agregarProductosSchema = z
+  .object({
+    productoIds: z.array(z.number().int().positive()).min(1).max(100),
+  })
+  .strict()
+  .meta({ id: "AgregarProductosTiendanube" });
+export type AgregarProductosDto = z.infer<typeof agregarProductosSchema>;
+
+/** Envío a Tiendanube: los productos indicados o, sin `productoIds`, todos los agregados a la integración. */
+export const envioSchema = z
+  .object({
+    productoIds: z
+      .array(z.number().int().positive())
+      .min(1)
+      .max(500)
+      .optional(),
+  })
+  .strict()
+  .meta({ id: "EnvioTiendanube" });
+export type EnvioDto = z.infer<typeof envioSchema>;
+
+/** Precio propio del producto en la tienda; `null` publica el precio de venta vigente. */
+export const precioTiendaSchema = z
+  .object({
+    precio: montoPositivoSchema.nullable(),
+  })
+  .strict()
+  .meta({ id: "PrecioTiendanube" });
+export type PrecioTiendaDto = z.infer<typeof precioTiendaSchema>;
+
+/** Estados por los que se filtra el listado de Integraciones; `PENDIENTE` reúne los cambios sin enviar. */
+export const FILTROS_ESTADO = [
+  "SIN_ENVIAR",
+  "PUBLICADO",
+  "PENDIENTE",
+  "ERROR",
+  "OCULTO",
+  "DESVINCULADO",
+] as const;
+
+export const publicacionPaginaSchema = esquemaPagina({
+  ordenables: ["producto", "fechaSincronizacion", "id"],
+  filtros: {
+    estado: z.enum(FILTROS_ESTADO).optional(),
+    categoriaId: z.coerce.number().int().positive().optional(),
+  },
+});
+export type PublicacionPaginaDto = z.infer<typeof publicacionPaginaSchema>;

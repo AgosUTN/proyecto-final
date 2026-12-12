@@ -1,75 +1,133 @@
-import { Router } from 'express';
-import { z } from 'zod';
-import { requirePermission } from '../../shared/auth/require-permission';
-import { validar } from '../../shared/http/validar';
-import { respuestaDatos } from '../../shared/openapi/esquemas';
-import type { DocRuta } from '../../shared/openapi/tipos';
-import { controller } from './tiendanube.controller';
+import { Router } from "express";
+import { z } from "zod";
+import { requirePermission } from "../../shared/auth/require-permission";
+import { validar } from "../../shared/http/validar";
+import { respuestaDatos, respuestaPagina } from "../../shared/openapi/esquemas";
+import type { DocRuta } from "../../shared/openapi/tipos";
+import { controller } from "./tiendanube.controller";
 import {
+  envioSolicitadoDto,
+  publicacionFilaDto,
+  resultadoAgregarDto,
+  sincronizacionTiendanubeDto,
   conexionTiendanubeDto,
   direccionAutorizacionDto,
   importacionCategoriasDto,
   publicacionResumenDto,
   publicacionTiendanubeDto,
-} from './tiendanube.dto';
-import { ERRORES } from './tiendanube.errors';
+} from "./tiendanube.dto";
+import { ERRORES } from "./tiendanube.errors";
 import {
+  agregarProductosSchema,
+  configuracionSincronizacionSchema,
+  envioSchema,
+  precioTiendaSchema,
+  publicacionPaginaSchema,
   aplicacionTiendanubeSchema,
   productoIdParamsSchema,
   publicacionesQuerySchema,
   retornoQuerySchema,
   sinParametrosSchema,
-} from './tiendanube.schemas';
+} from "./tiendanube.schemas";
 
 export const tiendanubeRouter = Router();
 
 tiendanubeRouter.get(
-  '/conexion',
-  requirePermission('parametros:editar'),
+  "/conexion",
+  requirePermission("parametros:editar"),
   validar({ query: sinParametrosSchema }),
   controller.conexion,
 );
 tiendanubeRouter.put(
-  '/aplicacion',
-  requirePermission('parametros:editar'),
+  "/aplicacion",
+  requirePermission("parametros:editar"),
   validar({ body: aplicacionTiendanubeSchema }),
   controller.guardarAplicacion,
 );
 tiendanubeRouter.post(
-  '/categorias/importar',
-  requirePermission('parametros:editar'),
+  "/categorias/importar",
+  requirePermission("parametros:editar"),
   validar({ query: sinParametrosSchema }),
   controller.importarCategorias,
 );
 tiendanubeRouter.post(
-  '/conexion/vincular',
-  requirePermission('parametros:editar'),
+  "/conexion/vincular",
+  requirePermission("parametros:editar"),
   validar({ query: sinParametrosSchema }),
   controller.vincular,
 );
 tiendanubeRouter.delete(
-  '/conexion',
-  requirePermission('parametros:editar'),
+  "/conexion",
+  requirePermission("parametros:editar"),
   validar({ query: sinParametrosSchema }),
   controller.desvincular,
 );
 tiendanubeRouter.get(
-  '/productos',
-  requirePermission('productos:leer', 'productos:editar'),
+  "/productos",
+  requirePermission("productos:leer", "productos:editar"),
   validar({ query: publicacionesQuerySchema }),
   controller.publicaciones,
 );
 tiendanubeRouter.get(
-  '/productos/:id',
-  requirePermission('productos:leer', 'productos:editar'),
+  "/productos/:id",
+  requirePermission("productos:leer", "productos:editar"),
   validar({ params: productoIdParamsSchema }),
   controller.publicacion,
 );
 tiendanubeRouter.post(
-  '/productos/:id/publicar',
-  requirePermission('productos:editar'),
+  "/productos/:id/publicar",
+  requirePermission("productos:editar"),
   validar({ params: productoIdParamsSchema }),
   controller.publicar,
+);
+
+tiendanubeRouter.get(
+  "/sincronizacion",
+  requirePermission("parametros:editar"),
+  validar({ query: sinParametrosSchema }),
+  controller.sincronizacion,
+);
+tiendanubeRouter.put(
+  "/sincronizacion",
+  requirePermission("parametros:editar"),
+  validar({ body: configuracionSincronizacionSchema }),
+  controller.guardarSincronizacion,
+);
+tiendanubeRouter.post(
+  "/verificar",
+  requirePermission("parametros:editar"),
+  validar({ query: sinParametrosSchema }),
+  controller.verificar,
+);
+tiendanubeRouter.get(
+  "/publicaciones",
+  requirePermission("parametros:editar"),
+  validar({ query: publicacionPaginaSchema }),
+  controller.listarIntegracion,
+);
+tiendanubeRouter.post(
+  "/publicaciones",
+  requirePermission("productos:editar"),
+  validar({ body: agregarProductosSchema }),
+  controller.agregar,
+);
+tiendanubeRouter.post(
+  "/publicaciones/enviar",
+  requirePermission("productos:editar"),
+  validar({ body: envioSchema }),
+  controller.enviar,
+);
+tiendanubeRouter.delete(
+  "/productos/:id",
+  requirePermission("productos:editar"),
+  validar({ params: productoIdParamsSchema }),
+  controller.quitar,
+);
+tiendanubeRouter.put(
+  "/productos/:id/precio",
+  requirePermission("precios:editar"),
+  validar({ params: productoIdParamsSchema, body: precioTiendaSchema }),
+  controller.guardarPrecio,
 );
 
 const ERRORES_DE_TIENDANUBE = [
@@ -81,123 +139,127 @@ const ERRORES_DE_TIENDANUBE = [
 
 export const tiendanubeOpenApi: DocRuta[] = [
   {
-    metodo: 'get',
-    ruta: '/conexion',
-    resumen: 'Obtener la tienda online vinculada',
-    descripcion: 'Con `vinculada` en falso, los demás datos son nulos. La credencial de la tienda nunca se devuelve.',
-    permiso: 'parametros:editar',
+    metodo: "get",
+    ruta: "/conexion",
+    resumen: "Obtener la tienda online vinculada",
+    descripcion:
+      "Con `vinculada` en falso, los demás datos son nulos. La credencial de la tienda nunca se devuelve.",
+    permiso: "parametros:editar",
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Estado de la vinculación.',
+      descripcion: "Estado de la vinculación.",
       esquema: respuestaDatos(conexionTiendanubeDto),
     },
   },
   {
-    metodo: 'put',
-    ruta: '/aplicacion',
-    resumen: 'Guardar los datos de la aplicación de Tiendanube',
+    metodo: "put",
+    ruta: "/aplicacion",
+    resumen: "Guardar los datos de la aplicación de Tiendanube",
     descripcion:
-      'Identificador, nombre, correo electrónico de contacto y clave secreta de la aplicación del negocio en el portal ' +
-      'de socios de Tiendanube. Con `secreto` nulo se conserva la clave guardada. Cambiar el identificador desvincula ' +
-      'la tienda.',
-    permiso: 'parametros:editar',
+      "Identificador, nombre, correo electrónico de contacto y clave secreta de la aplicación del negocio en el portal " +
+      "de socios de Tiendanube. Con `secreto` nulo se conserva la clave guardada. Cambiar el identificador desvincula " +
+      "la tienda.",
+    permiso: "parametros:editar",
     body: aplicacionTiendanubeSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Estado de la vinculación con los datos guardados.',
+      descripcion: "Estado de la vinculación con los datos guardados.",
       esquema: respuestaDatos(conexionTiendanubeDto),
     },
     errores: [ERRORES.SECRETO_REQUERIDO],
   },
   {
-    metodo: 'post',
-    ruta: '/categorias/importar',
-    resumen: 'Importar las categorías de la tienda online',
+    metodo: "post",
+    ruta: "/categorias/importar",
+    resumen: "Importar las categorías de la tienda online",
     descripcion:
-      'Vincula cada categoría de Tiendanube con la del sistema que tiene su nombre bajo la misma categoría superior o, ' +
-      'si no existe, la crea con las reglas de las categorías. Informa las que no se importaron, con el motivo.',
-    permiso: 'parametros:editar',
+      "Vincula cada categoría de Tiendanube con la del sistema que tiene su nombre bajo la misma categoría superior o, " +
+      "si no existe, la crea con las reglas de las categorías. Informa las que no se importaron, con el motivo.",
+    permiso: "parametros:editar",
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Resultado de la importación.',
+      descripcion: "Resultado de la importación.",
       esquema: respuestaDatos(importacionCategoriasDto),
     },
     errores: [...ERRORES_DE_TIENDANUBE, ERRORES.APLICACION_NO_CONFIGURADA],
   },
   {
-    metodo: 'post',
-    ruta: '/conexion/vincular',
-    resumen: 'Iniciar la vinculación de la tienda online',
+    metodo: "post",
+    ruta: "/conexion/vincular",
+    resumen: "Iniciar la vinculación de la tienda online",
     descripcion:
-      'Devuelve la dirección de Tiendanube donde se autoriza la aplicación. La autorización vence a los diez minutos; ' +
-      'al completarla, Tiendanube redirige al retorno público (`GET /api/tiendanube-retorno`).',
-    permiso: 'parametros:editar',
+      "Devuelve la dirección de Tiendanube donde se autoriza la aplicación. La autorización vence a los diez minutos; " +
+      "al completarla, Tiendanube redirige al retorno público (`GET /api/tiendanube-retorno`).",
+    permiso: "parametros:editar",
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Dirección de autorización.',
+      descripcion: "Dirección de autorización.",
       esquema: respuestaDatos(direccionAutorizacionDto),
     },
     errores: [ERRORES.APLICACION_NO_CONFIGURADA],
   },
   {
-    metodo: 'delete',
-    ruta: '/conexion',
-    resumen: 'Desvincular la tienda online',
-    descripcion: 'Elimina la credencial de la tienda. Las publicaciones se conservan como referencia.',
-    permiso: 'parametros:editar',
+    metodo: "delete",
+    ruta: "/conexion",
+    resumen: "Desvincular la tienda online",
+    descripcion:
+      "Elimina la credencial de la tienda. Las publicaciones se conservan como referencia.",
+    permiso: "parametros:editar",
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Tienda desvinculada.',
+      descripcion: "Tienda desvinculada.",
       esquema: respuestaDatos(conexionTiendanubeDto),
     },
   },
   {
-    metodo: 'get',
-    ruta: '/productos',
-    resumen: 'Obtener el estado de la publicación de varios productos',
+    metodo: "get",
+    ruta: "/productos",
+    resumen: "Obtener el estado de la publicación de varios productos",
     descripcion:
-      'Para la columna Tiendanube del listado de productos. Los productos que nunca se publicaron no figuran en la ' +
-      'respuesta.',
-    permiso: ['productos:leer', 'productos:editar'],
+      "Para la columna Tiendanube del listado de productos. Los productos que no se agregaron a la integración no " +
+      "figuran en la respuesta.",
+    permiso: ["productos:leer", "productos:editar"],
     query: publicacionesQuerySchema,
     respuesta: {
       status: 200,
-      descripcion: 'Publicaciones de los productos indicados.',
+      descripcion: "Publicaciones de los productos indicados.",
       esquema: respuestaDatos(z.array(publicacionResumenDto)),
     },
   },
   {
-    metodo: 'get',
-    ruta: '/productos/:id',
-    resumen: 'Obtener la publicación de un producto en la tienda online',
+    metodo: "get",
+    ruta: "/productos/:id",
+    resumen: "Obtener la publicación de un producto en la tienda online",
     descripcion:
-      'Con `estado` nulo, el producto nunca se publicó. `avisos` informa los datos que faltan para el envío.',
-    permiso: ['productos:leer', 'productos:editar'],
+      "Con `estado` nulo, el producto no se agregó a la integración. `avisos` informa los datos que faltan para el envío.",
+    permiso: ["productos:leer", "productos:editar"],
     params: productoIdParamsSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Publicación del producto.',
+      descripcion: "Publicación del producto.",
       esquema: respuestaDatos(publicacionTiendanubeDto),
     },
   },
   {
-    metodo: 'post',
-    ruta: '/productos/:id/publicar',
-    resumen: 'Publicar un producto en la tienda online o actualizar su publicación',
+    metodo: "post",
+    ruta: "/productos/:id/publicar",
+    resumen:
+      "Publicar un producto en la tienda online o actualizar su publicación",
     descripcion:
-      'Publica el producto con sus variantes activas, el precio vigente, el stock disponible, las fotos y la categoría. ' +
-      'Si ya está publicado, envía los cambios; sin cambios desde la última sincronización, no envía nada. Si el ' +
-      'producto ya no existe en Tiendanube, la publicación queda `DESVINCULADO`. Un rechazo informa el motivo en ' +
-      '`detalle`.',
-    permiso: 'productos:editar',
+      "Publica el producto con sus variantes activas, el precio propio de la tienda o el de venta vigente con el " +
+      "descuento vigente, el stock disponible menos el stock de seguridad, las fotos y la categoría. " +
+      "Si ya está publicado, envía los cambios; sin cambios desde la última sincronización, no envía nada. Si el " +
+      "producto ya no existe en Tiendanube, la publicación queda `DESVINCULADO`. Un rechazo informa el motivo en " +
+      "`detalle`.",
+    permiso: "productos:editar",
     params: productoIdParamsSchema,
     respuesta: {
       status: 200,
-      descripcion: 'Publicación actualizada.',
+      descripcion: "Publicación actualizada.",
       esquema: respuestaDatos(publicacionTiendanubeDto),
     },
     errores: [
@@ -210,27 +272,156 @@ export const tiendanubeOpenApi: DocRuta[] = [
       ERRORES.EN_CURSO,
     ],
   },
+  {
+    metodo: "get",
+    ruta: "/sincronizacion",
+    resumen: "Obtener la configuración y el estado de la sincronización",
+    descripcion:
+      "Parámetros de la sincronización (vacíos hasta que se configuran), último y próximo envío, resultado de la última " +
+      "verificación, cantidad de productos de la integración en cada estado y avance del envío solicitado en curso.",
+    permiso: "parametros:editar",
+    query: sinParametrosSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Estado de la sincronización.",
+      esquema: respuestaDatos(sincronizacionTiendanubeDto),
+    },
+  },
+  {
+    metodo: "put",
+    ruta: "/sincronizacion",
+    resumen: "Guardar la configuración de la sincronización",
+    descripcion:
+      "La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos " +
+      "los productos publicados. Sin hora diaria, no se realiza la actualización diaria.",
+    permiso: "parametros:editar",
+    body: configuracionSincronizacionSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Estado de la sincronización con la configuración guardada.",
+      esquema: respuestaDatos(sincronizacionTiendanubeDto),
+    },
+    errores: [ERRORES.FRECUENCIA_REQUERIDA],
+  },
+  {
+    metodo: "post",
+    ruta: "/verificar",
+    resumen: "Verificar la tienda online",
+    descripcion:
+      "Recorre los productos de Tiendanube: desvincula las publicaciones cuyo producto ya no existe, envía de nuevo las " +
+      "que tienen un precio o un stock distinto del que corresponde e informa los productos de la tienda sin vínculo.",
+    permiso: "parametros:editar",
+    query: sinParametrosSchema,
+    respuesta: {
+      status: 200,
+      descripcion:
+        "Estado de la sincronización con el resultado de la verificación.",
+      esquema: respuestaDatos(sincronizacionTiendanubeDto),
+    },
+    errores: ERRORES_DE_TIENDANUBE,
+  },
+  {
+    metodo: "get",
+    ruta: "/publicaciones",
+    resumen: "Listar los productos agregados a la integración",
+    descripcion:
+      "Con el precio y el stock que se publican. `estado` filtra por estado; `PENDIENTE`, los que tienen cambios sin " +
+      "enviar. `q` busca por nombre o código interno.",
+    permiso: "parametros:editar",
+    query: publicacionPaginaSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Página de productos de la integración.",
+      esquema: respuestaPagina(publicacionFilaDto),
+    },
+  },
+  {
+    metodo: "post",
+    ruta: "/publicaciones",
+    resumen: "Agregar productos a la integración",
+    descripcion:
+      "Cada producto queda «Sin enviar» hasta que se envía desde Integraciones; no se comunica con Tiendanube. Los " +
+      "servicios no se agregan y se informan en `omitidos`.",
+    permiso: "productos:editar",
+    body: agregarProductosSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Resultado del alta.",
+      esquema: respuestaDatos(resultadoAgregarDto),
+    },
+  },
+  {
+    metodo: "post",
+    ruta: "/publicaciones/enviar",
+    resumen: "Enviar productos a la tienda online",
+    descripcion:
+      "Solicita el envío de los productos indicados o, sin `productoIds`, de todos los agregados. Se realiza en segundo " +
+      "plano, sin esperar la frecuencia; su avance se informa en `GET /sincronizacion`.",
+    permiso: "productos:editar",
+    body: envioSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Cantidad de productos cuyo envío quedó solicitado.",
+      esquema: respuestaDatos(envioSolicitadoDto),
+    },
+  },
+  {
+    metodo: "delete",
+    ruta: "/productos/:id",
+    resumen: "Quitar un producto de la integración",
+    descripcion:
+      "Si el producto está en Tiendanube, lo elimina de la tienda. Si Tiendanube no lo elimina, sigue agregado.",
+    permiso: "productos:editar",
+    params: productoIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Publicación del producto, con `estado` nulo.",
+      esquema: respuestaDatos(publicacionTiendanubeDto),
+    },
+    errores: [...ERRORES_DE_TIENDANUBE, ERRORES.NO_AGREGADO],
+  },
+  {
+    metodo: "put",
+    ruta: "/productos/:id/precio",
+    resumen: "Guardar el precio propio del producto en la tienda",
+    descripcion:
+      "Con `precio` nulo se publica el precio de venta vigente. No modifica el precio de venta ni su historial. Si el " +
+      "producto está en Tiendanube, queda pendiente de envío.",
+    permiso: "precios:editar",
+    params: productoIdParamsSchema,
+    body: precioTiendaSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Publicación del producto con el precio guardado.",
+      esquema: respuestaDatos(publicacionTiendanubeDto),
+    },
+    errores: [ERRORES.NO_AGREGADO],
+  },
 ];
 
 /** Retorno de la autorización: público, porque lo abre el navegador al volver de Tiendanube. */
 export const tiendanubeRetornoRouter = Router();
 
-tiendanubeRetornoRouter.get('/', validar({ query: retornoQuerySchema }), controller.retorno);
+tiendanubeRetornoRouter.get(
+  "/",
+  validar({ query: retornoQuerySchema }),
+  controller.retorno,
+);
 
 export const tiendanubeRetornoOpenApi: DocRuta[] = [
   {
-    metodo: 'get',
-    ruta: '/',
-    resumen: 'Completar la vinculación de la tienda online',
+    metodo: "get",
+    ruta: "/",
+    resumen: "Completar la vinculación de la tienda online",
     descripcion:
-      'Dirección de redirección de la aplicación de Tiendanube. Valida el `state`, canjea el código por la credencial ' +
-      'de la tienda y redirige a Parámetros › Tiendanube con `vinculacion` igual a `exitosa`, `vencida`, `rechazada` ' +
-      'o `no-disponible`.',
+      "Dirección de redirección de la aplicación de Tiendanube. Valida el `state`, canjea el código por la credencial " +
+      "de la tienda y redirige a la configuración de Integraciones › Tiendanube con `vinculacion` igual a `exitosa`, `vencida`, `rechazada` " +
+      "o `no-disponible`.",
     publica: true,
     query: retornoQuerySchema,
     respuesta: {
       status: 302,
-      descripcion: 'Redirección a la pantalla de Parámetros.',
+      descripcion: "Redirección a la configuración de la integración.",
     },
   },
 ];

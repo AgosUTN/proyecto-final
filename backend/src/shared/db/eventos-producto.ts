@@ -1,10 +1,10 @@
-import { RequestContext } from '@mikro-orm/core';
-import { logger } from '../logger';
-import { emAparte } from './orm';
+import { RequestContext } from "@mikro-orm/core";
+import { logger } from "../logger";
+import { emAparte } from "./orm";
 
 /**
- * Manejadores de los cambios de estado de un producto: lo que otros módulos hacen cuando un producto se activa, se
- * desactiva o se elimina, sin que productos los conozca. Cada módulo declara los suyos en su línea de
+ * Manejadores de los cambios de un producto: lo que otros módulos hacen cuando un producto se activa, se desactiva, se
+ * elimina o se modifica, sin que productos los conozca. Cada módulo declara los suyos en su línea de
  * `modules/index.ts` (`manejadoresProducto`) y `crearApp` los registra, igual que los manejadores de venta
  * (`eventos-venta.ts`). Por ejemplo, la tienda online oculta en Tiendanube el producto desactivado.
  *
@@ -13,8 +13,12 @@ import { emAparte } from './orm';
  * una falla no revierte el cambio del producto.
  */
 
-/** `DESACTIVADO` incluye la baja lógica; `ELIMINADO`, la baja física. */
-export type EventoProducto = 'ACTIVADO' | 'DESACTIVADO' | 'ELIMINADO';
+/**
+ * `DESACTIVADO` incluye la baja lógica; `ELIMINADO`, la baja física. `MODIFICADO`: cambiaron los datos, las variantes,
+ * las fotos, la categoría o el precio del producto.
+ */
+export type EventoProducto =
+  "ACTIVADO" | "DESACTIVADO" | "ELIMINADO" | "MODIFICADO";
 
 /** Tarea que se ejecuta después de confirmar el cambio, con su propio EntityManager. */
 export type TareaProducto = () => Promise<void>;
@@ -26,14 +30,19 @@ export interface ManejadorProducto {
    * Se ejecuta antes del cambio: lee lo que necesita (por ejemplo, lo que se pierde con la baja física) y devuelve la
    * tarea que se ejecuta después de confirmarlo, o `null` si no hay nada que hacer. No escribe.
    */
-  preparar(evento: EventoProducto, productoIds: number[]): Promise<TareaProducto | null>;
+  preparar(
+    evento: EventoProducto,
+    productoIds: number[],
+  ): Promise<TareaProducto | null>;
 }
 
 const registrados = new Set<ManejadorProducto>();
 const enCurso = new Set<Promise<void>>();
 
 /** Registra los manejadores de todos los módulos, sin duplicar los que ya estaban. */
-export function registrarManejadoresDeProducto(manejadores: readonly ManejadorProducto[]): void {
+export function registrarManejadoresDeProducto(
+  manejadores: readonly ManejadorProducto[],
+): void {
   for (const manejador of manejadores) registrados.add(manejador);
 }
 
@@ -55,11 +64,16 @@ export async function prepararEventoDeProducto(
  * Ejecuta las tareas en segundo plano, cada una con un EntityManager propio. Lo llama el servicio de productos después
  * de confirmar el cambio. Una falla se registra en el log y no afecta al producto.
  */
-export function ejecutarTareasDeProducto(tareas: { modulo: string; tarea: TareaProducto }[]): void {
+export function ejecutarTareasDeProducto(
+  tareas: { modulo: string; tarea: TareaProducto }[],
+): void {
   for (const { modulo, tarea } of tareas) {
     const ejecucion = RequestContext.create(emAparte(), tarea)
       .catch((error: unknown) =>
-        logger.error({ err: error, modulo }, 'Falló una tarea posterior al cambio de un producto'),
+        logger.error(
+          { err: error, modulo },
+          "Falló una tarea posterior al cambio de un producto",
+        ),
       )
       .finally(() => enCurso.delete(ejecucion));
     enCurso.add(ejecucion);

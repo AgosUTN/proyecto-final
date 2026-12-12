@@ -9,7 +9,7 @@ import {
   type TiendaOnline,
   type VarianteRegistrada,
   type VarianteTienda,
-} from './tiendanube';
+} from "./tiendanube";
 
 /** Producto publicado en la tienda simulada. */
 export interface ProductoSimulado extends DatosProductoTienda {
@@ -24,12 +24,15 @@ export interface ProductoSimulado extends DatosProductoTienda {
 }
 
 /** Credencial que entrega el simulador al canjear cualquier código. */
-const TIENDA_ID = '1000001';
-const TOKEN = 'token-simulado';
+const TIENDA_ID = "1000001";
+const TOKEN = "token-simulado";
 
 let siguienteId = 1;
 const productos = new Map<string, ProductoSimulado>();
-const categorias = new Map<string, { nombre: string; padreId: string | null; descripcion?: string }>();
+const categorias = new Map<
+  string,
+  { nombre: string; padreId: string | null; descripcion?: string }
+>();
 const solicitudesSinRespuesta = new Set<string>();
 
 function nuevoId(): string {
@@ -38,13 +41,13 @@ function nuevoId(): string {
 
 function verificarAcceso(acceso: AccesoTienda): void {
   if (acceso.tiendaId !== TIENDA_ID || acceso.token !== TOKEN) {
-    throw new TiendanubeRechazo(401, 'Invalid access token');
+    throw new TiendanubeRechazo(401, "Invalid access token");
   }
 }
 
 function buscarProducto(productoId: string): ProductoSimulado {
   const producto = productos.get(productoId);
-  if (!producto) throw new TiendanubeRechazo(404, 'Product not found');
+  if (!producto) throw new TiendanubeRechazo(404, "Product not found");
   return producto;
 }
 
@@ -53,29 +56,48 @@ function buscarProducto(productoId: string): ProductoSimulado {
  * en ,97 se rechaza, y la primera solicitud con un precio terminado en ,98 queda sin respuesta.
  */
 function aplicarReglas(variantes: VarianteTienda[]): void {
-  if (variantes.some((variante) => variante.precio.endsWith('.97'))) {
+  if (variantes.some((variante) => variante.precio.endsWith(".97"))) {
     throw new TiendanubeRechazo(422, '{"price":["is invalid"]}');
   }
-  const sinRespuesta = variantes.filter((variante) => variante.precio.endsWith('.98'));
-  if (sinRespuesta.length > 0 && !sinRespuesta.some((variante) => solicitudesSinRespuesta.has(variante.sku))) {
-    for (const variante of sinRespuesta) solicitudesSinRespuesta.add(variante.sku);
-    throw new TiendanubeNoDisponible('La tienda simulada no respondió la solicitud.');
+  const sinRespuesta = variantes.filter((variante) =>
+    variante.precio.endsWith(".98"),
+  );
+  if (
+    sinRespuesta.length > 0 &&
+    !sinRespuesta.some((variante) => solicitudesSinRespuesta.has(variante.sku))
+  ) {
+    for (const variante of sinRespuesta)
+      solicitudesSinRespuesta.add(variante.sku);
+    throw new TiendanubeNoDisponible(
+      "La tienda simulada no respondió la solicitud.",
+    );
   }
 }
 
-function verificarVariantes(atributos: string[], variantes: VarianteTienda[]): void {
+function verificarVariantes(
+  atributos: string[],
+  variantes: VarianteTienda[],
+): void {
   const combinaciones = new Set<string>();
   for (const variante of variantes) {
     if (variante.valores.length !== atributos.length) {
-      throw new TiendanubeRechazo(422, '{"values":["must match the product attributes"]}');
+      throw new TiendanubeRechazo(
+        422,
+        '{"values":["must match the product attributes"]}',
+      );
     }
-    const clave = variante.valores.join('|');
-    if (combinaciones.has(clave)) throw new TiendanubeRechazo(422, 'Variants cannot be repeated');
+    const clave = variante.valores.join("|");
+    if (combinaciones.has(clave))
+      throw new TiendanubeRechazo(422, "Variants cannot be repeated");
     combinaciones.add(clave);
   }
 }
 
-function registrada(variante: { id: string; sku: string; valores: string[] }): VarianteRegistrada {
+function registrada(variante: {
+  id: string;
+  sku: string;
+  valores: string[];
+}): VarianteRegistrada {
   return { id: variante.id, sku: variante.sku, valores: [...variante.valores] };
 }
 
@@ -89,23 +111,29 @@ export const tiendanubeSimulado: TiendaOnline = {
   },
 
   async autorizar(_aplicacion, codigo) {
-    if (!codigo) throw new TiendanubeRechazo(400, 'The authorization code is invalid');
+    if (!codigo)
+      throw new TiendanubeRechazo(400, "The authorization code is invalid");
     return {
       tiendaId: TIENDA_ID,
       token: TOKEN,
-      permisos: 'write_products,read_locations',
+      permisos: "write_products,read_locations",
     };
   },
 
   async datosTienda(acceso) {
     verificarAcceso(acceso);
-    return { nombre: 'Tienda simulada', url: 'https://tienda-simulada.test', ubicacionId: null };
+    return {
+      nombre: "Tienda simulada",
+      url: "https://tienda-simulada.test",
+      ubicacionId: null,
+    };
   },
 
   async buscarPorSku(acceso, sku) {
     verificarAcceso(acceso);
     for (const producto of productos.values()) {
-      if (producto.variantes.some((variante) => variante.sku === sku)) return producto.id;
+      if (producto.variantes.some((variante) => variante.sku === sku))
+        return producto.id;
     }
     return null;
   },
@@ -127,7 +155,11 @@ export const tiendanubeSimulado: TiendaOnline = {
       imagenes: [],
     };
     productos.set(id, simulado);
-    return { id, variantes: simulado.variantes.map(registrada), url: `https://tienda-simulada.test/productos/${id}` };
+    return {
+      id,
+      variantes: simulado.variantes.map(registrada),
+      url: `https://tienda-simulada.test/productos/${id}`,
+    };
   },
 
   async actualizarProducto(acceso, productoId, datos) {
@@ -163,13 +195,19 @@ export const tiendanubeSimulado: TiendaOnline = {
     return registrada(nueva);
   },
 
-  async actualizarVariantes(acceso, productoId, variantes: ActualizacionVariante[]) {
+  async actualizarVariantes(
+    acceso,
+    productoId,
+    variantes: ActualizacionVariante[],
+  ) {
     verificarAcceso(acceso);
     const producto = buscarProducto(productoId);
     aplicarReglas(variantes);
     for (const cambio of variantes) {
-      const variante = producto.variantes.find((existente) => existente.id === cambio.id);
-      if (!variante) throw new TiendanubeRechazo(404, 'Variant not found');
+      const variante = producto.variantes.find(
+        (existente) => existente.id === cambio.id,
+      );
+      if (!variante) throw new TiendanubeRechazo(404, "Variant not found");
       Object.assign(variante, cambio);
     }
     verificarVariantes(producto.atributos, producto.variantes);
@@ -179,10 +217,15 @@ export const tiendanubeSimulado: TiendaOnline = {
     verificarAcceso(acceso);
     const producto = buscarProducto(productoId);
     if (producto.variantes.length === 1) {
-      throw new TiendanubeRechazo(422, 'The last variant of a product cannot be deleted');
+      throw new TiendanubeRechazo(
+        422,
+        "The last variant of a product cannot be deleted",
+      );
     }
-    const indice = producto.variantes.findIndex((variante) => variante.id === varianteId);
-    if (indice < 0) throw new TiendanubeRechazo(404, 'Variant not found');
+    const indice = producto.variantes.findIndex(
+      (variante) => variante.id === varianteId,
+    );
+    if (indice < 0) throw new TiendanubeRechazo(404, "Variant not found");
     producto.variantes.splice(indice, 1);
   },
 
@@ -202,17 +245,35 @@ export const tiendanubeSimulado: TiendaOnline = {
   async eliminarImagen(acceso, productoId, imagenId) {
     verificarAcceso(acceso);
     const producto = buscarProducto(productoId);
-    const indice = producto.imagenes.findIndex((imagen) => imagen.id === imagenId);
-    if (indice < 0) throw new TiendanubeRechazo(404, 'Image not found');
+    const indice = producto.imagenes.findIndex(
+      (imagen) => imagen.id === imagenId,
+    );
+    if (indice < 0) throw new TiendanubeRechazo(404, "Image not found");
     producto.imagenes.splice(indice, 1);
   },
 
   async crearCategoria(acceso, nombre, padreId) {
     verificarAcceso(acceso);
-    if (padreId !== null && !categorias.has(padreId)) throw new TiendanubeRechazo(422, '{"parent":["is invalid"]}');
+    if (padreId !== null && !categorias.has(padreId))
+      throw new TiendanubeRechazo(422, '{"parent":["is invalid"]}');
     const id = nuevoId();
     categorias.set(id, { nombre, padreId });
     return id;
+  },
+
+  async listarProductos(acceso) {
+    verificarAcceso(acceso);
+    return [...productos.values()].map((producto) => ({
+      id: producto.id,
+      nombre: producto.nombre,
+      variantes: producto.variantes.map((variante) => ({
+        id: variante.id,
+        sku: variante.sku,
+        precio: variante.precio,
+        precioPromocional: variante.precioPromocional,
+        stock: variante.stock,
+      })),
+    }));
   },
 
   async listarCategorias(acceso) {
@@ -220,7 +281,7 @@ export const tiendanubeSimulado: TiendaOnline = {
     return [...categorias].map(([id, categoria]) => ({
       id,
       nombre: categoria.nombre,
-      descripcion: categoria.descripcion ?? '',
+      descripcion: categoria.descripcion ?? "",
       padreId: categoria.padreId,
     }));
   },

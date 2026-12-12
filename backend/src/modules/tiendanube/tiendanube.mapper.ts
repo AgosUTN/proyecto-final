@@ -1,12 +1,110 @@
-import { env } from '../../config/env';
-import type { AplicacionTiendanube } from './aplicacion-tiendanube.entity';
-import type { ConexionTiendanube } from './conexion-tiendanube.entity';
-import type { PublicacionTiendanube } from './publicacion-tiendanube.entity';
-import type { ConexionTiendanubeDto, PublicacionResumenDto, PublicacionTiendanubeDto } from './tiendanube.dto';
+import { env } from "../../config/env";
+import { centavosAMonto } from "../../shared/dinero";
+import { variantesPublicables } from "./tiendanube.armado";
+import { datosPublicados } from "./tiendanube.publicacion";
+import type { SincronizacionTiendanube } from "./sincronizacion-tiendanube.entity";
+import type {
+  ConteosPublicaciones,
+  ResultadoVerificacion,
+} from "./tiendanube.sincronizacion";
+import type { AplicacionTiendanube } from "./aplicacion-tiendanube.entity";
+import type { ConexionTiendanube } from "./conexion-tiendanube.entity";
+import {
+  EstadoPublicacion,
+  type PublicacionTiendanube,
+} from "./publicacion-tiendanube.entity";
+import type {
+  ConexionTiendanubeDto,
+  PublicacionFilaDto,
+  PublicacionResumenDto,
+  PublicacionTiendanubeDto,
+  SincronizacionTiendanubeDto,
+} from "./tiendanube.dto";
+
+/** Si la publicación tiene cambios sin enviar: un producto «Sin enviar» no cuenta como pendiente. */
+function pendiente(p: PublicacionTiendanube | null): boolean {
+  return !!p?.cambioPendiente && p.estado !== EstadoPublicacion.SIN_ENVIAR;
+}
 
 export const TiendanubeMapper = {
-  conexion: (c: ConexionTiendanube | null, a: AplicacionTiendanube | null): ConexionTiendanubeDto => ({
-    aplicacion: a ? { appId: a.appId, nombre: a.nombre, correoContacto: a.correoContacto } : null,
+  /** El producto llega con su categoría, sus variantes con stock y sus precios. */
+  fila: (
+    p: PublicacionTiendanube,
+    stockSeguridad: number,
+  ): PublicacionFilaDto => {
+    const producto = p.producto;
+    const { precio, stock } = datosPublicados(producto, p, stockSeguridad);
+    return {
+      productoId: producto.id,
+      nombre: producto.nombre,
+      codigoInterno: producto.codigoInterno,
+      categoria: producto.categoria.padre
+        ? `${producto.categoria.padre.nombre} › ${producto.categoria.nombre}`
+        : producto.categoria.nombre,
+      fotoPrincipal: (() => {
+        const principal = producto.variantes
+          .getItems()
+          .find((v) => v.esPrincipal);
+        return principal?.fotos.isInitialized()
+          ? (principal.fotos.getItems()[0]?.url ?? null)
+          : null;
+      })(),
+      activo: producto.activo,
+      variantes: variantesPublicables(producto).length,
+      precioPublicado: precio === null ? null : centavosAMonto(precio),
+      precioPropio: p.precioTienda != null,
+      precioTienda:
+        p.precioTienda == null ? null : centavosAMonto(p.precioTienda),
+      precioVenta: (() => {
+        const ahora = new Date();
+        const vigente = producto.precios
+          .getItems()
+          .filter((precio) => precio.precioDesde <= ahora)
+          .sort((a, b) => b.precioDesde.getTime() - a.precioDesde.getTime())[0];
+        return vigente
+          ? {
+              valor: centavosAMonto(vigente.valor),
+              desde: vigente.precioDesde.toISOString(),
+            }
+          : null;
+      })(),
+      stockPublicado: stock,
+      estado: p.estado,
+      pendiente: pendiente(p),
+      ultimoError: p.ultimoError ?? null,
+      url: p.url ?? null,
+      fechaSincronizacion: p.fechaSincronizacion?.toISOString() ?? null,
+      fechaAgregado: p.fechaCreacion.toISOString(),
+    };
+  },
+
+  sincronizacion: (
+    s: SincronizacionTiendanube,
+    datos: {
+      proximaEjecucion: Date | null;
+      verificacion: ResultadoVerificacion | null;
+      conteos: ConteosPublicaciones;
+      envio: { total: number; restantes: number } | null;
+    },
+  ): SincronizacionTiendanubeDto => ({
+    automatica: s.automatica,
+    frecuenciaMinutos: s.frecuenciaMinutos ?? null,
+    stockSeguridad: s.stockSeguridad ?? null,
+    horaDiaria: s.horaDiaria ?? null,
+    ultimaEjecucion: s.ultimaEjecucion?.toISOString() ?? null,
+    proximaEjecucion: datos.proximaEjecucion?.toISOString() ?? null,
+    ultimaVerificacion: datos.verificacion,
+    conteos: datos.conteos,
+    envio: datos.envio,
+  }),
+
+  conexion: (
+    c: ConexionTiendanube | null,
+    a: AplicacionTiendanube | null,
+  ): ConexionTiendanubeDto => ({
+    aplicacion: a
+      ? { appId: a.appId, nombre: a.nombre, correoContacto: a.correoContacto }
+      : null,
     vinculada: c !== null,
     servicio: env.SERVICIO_TIENDANUBE,
     tiendaId: c?.tiendaId ?? null,
@@ -14,7 +112,7 @@ export const TiendanubeMapper = {
     urlTienda: c?.urlTienda ?? null,
     permisos: c?.permisos
       ? c.permisos
-          .split(',')
+          .split(",")
           .map((permiso) => permiso.trim())
           .filter(Boolean)
       : [],
@@ -30,14 +128,18 @@ export const TiendanubeMapper = {
   publicacion: (
     productoId: number,
     p: PublicacionTiendanube | null,
-    avisos: PublicacionTiendanubeDto['avisos'],
+    avisos: PublicacionTiendanubeDto["avisos"],
   ): PublicacionTiendanubeDto => ({
     productoId,
     estado: p?.estado ?? null,
+    pendiente: pendiente(p),
+    precioTienda:
+      p?.precioTienda == null ? null : centavosAMonto(p.precioTienda),
     idExterno: p?.idExterno ?? null,
     url: p?.url ?? null,
     ultimoError: p?.ultimoError ?? null,
     fechaSincronizacion: p?.fechaSincronizacion?.toISOString() ?? null,
+    fechaAgregado: p?.fechaCreacion.toISOString() ?? null,
     avisos,
   }),
 };

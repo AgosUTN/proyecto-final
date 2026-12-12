@@ -1,0 +1,45 @@
+import type { Opt } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "../../shared/db/base.entity";
+
+/**
+ * Configuración y estado de la sincronización con Tiendanube (fila única). Dato técnico de la integración, fuera del
+ * modelo de dominio (decisiones de implementación, `PUBLICACION_TIENDANUBE`). Los parámetros empiezan vacíos.
+ */
+@Entity()
+export class SincronizacionTiendanube extends BaseEntity {
+  /** Si los cambios de los productos publicados se envían solos. */
+  @Property({ type: "boolean", default: false })
+  automatica: boolean & Opt = false;
+
+  /** Minutos entre dos envíos automáticos; obligatoria para activar la sincronización automática. */
+  @Property({ type: "integer", nullable: true })
+  frecuenciaMinutos?: number | null;
+
+  /** Unidades que se descuentan del stock disponible al publicarlo; vacío no descuenta. */
+  @Property({ type: "integer", nullable: true })
+  stockSeguridad?: number | null;
+
+  /** Hora de la actualización diaria en Argentina (`HH:MM`); vacía, no se realiza. */
+  @Property({ type: "string", length: 5, nullable: true })
+  horaDiaria?: string | null;
+
+  /** Último envío automático o solicitado. */
+  @Property({ type: "datetime", nullable: true })
+  ultimaEjecucion?: Date | null;
+
+  /** Día de Argentina (`AAAA-MM-DD`) de la última actualización diaria. */
+  @Property({ type: "string", length: 10, nullable: true })
+  ultimaActualizacionDiaria?: string | null;
+
+  /** Cantidad de productos del último envío solicitado desde Integraciones, para informar su avance. */
+  @Property({ type: "integer", default: 0 })
+  loteTotal: number & Opt = 0;
+
+  @Property({ type: "datetime", nullable: true })
+  ultimaVerificacion?: Date | null;
+
+  /** Resultado de la última verificación de la tienda, en JSON. */
+  @Property({ type: "text", nullable: true })
+  resultadoVerificacion?: string | null;
+}

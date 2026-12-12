@@ -5,7 +5,7 @@
  */
 
 /**
- * Aplicación del negocio en el portal de socios de Tiendanube, configurada en Parámetros: su identificador, su clave
+ * Aplicación del negocio en el portal de socios de Tiendanube, configurada en Integraciones: su identificador, su clave
  * secreta y la identificación que exige la API (`Nombre (correo@empresa.com)`).
  */
 export interface AplicacionTienda {
@@ -54,6 +54,8 @@ export interface VarianteTienda {
   valores: string[];
   /** Precio con impuestos incluidos: `"14900.00"`. */
   precio: string;
+  /** Precio con el descuento vigente, o `null` si no hay uno. */
+  precioPromocional: string | null;
   stock: number;
   /** En kilogramos: `"0.350"`. */
   peso: string | null;
@@ -77,6 +79,19 @@ export interface DatosProductoTienda {
 /** Producto completo para darlo de alta, con sus variantes. Las fotos se suben después, una por una. */
 export interface ProductoTienda extends DatosProductoTienda {
   variantes: VarianteTienda[];
+}
+
+/** Producto de la tienda con el precio y el stock de cada variante, para verificarla. */
+export interface ProductoEnTienda {
+  id: string;
+  nombre: string;
+  variantes: {
+    id: string;
+    sku: string | null;
+    precio: string | null;
+    precioPromocional: string | null;
+    stock: number | null;
+  }[];
 }
 
 /** Variante tal como figura en la tienda. */
@@ -116,7 +131,10 @@ export interface TiendaOnline {
   /** Dirección de Tiendanube donde la tienda autoriza a la aplicación. `state` vuelve sin cambios en el retorno. */
   direccionAutorizacion(appId: string, state: string): string;
   /** Canjea el código de autorización por la credencial de la tienda. */
-  autorizar(aplicacion: AplicacionTienda, codigo: string): Promise<Autorizacion>;
+  autorizar(
+    aplicacion: AplicacionTienda,
+    codigo: string,
+  ): Promise<Autorizacion>;
   datosTienda(acceso: AccesoTienda): Promise<DatosTienda>;
 
   /** Identificador del producto que tiene una variante con ese SKU, o `null` si no hay ninguno. */
@@ -126,12 +144,23 @@ export interface TiendaOnline {
     producto: ProductoTienda,
     ubicacionId: string | null,
   ): Promise<ProductoRegistrado>;
-  actualizarProducto(acceso: AccesoTienda, productoId: string, datos: DatosProductoTienda): Promise<void>;
+  actualizarProducto(
+    acceso: AccesoTienda,
+    productoId: string,
+    datos: DatosProductoTienda,
+  ): Promise<void>;
   /** Cambia solo la visibilidad del producto en la tienda. */
-  cambiarVisibilidad(acceso: AccesoTienda, productoId: string, visible: boolean): Promise<void>;
+  cambiarVisibilidad(
+    acceso: AccesoTienda,
+    productoId: string,
+    visible: boolean,
+  ): Promise<void>;
   eliminarProducto(acceso: AccesoTienda, productoId: string): Promise<void>;
 
-  listarVariantes(acceso: AccesoTienda, productoId: string): Promise<VarianteRegistrada[]>;
+  listarVariantes(
+    acceso: AccesoTienda,
+    productoId: string,
+  ): Promise<VarianteRegistrada[]>;
   crearVariante(
     acceso: AccesoTienda,
     productoId: string,
@@ -145,23 +174,41 @@ export interface TiendaOnline {
     variantes: ActualizacionVariante[],
     ubicacionId: string | null,
   ): Promise<void>;
-  eliminarVariante(acceso: AccesoTienda, productoId: string, varianteId: string): Promise<void>;
+  eliminarVariante(
+    acceso: AccesoTienda,
+    productoId: string,
+    varianteId: string,
+  ): Promise<void>;
 
   /** Sube una foto al producto y resuelve con su identificador. */
-  subirImagen(acceso: AccesoTienda, productoId: string, imagen: ImagenTienda): Promise<string>;
-  eliminarImagen(acceso: AccesoTienda, productoId: string, imagenId: string): Promise<void>;
+  subirImagen(
+    acceso: AccesoTienda,
+    productoId: string,
+    imagen: ImagenTienda,
+  ): Promise<string>;
+  eliminarImagen(
+    acceso: AccesoTienda,
+    productoId: string,
+    imagenId: string,
+  ): Promise<void>;
 
   /** Crea una categoría, como subcategoría de `padreId` o en la raíz, y resuelve con su identificador. */
-  crearCategoria(acceso: AccesoTienda, nombre: string, padreId: string | null): Promise<string>;
+  crearCategoria(
+    acceso: AccesoTienda,
+    nombre: string,
+    padreId: string | null,
+  ): Promise<string>;
   /** Todas las categorías de la tienda. */
   listarCategorias(acceso: AccesoTienda): Promise<CategoriaTienda[]>;
+  /** Todos los productos de la tienda, con el precio y el stock de sus variantes (`null`: stock ilimitado). */
+  listarProductos(acceso: AccesoTienda): Promise<ProductoEnTienda[]>;
 }
 
 /** Tiendanube no respondió: caída, tiempo de espera agotado, límite de solicitudes o error interno del servicio. */
 export class TiendanubeNoDisponible extends Error {
   constructor(mensaje: string, opciones?: ErrorOptions) {
     super(mensaje, opciones);
-    this.name = 'TiendanubeNoDisponible';
+    this.name = "TiendanubeNoDisponible";
   }
 }
 
@@ -176,15 +223,20 @@ export function motivoLegible(texto: string): string {
   } catch {
     return texto;
   }
-  if (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) return texto;
+  if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo))
+    return texto;
   const datos = cuerpo as Record<string, unknown>;
-  if (typeof datos['description'] === 'string' && datos['description']) return datos['description'];
-  if (typeof datos['message'] === 'string' && datos['message']) return datos['message'];
+  if (typeof datos["description"] === "string" && datos["description"])
+    return datos["description"];
+  if (typeof datos["message"] === "string" && datos["message"])
+    return datos["message"];
   const campos = Object.entries(datos).flatMap(([campo, valor]) => {
-    const mensajes = (Array.isArray(valor) ? valor : [valor]).filter((m): m is string => typeof m === 'string');
-    return mensajes.length ? [`${campo}: ${mensajes.join(', ')}`] : [];
+    const mensajes = (Array.isArray(valor) ? valor : [valor]).filter(
+      (m): m is string => typeof m === "string",
+    );
+    return mensajes.length ? [`${campo}: ${mensajes.join(", ")}`] : [];
   });
-  return campos.length ? campos.join('; ') : texto;
+  return campos.length ? campos.join("; ") : texto;
 }
 
 /** Tiendanube respondió y rechazó la solicitud: datos inválidos, credencial revocada o registro inexistente. */
@@ -202,7 +254,7 @@ export class TiendanubeRechazo extends Error {
   ) {
     const detalle = motivoLegible(respuesta);
     super(`Tiendanube rechazó la solicitud (${status}): ${detalle}`);
-    this.name = 'TiendanubeRechazo';
+    this.name = "TiendanubeRechazo";
     this.detalle = detalle;
   }
 }
