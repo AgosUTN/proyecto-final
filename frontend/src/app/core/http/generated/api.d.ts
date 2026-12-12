@@ -7567,6 +7567,8 @@ export interface paths {
                 /**
                  * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
                  *
+                 *     `VENTA_GESTIONADA_EN_LA_TIENDA`: La venta ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube.
+                 *
                  *     `VENTA_SIN_COBRO_EN_PROCESO`: La venta no tiene un cobro en proceso. Debe seleccionarse un medio de pago o cancelarse la venta.
                  *
                  *     `VENTA_COBRO_RECHAZADO`: El procesador de pagos rechazó el cobro. Debe seleccionarse otro medio de pago o cancelarse la venta.
@@ -7682,6 +7684,8 @@ export interface paths {
                 /**
                  * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
                  *
+                 *     `VENTA_GESTIONADA_EN_LA_TIENDA`: La venta ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube.
+                 *
                  *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
                  *
                  *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
@@ -7795,6 +7799,8 @@ export interface paths {
                 };
                 /**
                  * @description `VENTA_NO_CANCELABLE`: La venta ya fue cancelada o tiene devoluciones y no admite cancelación.
+                 *
+                 *     `VENTA_GESTIONADA_EN_LA_TIENDA`: La venta ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube.
                  *
                  *     `VENTA_PEDIDO_ENTREGADO`: La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.
                  *
@@ -10357,7 +10363,7 @@ export interface paths {
         };
         /**
          * Guardar la configuración de la sincronización
-         * @description La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos los productos publicados. Sin hora diaria, no se realiza la actualización diaria.
+         * @description La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos los productos publicados. Sin hora diaria, no se realiza la actualización diaria. La importación de las compras exige el día desde el que se importan; `importarCompras` e `importarDesde` sin indicar conservan lo guardado.
          *
          *     Permiso requerido: `parametros:editar`.
          */
@@ -10416,7 +10422,11 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `TIENDANUBE_FRECUENCIA_REQUERIDA`: La frecuencia es obligatoria para activar la sincronización automática. */
+                /**
+                 * @description `TIENDANUBE_FRECUENCIA_REQUERIDA`: La frecuencia es obligatoria para activar la sincronización automática.
+                 *
+                 *     `TIENDANUBE_IMPORTAR_DESDE_REQUERIDO`: La fecha desde la que se importan las compras es obligatoria para activar la importación.
+                 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10937,6 +10947,510 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tiendanube/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las compras de la tienda importadas
+         * @description Compras de Tiendanube importadas como ventas, con su venta. `estado` y `entrega` filtran; `q` busca por número de compra, comprador o documento.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "PENDIENTE_PAGO" | "PAGADA" | "CON_PROBLEMA" | "CANCELADA" | "DESCARTADA";
+                    entrega?: "ENVIO" | "RETIRO";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de compras de la tienda. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importar las compras de la tienda
+         * @description Lee en Tiendanube las compras modificadas desde la última importación: registra como venta pendiente cada compra nueva, registra el pago de las pagadas y cancela la venta de las canceladas. Una compra que no puede registrarse queda con problema, con su motivo.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Resultado de la importación. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ResultadoImportacionTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
+                 *
+                 *     `TIENDANUBE_IMPORTACION_INACTIVA`: La importación de las compras de la tienda no está activa. Debe activarse en la configuración de Tiendanube.
+                 *
+                 *     `TIENDANUBE_SIN_PERMISO_COMPRAS`: La tienda se vinculó sin el permiso de lectura de órdenes. Debe agregarse el permiso en la aplicación del portal de socios de Tiendanube y volver a vincularse la tienda.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_NO_DISPONIBLE`: Tiendanube no respondió la solicitud. Es posible reintentarla. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/venta/{ventaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la compra de la tienda que registró una venta
+         * @description Responde `datos` nulo si la venta no ingresó desde la tienda online.
+         *
+         *     Permiso requerido: `ventas:leer`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ventaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra de la tienda, o nulo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"] | null;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/reintentar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reintentar una compra con problema
+         * @description Lee de nuevo la compra en Tiendanube y la procesa, una vez resuelto su motivo. Si el problema persiste, la compra sigue con problema, con el motivo actualizado.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra procesada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
+                 *
+                 *     `TIENDANUBE_COMPRA_SIN_PROBLEMA`: La compra no tiene un problema pendiente: solo se reintenta o se descarta una compra con problema.
+                 *
+                 *     `TIENDANUBE_COMPRA_INEXISTENTE`: La compra ya no existe en Tiendanube.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_NO_DISPONIBLE`: Tiendanube no respondió la solicitud. Es posible reintentarla. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Descartar una compra con problema
+         * @description La compra no se registra como venta y su venta pendiente se cancela. La compra se conserva en Tiendanube, donde debe cancelarse y reintegrarse el pago. Acción irreversible.
+         *
+         *     Permiso requerido: `ventas:cancelar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra descartada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_COMPRA_SIN_PROBLEMA`: La compra no tiene un problema pendiente: solo se reintenta o se descarta una compra con problema. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tiendanube-retorno": {
         parameters: {
             query?: never;
@@ -11364,6 +11878,8 @@ export interface components {
             frecuenciaMinutos: (1 | 5 | 15 | 30 | 60) | null;
             stockSeguridad: number | null;
             horaDiaria: string | null;
+            importarCompras?: boolean;
+            importarDesde?: string | null;
         };
         AgregarProductosTiendanube: {
             productoIds: number[];
@@ -12041,6 +12557,18 @@ export interface components {
                 total: number;
                 restantes: number;
             } | null;
+            importarCompras: boolean;
+            importarDesde: string | null;
+            ultimaImportacion: string | null;
+            frecuenciaImportacion: number;
+            conteosCompras: {
+                todas: number;
+                pendientes: number;
+                pagadas: number;
+                conProblema: number;
+                canceladas: number;
+                descartadas: number;
+            };
         };
         VerificacionTiendanube: {
             /** Format: date-time */
@@ -12096,6 +12624,42 @@ export interface components {
         };
         EnvioSolicitadoTiendanube: {
             solicitados: number;
+        };
+        CompraTiendanube: {
+            id: number;
+            idExterno: string;
+            numero: string;
+            /** Format: date-time */
+            fechaCompra: string;
+            comprador: string;
+            documento: string | null;
+            /** @enum {string} */
+            entrega: "ENVIO" | "RETIRO";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            medioInformado: string | null;
+            total: number;
+            diferencia: number;
+            venta: {
+                id: number;
+                numero: string;
+                /** @enum {string} */
+                estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            } | null;
+            /** @enum {string} */
+            estado: "PENDIENTE_PAGO" | "PAGADA" | "CON_PROBLEMA" | "CANCELADA" | "DESCARTADA";
+            motivo: string | null;
+            fechaPago: string | null;
+            fechaCancelacion: string | null;
+            descartadaPor: string | null;
+            /** Format: date-time */
+            fechaImportacion: string;
+            url: string | null;
+        };
+        ResultadoImportacionTiendanube: {
+            registradas: number;
+            conProblema: number;
+            actualizadas: number;
         };
     };
     responses: never;
