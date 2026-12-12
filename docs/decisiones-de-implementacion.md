@@ -134,8 +134,9 @@ sincronización.
 - Los parámetros de la sincronización no tienen valores iniciales: la sincronización automática está desactivada, la
   frecuencia sin elegir, el stock de seguridad vacío y la hora de la actualización diaria vacía. El sistema no supone
   ninguno.
-- La frecuencia es obligatoria para activar la sincronización automática (`TIENDANUBE_FRECUENCIA_REQUERIDA`). Valores
-  admitidos: cada 1, 5, 15 o 30 minutos.
+- La frecuencia es obligatoria para activar la sincronización automática (`TIENDANUBE_FRECUENCIA_REQUERIDA`). Es una
+  sola y rige para todo: la importación de las compras y el envío de los productos. Valores admitidos: cada 1, 5, 15 o
+  30 minutos, cada 1, 2, 4 u 8 horas y una vez por día.
 - El stock de seguridad son unidades por variante que no se publican: el stock publicado es el disponible menos el
   stock de seguridad, nunca menor que 0. Vacío equivale a 0. Cambiarlo deja pendientes todos los productos publicados.
 - Sin hora de actualización diaria, no hay actualización diaria.
@@ -190,8 +191,10 @@ sincronización.
   su precio en la tienda. Un producto sin enviar no queda pendiente.
 - El envío no se hace al registrar el cambio: un proceso del backend revisa cada 30 segundos los pendientes y los
   envía de a uno, sin una transacción abierta. Con la sincronización automática, envía los pendientes cuando pasó la
-  frecuencia desde el último envío; sin ella, solo los que se solicitaron desde Integraciones, que no esperan la
-  frecuencia.
+  frecuencia desde la sincronización automática anterior; sin ella, solo los que se solicitaron desde Integraciones,
+  que no esperan la frecuencia ni postergan la siguiente sincronización automática.
+- Si la importación de las compras está activa (sección `COMPRA_TIENDANUBE`), se realiza antes de todo envío,
+  automático o solicitado, y de la verificación de la tienda, para que el stock publicado descuente lo vendido.
 - Si llega un cambio mientras el producto se envía, queda pendiente para el envío siguiente.
 - Si solo cambiaron el precio o el stock, se actualizan solo las variantes. Un envío sin cambios respecto del anterior
   no se repite.
@@ -237,9 +240,9 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   para activarla. Las compras anteriores a ese día no se importan.
 - Requiere la tienda vinculada con el permiso de lectura de órdenes de Tiendanube (`read_orders`). Sin él, la
   importación no se realiza y la configuración lo advierte.
-- Se ejecuta con la frecuencia de la sincronización (cada 5 minutos si no tiene una) y antes del envío de los
-  productos, para que el stock publicado descuente lo vendido. También se solicita desde el listado de compras. Lee las
-  compras modificadas desde la importación anterior; no se usan notificaciones de Tiendanube.
+- Es parte de la sincronización automática y usa su frecuencia: no tiene una propia. Sin la sincronización automática,
+  las compras se importan al solicitarlo desde su listado y antes de un envío de productos o de la verificación de la
+  tienda. Lee las compras modificadas desde la importación anterior; no se usan notificaciones de Tiendanube.
 - Procesar de nuevo una compra ya importada no registra otra venta: solo aplica su pago o su cancelación.
 
 **Estados**
