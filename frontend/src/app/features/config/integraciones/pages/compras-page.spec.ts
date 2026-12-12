@@ -53,7 +53,6 @@ const SINCRONIZACION: SincronizacionTiendanubeDto = {
   importarCompras: true,
   importarDesde: '2026-12-01',
   ultimaImportacion: '2026-12-12T17:09:00.000Z',
-  frecuenciaImportacion: 5,
   conteosCompras: {
     todas: 3,
     pendientes: 1,
@@ -179,6 +178,16 @@ describe('Integraciones › Tiendanube › Compras de la tienda', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+  });
+
+  it('decisión COMPRA_TIENDANUBE: informa la frecuencia única de la sincronización o, sin ella, la importación a pedido', async () => {
+    const f = await crear(undefined, { ...SINCRONIZACION, frecuenciaMinutos: 480 });
+    expect(f.texto()).toContain('sus compras se importan cada 8 horas.');
+    TestBed.resetTestingModule();
+    const g = await crear(undefined, { ...SINCRONIZACION, automatica: false });
+    expect(g.texto()).toContain(
+      'La sincronización automática está desactivada: las compras se importan desde esta pantalla.',
+    );
   });
 
   it('muestra la importación, los filtros con su cantidad y las compras con su venta', async () => {

@@ -248,7 +248,10 @@ export default class ComprasPage {
     const atencion = this.conProblema()
       ? ` ${plural(this.conProblema(), 'compra requiere atención', 'compras requieren atención')}.`
       : '';
-    return `${tienda} y sus compras se importan ${textoFrecuencia(datos.frecuenciaImportacion)}.${atencion}`;
+    // Las compras se importan con la frecuencia de la sincronización automática; sin ella, solo a pedido
+    if (!datos.automatica || !datos.frecuenciaMinutos)
+      return `${tienda}. La sincronización automática está desactivada: las compras se importan desde esta pantalla.${atencion}`;
+    return `${tienda} y sus compras se importan ${textoFrecuencia(datos.frecuenciaMinutos)}.${atencion}`;
   });
 
   /** Acciones de cada fila, calculadas una vez por página. */

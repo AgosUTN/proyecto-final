@@ -19,10 +19,12 @@ export const PESTANAS_INTEGRACIONES: OpcionPestana[] = [
   { id: 'tiendanube', etiqueta: 'Tiendanube' },
 ];
 
-/** Frecuencia en texto: «cada minuto», «cada 5 minutos», «cada hora». */
+/** Frecuencia en texto: «cada minuto», «cada 5 minutos», «cada hora», «cada 4 horas», «una vez por día». */
 export function textoFrecuencia(minutos: number): string {
   if (minutos === 1) return 'cada minuto';
   if (minutos === 60) return 'cada hora';
+  if (minutos === 1440) return 'una vez por día';
+  if (minutos % 60 === 0) return `cada ${minutos / 60} horas`;
   return `cada ${minutos} minutos`;
 }
 

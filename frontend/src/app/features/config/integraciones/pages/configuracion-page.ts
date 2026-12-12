@@ -59,6 +59,10 @@ export const FRECUENCIAS: { valor: FrecuenciaSincronizacion; etiqueta: string }[
   { valor: 15, etiqueta: 'Cada 15 minutos' },
   { valor: 30, etiqueta: 'Cada 30 minutos' },
   { valor: 60, etiqueta: 'Cada hora' },
+  { valor: 120, etiqueta: 'Cada 2 horas' },
+  { valor: 240, etiqueta: 'Cada 4 horas' },
+  { valor: 480, etiqueta: 'Cada 8 horas' },
+  { valor: 1440, etiqueta: 'Una vez por día' },
 ];
 
 const STOCK_MAXIMO = 100_000;

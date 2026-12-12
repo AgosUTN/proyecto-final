@@ -62,7 +62,6 @@ const SINCRONIZACION_VACIA: SincronizacionTiendanubeDto = {
   importarCompras: false,
   importarDesde: null,
   ultimaImportacion: null,
-  frecuenciaImportacion: 5,
   conteosCompras: {
     todas: 0,
     pendientes: 0,

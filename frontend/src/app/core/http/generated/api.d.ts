@@ -10363,7 +10363,7 @@ export interface paths {
         };
         /**
          * Guardar la configuración de la sincronización
-         * @description La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos los productos publicados. Sin hora diaria, no se realiza la actualización diaria. La importación de las compras exige el día desde el que se importan; `importarCompras` e `importarDesde` sin indicar conservan lo guardado.
+         * @description La sincronización automática exige la frecuencia, que es la misma para los productos y las compras. Cambiar el stock de seguridad deja pendientes de envío todos los productos publicados. Sin hora diaria, no se realiza la actualización diaria. La importación de las compras exige el día desde el que se importan; `importarCompras` e `importarDesde` sin indicar conservan lo guardado.
          *
          *     Permiso requerido: `parametros:editar`.
          */
@@ -11875,7 +11875,7 @@ export interface components {
         };
         ConfiguracionSincronizacionTiendanube: {
             automatica: boolean;
-            frecuenciaMinutos: (1 | 5 | 15 | 30 | 60) | null;
+            frecuenciaMinutos: (1 | 5 | 15 | 30 | 60 | 120 | 240 | 480 | 1440) | null;
             stockSeguridad: number | null;
             horaDiaria: string | null;
             importarCompras?: boolean;
@@ -12560,7 +12560,6 @@ export interface components {
             importarCompras: boolean;
             importarDesde: string | null;
             ultimaImportacion: string | null;
-            frecuenciaImportacion: number;
             conteosCompras: {
                 todas: number;
                 pendientes: number;

@@ -254,9 +254,9 @@
             </span>
           </div>
           <p class="formulario__intro">
-            Envía los cambios de los productos publicados, incluido el stock de las ventas. La
-            actualización diaria envía las promociones del día y verifica la tienda; sin hora, no se
-            realiza.
+            Importa las compras de la tienda, si están activas, y envía los cambios de los productos
+            publicados, incluido el stock de las ventas, con una única frecuencia. La actualización
+            diaria envía las promociones del día y verifica la tienda; sin hora, no se realiza.
           </p>
           <div class="grilla-campos integracion__grilla-3">
             <app-campo
@@ -362,7 +362,8 @@
           </div>
           <p class="formulario__intro">
             Registra como ventas de la tienda online las compras realizadas en Tiendanube, con la
-            frecuencia de la sincronización. El stock se descuenta al registrarse el pago.
+            frecuencia de la sincronización automática; sin ella, se importan desde el listado de
+            compras. El stock se descuenta al registrarse el pago.
             @if (ultimaImportacion(); as fecha) {
               Última importación: {{ fecha }}.
             }
