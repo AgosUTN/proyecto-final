@@ -5,6 +5,7 @@ import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
 import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
 import { Proveedor } from '../proveedores/proveedor.entity';
+import { Usuario } from '../usuarios/usuario.entity';
 import { LineaOrdenCompra } from './linea-orden-compra.entity';
 
 /** Estados de una orden de compra (decisiones de implementación, ORDEN_COMPRA). No tiene borrador: nace ENVIADA. */
@@ -78,6 +79,14 @@ export class OrdenCompra extends BaseEntity {
   /** Condición elegida al guardar; sus valores quedan copiados en la orden. */
   @ManyToOne(() => CondicionPago, { deleteRule: 'restrict' })
   condicionPago!: CondicionPago;
+
+  /**
+   * Quien emitió la orden: el usuario de la sesión al guardarla. Es obligatorio, y la entidad lo exige al crearla. La
+   * columna admite nulos solo porque `schema.update` no puede agregarla como obligatoria a una tabla con órdenes
+   * anteriores a ella; esas órdenes no informan quién las emitió.
+   */
+  @ManyToOne(() => Usuario, { nullable: true, deleteRule: 'restrict' })
+  usuarioEmision!: Usuario;
 
   /** De 1 a 100, todas del mismo tipo de producto. */
   @OneToMany(() => LineaOrdenCompra, (linea) => linea.orden, { orphanRemoval: true, orderBy: { id: 'asc' } })

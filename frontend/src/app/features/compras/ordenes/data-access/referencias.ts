@@ -1,6 +1,7 @@
 import { formatearArs } from '@core/formatters/ars.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { textoDeDias } from '@shared/data-access/vencimientos';
+import { Signal } from '@angular/core';
 import { FuenteReferencia } from '@shared/ui';
 import {
   CondicionPagoReferencia,
@@ -79,8 +80,7 @@ export function fuenteCondiciones(
         clave: 'diasPrimeraCuota',
         encabezado: 'Primera cuota',
         alinear: 'fin',
-        valor: (c) =>
-          c.diasPrimeraCuota === undefined ? null : textoDeDias(c.diasPrimeraCuota),
+        valor: (c) => (c.diasPrimeraCuota === undefined ? null : textoDeDias(c.diasPrimeraCuota)),
       },
       {
         clave: 'diasEntreCuotas',
@@ -107,11 +107,17 @@ export interface ContextoLinea {
   tipo: () => TipoOrdenCompra | null;
   /** Variantes de las demás líneas, que no se pueden volver a elegir. */
   enLaOrden: (varianteId: number) => boolean;
+  /** Filtro «Solo bajo el stock mínimo» de la lista completa. No rige en una orden de servicios, que no tienen stock. */
+  soloBajoMinimo: Signal<boolean>;
 }
+
+const NUMERO = new Intl.NumberFormat('es-AR');
+const cifra = (n: number | null) => (n === null ? null : NUMERO.format(n));
 
 /**
  * Variantes de una línea (mockup 38): activas, de productos activos del proveedor (RNS-OC-10) y del tipo de las demás
- * líneas. Las que ya figuran en otra línea se muestran sin poder elegirse.
+ * líneas, con el stock disponible, lo pendiente de recibir y el mínimo de cada bien. Las que ya figuran en otra línea se
+ * muestran sin poder elegirse.
  */
 export function fuenteVariantes(
   api: OrdenesCompraApi,
@@ -126,18 +132,46 @@ export function fuenteVariantes(
       { clave: 'codigoSku', encabezado: 'SKU', valor: (v) => v.codigoSku },
       { clave: 'producto', encabezado: 'Variante', principal: true, valor: nombreVariante },
       {
+        clave: 'disponible',
+        encabezado: 'Stock',
+        alinear: 'fin',
+        valor: (v) => cifra(v.disponible),
+      },
+      {
+        clave: 'pendiente',
+        encabezado: 'Pendiente',
+        alinear: 'fin',
+        secundaria: true,
+        valor: (v) => cifra(v.pendiente),
+      },
+      {
+        clave: 'stockMinimo',
+        encabezado: 'Mínimo',
+        alinear: 'fin',
+        valor: (v) => cifra(v.stockMinimo),
+      },
+      {
         clave: 'costoVigente',
         encabezado: 'Costo vigente',
         alinear: 'fin',
         valor: (v) => (v.costoVigente === null ? 'Sin costo' : formatearArs(v.costoVigente)),
       },
     ],
-    buscar: (consulta) => api.buscarVariantes(consulta, contexto.proveedorId() ?? 0, contexto.tipo()),
+    buscar: (consulta) => {
+      const tipo = contexto.tipo();
+      return api.buscarVariantes(
+        consulta,
+        contexto.proveedorId() ?? 0,
+        tipo,
+        contexto.soloBajoMinimo() && tipo !== 'SERVICIO',
+      );
+    },
     paginada: true,
     amplia: true,
     get descripcion() {
       return `Variantes activas de los productos que provee ${contexto.proveedor()}. Las que ya figuran en la orden no se pueden elegir.`;
     },
+    filtros: contexto.soloBajoMinimo,
     noElegible: (v) => (contexto.enLaOrden(v.varianteId) ? 'En la orden' : null),
   };
 }

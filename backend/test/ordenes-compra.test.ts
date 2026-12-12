@@ -8,6 +8,7 @@ import { EstadoOrdenCompra, OrdenCompra } from '../src/modules/ordenes-compra/or
 import { ordenesCompraService } from '../src/modules/ordenes-compra/ordenes-compra.service';
 import { Producto } from '../src/modules/productos/producto.entity';
 import { Proveedor } from '../src/modules/proveedores/proveedor.entity';
+import { StockDisponible } from '../src/modules/stock/stock-disponible.entity';
 import { estaEnUso } from '../src/shared/db/uso';
 import { diaEnArgentina, sumarDias } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
@@ -103,7 +104,14 @@ describe('Órdenes de compra', () => {
 
   /** Producto activo con sus variantes activas: un bien con dos variantes o un servicio. */
   const crearProducto = async (
-    opciones: { codigo: string; nombre?: string; tipo?: 'BIEN' | 'SERVICIO'; proveedores?: number[]; costo?: number } = {
+    opciones: {
+      codigo: string;
+      nombre?: string;
+      tipo?: 'BIEN' | 'SERVICIO';
+      proveedores?: number[];
+      costo?: number;
+      stockMinimo?: number;
+    } = {
       codigo: 'CRI-077',
     },
   ) => {
@@ -124,7 +132,7 @@ describe('Órdenes de compra', () => {
         : {
             ...comunes,
             tipo: 'BIEN',
-            stockMinimo: 0,
+            stockMinimo: opciones.stockMinimo ?? 0,
             pesoUnitario: null,
             tamanioPorCapacidad: false,
             precio: 4500,
@@ -160,6 +168,14 @@ describe('Órdenes de compra', () => {
     lineas,
     ...cambios,
   });
+
+  /** Fija el stock disponible de una variante sin registrar movimientos. */
+  const fijarStock = async (varianteId: number, cantidad: number) => {
+    const em = contexto.orm.em.fork();
+    const stock = await em.findOneOrFail(StockDisponible, { variante: varianteId });
+    stock.cantidadDisponible = cantidad;
+    await em.flush();
+  };
 
   /** Cambia el estado y la cantidad recibida directamente, como lo harán las recepciones. */
   const simularRecepcion = async (ordenId: number, estado: EstadoOrdenCompra, recibidas: number[] = []) => {
@@ -198,6 +214,7 @@ describe('Órdenes de compra', () => {
         tasaInteresMoraAnual: 3.5,
         montoTotal: 26999.97,
         observaciones: 'Entregar por la mañana.',
+        usuarioEmision: 'prueba',
         motivoCierre: null,
         fechaCierre: null,
         lineas: [
@@ -224,6 +241,25 @@ describe('Órdenes de compra', () => {
           }),
         ],
       });
+    });
+
+    it('registra como emisor al usuario de la sesión', async () => {
+      const { variantes } = await crearProducto({ codigo: 'CRI-077' });
+      await crearUsuario(contexto.orm, { nombreUsuario: 'compras', permisos: ['compras:gestionar'] });
+      const otraSesion = await iniciarSesion(contexto.app, 'compras');
+      const { body } = await request(contexto.app)
+        .post(RUTA)
+        .set('Cookie', otraSesion)
+        .send(orden([linea(variantes[0]!.id)]))
+        .expect(201);
+      expect(body.datos.usuarioEmision).toBe('compras');
+
+      const guardada = await contexto.orm.em
+        .fork()
+        .findOneOrFail(OrdenCompra, body.datos.id, { populate: ['usuarioEmision'] });
+      expect(guardada.usuarioEmision.nombreUsuario).toBe('compras');
+      const { body: detalle } = await obtener(body.datos.id).expect(200);
+      expect(detalle.datos.usuarioEmision).toBe('compras');
     });
 
     it('guarda una orden de servicios', async () => {
@@ -601,14 +637,76 @@ describe('Órdenes de compra', () => {
         material: null,
         tamanio: null,
         costoVigente: 2100,
+        disponible: 0,
+        pendiente: 0,
+        stockMinimo: 0,
       });
 
       const servicios = await elegibles({ proveedorId, tipo: 'SERVICIO' }).expect(200);
-      expect(servicios.body.datos).toEqual([expect.objectContaining({ varianteId: flete.variantes[0]!.id, costoVigente: 15000 })]);
+      // Un servicio no tiene stock
+      expect(servicios.body.datos).toEqual([
+        expect.objectContaining({
+          varianteId: flete.variantes[0]!.id,
+          costoVigente: 15000,
+          disponible: null,
+          pendiente: null,
+          stockMinimo: null,
+        }),
+      ]);
       const busqueda = await elegibles({ proveedorId, q: '077-VER' }).expect(200);
       expect(busqueda.body.datos.map((v: { varianteId: number }) => v.varianteId)).toEqual([copa.variantes[1]!.id]);
       const ajenas = await elegibles({ proveedorId: otroProveedorId, tipo: 'SERVICIO' }).expect(200);
       expect(ajenas.body.total).toBe(0);
+    });
+
+    it('informa el stock disponible, lo pendiente de recibir y el mínimo de cada variante de bien', async () => {
+      const copa = await crearProducto({ codigo: 'CRI-077', nombre: 'Copa de vino', stockMinimo: 12 });
+      const [ambar, verde] = [copa.variantes[0]!.id, copa.variantes[1]!.id];
+      await fijarStock(ambar, 4);
+      await fijarStock(verde, 15);
+      await crear(orden([linea(ambar, 6)])).expect(201);
+      // Una orden cancelada no suma a lo pendiente
+      const cancelada = (await crear(orden([linea(ambar, 20)])).expect(201)).body.datos.id;
+      await cancelar(cancelada).expect(200);
+
+      const { body } = await elegibles({ proveedorId }).expect(200);
+      expect(body.datos).toEqual([
+        expect.objectContaining({ varianteId: ambar, disponible: 4, pendiente: 6, stockMinimo: 12 }),
+        expect.objectContaining({ varianteId: verde, disponible: 15, pendiente: 0, stockMinimo: 12 }),
+      ]);
+    });
+
+    it('filtra las variantes de bienes cuyo disponible más lo pendiente no alcanza el stock mínimo', async () => {
+      const copa = await crearProducto({ codigo: 'CRI-077', nombre: 'Copa de vino', stockMinimo: 12 });
+      const vaso = await crearProducto({ codigo: 'CRI-081', nombre: 'Vaso', stockMinimo: 5 });
+      await crearProducto({ codigo: 'FLE-001', nombre: 'Flete', tipo: 'SERVICIO' });
+      const [copaAmbar, copaVerde] = [copa.variantes[0]!.id, copa.variantes[1]!.id];
+      const [vasoAmbar, vasoVerde] = [vaso.variantes[0]!.id, vaso.variantes[1]!.id];
+      await fijarStock(copaAmbar, 4); // 4 + 0 < 12: bajo el mínimo
+      await fijarStock(copaVerde, 4); // 4 + 8 = 12: lo pendiente lo cubre
+      await fijarStock(vasoAmbar, 5); // 5 = 5: alcanza el mínimo
+      await fijarStock(vasoVerde, 0); // 0 + 3 < 5: bajo el mínimo aunque tenga pendiente
+      await crear(orden([linea(copaVerde, 8), linea(vasoVerde, 3)])).expect(201);
+
+      const { body } = await elegibles({ proveedorId, soloBajoMinimo: 'true' }).expect(200);
+      expect(body.total).toBe(2);
+      expect(body.datos.map((v: { varianteId: number }) => v.varianteId)).toEqual([copaAmbar, vasoVerde]);
+
+      // Se combina con la búsqueda y la paginación
+      const busqueda = await elegibles({ proveedorId, soloBajoMinimo: 'true', q: 'Vaso' }).expect(200);
+      expect(busqueda.body.datos.map((v: { varianteId: number }) => v.varianteId)).toEqual([vasoVerde]);
+      const pagina = await elegibles({ proveedorId, soloBajoMinimo: 'true', tamanio: 1, pagina: 2 }).expect(200);
+      expect(pagina.body).toMatchObject({ total: 2, pagina: 2, tamanio: 1 });
+      expect(pagina.body.datos.map((v: { varianteId: number }) => v.varianteId)).toEqual([vasoVerde]);
+
+      // Sin el filtro se ofrecen todas; los servicios nunca están bajo el mínimo
+      expect((await elegibles({ proveedorId }).expect(200)).body.total).toBe(5);
+      const servicios = await elegibles({ proveedorId, soloBajoMinimo: 'true', tipo: 'SERVICIO' }).expect(200);
+      expect(servicios.body).toMatchObject({ datos: [], total: 0 });
+    });
+
+    it('rechaza un valor no booleano en el filtro del stock mínimo', async () => {
+      await elegibles({ proveedorId, soloBajoMinimo: 'quizas' }).expect(400);
     });
 
     it('exige el proveedor', async () => {

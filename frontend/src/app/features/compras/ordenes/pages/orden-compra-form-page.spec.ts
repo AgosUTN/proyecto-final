@@ -75,6 +75,9 @@ function variante(cambios: Partial<VarianteElegibleDto> = {}): VarianteElegibleD
     material: null,
     tamanio: '350 ml',
     costoVigente: 4950,
+    disponible: 30,
+    pendiente: 0,
+    stockMinimo: 12,
     ...cambios,
   };
 }
@@ -98,6 +101,7 @@ function orden(cambios: Partial<OrdenCompraDetalleDto> = {}): OrdenCompraDetalle
     diasEntreCuotas: 30,
     tasaInteresMoraAnual: 36,
     observaciones: 'Entregar en el depósito de calle Mitre.',
+    usuarioEmision: 'mgarcia',
     motivoCierre: null,
     fechaCierre: null,
     lineas: [
@@ -140,6 +144,14 @@ function orden(cambios: Partial<OrdenCompraDetalleDto> = {}): OrdenCompraDetalle
     ],
     ...cambios,
   };
+}
+
+/** Valor de un campo en solo lectura, por su etiqueta. */
+function valorDe(raiz: HTMLElement, etiqueta: string): string | undefined {
+  const campo = [...raiz.querySelectorAll('app-campo')].find(
+    (c) => c.querySelector('.campo__etiqueta')?.textContent?.trim() === etiqueta,
+  );
+  return campo?.querySelector('.input--lectura')?.textContent?.trim();
 }
 
 async function crear(url = '/compras/ordenes/nueva') {
@@ -231,7 +243,11 @@ async function crear(url = '/compras/ordenes/nueva') {
   };
 
   /** Elige la variante de una línea con su selector. */
-  const elegirVariante = async (indice: number, datos: VarianteElegibleDto[], textoOpcion: string) => {
+  const elegirVariante = async (
+    indice: number,
+    datos: VarianteElegibleDto[],
+    textoOpcion: string,
+  ) => {
     const solicitud = await buscar(
       filas()[indice].querySelector('input[role="combobox"]') as HTMLInputElement,
       'copa',
@@ -250,6 +266,19 @@ async function crear(url = '/compras/ordenes/nueva') {
     campo.dispatchEvent(new Event('input'));
     campo.dispatchEvent(new Event('blur'));
     await esperar();
+  };
+  /**
+   * Búsqueda de la lista completa de variantes. Responde antes el total que el selector pide una sola vez, para «Abrir la
+   * lista completa».
+   */
+  const pedidoDeLista = () => {
+    const pedidos = backend.match((r) => r.url === 'ordenes-compra/variantes-elegibles');
+    for (const pedido of pedidos.filter((r) => r.request.params.get('tamanio') === '1')) {
+      pedido.flush({ datos: [], total: 0, pagina: 1, tamanio: 1 });
+    }
+    const busquedas = pedidos.filter((r) => r.request.params.get('tamanio') !== '1');
+    expect(busquedas).toHaveLength(1);
+    return busquedas[0]!;
   };
   const emitir = async () => {
     (raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
@@ -274,6 +303,7 @@ async function crear(url = '/compras/ordenes/nueva') {
     elegirVariante,
     campoDeLinea,
     escribirEnLinea,
+    pedidoDeLista,
     emitir,
   };
 }
@@ -294,7 +324,9 @@ describe('Alta de una orden de compra', () => {
     await f.elegirProveedor();
 
     // Condiciones del proveedor y condición de pago habitual con sus vencimientos
-    expect(f.texto()).toContain('CUIT 30-50052944-6. Entrega en 7 días; mínimo de compra $150.000.');
+    expect(f.texto()).toContain(
+      'CUIT 30-50052944-6. Entrega en 7 días; mínimo de compra $150.000.',
+    );
     expect(f.combos()[1].value).toBe('3 cuotas a 30 días');
     expect(f.texto()).toContain(
       'Habitual del proveedor. 3 cuotas, a 30, 60 y 90 días de la factura.',
@@ -346,7 +378,11 @@ describe('Alta de una orden de compra', () => {
     await f.pulsar('Agregar línea');
     expect(f.filas()).toHaveLength(2);
 
-    const otra = variante({ varianteId: 11, codigoSku: 'CRI-081-TRA-220', producto: 'Copa de champagne' });
+    const otra = variante({
+      varianteId: 11,
+      codigoSku: 'CRI-081-TRA-220',
+      producto: 'Copa de champagne',
+    });
     const solicitud = await f.buscar(
       f.filas()[1].querySelector('input[role="combobox"]') as HTMLInputElement,
       'copa',
@@ -368,18 +404,26 @@ describe('Alta de una orden de compra', () => {
     );
   });
 
-  it('cambiar el proveedor con líneas cargadas pide confirmación y vacía las líneas', async () => {
+  it('RNS-OC-10: cambiar el proveedor con líneas cargadas pide confirmación y siempre vacía las líneas', async () => {
     const f = await crear();
     await f.elegirProveedor();
     await f.elegirVariante(0, [variante()], 'Copa de vino · Ámbar · 350 ml');
 
-    // Si se desiste, el proveedor y las líneas se conservan
     await f.buscar(f.combos()[0], 'vid', 'proveedores', [PROVEEDOR_FILA, OTRO_PROVEEDOR]);
     await f.elegir('Vidriería Norte S.R.L.');
     expect(f.enDialogo().textContent).toContain(
-      'Las líneas cargadas corresponden a Cristalería del Sur S.A. Al cambiar el proveedor se quitan la línea cargada.',
+      'Las variantes de una orden dependen de su proveedor. Al reemplazar a Cristalería del Sur S.A. por ' +
+        'Vidriería Norte S.R.L. se quita la línea cargada.',
     );
-    await f.pulsar('Conservar las líneas', f.enDialogo());
+    // La confirmación no ofrece conservar las líneas con el proveedor nuevo
+    const botones = [...f.enDialogo().querySelectorAll('.modal__pie button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(botones).toEqual(expect.arrayContaining(['Cancelar', 'Cambiar proveedor']));
+    expect(botones).not.toContain('Conservar las líneas');
+
+    // Al cancelar, el cambio no se aplica: queda el proveedor anterior con sus líneas
+    await f.pulsar('Cancelar', f.enDialogo().querySelector('.modal__pie')!);
     expect(f.combos()[0].value).toBe('Cristalería del Sur S.A.');
     expect(f.filas()[0].querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe(
       'Copa de vino · Ámbar · 350 ml',
@@ -397,8 +441,160 @@ describe('Alta de una orden de compra', () => {
     expect(f.combos()[0].value).toBe('Vidriería Norte S.R.L.');
     expect(f.filas()).toHaveLength(1);
     expect(f.filas()[0].querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe('');
+    expect(f.filas()[0].textContent).not.toContain('mín.');
     // La condición era la habitual del proveedor anterior y el nuevo no tiene una: queda sin elegir
     expect(f.combos()[1].value).toBe('');
+  });
+
+  it('el cambio de proveedor sin variantes elegidas no pide confirmación', async () => {
+    const f = await crear();
+    await f.elegirProveedor();
+    expect(f.filas()).toHaveLength(1);
+
+    await f.buscar(f.combos()[0], 'vid', 'proveedores', [PROVEEDOR_FILA, OTRO_PROVEEDOR]);
+    await f.elegir('Vidriería Norte S.R.L.');
+    expect(f.enDialogo().querySelector('.modal__pie')).toBeNull();
+    f.backend
+      .expectOne('proveedores/5')
+      .flush({ datos: proveedor({ ...OTRO_PROVEEDOR, condicionPagoHabitual: null }) });
+    await esperar();
+    expect(f.combos()[0].value).toBe('Vidriería Norte S.R.L.');
+  });
+
+  it('muestra el stock disponible, el mínimo y lo pendiente de la variante de cada línea', async () => {
+    const f = await crear();
+    await f.elegirProveedor();
+    await f.elegirVariante(
+      0,
+      [variante({ disponible: 4, pendiente: 6, stockMinimo: 12 })],
+      'Copa de vino · Ámbar · 350 ml',
+    );
+    // 4 disponibles + 6 pendientes no alcanzan el mínimo de 12
+    let stock = f.filas()[0].querySelector('.orden__stock') as HTMLElement;
+    expect(stock.querySelector('.orden__bajo')!.textContent).toContain('4');
+    expect(stock.querySelector('.orden__bajo .sr-only')!.textContent).toContain(
+      'bajo el stock mínimo',
+    );
+    expect(stock.textContent).toContain('mín. 12');
+    expect(stock.textContent).toContain('6 pendientes');
+
+    await f.pulsar('Agregar línea');
+    await f.elegirVariante(
+      1,
+      [
+        variante({
+          varianteId: 11,
+          codigoSku: 'CRI-081-TRA-220',
+          producto: 'Copa de champagne',
+          disponible: 9,
+          pendiente: 0,
+          stockMinimo: 6,
+        }),
+      ],
+      'Copa de champagne',
+    );
+    stock = f.filas()[1].querySelector('.orden__stock') as HTMLElement;
+    expect(stock.querySelector('.orden__stock-cifras')!.textContent).toContain('9');
+    expect(stock.textContent).toContain('mín. 6');
+    expect(stock.textContent).not.toContain('pendientes');
+    expect(stock.querySelector('.orden__bajo')).toBeNull();
+
+    // Una línea sin variante no informa stock
+    await f.pulsar('Agregar línea');
+    expect(f.filas()[2].querySelector('.orden__stock-cifras')).toBeNull();
+    expect(f.filas()[2].querySelector('.orden__stock')!.textContent).toContain('—');
+  });
+
+  it('la lista completa de variantes informa el stock y filtra las que están bajo el stock mínimo', async () => {
+    const f = await crear();
+    await f.elegirProveedor();
+    (
+      f
+        .filas()[0]
+        .querySelector(
+          '[aria-label="Buscar en la lista completa de variantes"]',
+        ) as HTMLButtonElement
+    ).click();
+    await esperar();
+    const lista = f.pedidoDeLista();
+    expect(lista.request.params.has('soloBajoMinimo')).toBe(false);
+    lista.flush({
+      datos: [
+        variante({ disponible: 4, pendiente: 0, stockMinimo: 12 }),
+        variante({
+          varianteId: 11,
+          codigoSku: 'CRI-081-TRA-220',
+          producto: 'Copa de champagne',
+          disponible: 1500,
+          pendiente: 24,
+          stockMinimo: 6,
+        }),
+      ],
+      total: 2,
+      pagina: 1,
+      tamanio: 8,
+    });
+    await esperar();
+
+    const modal = f.enDialogo();
+    const encabezados = [...modal.querySelectorAll('th')].map((th) => th.textContent?.trim());
+    expect(encabezados).toEqual(
+      expect.arrayContaining(['Stock', 'Pendiente', 'Mínimo', 'Costo vigente']),
+    );
+    expect(modal.textContent).toContain('1.500');
+
+    const filtro = [...modal.querySelectorAll<HTMLLabelElement>('label.check')].find((l) =>
+      l.textContent?.includes('Solo bajo el stock mínimo'),
+    )!;
+    const casilla = filtro.querySelector('input') as HTMLInputElement;
+    expect(casilla.checked).toBe(false);
+    casilla.click();
+    await esperar();
+    const filtrada = f.pedidoDeLista();
+    expect(filtrada.request.params.get('soloBajoMinimo')).toBe('true');
+    expect(filtrada.request.params.get('pagina')).toBe('1');
+    filtrada.flush({
+      datos: [variante({ disponible: 4, pendiente: 0, stockMinimo: 12 })],
+      total: 1,
+      pagina: 1,
+      tamanio: 8,
+    });
+    await esperar();
+    expect(modal.textContent).not.toContain('Copa de champagne');
+  });
+
+  it('no ofrece el filtro del stock mínimo en una orden de servicios', async () => {
+    const f = await crear();
+    await f.elegirProveedor();
+    const flete = variante({
+      varianteId: 20,
+      codigoSku: 'FLE-001',
+      producto: 'Flete',
+      tipo: 'SERVICIO',
+      color: null,
+      tamanio: null,
+      costoVigente: 15000,
+      disponible: null,
+      pendiente: null,
+      stockMinimo: null,
+    });
+    await f.elegirVariante(0, [flete], 'Flete');
+    expect(f.filas()[0].querySelector('.orden__stock-cifras')).toBeNull();
+    await f.pulsar('Agregar línea');
+
+    (
+      f
+        .filas()[1]
+        .querySelector(
+          '[aria-label="Buscar en la lista completa de variantes"]',
+        ) as HTMLButtonElement
+    ).click();
+    await esperar();
+    const lista = f.pedidoDeLista();
+    expect(lista.request.params.get('tipo')).toBe('SERVICIO');
+    lista.flush({ datos: [flete], total: 1, pagina: 1, tamanio: 8 });
+    await esperar();
+    expect(f.enDialogo().textContent).not.toContain('Solo bajo el stock mínimo');
   });
 
   it('RNS-OC-09: avisa que el total no alcanza el mínimo del proveedor y no emite la orden', async () => {
@@ -436,15 +632,17 @@ describe('Alta de una orden de compra', () => {
     await esperar();
     await f.escribirEnLinea(0, 'cantidadSolicitada', '40');
     await f.emitir();
-    f.backend.expectOne((r) => r.method === 'POST').flush(
-      {
-        status: 409,
-        code: 'ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR',
-        mensaje: 'El producto de la variante no tiene al proveedor de la orden.',
-        campos: { 'lineas.0.varianteId': 'ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR' },
-      },
-      { status: 409, statusText: 'Conflict' },
-    );
+    f.backend
+      .expectOne((r) => r.method === 'POST')
+      .flush(
+        {
+          status: 409,
+          code: 'ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR',
+          mensaje: 'El producto de la variante no tiene al proveedor de la orden.',
+          campos: { 'lineas.0.varianteId': 'ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
     await esperar();
     expect(f.filas()[0].textContent).toContain(
       'El producto de la variante no tiene al proveedor de la orden entre sus proveedores.',
@@ -469,8 +667,20 @@ describe('Ficha de una orden de compra', () => {
         estado: 'PARCIALMENTE_RECIBIDA',
         lineas: orden().lineas.map((l, i) =>
           i === 1
-            ? { ...l, cantidadRecibida: 12, cantidadConsumida: 12, cantidadFacturada: 12, cantidadPendiente: 12 }
-            : { ...l, cantidadRecibida: 48, cantidadConsumida: 48, cantidadFacturada: 48, cantidadPendiente: 0 },
+            ? {
+                ...l,
+                cantidadRecibida: 12,
+                cantidadConsumida: 12,
+                cantidadFacturada: 12,
+                cantidadPendiente: 12,
+              }
+            : {
+                ...l,
+                cantidadRecibida: 48,
+                cantidadConsumida: 48,
+                cantidadFacturada: 48,
+                cantidadPendiente: 0,
+              },
         ),
       }),
     );
@@ -479,6 +689,7 @@ describe('Ficha de una orden de compra', () => {
     expect(f.texto()).toContain('Cristalería del Sur S.A. Emitida el 02/12/2026.');
     expect(f.texto()).toContain('3 cuotas, a 30, 60 y 90 días de la factura');
     expect(f.texto()).toContain('09/12/2026');
+    expect(valorDe(f.raiz, 'Emitida por')).toBe('mgarcia');
     expect(f.texto()).toContain('2 líneas; 60 de 72 unidades recibidas');
     expect(f.texto()).toContain('$364.800');
     expect(f.raiz.querySelector('form')!.classList).toContain('formulario--lectura');
@@ -508,7 +719,9 @@ describe('Ficha de una orden de compra', () => {
 
   it('una orden enviada que ya consumió cantidades no ofrece la cancelación y explica por qué', async () => {
     const f = await ver(
-      orden({ lineas: orden().lineas.map((l) => ({ ...l, cantidadConsumida: 10, cantidadFacturada: 10 })) }),
+      orden({
+        lineas: orden().lineas.map((l) => ({ ...l, cantidadConsumida: 10, cantidadFacturada: 10 })),
+      }),
     );
     expect(f.boton('Cancelar orden')).toBeUndefined();
     expect(f.texto()).toContain(
@@ -534,7 +747,9 @@ describe('Ficha de una orden de compra', () => {
     (drawer.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await esperar();
     const cierre = f.backend.expectOne('ordenes-compra/77/cerrar-con-faltante');
-    expect(cierre.request.body).toEqual({ motivo: 'El proveedor discontinuó la copa de champagne.' });
+    expect(cierre.request.body).toEqual({
+      motivo: 'El proveedor discontinuó la copa de champagne.',
+    });
     cierre.flush({ datos: orden({ estado: 'COMPLETADA_CON_FALTANTE' }) });
     await esperar();
     expect(f.exito).toHaveBeenCalledWith('Orden cerrada con faltante.');
@@ -550,6 +765,11 @@ describe('Ficha de una orden de compra', () => {
     expect(f.texto()).toContain('Se cerró el 10/12/2026.');
     expect(f.texto()).toContain('Motivo del cierre con faltante');
     expect(f.boton('Cerrar con faltante')).toBeUndefined();
+  });
+
+  it('una orden anterior al registro del emisor no informa quién la emitió', async () => {
+    const f = await ver(orden({ usuarioEmision: null }));
+    expect(valorDe(f.raiz, 'Emitida por')).toBe('—');
   });
 
   it('una orden completada no ofrece acciones', async () => {

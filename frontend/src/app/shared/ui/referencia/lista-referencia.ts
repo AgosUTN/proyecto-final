@@ -7,6 +7,7 @@ import {
   TemplateRef,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -91,7 +92,11 @@ export class ListaReferencia<T> {
     ),
     { initialValue: this.datos.busqueda.trim() },
   );
-  protected readonly pagina = signal(1);
+  /** Vuelve a la primera página cuando cambian los filtros del formulario. */
+  protected readonly pagina = linkedSignal({
+    source: () => this.fuente.filtros?.(),
+    computation: () => 1,
+  });
 
   protected readonly resultado = rxResource({
     params: () => ({

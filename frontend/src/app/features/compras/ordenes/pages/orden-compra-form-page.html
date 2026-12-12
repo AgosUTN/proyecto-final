@@ -23,7 +23,9 @@
       titulo="La orden de compra solicitada no existe"
       texto="Volver al listado para seleccionar otra orden."
     >
-      <a vacio-acciones appBoton="secundario" routerLink="/compras/ordenes">Ir a órdenes de compra</a>
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/ordenes"
+        >Ir a órdenes de compra</a
+      >
     </app-estado-vacio>
   </div>
 } @else if (errorCarga(); as mensaje) {
@@ -55,7 +57,11 @@
       >
     }
     @if (errorProveedor(); as mensaje) {
-      <app-alerta tono="error" rol="alert" titulo="No fue posible cargar las condiciones del proveedor.">
+      <app-alerta
+        tono="error"
+        rol="alert"
+        titulo="No fue posible cargar las condiciones del proveedor."
+      >
         {{ mensaje }}
         @if (proveedor(); as p) {
           <button appBoton="terciario" tamanio="sm" type="button" (click)="cargarProveedor(p.id)">
@@ -140,6 +146,12 @@
                 lecturaTexto
                 [valorLectura]="planLectura()"
               />
+              <app-campo
+                etiqueta="Emitida por"
+                ayuda="Usuario que emitió la orden."
+                lecturaTexto
+                [valorLectura]="o.usuarioEmision ?? '—'"
+              />
             }
             @if (!o || o.observaciones) {
               <app-campo
@@ -164,8 +176,8 @@
           </div>
           @if (o) {
             <p class="formulario__nota orden__nota">
-              La condición de pago y el interés se copiaron al emitir la orden y rigen aunque después
-              cambien en sus maestros.
+              La condición de pago y el interés se copiaron al emitir la orden y rigen aunque
+              después cambien en sus maestros.
             </p>
           }
         }
@@ -237,6 +249,7 @@
                 <div class="lineas__encabezado" aria-hidden="true">
                   <span class="lineas__num">N.º</span>
                   <span>Variante</span>
+                  <span class="lineas__num">Stock</span>
                   <span class="lineas__num">Cantidad</span>
                   <span class="lineas__num">Precio unitario</span>
                   <span class="lineas__num">Subtotal</span>
@@ -260,8 +273,48 @@
                       [fuente]="fuenteDe(linea)"
                       [error]="errorDeLinea(linea, 'varianteId')"
                       (seleccion)="elegirVariante(linea, $event)"
-                    />
-                    <app-campo etiqueta="Cantidad" [error]="errorDeLinea(linea, 'cantidadSolicitada')">
+                    >
+                      @if (tipoBuscado(linea) !== 'SERVICIO') {
+                        <ng-template appFiltrosReferencia>
+                          <label class="check">
+                            <input
+                              type="checkbox"
+                              [checked]="soloBajoMinimo()"
+                              (change)="filtrarBajoMinimo($event)"
+                            />
+                            <span>Solo bajo el stock mínimo</span>
+                          </label>
+                        </ng-template>
+                      }
+                    </app-selector-referencia>
+                    @let stock = stockDe(linea);
+                    <span class="lineas__cifra orden__stock">
+                      <span class="lineas__etiqueta">Stock</span>
+                      @if (stock) {
+                        <span class="orden__stock-cifras">
+                          <span [class.orden__bajo]="stock.bajo">
+                            {{ stock.disponible.toLocaleString('es-AR') }}
+                            @if (stock.bajo) {
+                              <span class="sr-only">, bajo el stock mínimo</span>
+                            }
+                          </span>
+                          <span class="orden__stock-nota">
+                            mín. {{ stock.stockMinimo.toLocaleString('es-AR') }}
+                          </span>
+                          @if (stock.pendiente > 0) {
+                            <span class="orden__stock-nota">
+                              {{ stock.pendiente.toLocaleString('es-AR') }} pendientes
+                            </span>
+                          }
+                        </span>
+                      } @else {
+                        <span>—</span>
+                      }
+                    </span>
+                    <app-campo
+                      etiqueta="Cantidad"
+                      [error]="errorDeLinea(linea, 'cantidadSolicitada')"
+                    >
                       <input
                         appInput="num"
                         type="number"

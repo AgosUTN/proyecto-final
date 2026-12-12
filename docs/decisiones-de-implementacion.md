@@ -485,6 +485,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - Se asignan `fecha_emision` y `fecha_entrega_estimada`, que es `fecha_emision` más el `plazo_entrega_dias` del
       proveedor. Ninguna de las dos se edita.
     - Se graban la condición de pago y la tasa de mora (regla siguiente).
+    - Se registra en `usuario_emision` el usuario de la sesión, que es quien la emite. Es obligatorio; las órdenes
+      guardadas antes de registrarse este dato no lo informan.
 - Condición de pago: obligatoria y activa. Se precarga con la habitual del proveedor. Al guardarse, la orden graba
   `cantidad_cuotas`, `dias_primera_cuota` y `dias_entre_cuotas` de la condición, y `tasa_interes_mora_anual` del
   proveedor. Desde entonces usa esos valores aunque después cambien la condición o el proveedor.
@@ -494,7 +496,13 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Líneas: de 1 a 100 por orden. Una variante aparece una sola vez por orden. `cantidad_solicitada` es un entero mayor
   que 0.
 - Variantes elegibles: activas, de productos activos que tengan al proveedor de la orden entre sus proveedores
-  (RNS-OC-10), y del mismo tipo (bien o servicio) que las demás líneas.
+  (RNS-OC-10), y del mismo tipo (bien o servicio) que las demás líneas. Con proveedor elegido y líneas cargadas,
+  cambiar el proveedor quita las líneas, previa confirmación, porque sus variantes dependen del proveedor.
+- Al elegir una variante de bien se informan su `cantidad_disponible`, su `/cantidad_pendiente` (sección
+  `STOCK_DISPONIBLE`) y el `stock_minimo` de su producto. Un servicio no tiene stock. El filtro «Solo bajo el stock
+  mínimo» deja las variantes de bienes cuya `cantidad_disponible` más su `/cantidad_pendiente` es menor que el
+  `stock_minimo` del producto. Compara cada variante, a diferencia del nivel «stock bajo» de `STOCK_DISPONIBLE`, que
+  suma las variantes del producto y no cuenta lo pendiente.
 - `precio_unitario`: se precarga con el costo vigente del producto y quien carga la orden lo puede cambiar. Mayor que
   0, con hasta dos decimales. `subtotal` es `cantidad_solicitada` × `precio_unitario` y `monto_total` es la suma de los
   `subtotal`.

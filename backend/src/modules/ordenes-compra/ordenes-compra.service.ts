@@ -4,6 +4,7 @@ import {
   UniqueConstraintViolationException,
   type FilterQuery,
 } from '@mikro-orm/mysql';
+import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { em } from '../../shared/db/orm';
 import { MONTO_MAXIMO, montoACentavos } from '../../shared/dinero';
 import { diaEnArgentina, sumarDias } from '../../shared/fecha';
@@ -12,8 +13,10 @@ import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
+import { TipoProducto } from '../productos/producto.entity';
 import { costosVigentes } from '../productos/productos.precios';
 import { Proveedor } from '../proveedores/proveedor.entity';
+import { Usuario } from '../usuarios/usuario.entity';
 import { LineaOrdenCompra } from './linea-orden-compra.entity';
 import { EstadoOrdenCompra, OrdenCompra } from './orden-compra.entity';
 import {
@@ -36,14 +39,27 @@ export interface DetalleOrden {
   cantidades: Map<LineaOrdenCompra, CantidadesLinea>;
 }
 
+/** Stock de la variante de un bien al elegirla para una orden. */
+export interface StockVariante {
+  /** Stock disponible de la variante (STOCK_DISPONIBLE). */
+  disponible: number;
+  /** Pedido a proveedores y todavía no recibido (RNS-MOV-07). */
+  pendiente: number;
+  /** Stock mínimo de su producto. */
+  stockMinimo: number;
+}
+
 /** Variante elegible con el costo vigente de su producto, en centavos; `null` si todavía no rige ninguno. */
 export interface VarianteElegible {
   variante: ProductoVariante;
   costoVigente: number | null;
+  /** `null` en un servicio, que no tiene stock. */
+  stock: StockVariante | null;
 }
 
 const POBLAR_FILA = ['proveedor', 'lineas.variante.producto'] as const;
-const POBLAR_DETALLE = ['proveedor', 'condicionPago', 'lineas.variante.producto'] as const;
+const POBLAR_DETALLE = ['proveedor', 'condicionPago', 'usuarioEmision', 'lineas.variante.producto'] as const;
+const POBLAR_ELEGIBLE = ['producto', 'stock'] as const;
 
 /** Intentos del alta ante dos órdenes simultáneas que obtienen el mismo número. */
 const INTENTOS_NUMERACION = 5;
@@ -70,6 +86,39 @@ function bloquear(id: number): Promise<OrdenCompra> {
  */
 async function tieneDocumentosVigentes(_orden: OrdenCompra): Promise<boolean> {
   return false;
+}
+
+/**
+ * Stock de una variante elegible: el disponible, lo pendiente de recibir y el mínimo de su producto. Requiere `producto`
+ * y `stock` cargados; `pendientes` es el resultado de `cantidadesPendientesPorVariante`. Un servicio no tiene stock.
+ */
+function stockDe(variante: ProductoVariante, pendientes: Map<number, number>): StockVariante | null {
+  if (variante.producto.tipo !== TipoProducto.BIEN) return null;
+  return {
+    disponible: variante.stock?.cantidadDisponible ?? 0,
+    pendiente: pendientes.get(variante.id) ?? 0,
+    stockMinimo: variante.producto.stockMinimo,
+  };
+}
+
+/** Si lo disponible más lo pendiente de recibir no alcanza el stock mínimo del producto. */
+function bajoMinimo(stock: StockVariante | null): boolean {
+  return stock !== null && stock.disponible + stock.pendiente < stock.stockMinimo;
+}
+
+/**
+ * Ids de las variantes de bienes que cumplen las condiciones y están bajo el stock mínimo. Lo pendiente sale de las
+ * órdenes, que la base no suma por variante: se consultan las candidatas, sus pendientes en una sola consulta, y se
+ * filtran antes de paginar.
+ */
+async function idsBajoMinimo(condiciones: FilterQuery<ProductoVariante>[]): Promise<number[]> {
+  const candidatas = await em().find(
+    ProductoVariante,
+    { $and: [...condiciones, { producto: { tipo: TipoProducto.BIEN } }] } as FilterQuery<ProductoVariante>,
+    { populate: [...POBLAR_ELEGIBLE] },
+  );
+  const pendientes = await cantidadesPendientesPorVariante(candidatas.map((variante) => variante.id));
+  return candidatas.filter((variante) => bajoMinimo(stockDe(variante, pendientes))).map((variante) => variante.id);
 }
 
 interface LineaResuelta {
@@ -212,7 +261,9 @@ export const ordenesCompraService = {
   /**
    * Variantes que pueden agregarse a una orden del proveedor (decisiones de implementación, ORDEN_COMPRA): activas, de
    * productos activos que lo tienen entre sus proveedores (RNS-OC-10) y, si se indica, del tipo de las demás líneas.
-   * Cada una con el costo vigente de su producto, que precarga el precio de la línea.
+   * Cada una con el costo vigente de su producto, que precarga el precio de la línea, y, si es de un bien, con su stock
+   * disponible, lo pendiente de recibir y el mínimo de su producto. `soloBajoMinimo` deja las variantes de bienes cuyo
+   * disponible más lo pendiente es menor que ese mínimo.
    */
   async variantesElegibles(query: VarianteElegiblePaginaDto) {
     const condiciones: FilterQuery<ProductoVariante>[] = [
@@ -229,19 +280,29 @@ export const ordenesCompraService = {
         ],
       });
     }
+    if (query.soloBajoMinimo) {
+      const ids = await idsBajoMinimo(condiciones);
+      if (ids.length === 0) return { datos: [], total: 0, pagina: query.pagina, tamanio: query.tamanio };
+      condiciones.push({ id: { $in: ids } });
+    }
     const pagina = await paginar(em(), ProductoVariante, query, {
       where: { $and: condiciones } as FilterQuery<ProductoVariante>,
-      populate: ['producto'],
+      populate: [...POBLAR_ELEGIBLE],
       ordenes: {
         producto: (direccion) => ({ producto: { nombre: direccion }, codigoSku: direccion }),
         sku: (direccion) => ({ codigoSku: direccion }),
       },
     });
     const costos = await costosVigentes([...new Set(pagina.datos.map((variante) => variante.producto.id))]);
+    const pendientes = await cantidadesPendientesPorVariante(pagina.datos.map((variante) => variante.id));
     return {
       ...pagina,
       datos: pagina.datos.map(
-        (variante): VarianteElegible => ({ variante, costoVigente: costos.get(variante.producto.id) ?? null }),
+        (variante): VarianteElegible => ({
+          variante,
+          costoVigente: costos.get(variante.producto.id) ?? null,
+          stock: stockDe(variante, pendientes),
+        }),
       ),
     };
   },
@@ -255,8 +316,14 @@ export const ordenesCompraService = {
   },
 };
 
-/** Un intento del alta, dentro de su transacción. Devuelve el id de la orden guardada. */
+/**
+ * Un intento del alta, dentro de su transacción. Devuelve el id de la orden guardada. La emite el usuario de la sesión,
+ * que queda registrado en la orden.
+ */
 async function registrar(dto: OrdenCompraAltaDto): Promise<number> {
+  const usuarioId = contextoSesion.usuarioId();
+  if (usuarioId === null) throw new Error('La emisión de una orden de compra requiere una sesión.');
+
   // RNS-OC-09: un proveedor inactivo no recibe nuevas órdenes de compra
   const proveedor = await em().findOne(Proveedor, { id: dto.proveedorId });
   if (!proveedor?.activo) throw new ApiError(ERRORES.PROVEEDOR_NO_DISPONIBLE, { campo: 'proveedorId' });
@@ -286,6 +353,7 @@ async function registrar(dto: OrdenCompraAltaDto): Promise<number> {
     fechaCierre: null,
     proveedor,
     condicionPago: condicion,
+    usuarioEmision: em().getReference(Usuario, usuarioId),
   });
   for (const linea of lineas) em().create(LineaOrdenCompra, { orden, ...linea });
   await em().flush();

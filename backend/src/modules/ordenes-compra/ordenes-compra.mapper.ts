@@ -33,7 +33,7 @@ function linea(l: LineaOrdenCompra, cantidades: CantidadesLinea): LineaOrdenComp
   };
 }
 
-/** Requiere `proveedor` y `lineas.variante.producto` cargados; el detalle, también `condicionPago`. */
+/** Requiere `proveedor` y `lineas.variante.producto` cargados; el detalle, también `condicionPago` y `usuarioEmision`. */
 export const OrdenCompraMapper = {
   fila: (o: OrdenCompra): OrdenCompraFilaDto => ({
     id: o.id,
@@ -58,6 +58,8 @@ export const OrdenCompraMapper = {
     diasEntreCuotas: o.diasEntreCuotas,
     tasaInteresMoraAnual: o.tasaInteresMoraAnual,
     observaciones: o.observaciones ?? null,
+    // Las órdenes anteriores a la columna no tienen usuario de emisión
+    usuarioEmision: o.usuarioEmision?.nombreUsuario ?? null,
     motivoCierre: o.motivoCierre ?? null,
     fechaCierre: o.fechaCierre?.toISOString() ?? null,
     lineas: o.lineas.getItems().map((l) => linea(l, cantidades.get(l)!)),
@@ -66,7 +68,7 @@ export const OrdenCompraMapper = {
 
 /** Requiere `producto` cargado en la variante. */
 export const VarianteElegibleMapper = {
-  fila: ({ variante: v, costoVigente }: VarianteElegible): VarianteElegibleDto => ({
+  fila: ({ variante: v, costoVigente, stock }: VarianteElegible): VarianteElegibleDto => ({
     varianteId: v.id,
     codigoSku: v.codigoSku,
     productoId: v.producto.id,
@@ -76,5 +78,8 @@ export const VarianteElegibleMapper = {
     material: v.material ?? null,
     tamanio: v.tamanio ?? null,
     costoVigente: costoVigente === null ? null : centavosAMonto(costoVigente),
+    disponible: stock?.disponible ?? null,
+    pendiente: stock?.pendiente ?? null,
+    stockMinimo: stock?.stockMinimo ?? null,
   }),
 };

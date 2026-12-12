@@ -456,6 +456,7 @@ Solicitud formal de compra a proveedor. Trazabilidad de compras.
 - `RECEPCIÓN_MERCADERÍA`: cada `ORDEN_COMPRA` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `ORDEN_COMPRA`.
 - `COMPROBANTE_PROVEEDOR`: cada `ORDEN_COMPRA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `ORDEN_COMPRA`.
 - `CONDICION_PAGO`: cada `ORDEN_COMPRA` se asocia con 1 `CONDICION_PAGO`; cada `CONDICION_PAGO` se asocia con 0..N `ORDEN_COMPRA`.
+- `USUARIO`: cada `ORDEN_COMPRA` se asocia con 1 `USUARIO` en el rol «Emisor» (`usuario_emision`); cada `USUARIO` se asocia con 0..N `ORDEN_COMPRA`.
 
 ### LINEA_ORDEN_COMPRA
 
@@ -680,6 +681,7 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 - `EVALUACION`: cada `USUARIO` se asocia con 0..N `EVALUACION`; cada `EVALUACION` se asocia con 1 `USUARIO`.
 - `ROL`: cada `USUARIO` se asocia con 1 `ROL`; cada `ROL` se asocia con 0..N `USUARIO`.
 - `OBJETO_AUDITORIA`: cada `USUARIO` se asocia con 0..N `OBJETO_AUDITORIA`; cada `OBJETO_AUDITORIA` se asocia con 1 `USUARIO`.
+- `ORDEN_COMPRA`: cada `USUARIO` se asocia con 0..N `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 1 `USUARIO` en el rol «Emisor».
 - `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `USUARIO` en el rol «Receptor».
 - `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
 - `COMPROBANTE_PROVEEDOR`: cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `USUARIO` en el rol «Aprobador».

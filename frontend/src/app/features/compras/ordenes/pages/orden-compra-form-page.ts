@@ -57,6 +57,7 @@ import {
   ModoFormulario,
   SeccionFormularioPanel,
   SeccionesFormulario,
+  FiltrosReferencia,
   SelectorReferencia,
   Sello,
   SelloFicha,
@@ -92,6 +93,8 @@ import {
   textoDelPlan,
   totalesDe,
   cierreDeOracion,
+  stockDeVariante,
+  type StockDeVariante,
 } from '../data-access/orden-compra';
 import { OrdenesCompraApi } from '../data-access/ordenes-compra.api';
 import { fuenteCondiciones, fuenteProveedores, fuenteVariantes } from '../data-access/referencias';
@@ -140,6 +143,7 @@ const fecha = new FechaPipe();
     Campo,
     InputCampo,
     InputImporte,
+    FiltrosReferencia,
     SelectorReferencia,
     Tabla,
     CeldaTabla,
@@ -231,9 +235,7 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
       { clave: 'numero', encabezado: 'N.º', alinear: 'fin', ancho: '56px', valor: (l) => l.numero },
       { clave: 'variante', encabezado: 'Variante', principal: true },
       { clave: 'pedida', encabezado: 'Pedida', alinear: 'fin', valor: (l) => l.cantidadSolicitada },
-      ...(bienes
-        ? [{ clave: 'recibida', encabezado: 'Recibida', alinear: 'fin' as const }]
-        : []),
+      ...(bienes ? [{ clave: 'recibida', encabezado: 'Recibida', alinear: 'fin' as const }] : []),
       {
         clave: 'facturada',
         encabezado: 'Facturada',
@@ -372,6 +374,8 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
   /** Variantes elegidas, por id: su tipo define el de la orden y su costo precarga el precio. */
   private readonly variantes = signal<ReadonlyMap<number, VarianteElegibleDto>>(new Map());
   private readonly fuentes = new WeakMap<LineaForm, FuenteReferencia<VarianteElegibleDto>>();
+  /** Filtro «Solo bajo el stock mínimo» de la lista completa de variantes, común a todas las líneas. */
+  protected readonly soloBajoMinimo = signal(false);
 
   /** Tipo de la orden: el de las variantes elegidas (una orden no mezcla bienes y servicios). */
   protected readonly tipo = computed<TipoOrdenCompra | null>(() => {
@@ -392,11 +396,7 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
     return `No alcanza el mínimo de compra del proveedor de ${formatearArs(this.minimo())}. Faltan ${formatearArs(faltante)}.`;
   });
   protected readonly notaTotales = computed(() =>
-    notaDeTotales(
-      this.totales().total,
-      this.planElegido()?.cantidadCuotas ?? null,
-      this.minimo(),
-    ),
+    notaDeTotales(this.totales().total, this.planElegido()?.cantidadCuotas ?? null, this.minimo()),
   );
   protected readonly resumenLineas = computed(() => {
     const n = this.valoresLineas().length;
@@ -488,8 +488,9 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
 
   // --- Proveedor ---------------------------------------------------------------------------
   /**
-   * Elige el proveedor. Si cambia con líneas cargadas, pide confirmación y las vacía: las variantes dependen del
-   * proveedor. Si la persona desiste, el campo vuelve al proveedor anterior.
+   * Elige el proveedor. Si cambia con líneas cargadas, pide confirmación y las vacía, porque las variantes elegibles
+   * dependen del proveedor (RNS-OC-10): las líneas nunca pasan al proveedor nuevo. Si la persona cancela, el campo vuelve
+   * al proveedor anterior.
    */
   protected elegirProveedor(elegido: ProveedorReferencia): void {
     const anterior = this.proveedor();
@@ -503,10 +504,10 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
       .confirmar({
         titulo: 'Cambiar el proveedor',
         mensaje:
-          `Las líneas cargadas corresponden a ${cierreDeOracion(anterior.razonSocial)} Al cambiar el proveedor se quitan ` +
-          `${cargadas === 1 ? 'la línea cargada' : `las ${cargadas} líneas cargadas`}.`,
+          'Las variantes de una orden dependen de su proveedor. Al reemplazar a ' +
+          `${anterior.razonSocial} por ${elegido.razonSocial} se ` +
+          `${cargadas === 1 ? 'quita la línea cargada' : `quitan las ${cargadas} líneas cargadas`}.`,
         accion: 'Cambiar proveedor',
-        cancelar: 'Conservar las líneas',
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirma) => {
@@ -576,7 +577,24 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
   /** Precarga el precio con el costo vigente del producto, que puede cambiarse. */
   protected elegirVariante(linea: LineaForm, variante: VarianteElegibleDto): void {
     this.variantes.update((mapa) => new Map(mapa).set(variante.varianteId, variante));
-    if (variante.costoVigente !== null) linea.controls.precioUnitario.setValue(variante.costoVigente);
+    if (variante.costoVigente !== null)
+      linea.controls.precioUnitario.setValue(variante.costoVigente);
+  }
+
+  /** Stock de la variante elegida en la línea; `null` sin variante o con un servicio. */
+  protected stockDe(linea: LineaForm): StockDeVariante | null {
+    const id = linea.controls.varianteId.value;
+    const variante = id === null ? undefined : this.variantes().get(id);
+    return variante ? stockDeVariante(variante) : null;
+  }
+
+  /** Tipo que busca la línea: el de las demás líneas. El filtro del stock mínimo no se ofrece para servicios. */
+  protected tipoBuscado(linea: LineaForm): TipoOrdenCompra | null {
+    return this.tipoDeLineas(this.otrasVariantes(linea));
+  }
+
+  protected filtrarBajoMinimo(evento: Event): void {
+    this.soloBajoMinimo.set((evento.target as HTMLInputElement).checked);
   }
 
   protected subtotal(indice: number): number | null {
@@ -607,6 +625,7 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
         proveedor: () => this.proveedor()?.razonSocial ?? 'el proveedor',
         tipo: () => this.tipoDeLineas(this.otrasVariantes(linea)),
         enLaOrden: (id) => this.otrasVariantes(linea).includes(id),
+        soloBajoMinimo: this.soloBajoMinimo,
       });
       this.fuentes.set(linea, fuente);
     }

@@ -36,6 +36,32 @@ export function cantidad(n: number, singular: string, plural: string): string {
   return n === 1 ? `1 ${singular}` : `${n.toLocaleString('es-AR')} ${plural}`;
 }
 
+/** Stock de la variante de un bien al cargarla en una orden. */
+export interface StockDeVariante {
+  disponible: number;
+  /** Pedido a proveedores y todavía no recibido. */
+  pendiente: number;
+  /** Stock mínimo del producto. */
+  stockMinimo: number;
+  /** Lo disponible más lo pendiente no alcanza el mínimo: el mismo criterio del filtro «Solo bajo el stock mínimo». */
+  bajo: boolean;
+}
+
+/** Stock de una variante elegible; `null` en un servicio, que no tiene stock. */
+export function stockDeVariante(v: {
+  disponible: number | null;
+  pendiente: number | null;
+  stockMinimo: number | null;
+}): StockDeVariante | null {
+  if (v.disponible === null || v.pendiente === null || v.stockMinimo === null) return null;
+  return {
+    disponible: v.disponible,
+    pendiente: v.pendiente,
+    stockMinimo: v.stockMinimo,
+    bajo: v.disponible + v.pendiente < v.stockMinimo,
+  };
+}
+
 /** Cierra una oración con el nombre de un registro sin duplicar su punto final: «Cristalería del Sur S.A.». */
 export function cierreDeOracion(texto: string): string {
   return texto.endsWith('.') ? texto : `${texto}.`;
@@ -112,7 +138,9 @@ export function notaDeTotales(total: number, cuotas: number | null, minimo: numb
 
 /** Línea guardada que recibió o facturó alguna cantidad: la orden tiene un remito o una factura registrados. */
 function conDocumentos(lineas: readonly LineaOrdenCompraDto[]): boolean {
-  return lineas.some((l) => l.cantidadConsumida > 0 || l.cantidadRecibida > 0 || l.cantidadFacturada > 0);
+  return lineas.some(
+    (l) => l.cantidadConsumida > 0 || l.cantidadRecibida > 0 || l.cantidadFacturada > 0,
+  );
 }
 
 /** Acciones de negocio de una orden según su estado (decisiones de implementación, ORDEN_COMPRA). */

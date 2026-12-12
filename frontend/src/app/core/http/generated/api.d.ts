@@ -9667,6 +9667,7 @@ export interface paths {
                     q?: string;
                     proveedorId: number;
                     tipo?: "BIEN" | "SERVICIO";
+                    soloBajoMinimo?: string;
                 };
                 header?: never;
                 path?: never;
@@ -11050,6 +11051,7 @@ export interface components {
             diasEntreCuotas: number;
             tasaInteresMoraAnual: number;
             observaciones: string | null;
+            usuarioEmision: string | null;
             motivoCierre: string | null;
             fechaCierre: string | null;
             lineas: components["schemas"]["LineaOrdenCompra"][];
@@ -11084,6 +11086,9 @@ export interface components {
             material: string | null;
             tamanio: string | null;
             costoVigente: number | null;
+            disponible: number | null;
+            pendiente: number | null;
+            stockMinimo: number | null;
         };
     };
     responses: never;

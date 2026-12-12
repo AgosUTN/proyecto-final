@@ -24,9 +24,12 @@ const TAMANIO_FILTRO = 100;
 @Injectable({ providedIn: 'root' })
 export class OrdenesCompraApi {
   private readonly http = inject(HttpClient);
-  private readonly crud = crudApi<OrdenCompraAltaDto, OrdenCompraDetalleDto, never, OrdenCompraFilaDto>(
-    'ordenes-compra',
-  );
+  private readonly crud = crudApi<
+    OrdenCompraAltaDto,
+    OrdenCompraDetalleDto,
+    never,
+    OrdenCompraFilaDto
+  >('ordenes-compra');
 
   readonly listarUrl = this.crud.listarUrl;
   readonly obtenerUrl = this.crud.obtenerUrl;
@@ -55,6 +58,7 @@ export class OrdenesCompraApi {
     { q, pagina, tamanio }: ConsultaReferencia,
     proveedorId: number,
     tipo: TipoOrdenCompra | null,
+    soloBajoMinimo = false,
   ): Observable<Paginado<VarianteElegibleDto>> {
     return this.http.get<Paginado<VarianteElegibleDto>>('ordenes-compra/variantes-elegibles', {
       params: paramsDeConsulta({
@@ -62,7 +66,11 @@ export class OrdenesCompraApi {
         tamanio,
         orden: 'producto',
         q,
-        filtros: { proveedorId: String(proveedorId), tipo: tipo ?? '' },
+        filtros: {
+          proveedorId: String(proveedorId),
+          tipo: tipo ?? '',
+          soloBajoMinimo: soloBajoMinimo ? 'true' : '',
+        },
       }),
     });
   }

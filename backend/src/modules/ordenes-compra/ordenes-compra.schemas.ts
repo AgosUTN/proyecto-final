@@ -71,6 +71,11 @@ export const varianteElegiblePaginaSchema = esquemaPagina({
     proveedorId: z.coerce.number().int().positive(),
     /** Tipo de las líneas ya cargadas: una orden es de bienes o de servicios. */
     tipo: z.enum(TipoProducto).optional(),
+    /**
+     * Solo las variantes de bienes cuyo stock disponible más lo pendiente de recibir es menor que el stock mínimo de su
+     * producto.
+     */
+    soloBajoMinimo: z.stringbool().default(false),
   },
 });
 export type VarianteElegiblePaginaDto = z.infer<typeof varianteElegiblePaginaSchema>;

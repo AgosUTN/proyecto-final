@@ -752,9 +752,11 @@ venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
 búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
-de pago precargada con la habitual y una fila editable por línea, con las variantes elegibles del proveedor y el costo
-vigente como precio; ficha en `/compras/ordenes/:id/ver`, con la condición copiada y lo pedido, recibido, facturado y
-pendiente de cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; las sugerencias
+de pago precargada con la habitual y una fila editable por línea, con las variantes elegibles del proveedor, su stock
+disponible, lo pendiente de recibir y el mínimo, el filtro «Solo bajo el stock mínimo» en la lista completa y el costo
+vigente como precio; el cambio de proveedor con líneas cargadas las quita, previa confirmación; ficha en
+`/compras/ordenes/:id/ver`, con quien la emitió, la condición copiada y lo pedido, recibido, facturado y pendiente de
+cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; las sugerencias
 de reposición y el PDF se incorporan en otra etapa), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera

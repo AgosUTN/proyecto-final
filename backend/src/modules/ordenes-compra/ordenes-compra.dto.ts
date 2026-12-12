@@ -63,6 +63,11 @@ export const ordenCompraDetalleDto = ordenCompraFilaDto
     /** Copia de la tasa de mora del proveedor al guardar. */
     tasaInteresMoraAnual: z.number(),
     observaciones: z.string().nullable(),
+    /**
+     * Nombre de usuario de quien emitió la orden. Nulo solo en las órdenes emitidas antes de que se registrara quién
+     * las emite.
+     */
+    usuarioEmision: z.string().nullable(),
     /** Del cierre con faltante; nulos en los demás estados. */
     motivoCierre: z.string().nullable(),
     fechaCierre: z.iso.datetime().nullable(),
@@ -83,6 +88,12 @@ export const varianteElegibleDto = z
     tamanio: z.string().nullable(),
     /** Costo vigente del producto (RNS-STK-18), que precarga el precio de la línea; nulo si todavía no rige ninguno. */
     costoVigente: z.number().nullable(),
+    /** Stock disponible de la variante; nulo en un servicio, que no tiene stock. */
+    disponible: z.number().int().nullable(),
+    /** Pedido a proveedores y todavía no recibido (RNS-MOV-07); nulo en un servicio. */
+    pendiente: z.number().int().nullable(),
+    /** Stock mínimo del producto; nulo en un servicio. */
+    stockMinimo: z.number().int().nullable(),
   })
   .meta({ id: 'VarianteElegibleOrdenCompra' });
 export type VarianteElegibleDto = z.infer<typeof varianteElegibleDto>;

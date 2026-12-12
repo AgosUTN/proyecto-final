@@ -1,6 +1,7 @@
 import { LineaOrdenCompraDto } from './models/orden-compra.dto';
 import {
   cierreDeOracion,
+  stockDeVariante,
   accionesDe,
   diaDeHoy,
   faltanteDelMinimo,
@@ -93,13 +94,16 @@ describe('Acciones según el estado de la orden', () => {
   it('se cancela solo una orden enviada sin remitos ni facturas', () => {
     expect(accionesDe('ENVIADA')).toEqual({ cancelar: true, cerrarConFaltante: false });
     expect(accionesDe('ENVIADA', [linea()])).toEqual({ cancelar: true, cerrarConFaltante: false });
-    expect(accionesDe('ENVIADA', [linea({ cantidadConsumida: 10, cantidadFacturada: 10 })])).toEqual(
-      { cancelar: false, cerrarConFaltante: false },
-    );
+    expect(
+      accionesDe('ENVIADA', [linea({ cantidadConsumida: 10, cantidadFacturada: 10 })]),
+    ).toEqual({ cancelar: false, cerrarConFaltante: false });
   });
 
   it('RNS-OC-07: se cierra con faltante solo una orden parcialmente recibida', () => {
-    expect(accionesDe('PARCIALMENTE_RECIBIDA')).toEqual({ cancelar: false, cerrarConFaltante: true });
+    expect(accionesDe('PARCIALMENTE_RECIBIDA')).toEqual({
+      cancelar: false,
+      cerrarConFaltante: true,
+    });
     for (const estado of ['COMPLETADA', 'COMPLETADA_CON_FALTANTE', 'CANCELADA'] as const) {
       expect(accionesDe(estado)).toEqual({ cancelar: false, cerrarConFaltante: false });
     }
@@ -109,9 +113,9 @@ describe('Acciones según el estado de la orden', () => {
     expect(situacionDe('ENVIADA', [linea()])).toContain(
       'Puede cancelarse mientras no tenga remitos ni facturas.',
     );
-    expect(situacionDe('ENVIADA', [linea({ cantidadRecibida: 12, cantidadConsumida: 12 })])).toContain(
-      'Ya no puede cancelarse porque tiene un remito o una factura registrados.',
-    );
+    expect(
+      situacionDe('ENVIADA', [linea({ cantidadRecibida: 12, cantidadConsumida: 12 })]),
+    ).toContain('Ya no puede cancelarse porque tiene un remito o una factura registrados.');
     expect(situacionDe('CANCELADA', [linea()])).toBe(
       'Orden cancelada. No admite remitos ni facturas.',
     );
@@ -122,5 +126,22 @@ describe('Nombre de un registro al cierre de una oración', () => {
   it('agrega el punto final solo si el nombre no lo trae', () => {
     expect(cierreDeOracion('Cristalería del Sur S.A.')).toBe('Cristalería del Sur S.A.');
     expect(cierreDeOracion('Vidrios Norte')).toBe('Vidrios Norte.');
+  });
+});
+
+describe('Stock de la variante de una línea', () => {
+  it('marca la variante cuyo disponible más lo pendiente no alcanza el mínimo', () => {
+    expect(stockDeVariante({ disponible: 4, pendiente: 6, stockMinimo: 12 })).toEqual({
+      disponible: 4,
+      pendiente: 6,
+      stockMinimo: 12,
+      bajo: true,
+    });
+    expect(stockDeVariante({ disponible: 4, pendiente: 8, stockMinimo: 12 })?.bajo).toBe(false);
+    expect(stockDeVariante({ disponible: 12, pendiente: 0, stockMinimo: 12 })?.bajo).toBe(false);
+  });
+
+  it('un servicio no tiene stock', () => {
+    expect(stockDeVariante({ disponible: null, pendiente: null, stockMinimo: null })).toBeNull();
   });
 });
