@@ -186,10 +186,10 @@ describe('ProductosPage', () => {
     );
   });
 
-  it('decisión PUBLICACION_TIENDANUBE: publica la selección de a un producto e informa los que no se publicaron', async () => {
+  it('decisión PUBLICACION_TIENDANUBE: agrega la selección a Tiendanube sin enviarla e informa las omitidas', async () => {
     const { responder, raiz, texto, boton, backend } = await crear();
     await responder();
-    expect(texto()).toContain('Sin publicar');
+    expect(texto()).not.toContain('Sin publicar');
 
     (
       raiz.querySelector(
@@ -197,33 +197,42 @@ describe('ProductosPage', () => {
       ) as HTMLInputElement
     ).click();
     await esperar();
-    boton('Publicar en la tienda')!.click();
+    boton('Agregar a integración')!.click();
+    await esperar();
+    const opcion = [
+      ...document.querySelectorAll<HTMLButtonElement>('.menu-acciones .lista-flotante__opcion'),
+    ].find((b) => b.textContent?.includes('Tiendanube'))!;
+    expect(opcion.textContent).toContain('Tienda online: catálogo, precio y stock');
+    opcion.click();
     await esperar();
 
-    // De a uno: la segunda solicitud sale recién con la respuesta de la primera
-    backend
-      .expectOne('tiendanube/productos/7/publicar')
-      .flush({ datos: { productoId: 7, estado: 'PUBLICADO' } });
-    backend.expectNone('tiendanube/productos/7/publicar');
-    await esperar();
-    backend.expectOne('tiendanube/productos/8/publicar').flush(
-      {
-        status: 409,
-        code: 'TIENDANUBE_RECHAZO',
-        mensaje: 'Rechazo.',
-        detalle: 'Nombre inválido',
+    const solicitud = backend.expectOne('tiendanube/publicaciones');
+    expect(solicitud.request.method).toBe('POST');
+    expect(solicitud.request.body).toEqual({ productoIds: [7, 8] });
+    solicitud.flush({
+      datos: {
+        agregados: 1,
+        existentes: 0,
+        omitidos: [
+          {
+            productoId: 8,
+            nombre: 'Vaso alto de vidrio',
+            motivo: 'Los servicios no se publican en la tienda online.',
+          },
+        ],
       },
-      { status: 409, statusText: 'Conflict' },
-    );
+    });
     await esperar();
     for (const req of backend.match((r) => r.url === 'tiendanube/productos')) {
-      req.flush({ datos: [{ productoId: 7, estado: 'PUBLICADO', url: null }] });
+      req.flush({ datos: [{ productoId: 7, estado: 'SIN_ENVIAR', url: null }] });
     }
     await esperar();
 
-    expect(texto()).toContain('Un producto no se publicó.');
-    expect(texto()).toContain('«Vaso alto de vidrio»');
-    expect(texto()).toContain('Nombre inválido');
-    expect(texto()).toContain('Publicado');
+    expect(texto()).toContain('Un producto no se agregó.');
+    expect(texto()).toContain(
+      '«Vaso alto de vidrio»: Los servicios no se publican en la tienda online.',
+    );
+    expect(texto()).toContain('Sin enviar');
+    expect(backend.match((r) => r.url.endsWith('/publicar'))).toHaveLength(0);
   });
 });

@@ -1,0 +1,322 @@
+<app-cabecera titulo="Integraciones" [bajada]="bajada()">
+  <ng-container cabecera-acciones>
+    @if (vinculada()) {
+      <a appBoton="secundario" routerLink="configuracion">Configurar</a>
+    }
+    @if (vinculada() && puedeEnviar()) {
+      <button
+        appBoton="primario"
+        type="button"
+        [disabled]="envio() !== null || procesando() || !datos()?.conteos?.todos"
+        (click)="actualizarTodos()"
+      >
+        Actualizar todos
+      </button>
+    }
+  </ng-container>
+</app-cabecera>
+
+<app-pestanas
+  class="integracion__pestanas"
+  etiqueta="Integraciones"
+  controla="integracion-tiendanube"
+  [opciones]="pestanas"
+  [seleccion]="'tiendanube'"
+/>
+
+<div id="integracion-tiendanube">
+  @if (errorCarga() && !datos()) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la integración con Tiendanube"
+        [texto]="errorCarga()"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="recargar()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else if (!datosConexion() || !datos()) {
+    <div class="panel"><app-skeleton [anchos]="['60%', '80%', '40%']" /></div>
+  } @else if (!vinculada()) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="bandeja"
+        titulo="La tienda online no está vinculada"
+        texto="Configurar la aplicación de Tiendanube y vincular la tienda para publicar el catálogo, el precio y el stock."
+      >
+        <a vacio-acciones appBoton="primario" routerLink="configuracion">Configurar Tiendanube</a>
+      </app-estado-vacio>
+    </div>
+  } @else {
+    @if (resumen(); as r) {
+      <section class="panel integracion__estado" aria-label="Estado de la integración">
+        <dl class="datos integracion__datos">
+          <div>
+            <dt>Tienda online</dt>
+            <dd>
+              @if (datosConexion()?.urlTienda; as url) {
+                <a [href]="url" target="_blank" rel="noopener">{{
+                  datosConexion()?.nombreTienda
+                }}</a>
+              } @else {
+                {{ datosConexion()?.nombreTienda }}
+              }
+              <app-sello tono="exito">Vinculada</app-sello>
+            </dd>
+          </div>
+          <div>
+            <dt>Sincronización automática</dt>
+            <dd>
+              @if (r.automatica; as texto) {
+                {{ texto }}
+              } @else {
+                <app-sello tono="neutro">Desactivada</app-sello>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Última sincronización</dt>
+            <dd class="num">{{ r.ultima }}</dd>
+          </div>
+          <div>
+            <dt>Próxima sincronización</dt>
+            <dd class="num">{{ r.proxima }}</dd>
+          </div>
+          <div>
+            <dt>Stock de seguridad</dt>
+            <dd class="num">{{ r.stock }}</dd>
+          </div>
+        </dl>
+      </section>
+    }
+
+    @if (envio(); as e) {
+      <div class="integracion__aviso">
+        <app-alerta
+          tono="info"
+          rol="status"
+          [titulo]="
+            'Actualización en curso: ' +
+            (e.total - e.restantes).toLocaleString('es-AR') +
+            ' de ' +
+            e.total.toLocaleString('es-AR') +
+            (e.total === 1 ? ' producto enviado.' : ' productos enviados.')
+          "
+        >
+          La pantalla se actualiza sola. Es posible seguir trabajando en otras secciones mientras
+          tanto.
+        </app-alerta>
+      </div>
+    } @else if (filtro() === 'SIN_ENVIAR') {
+      <div class="integracion__aviso">
+        <app-alerta
+          tono="info"
+          titulo="Productos agregados que todavía no se enviaron a la tienda."
+        >
+          Se agregan con «Agregar a integración», desde el producto o desde el listado de productos,
+          y se publican al actualizarlos: se envían de a uno, en segundo plano, con su precio, su
+          stock, sus fotos y su categoría.
+        </app-alerta>
+      </div>
+    }
+
+    <div class="integracion__filtros">
+      <app-segmentado
+        etiqueta="Estado en la tienda"
+        [opciones]="opcionesFiltro()"
+        [valor]="filtro()"
+        (valorChange)="cambiarFiltro($event)"
+      />
+    </div>
+
+    <app-tabla
+      etiqueta="Productos en Tiendanube"
+      [columnas]="columnas"
+      [filas]="filas()"
+      [claveFila]="claveFila"
+      [descripcionFila]="descripcionFila"
+      [seleccionable]="puedeEnviar()"
+      [(seleccion)]="seleccion"
+      [cargando]="lista.isLoading() && !lista.hasValue()"
+      [orden]="orden()"
+      (ordenChange)="ordenar($event)"
+    >
+      <div tabla-herramientas class="tabla-herramientas">
+        <label class="sr-only" for="buscar-integracion"
+          >Buscar productos por nombre, código interno o SKU</label
+        >
+        <input
+          id="buscar-integracion"
+          class="integracion__buscar"
+          appInput
+          type="search"
+          placeholder="Buscar por nombre, código o SKU"
+          autocomplete="off"
+          [value]="texto()"
+          (input)="buscar($event)"
+        />
+        <label class="sr-only" for="filtro-categoria-integracion">Filtrar por categoría</label>
+        <select
+          id="filtro-categoria-integracion"
+          class="integracion__categoria"
+          appInput
+          [value]="categoria()"
+          (change)="filtrarCategoria($event)"
+        >
+          <option value="">Todas las categorías</option>
+          @for (c of opcionesCategoria(); track c.id) {
+            <option [value]="c.id" [selected]="categoria() === '' + c.id">
+              {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <ng-container tabla-masiva>
+        <button
+          appBoton="secundario"
+          tamanio="sm"
+          type="button"
+          [disabled]="procesando()"
+          (click)="actualizarSeleccion()"
+        >
+          Actualizar seleccionados
+        </button>
+      </ng-container>
+
+      @if (errorAccion(); as mensaje) {
+        <div tabla-herramientas class="integracion__aviso-tabla">
+          <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+            mensaje
+          }}</app-alerta>
+        </div>
+      }
+
+      <ng-template appCelda="producto" let-p>
+        <div class="integracion__producto">
+          @if (p.fotoPrincipal) {
+            <img class="integracion__miniatura" [src]="p.fotoPrincipal" alt="" loading="lazy" />
+          } @else {
+            <span class="integracion__miniatura" aria-hidden="true"></span>
+          }
+          <span class="integracion__textos">
+            <a
+              class="celda-principal integracion__nombre"
+              [routerLink]="['/inventario/productos', p.productoId]"
+              >{{ p.nombre }}</a
+            >
+            <span class="celda-secundaria num">{{ p.codigoInterno }}</span>
+          </span>
+        </div>
+      </ng-template>
+
+      <ng-template appCelda="categoria" let-p>
+        <span class="integracion__categoria-celda">{{ p.categoria }}</span>
+      </ng-template>
+
+      <ng-template appCelda="variantes" let-p>
+        <span class="num">{{ p.variantes }}</span>
+      </ng-template>
+
+      <ng-template appCelda="precio" let-p>
+        @if (p.estado === 'SIN_ENVIAR' || p.precioPublicado === null) {
+          <span class="t-sec" aria-hidden="true">—</span>
+          <span class="sr-only">Sin publicar</span>
+        } @else {
+          <span class="integracion__precio">
+            <span class="num">{{ p.precioPublicado | ars }}</span>
+            @if (p.precioPropio) {
+              <span class="celda-secundaria">Precio propio</span>
+            }
+          </span>
+        }
+      </ng-template>
+
+      <ng-template appCelda="stock" let-p>
+        @if (p.estado === 'SIN_ENVIAR' || p.estado === 'DESVINCULADO') {
+          <span class="t-sec" aria-hidden="true">—</span>
+          <span class="sr-only">Sin publicar</span>
+        } @else {
+          <span class="num">{{ p.stockPublicado }}</span>
+        }
+      </ng-template>
+
+      <ng-template appCelda="estado" let-p>
+        <div class="integracion__estado-celda">
+          <app-sello [tono]="estadoDe(p).tono">{{ estadoDe(p).texto }}</app-sello>
+          @if (detalleDe(p); as detalle) {
+            <span [class]="p.estado === 'ERROR' ? 'integracion__motivo' : 'celda-secundaria'">{{
+              detalle
+            }}</span>
+          }
+        </div>
+      </ng-template>
+
+      <ng-template appCelda="fechaSincronizacion" let-p>
+        @if (p.fechaSincronizacion) {
+          <span class="num">{{ fecha(p.fechaSincronizacion) }}</span>
+        } @else {
+          <span class="t-sec" aria-hidden="true">—</span>
+          <span class="sr-only">Sin sincronizaciones</span>
+        }
+      </ng-template>
+
+      <ng-template appAccionesFila let-p>
+        <app-menu-acciones
+          [etiqueta]="'Acciones de ' + p.nombre"
+          [acciones]="acciones().get(p.productoId) ?? []"
+        />
+      </ng-template>
+
+      @if (lista.error()) {
+        <app-estado-vacio
+          tabla-vacia
+          icono="alerta"
+          titulo="No fue posible cargar los productos"
+          [texto]="errorCarga()"
+        >
+          <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+            Reintentar
+          </button>
+        </app-estado-vacio>
+      } @else if (filtrado()) {
+        <app-estado-vacio
+          tabla-vacia
+          titulo="Ningún producto coincide con los filtros"
+          texto="Ajustar la búsqueda o la categoría, o quitarlas para ver todos los productos."
+        >
+          <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+            Quitar filtros
+          </button>
+        </app-estado-vacio>
+      } @else if (filtro()) {
+        <app-estado-vacio
+          tabla-vacia
+          titulo="Ningún producto en este estado"
+          texto="Elegir otro estado o «Todos» para ver los productos agregados a la integración."
+        />
+      } @else {
+        <app-estado-vacio
+          tabla-vacia
+          titulo="Agregar productos a la integración"
+          texto="Los productos se agregan con «Agregar a integración», desde el formulario del producto o desde el listado de productos."
+        >
+          <a vacio-acciones appBoton="secundario" routerLink="/inventario/productos"
+            >Ir a Productos</a
+          >
+        </app-estado-vacio>
+      }
+
+      <app-paginador
+        tabla-pie
+        [total]="total()"
+        [pagina]="query().pagina"
+        (paginaChange)="query.actualizar({ pagina: $event })"
+        [tamanio]="query().tamanio"
+        (tamanioChange)="query.actualizar({ tamanio: $event })"
+      />
+    </app-tabla>
+  }
+</div>

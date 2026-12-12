@@ -15,6 +15,7 @@ import {
   HistorialDto,
   ProductoDetalleDto,
   PublicacionTiendaDto,
+  ResultadoAgregarDto,
 } from './models/producto-detalle.dto';
 import { ProductoFilaDto } from './models/producto-fila.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from './models/opciones.dto';
@@ -153,10 +154,20 @@ export class ProductosApi {
     return `tiendanube/productos/${id}`;
   }
 
-  /** Publica el producto en la tienda online o actualiza su publicación con los datos guardados. */
-  publicarEnTienda(id: number): Observable<PublicacionTiendaDto> {
+  /**
+   * Agrega los productos a la integración con Tiendanube, sin enviarlos: se publican al actualizarlos desde
+   * Configuración › Integraciones. Informa los omitidos, como los servicios, con su motivo.
+   */
+  agregarAIntegracion(productoIds: number[]): Observable<ResultadoAgregarDto> {
     return this.http
-      .post<Respuesta<PublicacionTiendaDto>>(`tiendanube/productos/${id}/publicar`, null)
+      .post<Respuesta<ResultadoAgregarDto>>('tiendanube/publicaciones', { productoIds })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Quita el producto de la integración con Tiendanube y lo elimina de la tienda si estaba publicado. */
+  quitarDeIntegracion(id: number): Observable<PublicacionTiendaDto> {
+    return this.http
+      .delete<Respuesta<PublicacionTiendaDto>>(`tiendanube/productos/${id}`)
       .pipe(map((r) => r.datos));
   }
 

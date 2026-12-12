@@ -204,14 +204,17 @@ const TEXTOS: Record<string, string> = {
 
   // Tienda online en Tiendanube
   TIENDANUBE_APLICACION_NO_CONFIGURADA:
-    'Los datos de la aplicación de Tiendanube no están configurados. Se configuran en Parámetros › Tiendanube.',
+    'Los datos de la aplicación de Tiendanube no están configurados. Se configuran en Configuración › Integraciones › Tiendanube.',
   TIENDANUBE_SECRETO_REQUERIDO:
     'La clave secreta es obligatoria al configurar la aplicación por primera vez o al cambiar su identificador.',
   TIENDANUBE_NO_VINCULADA:
-    'La tienda online no está vinculada. La vinculación se realiza en Parámetros › Tiendanube.',
+    'La tienda online no está vinculada. La vinculación se realiza en Configuración › Integraciones › Tiendanube.',
   TIENDANUBE_CREDENCIAL_INVALIDA:
-    'Tiendanube no acepta la credencial de la tienda. Es necesario vincularla nuevamente en Parámetros › Tiendanube.',
+    'Tiendanube no acepta la credencial de la tienda. Es necesario vincularla nuevamente en Configuración › Integraciones › Tiendanube.',
   TIENDANUBE_RECHAZO: 'Tiendanube rechazó la solicitud.',
+  TIENDANUBE_PRODUCTO_NO_AGREGADO: 'El producto no está agregado a la integración con Tiendanube.',
+  TIENDANUBE_FRECUENCIA_REQUERIDA:
+    'La frecuencia es obligatoria para activar la sincronización automática.',
   TIENDANUBE_NO_DISPONIBLE:
     'Tiendanube no respondió la solicitud. Es posible reintentarla en unos minutos.',
   TIENDANUBE_PRODUCTO_SERVICIO: 'Los servicios no se publican en la tienda online.',

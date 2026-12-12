@@ -37,12 +37,8 @@ export default [
         data: { breadcrumb: 'Tolerancias de compra' },
         loadComponent: () => import('./pages/tolerancias-page'),
       },
-      {
-        path: 'tiendanube',
-        title: 'Tiendanube',
-        data: { breadcrumb: 'Tiendanube' },
-        loadComponent: () => import('./pages/tiendanube-page'),
-      },
+      // La configuración de Tiendanube pasó a Configuración › Integraciones
+      { path: 'tiendanube', redirectTo: '/config/integraciones/tiendanube/configuracion' },
     ],
   },
 ] satisfies Routes;

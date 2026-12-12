@@ -46,9 +46,10 @@ export function estadoDeAutorizacion(
 
 /**
  * Publicación de un producto en la tienda online (decisiones de implementación, `PUBLICACION_TIENDANUBE`). `null`: el
- * producto nunca se publicó.
+ * producto no está agregado a la integración.
  */
 export const ESTADO_PUBLICACION: Record<NonNullable<Publicacion['estado']>, Estado> = {
+  SIN_ENVIAR: { texto: 'Sin enviar', tono: 'neutro' },
   PUBLICANDO: { texto: 'Publicando', tono: 'info' },
   PUBLICADO: { texto: 'Publicado', tono: 'exito' },
   OCULTO: { texto: 'Oculto en la tienda', tono: 'neutro' },
@@ -56,7 +57,15 @@ export const ESTADO_PUBLICACION: Record<NonNullable<Publicacion['estado']>, Esta
   DESVINCULADO: { texto: 'Desvinculado', tono: 'adv' },
 };
 
-/** Estado de la publicación de un producto, con el de un producto que nunca se publicó. */
-export function estadoDePublicacion(estado: Publicacion['estado']): Estado {
-  return estado ? ESTADO_PUBLICACION[estado] : { texto: 'Sin publicar', tono: 'neutro' };
+/**
+ * Estado de la publicación de un producto agregado a la integración. Uno publicado con cambios sin enviar está
+ * «Pendiente de envío».
+ */
+export function estadoDePublicacion(
+  estado: NonNullable<Publicacion['estado']>,
+  pendiente = false,
+): Estado {
+  return pendiente && estado === 'PUBLICADO'
+    ? { texto: 'Pendiente de envío', tono: 'info' }
+    : ESTADO_PUBLICACION[estado];
 }

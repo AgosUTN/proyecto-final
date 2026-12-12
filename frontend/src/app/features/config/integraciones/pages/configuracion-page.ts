@@ -9,15 +9,16 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from '@core/http/error-catalog';
 import { Respuesta } from '@shared/data-access/api.types';
-import { avisoDeErrores, erroresDeSeccion } from '@shared/forms/secciones';
+import { SeccionCampos, avisoDeErrores, estadoSecciones } from '@shared/forms/secciones';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
@@ -28,25 +29,54 @@ import {
   DialogoService,
   EstadoVacio,
   InputCampo,
-  Pestanas,
+  SeccionFormularioPanel,
+  SeccionesFormulario,
   Sello,
   Skeleton,
   ToastService,
 } from '@shared/ui';
-import { filter, switchMap } from 'rxjs';
+import { Observable, concat, filter, last, switchMap } from 'rxjs';
 import {
   ConexionTiendanubeDto,
+  FrecuenciaSincronizacion,
   ImportacionCategoriasDto,
   ResultadoVinculacion,
+  SincronizacionTiendanubeDto,
+  VerificacionTiendanubeDto,
 } from '../data-access/models/tiendanube.dto';
 import { TiendanubeApi } from '../data-access/tiendanube.api';
-import { RUTA_SECCION, SECCIONES_PARAMETROS, SeccionParametros } from '../parametros.secciones';
-
-type CampoAplicacion = 'appId' | 'nombre' | 'correoContacto' | 'secreto';
-const CAMPOS: readonly CampoAplicacion[] = ['appId', 'nombre', 'correoContacto', 'secreto'];
 
 /** Ruta del retorno de la autorización, que se registra como dirección de redirección de la aplicación. */
 const RUTA_RETORNO = '/api/tiendanube-retorno';
+
+/** Frecuencias de la sincronización automática que admite la API. */
+export const FRECUENCIAS: { valor: FrecuenciaSincronizacion; etiqueta: string }[] = [
+  { valor: 1, etiqueta: 'Cada minuto' },
+  { valor: 5, etiqueta: 'Cada 5 minutos' },
+  { valor: 15, etiqueta: 'Cada 15 minutos' },
+  { valor: 30, etiqueta: 'Cada 30 minutos' },
+  { valor: 60, etiqueta: 'Cada hora' },
+];
+
+const STOCK_MAXIMO = 100_000;
+
+type CampoConfiguracion =
+  | 'appId'
+  | 'nombre'
+  | 'correoContacto'
+  | 'secreto'
+  | 'automatica'
+  | 'frecuenciaMinutos'
+  | 'stockSeguridad'
+  | 'horaDiaria';
+
+const CAMPOS_APLICACION = ['appId', 'nombre', 'correoContacto', 'secreto'] as const;
+const CAMPOS_SINCRONIZACION = [
+  'automatica',
+  'frecuenciaMinutos',
+  'stockSeguridad',
+  'horaDiaria',
+] as const;
 
 /** Aviso de la vinculación según el resultado con el que vuelve el navegador desde Tiendanube. */
 const AVISO_VINCULACION: Record<
@@ -79,16 +109,24 @@ function textoDe(error: unknown): string {
     : textoDeError('');
 }
 
+function plural(cantidad: number, singular: string, varios: string): string {
+  return `${cantidad} ${cantidad === 1 ? singular : varios}`;
+}
+
 /**
- * Pestaña «Tiendanube» de Parámetros: datos de la aplicación del negocio en el portal de socios de Tiendanube,
- * vinculación de la tienda online e importación de sus categorías (convenciones de la API, sección 7.12).
+ * Configuración de Tiendanube (Configuración › Integraciones › Tiendanube, mockups 132, 133 y 142 a 147): datos de la
+ * aplicación del negocio, vinculación de la tienda, importación de categorías, parámetros de la sincronización y
+ * verificación de la tienda (convenciones de la API, sección 7.12). Formulario con `pestanas="telefono"`: en escritorio
+ * y tablet entra completo en la pantalla; en teléfono, una pestaña por sección.
  */
 @Component({
-  selector: 'app-tiendanube-page',
+  selector: 'app-configuracion-tiendanube-page',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     Cabecera,
-    Pestanas,
+    SeccionesFormulario,
+    SeccionFormularioPanel,
     Campo,
     InputCampo,
     BarraAcciones,
@@ -100,10 +138,10 @@ function textoDe(error: unknown): string {
     FechaPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './tiendanube-page.html',
-  styleUrl: './parametros-page.scss',
+  templateUrl: './configuracion-page.html',
+  styleUrl: './integraciones.scss',
 })
-export default class TiendanubePage {
+export default class ConfiguracionPage {
   private readonly api = inject(TiendanubeApi);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -114,21 +152,30 @@ export default class TiendanubePage {
   /** Resultado de la vinculación, en la dirección con la que vuelve el navegador desde Tiendanube. */
   readonly vinculacion = input<string | undefined>();
 
-  protected readonly secciones = SECCIONES_PARAMETROS;
+  protected readonly frecuencias = FRECUENCIAS;
   protected readonly direccionRetorno = `${window.location.origin}${RUTA_RETORNO}`;
 
   protected readonly detalle = httpResource<Respuesta<ConexionTiendanubeDto>>(
     () => this.api.conexionUrl,
   );
+  protected readonly sincronizacion = httpResource<Respuesta<SincronizacionTiendanubeDto>>(
+    () => this.api.sincronizacionUrl,
+  );
   protected readonly conexion = computed(() =>
     this.detalle.hasValue() ? this.detalle.value().datos : null,
   );
-  protected readonly errorCarga = computed(() =>
-    this.detalle.error() ? textoDeError(codigoDe(this.detalle.error())) : null,
+  private readonly datosSincronizacion = computed(() =>
+    this.sincronizacion.hasValue() ? this.sincronizacion.value().datos : null,
   );
+  protected readonly errorCarga = computed(() => {
+    const error = this.detalle.error() ?? this.sincronizacion.error();
+    return error ? textoDeError(codigoDe(error)) : null;
+  });
+  protected readonly cargando = computed(() => !this.conexion() || !this.datosSincronizacion());
   protected readonly configurada = computed(() => this.conexion()?.aplicacion != null);
+  protected readonly vinculada = computed(() => this.conexion()?.vinculada === true);
   protected readonly selloConexion = computed(() =>
-    this.conexion()?.vinculada
+    this.vinculada()
       ? { texto: 'Vinculada', tono: 'exito' as const }
       : { texto: 'Sin vincular', tono: 'neutro' as const },
   );
@@ -138,6 +185,14 @@ export default class TiendanubePage {
     nombre: ['', [Validators.required, Validators.maxLength(100)]],
     correoContacto: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     secreto: ['', [Validators.maxLength(200)]],
+    automatica: [false],
+    frecuenciaMinutos: this.fb.control<FrecuenciaSincronizacion | null>(null),
+    stockSeguridad: this.fb.control<number | null>(null, [
+      Validators.min(0),
+      Validators.max(STOCK_MAXIMO),
+      Validators.pattern(/^\d+$/),
+    ]),
+    horaDiaria: [''],
   });
 
   protected readonly guardando = signal(false);
@@ -148,6 +203,19 @@ export default class TiendanubePage {
   protected readonly importando = signal(false);
   protected readonly errorImportacion = signal<string | null>(null);
   protected readonly importacion = signal<ImportacionCategoriasDto | null>(null);
+  protected readonly verificando = signal(false);
+  protected readonly errorVerificacion = signal<string | null>(null);
+
+  protected readonly estado = estadoSecciones(
+    this.form,
+    [
+      { id: 'aplicacion', etiqueta: 'Aplicación', campos: CAMPOS_APLICACION },
+      { id: 'tienda', etiqueta: 'Tienda', campos: [] },
+      { id: 'sincronizacion', etiqueta: 'Sincronización', campos: CAMPOS_SINCRONIZACION },
+    ] satisfies SeccionCampos<CampoConfiguracion>[],
+    this.enviado,
+  );
+  private readonly ficha = viewChild(SeccionesFormulario);
 
   /** Aviso del resultado de la vinculación con el que volvió el navegador, si no fue exitosa. */
   protected readonly avisoVinculacion = computed(() => {
@@ -158,36 +226,38 @@ export default class TiendanubePage {
   });
 
   protected readonly bajada = computed(() => {
-    const conexion = this.conexion();
-    if (!conexion) return null;
     const simulado =
-      conexion.servicio === 'simulado'
+      this.conexion()?.servicio === 'simulado'
         ? ' El servicio es una simulación: no se comunica con Tiendanube.'
         : '';
-    if (!conexion.aplicacion)
-      return `La aplicación de Tiendanube está pendiente de configuración.${simulado}`;
-    if (!conexion.vinculada)
-      return `La aplicación está configurada y la tienda online está pendiente de vinculación.${simulado}`;
-    return `Tienda online vinculada: ${conexion.nombreTienda}. El catálogo, el precio y el stock se publican desde Productos.${simulado}`;
+    return `Aplicación del negocio, vinculación de la tienda, categorías y sincronización.${simulado}`;
   });
 
-  /** Texto de ayuda de la clave secreta: obligatoria solo al configurar la aplicación por primera vez. */
+  /**
+   * Texto de ayuda de la clave secreta, obligatoria solo al configurar la aplicación por primera vez. Guardada, el campo
+   * lo indica con «Guardada» y no lleva ayuda (mockup 132).
+   */
   protected readonly ayudaSecreto = computed(() =>
-    this.configurada()
-      ? 'Guardada. Completar solo para reemplazarla.'
-      : 'La clave que muestra el portal de socios junto al identificador.',
+    this.configurada() ? null : 'La que muestra el portal de socios junto al identificador.',
+  );
+  protected readonly marcadorSecreto = computed(() => (this.configurada() ? 'Guardada' : ''));
+
+  /** Última verificación de la tienda, con su resumen. */
+  protected readonly verificacion = computed(
+    () => this.datosSincronizacion()?.ultimaVerificacion ?? null,
   );
 
   constructor() {
     effect(() => {
       const aplicacion = this.conexion()?.aplicacion;
       untracked(() => {
-        this.form.reset({
+        this.form.patchValue({
           appId: aplicacion?.appId ?? '',
           nombre: aplicacion?.nombre ?? '',
           correoContacto: aplicacion?.correoContacto ?? '',
           secreto: '',
         });
+        for (const campo of CAMPOS_APLICACION) this.form.controls[campo].markAsPristine();
         const secreto = this.form.controls.secreto;
         secreto.setValidators(
           aplicacion
@@ -197,6 +267,29 @@ export default class TiendanubePage {
         secreto.updateValueAndValidity();
       });
     });
+
+    effect(() => {
+      const datos = this.datosSincronizacion();
+      if (!datos) return;
+      untracked(() => {
+        this.form.patchValue({
+          automatica: datos.automatica,
+          frecuenciaMinutos: (datos.frecuenciaMinutos as FrecuenciaSincronizacion | null) ?? null,
+          stockSeguridad: datos.stockSeguridad,
+          horaDiaria: datos.horaDiaria ?? '',
+        });
+        for (const campo of CAMPOS_SINCRONIZACION) this.form.controls[campo].markAsPristine();
+      });
+    });
+
+    // La frecuencia es obligatoria para activar la sincronización automática
+    this.form.controls.automatica.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((automatica) => {
+        const frecuencia = this.form.controls.frecuenciaMinutos;
+        frecuencia.setValidators(automatica ? [Validators.required] : []);
+        frecuencia.updateValueAndValidity();
+      });
 
     // El resultado de la vinculación se informa una vez y se quita de la dirección
     effect(() => {
@@ -212,25 +305,24 @@ export default class TiendanubePage {
     });
   }
 
-  protected irA(seccion: string): void {
-    void this.router.navigate([RUTA_SECCION[seccion as SeccionParametros]]);
+  protected recargar(): void {
+    this.detalle.reload();
+    this.sincronizacion.reload();
   }
 
-  protected errorDe(campo: CampoAplicacion): string | null {
+  protected errorDe(campo: CampoConfiguracion): string | null {
     const control = this.form.controls[campo];
     if (!(control.touched || this.enviado())) return null;
     const errores = control.errors;
     if (campo === 'appId' && errores?.['pattern']) return 'Ingresar solo números.';
     if (campo === 'correoContacto' && errores?.['email'])
       return 'Ingresar un correo electrónico válido.';
+    if (campo === 'stockSeguridad' && errores?.['pattern']) return 'Ingresar un número entero.';
     return textoDeValidacion(errores);
   }
 
   protected aviso(): string | null {
-    if (!this.enviado()) return null;
-    return avisoDeErrores([
-      { etiqueta: 'Aplicación de Tiendanube', errores: erroresDeSeccion(this.form, CAMPOS) },
-    ]);
+    return avisoDeErrores(this.estado());
   }
 
   protected copiarDireccion(): void {
@@ -243,51 +335,78 @@ export default class TiendanubePage {
     this.enviado.set(true);
     if (this.form.invalid || this.guardando()) {
       this.form.markAllAsTouched();
+      this.ficha()?.enfocarPrimerError();
       return;
     }
     const valores = this.form.getRawValue();
     const cambiaAplicacion =
-      this.conexion()?.vinculada && this.conexion()?.aplicacion?.appId !== valores.appId.trim();
-    const confirmacion = cambiaAplicacion
-      ? this.dialogo.confirmar({
-          titulo: 'Cambiar la aplicación',
-          mensaje:
-            'Con otro identificador de aplicación, la credencial de la tienda deja de ser válida: la tienda se desvinculará y será necesario vincularla nuevamente.',
-          accion: 'Guardar y desvincular',
-          peligro: true,
-        })
-      : null;
-    if (confirmacion) {
-      confirmacion
-        .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => this.enviarAplicacion());
+      this.vinculada() && this.conexion()?.aplicacion?.appId !== valores.appId.trim();
+    if (!cambiaAplicacion) {
+      this.enviar();
       return;
     }
-    this.enviarAplicacion();
+    this.dialogo
+      .confirmar({
+        titulo: 'Cambiar la aplicación',
+        mensaje:
+          'Con otro identificador de aplicación, la credencial de la tienda deja de ser válida: la tienda se desvinculará y será necesario vincularla nuevamente.',
+        accion: 'Guardar y desvincular',
+        peligro: true,
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.enviar());
   }
 
-  private enviarAplicacion(): void {
+  /** Guarda la aplicación y la sincronización que cambiaron. La aplicación sin configurar se guarda siempre. */
+  private enviar(): void {
     const valores = this.form.getRawValue();
+    const solicitudes: Observable<unknown>[] = [];
+    const cambio = (campos: readonly CampoConfiguracion[]) =>
+      campos.some((c) => this.form.controls[c].dirty);
+    if (!this.configurada() || cambio(CAMPOS_APLICACION))
+      solicitudes.push(
+        this.api.guardarAplicacion({
+          appId: valores.appId.trim(),
+          nombre: valores.nombre.trim(),
+          correoContacto: valores.correoContacto.trim(),
+          secreto: valores.secreto.trim() || null,
+        }),
+      );
+    if (cambio(CAMPOS_SINCRONIZACION))
+      solicitudes.push(
+        this.api.guardarSincronizacion({
+          automatica: valores.automatica,
+          frecuenciaMinutos:
+            valores.frecuenciaMinutos === null
+              ? null
+              : (Number(valores.frecuenciaMinutos) as FrecuenciaSincronizacion),
+          stockSeguridad:
+            valores.stockSeguridad === null || `${valores.stockSeguridad}` === ''
+              ? null
+              : Number(valores.stockSeguridad),
+          horaDiaria: valores.horaDiaria || null,
+        }),
+      );
+    if (solicitudes.length === 0) {
+      this.enviado.set(false);
+      this.toasts.exito('Cambios guardados.');
+      return;
+    }
     this.guardando.set(true);
     this.errorAccion.set(null);
-    this.api
-      .guardarAplicacion({
-        appId: valores.appId.trim(),
-        nombre: valores.nombre.trim(),
-        correoContacto: valores.correoContacto.trim(),
-        secreto: valores.secreto.trim() || null,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    concat(...solicitudes)
+      .pipe(last(), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.guardando.set(false);
           this.enviado.set(false);
           this.toasts.exito('Cambios guardados.');
-          this.detalle.reload();
+          this.recargar();
         },
         error: (error: unknown) => {
           this.guardando.set(false);
           if (!applyServerErrors(this.form, error)) this.errorAccion.set(textoDe(error));
+          this.ficha()?.enfocarPrimerError();
         },
       });
   }
@@ -354,6 +473,26 @@ export default class TiendanubePage {
       });
   }
 
+  protected verificar(): void {
+    if (this.verificando()) return;
+    this.verificando.set(true);
+    this.errorVerificacion.set(null);
+    this.api
+      .verificar()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (datos) => {
+          this.verificando.set(false);
+          this.sincronizacion.set({ datos });
+          this.toasts.exito('Tienda verificada.');
+        },
+        error: (error: unknown) => {
+          this.verificando.set(false);
+          this.errorVerificacion.set(textoDe(error));
+        },
+      });
+  }
+
   /** Resumen de la importación: cuántas categorías se crearon y cuántas se vincularon con las existentes. */
   protected resumenImportacion({
     creadas,
@@ -365,11 +504,40 @@ export default class TiendanubePage {
         ? 'Ninguna categoría se importó.'
         : 'Las categorías de la tienda ya estaban disponibles en el sistema.';
     const partes = [
-      creadas ? `${creadas} ${creadas === 1 ? 'categoría creada' : 'categorías creadas'}` : null,
+      creadas ? plural(creadas, 'categoría creada', 'categorías creadas') : null,
       vinculadas
-        ? `${vinculadas} ${vinculadas === 1 ? 'categoría vinculada' : 'categorías vinculadas'} con una existente`
+        ? `${plural(vinculadas, 'categoría vinculada', 'categorías vinculadas')} con una existente`
         : null,
     ].filter(Boolean);
     return `${partes.join(' y ')}.`;
+  }
+
+  /** Si la verificación encontró algo que informar. */
+  protected conHallazgos(v: VerificacionTiendanubeDto): boolean {
+    return v.desvinculados.length + v.corregidos.length + v.sinVinculo.length > 0;
+  }
+
+  /** Resumen de la verificación: productos desvinculados, corregidos y sin vínculo con el sistema. */
+  protected resumenVerificacion(v: VerificacionTiendanubeDto): string {
+    if (!this.conHallazgos(v))
+      return 'La tienda coincide con el sistema: ningún producto requirió cambios.';
+    const partes: string[] = [];
+    if (v.desvinculados.length)
+      partes.push(
+        v.desvinculados.length === 1
+          ? '1 producto eliminado en Tiendanube quedó desvinculado'
+          : `${v.desvinculados.length} productos eliminados en Tiendanube quedaron desvinculados`,
+      );
+    if (v.corregidos.length)
+      partes.push(
+        `se ${v.corregidos.length === 1 ? 'corrigió 1 producto' : `corrigieron ${v.corregidos.length} productos`} con el precio o el stock modificados desde el panel`,
+      );
+    const texto = partes.length
+      ? `${partes.join(' y ').replace(/^./, (c) => c.toUpperCase())}.`
+      : '';
+    const sinVinculo = v.sinVinculo.length
+      ? ` ${v.sinVinculo.length === 1 ? '1 producto de la tienda no tiene' : `${v.sinVinculo.length} productos de la tienda no tienen`} vínculo con el sistema.`
+      : '';
+    return `${texto}${sinVinculo}`.trim();
   }
 }

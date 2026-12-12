@@ -9757,13 +9757,13 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Parámetros.
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
                  *
-                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Parámetros.
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
                  *
                  *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
                  *
-                 *     `TIENDANUBE_APLICACION_NO_CONFIGURADA`: Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Parámetros.
+                 *     `TIENDANUBE_APLICACION_NO_CONFIGURADA`: Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Configuración › Integraciones › Tiendanube.
                  */
                 409: {
                     headers: {
@@ -9861,7 +9861,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description `TIENDANUBE_APLICACION_NO_CONFIGURADA`: Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Parámetros. */
+                /** @description `TIENDANUBE_APLICACION_NO_CONFIGURADA`: Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Configuración › Integraciones › Tiendanube. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9896,7 +9896,7 @@ export interface paths {
         };
         /**
          * Obtener el estado de la publicación de varios productos
-         * @description Para la columna Tiendanube del listado de productos. Los productos que nunca se publicaron no figuran en la respuesta.
+         * @description Para la columna Tiendanube del listado de productos. Los productos que no se agregaron a la integración no figuran en la respuesta.
          *
          *     Permiso requerido: uno de `productos:leer`, `productos:editar`.
          */
@@ -9977,7 +9977,7 @@ export interface paths {
         };
         /**
          * Obtener la publicación de un producto en la tienda online
-         * @description Con `estado` nulo, el producto nunca se publicó. `avisos` informa los datos que faltan para el envío.
+         * @description Con `estado` nulo, el producto no se agregó a la integración. `avisos` informa los datos que faltan para el envío.
          *
          *     Permiso requerido: uno de `productos:leer`, `productos:editar`.
          */
@@ -10052,7 +10052,107 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Quitar un producto de la integración
+         * @description Si el producto está en Tiendanube, lo elimina de la tienda. Si Tiendanube no lo elimina, sigue agregado.
+         *
+         *     Permiso requerido: `productos:editar`.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Publicación del producto, con `estado` nulo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PublicacionTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
+                 *
+                 *     `TIENDANUBE_PRODUCTO_NO_AGREGADO`: El producto no está agregado a la integración con Tiendanube.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_NO_DISPONIBLE`: Tiendanube no respondió la solicitud. Es posible reintentarla. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10069,7 +10169,7 @@ export interface paths {
         put?: never;
         /**
          * Publicar un producto en la tienda online o actualizar su publicación
-         * @description Publica el producto con sus variantes activas, el precio vigente, el stock disponible, las fotos y la categoría. Si ya está publicado, envía los cambios; sin cambios desde la última sincronización, no envía nada. Si el producto ya no existe en Tiendanube, la publicación queda `DESVINCULADO`. Un rechazo informa el motivo en `detalle`.
+         * @description Publica el producto con sus variantes activas, el precio propio de la tienda o el de venta vigente con el descuento vigente, el stock disponible menos el stock de seguridad, las fotos y la categoría. Si ya está publicado, envía los cambios; sin cambios desde la última sincronización, no envía nada. Si el producto ya no existe en Tiendanube, la publicación queda `DESVINCULADO`. Un rechazo informa el motivo en `detalle`.
          *
          *     Permiso requerido: `productos:editar`.
          */
@@ -10132,13 +10232,13 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Parámetros.
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
                  *
-                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Parámetros.
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
                  *
                  *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
                  *
-                 *     `TIENDANUBE_APLICACION_NO_CONFIGURADA`: Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Parámetros.
+                 *     `TIENDANUBE_APLICACION_NO_CONFIGURADA`: Los datos de la aplicación de Tiendanube no están configurados. Se configuran desde Configuración › Integraciones › Tiendanube.
                  *
                  *     `TIENDANUBE_PRODUCTO_SERVICIO`: Un servicio no se publica en la tienda online.
                  *
@@ -10184,6 +10284,659 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tiendanube/sincronizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la configuración y el estado de la sincronización
+         * @description Parámetros de la sincronización (vacíos hasta que se configuran), último y próximo envío, resultado de la última verificación, cantidad de productos de la integración en cada estado y avance del envío solicitado en curso.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Estado de la sincronización. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["SincronizacionTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Guardar la configuración de la sincronización
+         * @description La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos los productos publicados. Sin hora diaria, no se realiza la actualización diaria.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfiguracionSincronizacionTiendanube"];
+                };
+            };
+            responses: {
+                /** @description Estado de la sincronización con la configuración guardada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["SincronizacionTiendanube"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_FRECUENCIA_REQUERIDA`: La frecuencia es obligatoria para activar la sincronización automática. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/verificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verificar la tienda online
+         * @description Recorre los productos de Tiendanube: desvincula las publicaciones cuyo producto ya no existe, envía de nuevo las que tienen un precio o un stock distinto del que corresponde e informa los productos de la tienda sin vínculo.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Estado de la sincronización con el resultado de la verificación. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["SincronizacionTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_NO_DISPONIBLE`: Tiendanube no respondió la solicitud. Es posible reintentarla. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/publicaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los productos agregados a la integración
+         * @description Con el precio y el stock que se publican. `estado` filtra por estado; `PENDIENTE`, los que tienen cambios sin enviar. `q` busca por nombre o código interno.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "producto" | "fechaSincronizacion" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "SIN_ENVIAR" | "PUBLICADO" | "PENDIENTE" | "ERROR" | "OCULTO" | "DESVINCULADO";
+                    categoriaId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de productos de la integración. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PublicacionTiendanubeFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Agregar productos a la integración
+         * @description Cada producto queda «Sin enviar» hasta que se envía desde Integraciones; no se comunica con Tiendanube. Los servicios no se agregan y se informan en `omitidos`.
+         *
+         *     Permiso requerido: `productos:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AgregarProductosTiendanube"];
+                };
+            };
+            responses: {
+                /** @description Resultado del alta. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ResultadoAgregarTiendanube"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/publicaciones/enviar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar productos a la tienda online
+         * @description Solicita el envío de los productos indicados o, sin `productoIds`, de todos los agregados. Se realiza en segundo plano, sin esperar la frecuencia; su avance se informa en `GET /sincronizacion`.
+         *
+         *     Permiso requerido: `productos:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EnvioTiendanube"];
+                };
+            };
+            responses: {
+                /** @description Cantidad de productos cuyo envío quedó solicitado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["EnvioSolicitadoTiendanube"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/productos/{id}/precio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Guardar el precio propio del producto en la tienda
+         * @description Con `precio` nulo se publica el precio de venta vigente. No modifica el precio de venta ni su historial. Si el producto está en Tiendanube, queda pendiente de envío.
+         *
+         *     Permiso requerido: `precios:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PrecioTiendanube"];
+                };
+            };
+            responses: {
+                /** @description Publicación del producto con el precio guardado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PublicacionTiendanube"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_PRODUCTO_NO_AGREGADO`: El producto no está agregado a la integración con Tiendanube. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tiendanube-retorno": {
         parameters: {
             query?: never;
@@ -10193,7 +10946,7 @@ export interface paths {
         };
         /**
          * Completar la vinculación de la tienda online
-         * @description Dirección de redirección de la aplicación de Tiendanube. Valida el `state`, canjea el código por la credencial de la tienda y redirige a Parámetros › Tiendanube con `vinculacion` igual a `exitosa`, `vencida`, `rechazada` o `no-disponible`.
+         * @description Dirección de redirección de la aplicación de Tiendanube. Valida el `state`, canjea el código por la credencial de la tienda y redirige a la configuración de Integraciones › Tiendanube con `vinculacion` igual a `exitosa`, `vencida`, `rechazada` o `no-disponible`.
          *
          *     Acceso público.
          */
@@ -10210,7 +10963,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Redirección a la pantalla de Parámetros. */
+                /** @description Redirección a la configuración de la integración. */
                 302: {
                     headers: {
                         [name: string]: unknown;
@@ -10605,6 +11358,21 @@ export interface components {
             nombre: string;
             correoContacto: string;
             secreto: string | null;
+        };
+        ConfiguracionSincronizacionTiendanube: {
+            automatica: boolean;
+            frecuenciaMinutos: (1 | 5 | 15 | 30 | 60) | null;
+            stockSeguridad: number | null;
+            horaDiaria: string | null;
+        };
+        AgregarProductosTiendanube: {
+            productoIds: number[];
+        };
+        EnvioTiendanube: {
+            productoIds?: number[];
+        };
+        PrecioTiendanube: {
+            precio: number | null;
         };
         ApiError: {
             status: number;
@@ -11237,17 +12005,97 @@ export interface components {
         PublicacionTiendanubeResumen: {
             productoId: number;
             /** @enum {string} */
-            estado: "PUBLICANDO" | "PUBLICADO" | "OCULTO" | "ERROR" | "DESVINCULADO";
+            estado: "SIN_ENVIAR" | "PUBLICANDO" | "PUBLICADO" | "OCULTO" | "ERROR" | "DESVINCULADO";
             url: string | null;
         };
         PublicacionTiendanube: {
             productoId: number;
-            estado: ("PUBLICANDO" | "PUBLICADO" | "OCULTO" | "ERROR" | "DESVINCULADO") | null;
+            estado: ("SIN_ENVIAR" | "PUBLICANDO" | "PUBLICADO" | "OCULTO" | "ERROR" | "DESVINCULADO") | null;
+            pendiente: boolean;
+            precioTienda: number | null;
             idExterno: string | null;
             url: string | null;
             ultimoError: string | null;
             fechaSincronizacion: string | null;
+            fechaAgregado: string | null;
             avisos: ("PESO" | "MEDIDAS")[];
+        };
+        SincronizacionTiendanube: {
+            automatica: boolean;
+            frecuenciaMinutos: number | null;
+            stockSeguridad: number | null;
+            horaDiaria: string | null;
+            ultimaEjecucion: string | null;
+            proximaEjecucion: string | null;
+            ultimaVerificacion: components["schemas"]["VerificacionTiendanube"] | null;
+            conteos: {
+                todos: number;
+                sinEnviar: number;
+                publicados: number;
+                pendientes: number;
+                conError: number;
+                ocultos: number;
+                desvinculados: number;
+            };
+            envio: {
+                total: number;
+                restantes: number;
+            } | null;
+        };
+        VerificacionTiendanube: {
+            /** Format: date-time */
+            fecha: string;
+            desvinculados: {
+                productoId: number;
+                nombre: string;
+            }[];
+            corregidos: {
+                productoId: number;
+                nombre: string;
+            }[];
+            sinVinculo: {
+                idExterno: string;
+                nombre: string;
+                sku: string | null;
+            }[];
+        };
+        PublicacionTiendanubeFila: {
+            productoId: number;
+            nombre: string;
+            codigoInterno: string;
+            categoria: string;
+            fotoPrincipal: string | null;
+            activo: boolean;
+            variantes: number;
+            precioPublicado: number | null;
+            precioPropio: boolean;
+            precioTienda: number | null;
+            precioVenta: {
+                valor: number;
+                /** Format: date-time */
+                desde: string;
+            } | null;
+            stockPublicado: number;
+            /** @enum {string} */
+            estado: "SIN_ENVIAR" | "PUBLICANDO" | "PUBLICADO" | "OCULTO" | "ERROR" | "DESVINCULADO";
+            pendiente: boolean;
+            ultimoError: string | null;
+            url: string | null;
+            fechaSincronizacion: string | null;
+            /** Format: date-time */
+            fechaAgregado: string;
+        };
+        ResultadoAgregarTiendanube: {
+            agregados: number;
+            existentes: number;
+            omitidos: {
+                productoId: number;
+                nombre: string;
+                motivo: string;
+            }[];
+        };
+        EnvioSolicitadoTiendanube: {
+            solicitados: number;
         };
     };
     responses: never;

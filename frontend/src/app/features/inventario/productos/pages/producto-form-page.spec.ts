@@ -23,17 +23,32 @@ async function responderGenerales(backend: HttpTestingController) {
   for (const req of backend.match((r) => r.url.startsWith('tiendanube/productos/')))
     req.flush({
       datos: {
+        ...SIN_AGREGAR,
         productoId: Number(req.request.url.split('/').pop()),
-        estado: null,
-        idExterno: null,
-        url: null,
-        ultimoError: null,
-        fechaSincronizacion: null,
-        avisos: [],
       },
     });
   await esperar();
 }
+
+/** Publicación de un producto que no está agregado a la integración con Tiendanube. */
+const SIN_AGREGAR = {
+  productoId: 1,
+  estado: null,
+  pendiente: false,
+  precioTienda: null,
+  idExterno: null,
+  url: null,
+  ultimoError: null,
+  fechaSincronizacion: null,
+  fechaAgregado: null,
+  avisos: [],
+};
+
+/** Opción de un menú abierto, que el CDK muestra fuera de la página. */
+const opcionDeMenu = (texto: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('.menu-acciones .lista-flotante__opcion')].find(
+    (b) => b.textContent?.includes(texto),
+  );
 
 /** Deja correr la navegación y los efectos sin esperar las solicitudes pendientes. */
 const esperar = () => new Promise((r) => setTimeout(r, 0));
@@ -310,7 +325,6 @@ describe('Formulario de producto', () => {
       'Datos generales',
       'Precio y costo',
       'Proveedores *',
-      'Tienda online',
       'Tolerancias de compra',
       'Variantes y stock',
     ]);
@@ -319,7 +333,7 @@ describe('Formulario de producto', () => {
     expect(f.texto()).toContain('49,7 %');
   });
 
-  it('decisión PUBLICACION_TIENDANUBE: publica el producto en la tienda online y muestra su estado', async () => {
+  it('decisión PUBLICACION_TIENDANUBE: «Agregar a integración» agrega el producto a Tiendanube sin enviarlo', async () => {
     const f = await crear(
       ['productos:leer', 'productos:editar'],
       '/inventario/productos/1',
@@ -329,32 +343,59 @@ describe('Formulario de producto', () => {
         activo: true,
       },
     );
-    expect(f.texto()).toContain('Sin publicar');
-    f.boton('Publicar en la tienda')!.click();
+    expect(f.raiz.querySelector('[appPublicacionTienda]')).toBeNull();
+    f.boton('Agregar a integración')!.click();
+    await f.harness.fixture.whenStable();
+    expect(opcionDeMenu('Tiendanube')?.textContent).toContain(
+      'Tienda online: catálogo, precio y stock',
+    );
+    opcionDeMenu('Tiendanube')!.click();
     await esperar();
-    const solicitud = f.backend.expectOne('tiendanube/productos/1/publicar');
+    const solicitud = f.backend.expectOne('tiendanube/publicaciones');
     expect(solicitud.request.method).toBe('POST');
-    solicitud.flush({
+    expect(solicitud.request.body).toEqual({ productoIds: [1] });
+    solicitud.flush({ datos: { agregados: 1, existentes: 0, omitidos: [] } });
+    await esperar();
+    f.backend.expectOne('tiendanube/productos/1').flush({
+      datos: { ...SIN_AGREGAR, estado: 'SIN_ENVIAR', fechaAgregado: '2026-12-12T16:30:00.000Z' },
+    });
+    await f.harness.fixture.whenStable();
+    expect(f.texto()).toContain('en Tiendanube, sin enviar');
+    expect(f.backend.match((r) => r.url.endsWith('/publicar'))).toHaveLength(0);
+  });
+
+  it('un producto agregado muestra su estado en el menú y la opción de quitarlo', async () => {
+    const f = await crear(
+      ['productos:leer', 'productos:editar'],
+      '/inventario/productos/1',
+      false,
+      {
+        ...PRODUCTO,
+        activo: true,
+      },
+    );
+    // La página ya consultó la publicación al cargar: se reemplaza por la de un producto publicado
+    const pagina = f.componente() as unknown as { publicacion: { set(v: unknown): void } };
+    pagina.publicacion.set({
       datos: {
-        productoId: 1,
+        ...SIN_AGREGAR,
         estado: 'PUBLICADO',
-        idExterno: '900',
-        url: 'https://tienda.test/productos/900',
-        ultimoError: null,
-        fechaSincronizacion: '2026-12-12T03:00:00.000Z',
-        avisos: ['PESO'],
+        fechaAgregado: '2026-12-10T15:00:00.000Z',
       },
     });
     await f.harness.fixture.whenStable();
-    expect(f.texto()).toContain('Publicado');
-    expect(f.texto()).toContain('Falta el peso del producto.');
-    expect(f.boton('Actualizar en la tienda')).toBeDefined();
+    expect(f.texto()).toContain('publicado en Tiendanube');
+    f.boton('Agregar a integración')!.click();
+    await f.harness.fixture.whenStable();
+    expect(opcionDeMenu('Tiendanube')?.textContent).toContain('Publicado');
+    expect(opcionDeMenu('Tiendanube')?.textContent).toContain('Agregado el 10/12/2026');
+    expect(opcionDeMenu('Quitar de Tiendanube')).toBeDefined();
+    expect(opcionDeMenu('Ver en Integraciones')).toBeDefined();
   });
 
-  it('un producto inactivo muestra el estado de la publicación sin la acción de publicar', async () => {
-    const f = await crear(['productos:leer', 'productos:editar']);
-    expect(f.texto()).toContain('Un producto inactivo no se publica en la tienda.');
-    expect(f.boton('Publicar en la tienda')).toBeUndefined();
+  it('sin permiso de edición no ofrece «Agregar a integración»', async () => {
+    const f = await crear(['productos:leer']);
+    expect(f.boton('Agregar a integración')).toBeUndefined();
   });
 
   it('muestra la categoría y los proveedores asignados en sus selectores de referencia', async () => {

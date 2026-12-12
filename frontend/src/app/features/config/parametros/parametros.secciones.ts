@@ -1,7 +1,6 @@
 import { OpcionPestana } from '@shared/ui';
 
-export type SeccionParametros =
-  'canales' | 'medios' | 'politica' | 'fiscales' | 'tolerancias' | 'tiendanube';
+export type SeccionParametros = 'canales' | 'medios' | 'politica' | 'fiscales' | 'tolerancias';
 
 /** Pestañas de Parámetros: cada una es una ruta propia, de modo que el enlace y la recarga conservan la sección. */
 export const SECCIONES_PARAMETROS: OpcionPestana[] = [
@@ -10,7 +9,6 @@ export const SECCIONES_PARAMETROS: OpcionPestana[] = [
   { id: 'politica', etiqueta: 'Política de devolución' },
   { id: 'fiscales', etiqueta: 'Datos fiscales' },
   { id: 'tolerancias', etiqueta: 'Tolerancias de compra' },
-  { id: 'tiendanube', etiqueta: 'Tiendanube' },
 ];
 
 /** Ruta de cada pestaña. */
@@ -20,5 +18,4 @@ export const RUTA_SECCION: Record<SeccionParametros, string> = {
   politica: '/config/parametros/politica-de-devolucion',
   fiscales: '/config/parametros/datos-fiscales',
   tolerancias: '/config/parametros/tolerancias-de-compra',
-  tiendanube: '/config/parametros/tiendanube',
 };

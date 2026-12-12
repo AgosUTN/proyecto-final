@@ -1,0 +1,186 @@
+@use 'mixins' as m;
+
+// --- Listado ------------------------------------------------------------------------------------------
+.integracion__pestanas {
+  display: block;
+  margin-bottom: var(--esp-5);
+}
+
+.integracion__estado {
+  display: block;
+  margin-bottom: var(--esp-5);
+}
+
+.integracion__datos {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  gap: var(--esp-4);
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+
+  @include m.hasta(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include m.hasta(sm) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.integracion__aviso {
+  display: flex;
+  margin-bottom: var(--esp-4);
+
+  > * {
+    flex: 1;
+  }
+}
+
+.integracion__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-4);
+
+  @include m.hasta(sm) {
+    app-segmentado {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+}
+
+.integracion__buscar {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.integracion__categoria {
+  flex: 0 1 220px;
+}
+
+@include m.hasta(sm) {
+  .integracion__buscar,
+  .integracion__categoria {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+
+.integracion__producto {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.integracion__textos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.integracion__nombre {
+  white-space: nowrap;
+  color: var(--carbon-900);
+  text-decoration: underline;
+  text-decoration-color: var(--borde-control);
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: var(--botella-700);
+  }
+}
+
+.integracion__miniatura {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+  background: var(--arena);
+}
+
+.integracion__precio {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.integracion__estado-celda {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+
+  > span:not(app-sello) {
+    max-width: 200px;
+  }
+}
+
+.integracion__categoria-celda {
+  white-space: nowrap;
+}
+
+.integracion__motivo {
+  font: var(--t-peq);
+  color: var(--error);
+}
+
+// --- Configuración --------------------------------------------------------------------------------------
+.integracion__redireccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--esp-3);
+  row-gap: 2px;
+  margin: 0;
+
+  .num {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.integracion__acciones-bloque {
+  display: inline-flex;
+  gap: var(--esp-2);
+  margin-left: auto;
+
+  @include m.hasta(sm) {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+.integracion__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.integracion__grilla-3 {
+  --columnas: 3;
+
+  @include m.hasta(sm) {
+    --columnas: 1;
+  }
+}
+
+.integracion__lista {
+  margin: var(--esp-2) 0 0;
+  padding-left: var(--esp-5);
+}
+
+.integracion__aviso-tabla {
+  padding: var(--esp-3) var(--esp-4) 0;
+}

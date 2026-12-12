@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, catchError, concatMap, filter, from, map, of, switchMap, toArray } from 'rxjs';
+import { Observable, filter, switchMap } from 'rxjs';
 import { Estado, estadoDePublicacion } from '@core/estados/estados';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
@@ -52,6 +52,9 @@ import { ProductoFilaDto, TipoProducto } from '../data-access/models/producto-fi
 import { ProductosApi } from '../data-access/productos.api';
 
 const ESPERA_BUSQUEDA_MS = 300;
+
+/** Listado de la integración con Tiendanube, donde se envían los productos agregados. */
+const RUTA_INTEGRACION = '/config/integraciones/tiendanube';
 
 type Vista = 'todos' | 'activos' | 'inactivos';
 
@@ -176,13 +179,15 @@ export default class ProductosPage {
         ]),
       ),
   );
-  /** Estado de la publicación de un producto de la página; `null` mientras se consulta. */
-  protected estadoTienda(producto: ProductoFilaDto): Estado | null {
+  /**
+   * Estado en Tiendanube de un producto de la página: `'sin-agregar'` si no está agregado a la integración; `null`
+   * mientras se consulta.
+   */
+  protected estadoTienda(producto: ProductoFilaDto): Estado | 'sin-agregar' | null {
     if (!this.publicaciones.hasValue()) return null;
-    return estadoDePublicacion(this.estadosTienda().get(producto.id) ?? null);
+    const estado = this.estadosTienda().get(producto.id);
+    return estado ? estadoDePublicacion(estado) : 'sin-agregar';
   }
-  /** Avance de la publicación masiva: productos enviados sobre el total. */
-  protected readonly avancePublicacion = signal<string | null>(null);
   protected readonly errorCarga = computed(() =>
     this.lista.error() ? textoDeError(codigoDe(this.lista.error())) : null,
   );
@@ -272,6 +277,7 @@ export default class ProductosPage {
                   etiqueta: 'Editar',
                   alHacer: () => void this.router.navigate(['/inventario/productos', p.id]),
                 },
+                ...this.accionTienda(p),
                 { etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(p) },
               ]
             : []),
@@ -279,6 +285,19 @@ export default class ProductosPage {
       ]),
     );
   });
+
+  /** Acción de la fila sobre la integración con Tiendanube: agregar el bien o ir a Integraciones. */
+  private accionTienda(p: ProductoFilaDto): AccionMenu[] {
+    if (p.tipo === 'SERVICIO' || !this.publicaciones.hasValue()) return [];
+    return this.estadosTienda().has(p.id)
+      ? [
+          {
+            etiqueta: 'Ver en Integraciones',
+            alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+          },
+        ]
+      : [{ etiqueta: 'Agregar a Tiendanube', alHacer: () => this.agregarATiendanube([p.id]) }];
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.temporizador));
@@ -344,72 +363,48 @@ export default class ProductosPage {
       });
   }
 
-  /**
-   * Publica en la tienda online los productos seleccionados, de a uno, para respetar el límite de solicitudes de
-   * Tiendanube. Informa cuántos se publicaron y el motivo de cada uno que no se publicó.
-   */
-  protected publicarSeleccion(): void {
-    const seleccionados = this.idsSeleccionados();
-    const nombres = new Map(this.filas().map((p) => [p.id, p.nombre]));
-    let enviados = 0;
-    this.avancePublicacion.set(`0 de ${seleccionados.length}`);
-    this.ejecutarPublicacion(seleccionados.length);
-    from(seleccionados)
-      .pipe(
-        concatMap((id) =>
-          this.api.publicarEnTienda(id).pipe(
-            // Un producto inactivo queda oculto, y uno eliminado en Tiendanube, desvinculado: no cuentan como publicados
-            map(({ estado }) =>
-              estado === 'PUBLICADO'
-                ? null
-                : `«${nombres.get(id) ?? id}»: ${
-                    estado === 'DESVINCULADO'
-                      ? 'El producto ya no existe en Tiendanube. Puede publicarse nuevamente.'
-                      : 'El producto está inactivo y se mantiene oculto en la tienda.'
-                  }`,
-            ),
-            catchError((error: unknown) =>
-              of(
-                `«${nombres.get(id) ?? id}»: ${
-                  error instanceof ApiError
-                    ? textoDeErrorConDetalle(error.code, error.detalle)
-                    : textoDeError('')
-                }`,
-              ),
-            ),
-            map((falla) => {
-              enviados++;
-              this.avancePublicacion.set(`${enviados} de ${seleccionados.length}`);
-              return falla;
-            }),
-          ),
-        ),
-        toArray(),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((resultados) => {
-        const fallas = resultados.filter((falla): falla is string => falla !== null);
-        const publicados = seleccionados.length - fallas.length;
-        this.avancePublicacion.set(null);
-        this.procesando.set(false);
-        this.publicaciones.reload();
-        this.seleccion.set([]);
-        if (publicados > 0)
-          this.toasts.exito(
-            publicados === 1
-              ? '1 producto publicado en la tienda.'
-              : `${publicados} productos publicados en la tienda.`,
-          );
-        if (fallas.length)
-          this.errorAccion.set(
-            `${fallas.length === 1 ? 'Un producto no se publicó' : `${fallas.length} productos no se publicaron`}. ${fallas.join(' ')}`,
-          );
-      });
-  }
+  /** Opciones del menú «Agregar a integración» de la selección (mockup 138). */
+  protected readonly integracionesSeleccion: AccionMenu[] = [
+    {
+      etiqueta: 'Tiendanube',
+      detalle: 'Tienda online: catálogo, precio y stock',
+      alHacer: () => this.agregarATiendanube(this.idsSeleccionados()),
+    },
+  ];
 
-  private ejecutarPublicacion(cantidad: number): void {
+  /**
+   * Agrega los productos a la integración con Tiendanube, sin enviarlos: se publican al actualizarlos desde
+   * Integraciones. Informa los que no se agregaron, como los servicios, con su motivo.
+   */
+  private agregarATiendanube(ids: number[]): void {
+    if (this.procesando() || !ids.length) return;
     this.errorAccion.set(null);
-    this.procesando.set(cantidad > 0);
+    this.procesando.set(true);
+    this.api
+      .agregarAIntegracion(ids)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ agregados, existentes, omitidos }) => {
+          this.procesando.set(false);
+          this.seleccion.set([]);
+          this.publicaciones.reload();
+          if (agregados > 0)
+            this.toasts.exito(
+              `${agregados === 1 ? 'Producto agregado' : `${agregados} productos agregados`} a Tiendanube. Se publican al actualizarlos desde Integraciones.`,
+              {
+                etiqueta: 'Ir a Integraciones',
+                alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+              },
+            );
+          else if (existentes > 0 && !omitidos.length)
+            this.toasts.exito('Los productos seleccionados ya estaban agregados a Tiendanube.');
+          if (omitidos.length)
+            this.errorAccion.set(
+              `${omitidos.length === 1 ? 'Un producto no se agregó' : `${omitidos.length} productos no se agregaron`}. ${omitidos.map((o) => `«${o.nombre}»: ${o.motivo}`).join(' ')}`,
+            );
+        },
+        error: (error: unknown) => this.fallarMasiva(error),
+      });
   }
 
   protected desactivarSeleccion(): void {

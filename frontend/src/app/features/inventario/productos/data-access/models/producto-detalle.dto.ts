@@ -16,3 +16,5 @@ export type HistorialDto = components['schemas']['ProductoHistorial'];
 export type PublicacionTiendaDto = components['schemas']['PublicacionTiendanube'];
 /** Estado de la publicación de un producto del listado (contrato: `PublicacionTiendanubeResumen`). */
 export type PublicacionResumenDto = components['schemas']['PublicacionTiendanubeResumen'];
+/** Resultado de agregar productos a la integración con Tiendanube (contrato: `ResultadoAgregarTiendanube`). */
+export type ResultadoAgregarDto = components['schemas']['ResultadoAgregarTiendanube'];

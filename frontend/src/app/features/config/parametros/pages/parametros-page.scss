@@ -6,22 +6,3 @@
 .parametros__aviso {
   padding: var(--esp-3) var(--esp-4) 0;
 }
-
-// Tiendanube
-.tiendanube__titulo {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-3);
-}
-
-.tiendanube__acciones {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-3);
-}
-
-.tiendanube__omitidas {
-  margin: var(--esp-2) 0 0;
-  padding-left: var(--esp-5);
-}

@@ -115,20 +115,13 @@
     >
       Desactivar
     </button>
-    <button
-      appBoton="secundario"
+    <app-menu-acciones
+      texto="Agregar a integración"
+      etiqueta="Agregar los productos seleccionados a una integración"
       tamanio="sm"
-      type="button"
-      [disabled]="procesando()"
-      [cargando]="avancePublicacion() !== null"
-      (click)="publicarSeleccion()"
-    >
-      @if (avancePublicacion(); as avance) {
-        Publicando {{ avance }}
-      } @else {
-        Publicar en la tienda
-      }
-    </button>
+      [deshabilitado]="procesando()"
+      [acciones]="integracionesSeleccion"
+    />
   </ng-container>
 
   @if (errorAccion(); as mensaje) {
@@ -202,7 +195,12 @@
     @if (p.tipo === 'SERVICIO') {
       <span class="t-sec">No se publica</span>
     } @else if (estadoTienda(p); as estado) {
-      <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+      @if (estado === 'sin-agregar') {
+        <span class="t-sec" aria-hidden="true">—</span>
+        <span class="sr-only">Sin agregar a Tiendanube</span>
+      } @else {
+        <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+      }
     }
   </ng-template>
 

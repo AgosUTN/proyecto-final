@@ -6,6 +6,14 @@
       }
     </ng-container>
     <ng-container cabecera-acciones>
+      @if (muestraIntegracion()) {
+        <app-menu-acciones
+          texto="Agregar a integración"
+          etiqueta="Agregar a integración"
+          [deshabilitado]="cambiandoIntegracion()"
+          [acciones]="opcionesIntegracion()"
+        />
+      }
       @if (producto(); as p) {
         @if (!lectura()) {
           @if (p.activo) {
@@ -340,20 +348,6 @@
             <p class="formulario__nota">El producto no tiene proveedores asignados.</p>
           }
         </section>
-
-        @if (muestraTienda() && producto(); as p) {
-          <section
-            appPublicacionTienda
-            [publicacion]="publicacionTienda()"
-            [cargando]="publicacion.isLoading() && publicacionTienda() === undefined"
-            [errorCarga]="errorPublicacion()"
-            [activo]="p.activo"
-            [puedePublicar]="puedeEditar()"
-            [publicando]="publicando()"
-            [error]="errorPublicar()"
-            (publicar)="publicarEnTienda()"
-          ></section>
-        }
       </app-seccion-formulario>
 
       <app-seccion-formulario seccion="tolerancias" titulo="Tolerancias de compra" ancha>
