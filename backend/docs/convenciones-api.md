@@ -780,7 +780,8 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   envío solicitado; `POST /api/tiendanube/compras/importar` lo solicita en el momento. Lee las órdenes modificadas desde la importación anterior
   (`orders?updated_at_min`), con sus envíos (`aggregates=fulfillment_orders`): la versión `2025-03` no informa el costo
   del envío ni la forma de entrega en la orden. El costo es total − subtotal + descuentos o, si la compra tiene un cupón
-  o una promoción, el del detalle de la orden (`consumer_cost`). La importación requiere que la
+  o una promoción, el del detalle de la orden (`consumer_cost`), que también informa la dirección de un punto de retiro
+  (`pickup_details`). La importación requiere que la
   tienda se haya vinculado con el permiso `read_orders` (409 `TIENDANUBE_SIN_PERMISO_COMPRAS`). Cada compra se procesa
   con su propio EntityManager, fuera de la sesión: sus movimientos de stock no tienen usuario. Tiendanube no conoce a
   ventas: registra, cobra y cancela la venta con `ventasTiendaService` (`ventas-tienda.service.ts`), y la venta de la

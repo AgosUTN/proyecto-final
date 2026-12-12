@@ -265,7 +265,8 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   `total_envio`. El descuento de la tienda, como el de un medio de pago, se aplica a los productos, con un porcentaje
   por línea. La factura incluye los dos conceptos y su total es el importe cobrado.
 - Una compra con un retiro personalizado de la tienda se entrega en el local y no exige una dirección. La que se envía a
-  un punto de retiro de un transportista es una venta con envío.
+  un punto de retiro de un transportista, como la sucursal de un correo, es una venta con envío cuya dirección de entrega
+  es la de ese punto.
 - Si al registrarse el pago el stock no alcanza (RNS-VMO-03) o una variante está inactiva, la venta sigue PENDIENTE y
   la compra queda CON_PROBLEMA, con el producto en el motivo.
 - Reintentar una compra con problema la lee de nuevo en Tiendanube y la procesa. Se reintenta después de resolver su
