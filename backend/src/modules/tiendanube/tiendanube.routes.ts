@@ -6,6 +6,8 @@ import { respuestaDatos, respuestaPagina } from "../../shared/openapi/esquemas";
 import type { DocRuta } from "../../shared/openapi/tipos";
 import { controller } from "./tiendanube.controller";
 import {
+  compraTiendanubeDto,
+  resultadoImportacionDto,
   envioSolicitadoDto,
   publicacionFilaDto,
   resultadoAgregarDto,
@@ -18,6 +20,9 @@ import {
 } from "./tiendanube.dto";
 import { ERRORES } from "./tiendanube.errors";
 import {
+  compraIdParamsSchema,
+  compraPaginaSchema,
+  ventaIdParamsSchema,
   agregarProductosSchema,
   configuracionSincronizacionSchema,
   envioSchema,
@@ -128,6 +133,37 @@ tiendanubeRouter.put(
   requirePermission("precios:editar"),
   validar({ params: productoIdParamsSchema, body: precioTiendaSchema }),
   controller.guardarPrecio,
+);
+
+tiendanubeRouter.get(
+  "/compras",
+  requirePermission("parametros:editar"),
+  validar({ query: compraPaginaSchema }),
+  controller.listarCompras,
+);
+tiendanubeRouter.post(
+  "/compras/importar",
+  requirePermission("parametros:editar"),
+  validar({ query: sinParametrosSchema }),
+  controller.importarCompras,
+);
+tiendanubeRouter.get(
+  "/compras/venta/:ventaId",
+  requirePermission("ventas:leer", "ventas:registrar"),
+  validar({ params: ventaIdParamsSchema }),
+  controller.compraDeVenta,
+);
+tiendanubeRouter.post(
+  "/compras/:id/reintentar",
+  requirePermission("parametros:editar"),
+  validar({ params: compraIdParamsSchema }),
+  controller.reintentarCompra,
+);
+tiendanubeRouter.post(
+  "/compras/:id/descartar",
+  requirePermission("ventas:cancelar"),
+  validar({ params: compraIdParamsSchema }),
+  controller.descartarCompra,
 );
 
 const ERRORES_DE_TIENDANUBE = [
@@ -293,7 +329,8 @@ export const tiendanubeOpenApi: DocRuta[] = [
     resumen: "Guardar la configuración de la sincronización",
     descripcion:
       "La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos " +
-      "los productos publicados. Sin hora diaria, no se realiza la actualización diaria.",
+      "los productos publicados. Sin hora diaria, no se realiza la actualización diaria. La importación de las compras " +
+      "exige el día desde el que se importan; `importarCompras` e `importarDesde` sin indicar conservan lo guardado.",
     permiso: "parametros:editar",
     body: configuracionSincronizacionSchema,
     respuesta: {
@@ -301,7 +338,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
       descripcion: "Estado de la sincronización con la configuración guardada.",
       esquema: respuestaDatos(sincronizacionTiendanubeDto),
     },
-    errores: [ERRORES.FRECUENCIA_REQUERIDA],
+    errores: [ERRORES.FRECUENCIA_REQUERIDA, ERRORES.IMPORTAR_DESDE_REQUERIDO],
   },
   {
     metodo: "post",
@@ -396,6 +433,91 @@ export const tiendanubeOpenApi: DocRuta[] = [
       esquema: respuestaDatos(publicacionTiendanubeDto),
     },
     errores: [ERRORES.NO_AGREGADO],
+  },
+  {
+    metodo: "get",
+    ruta: "/compras",
+    resumen: "Listar las compras de la tienda importadas",
+    descripcion:
+      "Compras de Tiendanube importadas como ventas, con su venta. `estado` y `entrega` filtran; `q` busca por número " +
+      "de compra, comprador o documento.",
+    permiso: "parametros:editar",
+    query: compraPaginaSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Página de compras de la tienda.",
+      esquema: respuestaPagina(compraTiendanubeDto),
+    },
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/importar",
+    resumen: "Importar las compras de la tienda",
+    descripcion:
+      "Lee en Tiendanube las compras modificadas desde la última importación: registra como venta pendiente cada compra " +
+      "nueva, registra el pago de las pagadas y cancela la venta de las canceladas. Una compra que no puede registrarse " +
+      "queda con problema, con su motivo.",
+    permiso: "parametros:editar",
+    query: sinParametrosSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Resultado de la importación.",
+      esquema: respuestaDatos(resultadoImportacionDto),
+    },
+    errores: [
+      ...ERRORES_DE_TIENDANUBE,
+      ERRORES.IMPORTACION_INACTIVA,
+      ERRORES.SIN_PERMISO_COMPRAS,
+    ],
+  },
+  {
+    metodo: "get",
+    ruta: "/compras/venta/:ventaId",
+    resumen: "Obtener la compra de la tienda que registró una venta",
+    descripcion: "Responde `datos` nulo si la venta no ingresó desde la tienda online.",
+    permiso: "ventas:leer",
+    params: ventaIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra de la tienda, o nulo.",
+      esquema: respuestaDatos(compraTiendanubeDto.nullable()),
+    },
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/:id/reintentar",
+    resumen: "Reintentar una compra con problema",
+    descripcion:
+      "Lee de nuevo la compra en Tiendanube y la procesa, una vez resuelto su motivo. Si el problema persiste, la compra " +
+      "sigue con problema, con el motivo actualizado.",
+    permiso: "parametros:editar",
+    params: compraIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra procesada.",
+      esquema: respuestaDatos(compraTiendanubeDto),
+    },
+    errores: [
+      ...ERRORES_DE_TIENDANUBE,
+      ERRORES.COMPRA_SIN_PROBLEMA,
+      ERRORES.COMPRA_INEXISTENTE,
+    ],
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/:id/descartar",
+    resumen: "Descartar una compra con problema",
+    descripcion:
+      "La compra no se registra como venta y su venta pendiente se cancela. La compra se conserva en Tiendanube, donde " +
+      "debe cancelarse y reintegrarse el pago. Acción irreversible.",
+    permiso: "ventas:cancelar",
+    params: compraIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra descartada.",
+      esquema: respuestaDatos(compraTiendanubeDto),
+    },
+    errores: [ERRORES.COMPRA_SIN_PROBLEMA],
   },
 ];
 

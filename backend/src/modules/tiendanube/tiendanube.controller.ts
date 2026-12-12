@@ -2,6 +2,9 @@ import type { Request, Response } from "express";
 import { montoACentavos } from "../../shared/dinero";
 import type {
   AgregarProductosDto,
+  CompraIdParamsDto,
+  CompraPaginaDto,
+  VentaIdParamsDto,
   AplicacionTiendanubeDto,
   ConfiguracionSincronizacionDto,
   EnvioDto,
@@ -12,6 +15,7 @@ import type {
   RetornoQueryDto,
 } from "./tiendanube.schemas";
 import { categoriasTiendaService } from "./tiendanube.categorias";
+import { comprasService } from "./tiendanube.compras";
 import { TiendanubeMapper } from "./tiendanube.mapper";
 import { publicacionService } from "./tiendanube.publicacion";
 import { tiendanubeService as service } from "./tiendanube.service";
@@ -24,7 +28,13 @@ async function sincronizacionDto() {
     verificacion: sincronizacionService.ultimaVerificacion(configuracion),
     conteos: await sincronizacionService.conteos(),
     envio: await sincronizacionService.envioEnCurso(configuracion),
+    conteosCompras: await comprasService.conteos(),
   });
+}
+
+/** Dirección de la tienda vinculada, para el enlace de cada compra a su administración. */
+async function urlTienda(): Promise<string | null> {
+  return (await service.conexion())?.urlTienda ?? null;
 }
 
 async function publicacionDto(productoId: number) {
@@ -150,5 +160,39 @@ export const controller = {
     const { id }: ProductoIdParamsDto = res.locals.validado.params;
     await publicacionService.publicar(id);
     res.json({ datos: await publicacionDto(id) });
+  },
+
+  async listarCompras(_req: Request, res: Response) {
+    const query: CompraPaginaDto = res.locals.validado.query;
+    const pagina = await comprasService.listar(query);
+    const url = await urlTienda();
+    res.json({
+      ...pagina,
+      datos: pagina.datos.map((c) => TiendanubeMapper.compra(c, url)),
+    });
+  },
+
+  async importarCompras(_req: Request, res: Response) {
+    res.json({ datos: await comprasService.importar({ manual: true }) });
+  },
+
+  async compraDeVenta(_req: Request, res: Response) {
+    const { ventaId }: VentaIdParamsDto = res.locals.validado.params;
+    const compra = await comprasService.porVenta(ventaId);
+    res.json({
+      datos: compra ? TiendanubeMapper.compra(compra, await urlTienda()) : null,
+    });
+  },
+
+  async reintentarCompra(_req: Request, res: Response) {
+    const { id }: CompraIdParamsDto = res.locals.validado.params;
+    const compra = await comprasService.reintentar(id);
+    res.json({ datos: TiendanubeMapper.compra(compra, await urlTienda()) });
+  },
+
+  async descartarCompra(_req: Request, res: Response) {
+    const { id }: CompraIdParamsDto = res.locals.validado.params;
+    const compra = await comprasService.descartar(id);
+    res.json({ datos: TiendanubeMapper.compra(compra, await urlTienda()) });
   },
 };

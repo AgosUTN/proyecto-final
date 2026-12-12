@@ -74,4 +74,33 @@ export const ERRORES = {
     mensaje:
       "La frecuencia es obligatoria para activar la sincronización automática.",
   },
+  IMPORTAR_DESDE_REQUERIDO: {
+    status: 409,
+    code: "TIENDANUBE_IMPORTAR_DESDE_REQUERIDO",
+    mensaje:
+      "La fecha desde la que se importan las compras es obligatoria para activar la importación.",
+  },
+  IMPORTACION_INACTIVA: {
+    status: 409,
+    code: "TIENDANUBE_IMPORTACION_INACTIVA",
+    mensaje:
+      "La importación de las compras de la tienda no está activa. Debe activarse en la configuración de Tiendanube.",
+  },
+  SIN_PERMISO_COMPRAS: {
+    status: 409,
+    code: "TIENDANUBE_SIN_PERMISO_COMPRAS",
+    mensaje:
+      "La tienda se vinculó sin el permiso de lectura de órdenes. Debe agregarse el permiso en la aplicación del portal de socios de Tiendanube y volver a vincularse la tienda.",
+  },
+  COMPRA_SIN_PROBLEMA: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_SIN_PROBLEMA",
+    mensaje:
+      "La compra no tiene un problema pendiente: solo se reintenta o se descarta una compra con problema.",
+  },
+  COMPRA_INEXISTENTE: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_INEXISTENTE",
+    mensaje: "La compra ya no existe en Tiendanube.",
+  },
 } as const satisfies Record<string, DefinicionError>;

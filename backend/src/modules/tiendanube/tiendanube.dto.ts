@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { NombreMedioPago } from "../medios-pago/medio-pago.entity";
+import { EstadoVenta } from "../ventas/venta.entity";
+import {
+  EntregaCompraTiendanube,
+  EstadoCompraTiendanube,
+} from "./compra-tiendanube.entity";
 import { EstadoPublicacion } from "./publicacion-tiendanube.entity";
 
 export const aplicacionConfiguradaDto = z
@@ -157,6 +163,22 @@ export const sincronizacionTiendanubeDto = z
     envio: z
       .object({ total: z.number().int(), restantes: z.number().int() })
       .nullable(),
+    /** Si las compras de la tienda se importan como ventas. */
+    importarCompras: z.boolean(),
+    /** Día desde el que se importan las compras, `AAAA-MM-DD`. */
+    importarDesde: z.string().nullable(),
+    ultimaImportacion: z.iso.datetime().nullable(),
+    /** Minutos entre dos importaciones automáticas: la frecuencia de la sincronización o, sin ella, 5. */
+    frecuenciaImportacion: z.number().int(),
+    /** Cantidad de compras importadas en cada estado. */
+    conteosCompras: z.object({
+      todas: z.number().int(),
+      pendientes: z.number().int(),
+      pagadas: z.number().int(),
+      conProblema: z.number().int(),
+      canceladas: z.number().int(),
+      descartadas: z.number().int(),
+    }),
   })
   .meta({ id: "SincronizacionTiendanube" });
 export type SincronizacionTiendanubeDto = z.infer<
@@ -185,3 +207,55 @@ export const envioSolicitadoDto = z
     solicitados: z.number().int(),
   })
   .meta({ id: "EnvioSolicitadoTiendanube" });
+
+/** Compra de la tienda importada desde Tiendanube. */
+export const compraTiendanubeDto = z
+  .object({
+    id: z.number().int(),
+    /** Identificador de la orden en Tiendanube. */
+    idExterno: z.string(),
+    numero: z.string(),
+    fechaCompra: z.iso.datetime(),
+    comprador: z.string(),
+    /** DNI o CUIT del comprador, sin separadores. */
+    documento: z.string().nullable(),
+    entrega: z.enum(EntregaCompraTiendanube),
+    /** Medio con el que se registró la venta. */
+    medioPago: z.enum(NombreMedioPago),
+    /** Medio de pago tal como lo informa Tiendanube. */
+    medioInformado: z.string().nullable(),
+    /** Total cobrado por Tiendanube. */
+    total: z.number(),
+    /** Total cobrado menos el total de la venta, por el redondeo de los descuentos. */
+    diferencia: z.number(),
+    /** Venta que registra la compra; `null` si no se pudo registrar. */
+    venta: z
+      .object({
+        id: z.number().int(),
+        numero: z.string(),
+        estado: z.enum(EstadoVenta),
+      })
+      .nullable(),
+    estado: z.enum(EstadoCompraTiendanube),
+    /** Motivo del problema; solo en una compra con problema o descartada. */
+    motivo: z.string().nullable(),
+    fechaPago: z.iso.datetime().nullable(),
+    fechaCancelacion: z.iso.datetime().nullable(),
+    /** Nombre de usuario de quien la descartó. */
+    descartadaPor: z.string().nullable(),
+    /** Fecha y hora en que se importó. */
+    fechaImportacion: z.iso.datetime(),
+    /** Dirección de la compra en la administración de la tienda; `null` si la tienda no informa su dirección. */
+    url: z.string().nullable(),
+  })
+  .meta({ id: "CompraTiendanube" });
+export type CompraTiendanubeDto = z.infer<typeof compraTiendanubeDto>;
+
+export const resultadoImportacionDto = z
+  .object({
+    registradas: z.number().int(),
+    conProblema: z.number().int(),
+    /** Compras ya importadas que cambiaron de estado: pagadas o canceladas. */
+    actualizadas: z.number().int(),
+  })
+  .meta({ id: "ResultadoImportacionTiendanube" });

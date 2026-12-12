@@ -2,6 +2,7 @@ import {
   TiendanubeNoDisponible,
   TiendanubeRechazo,
   type AccesoTienda,
+  type CompraEnTienda,
   type ActualizacionVariante,
   type DatosProductoTienda,
   type ImagenTienda,
@@ -34,6 +35,7 @@ const categorias = new Map<
   { nombre: string; padreId: string | null; descripcion?: string }
 >();
 const solicitudesSinRespuesta = new Set<string>();
+const compras = new Map<string, CompraEnTienda>();
 
 function nuevoId(): string {
   return String(siguienteId++);
@@ -116,7 +118,7 @@ export const tiendanubeSimulado: TiendaOnline = {
     return {
       tiendaId: TIENDA_ID,
       token: TOKEN,
-      permisos: "write_products,read_locations",
+      permisos: "write_products,read_locations,read_orders",
     };
   },
 
@@ -285,15 +287,65 @@ export const tiendanubeSimulado: TiendaOnline = {
       padreId: categoria.padreId,
     }));
   },
+
+  async listarCompras(acceso, desde) {
+    verificarAcceso(acceso);
+    return [...compras.values()]
+      .filter((compra) => compra.fechaActualizacion >= desde)
+      .sort(
+        (a, b) =>
+          a.fechaActualizacion.getTime() - b.fechaActualizacion.getTime(),
+      )
+      .map((compra) => structuredClone(compra));
+  },
+
+  async obtenerCompra(acceso, compraId) {
+    verificarAcceso(acceso);
+    const compra = compras.get(compraId);
+    return compra ? structuredClone(compra) : null;
+  },
 };
 
 /** Lo publicado en la tienda simulada, para los tests. */
 export function tiendaSimulada() {
-  return { productos, categorias };
+  return { productos, categorias, compras };
+}
+
+/**
+ * Registra o reemplaza una compra en la tienda simulada, como si se hubiera realizado en Tiendanube. Lo que no se
+ * indica toma un valor de una compra pendiente de pago con envío. Lo usan los tests.
+ */
+export function registrarCompraSimulada(
+  compra: Partial<CompraEnTienda> & Pick<CompraEnTienda, "id">,
+): CompraEnTienda {
+  const ahora = new Date();
+  const anterior = compras.get(compra.id);
+  const completa: CompraEnTienda = {
+    numero: compra.id,
+    cancelada: false,
+    estadoPago: "PENDIENTE",
+    fechaCreacion: ahora,
+    fechaActualizacion: ahora,
+    fechaPago: null,
+    fechaCancelacion: null,
+    total: "0.00",
+    envio: "0.00",
+    metodoPago: "credit_card",
+    nombreMedioPago: "Mercado Pago",
+    comprador: { nombre: "Comprador de la tienda", documento: null, razonSocial: null },
+    retiro: false,
+    direccion: null,
+    lineas: [],
+    ...anterior,
+    ...compra,
+  };
+  compras.set(compra.id, completa);
+  return completa;
 }
 
 /** Vacía la tienda simulada y sus reglas. Lo usan los tests. */
 export function reiniciarTiendanubeSimulado(): void {
+  compras.clear();
   siguienteId = 1;
   productos.clear();
   categorias.clear();

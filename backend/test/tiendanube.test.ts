@@ -314,7 +314,7 @@ describe("Integración con Tiendanube", () => {
         vinculada: true,
         tiendaId: "1000001",
         nombreTienda: "Tienda simulada",
-        permisos: ["write_products", "read_locations"],
+        permisos: ["write_products", "read_locations", "read_orders"],
       });
       expect(JSON.stringify(body)).not.toContain("token-simulado");
       const conexion = await contexto.orm.em

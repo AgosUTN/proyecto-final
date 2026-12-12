@@ -3,6 +3,9 @@ import { centavosAMonto } from "../../shared/dinero";
 import { variantesPublicables } from "./tiendanube.armado";
 import { datosPublicados } from "./tiendanube.publicacion";
 import type { SincronizacionTiendanube } from "./sincronizacion-tiendanube.entity";
+import { numeroDeVenta } from "../ventas/numero-venta";
+import type { CompraTiendanube } from "./compra-tiendanube.entity";
+import type { ConteosCompras } from "./tiendanube.compras";
 import type {
   ConteosPublicaciones,
   ResultadoVerificacion,
@@ -14,6 +17,7 @@ import {
   type PublicacionTiendanube,
 } from "./publicacion-tiendanube.entity";
 import type {
+  CompraTiendanubeDto,
   ConexionTiendanubeDto,
   PublicacionFilaDto,
   PublicacionResumenDto,
@@ -85,6 +89,7 @@ export const TiendanubeMapper = {
       verificacion: ResultadoVerificacion | null;
       conteos: ConteosPublicaciones;
       envio: { total: number; restantes: number } | null;
+      conteosCompras: ConteosCompras;
     },
   ): SincronizacionTiendanubeDto => ({
     automatica: s.automatica,
@@ -96,6 +101,36 @@ export const TiendanubeMapper = {
     ultimaVerificacion: datos.verificacion,
     conteos: datos.conteos,
     envio: datos.envio,
+    importarCompras: s.importarCompras,
+    importarDesde: s.importarDesde ?? null,
+    ultimaImportacion: s.ultimaImportacion?.toISOString() ?? null,
+    frecuenciaImportacion: s.frecuenciaMinutos ?? 5,
+    conteosCompras: datos.conteosCompras,
+  }),
+
+  /** La compra llega con su venta. `urlTienda`: dirección de la tienda vinculada, para el enlace a la compra. */
+  compra: (c: CompraTiendanube, urlTienda: string | null): CompraTiendanubeDto => ({
+    id: c.id,
+    idExterno: c.idExterno,
+    numero: c.numero,
+    fechaCompra: c.fechaCompra.toISOString(),
+    comprador: c.comprador,
+    documento: c.documento ?? null,
+    entrega: c.entrega,
+    medioPago: c.medioPago,
+    medioInformado: c.medioInformado ?? null,
+    total: centavosAMonto(c.total),
+    diferencia: centavosAMonto(c.diferencia),
+    venta: c.venta
+      ? { id: c.venta.id, numero: numeroDeVenta(c.venta.id), estado: c.venta.estado }
+      : null,
+    estado: c.estado,
+    motivo: c.motivo ?? null,
+    fechaPago: c.fechaPago?.toISOString() ?? null,
+    fechaCancelacion: c.fechaCancelacion?.toISOString() ?? null,
+    descartadaPor: c.descartadaPor ?? null,
+    fechaImportacion: c.fechaCreacion.toISOString(),
+    url: urlTienda ? `${urlTienda}/admin/orders/${c.idExterno}` : null,
   }),
 
   conexion: (

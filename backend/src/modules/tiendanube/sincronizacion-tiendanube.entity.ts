@@ -42,4 +42,19 @@ export class SincronizacionTiendanube extends BaseEntity {
   /** Resultado de la última verificación de la tienda, en JSON. */
   @Property({ type: "text", nullable: true })
   resultadoVerificacion?: string | null;
+
+  /** Si las compras de la tienda se importan como ventas. */
+  @Property({ type: "boolean", default: false })
+  importarCompras: boolean & Opt = false;
+
+  /** Día de Argentina (`AAAA-MM-DD`) desde el que se importan las compras; las anteriores no se importan. */
+  @Property({ type: "string", length: 10, nullable: true })
+  importarDesde?: string | null;
+
+  @Property({ type: "datetime", nullable: true })
+  ultimaImportacion?: Date | null;
+
+  /** Última modificación de una compra ya procesada: la próxima importación lee desde ahí. */
+  @Property({ type: "datetime", nullable: true })
+  cursorCompras?: Date | null;
 }

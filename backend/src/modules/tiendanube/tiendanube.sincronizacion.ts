@@ -14,6 +14,7 @@ import {
 } from "./publicacion-tiendanube.entity";
 import type { SincronizacionTiendanube } from "./sincronizacion-tiendanube.entity";
 import { configuracionSincronizacion } from "./tiendanube.configuracion";
+import { comprasService, tocaImportacion } from "./tiendanube.compras";
 import { tiendaOnline } from "./tiendanube.cliente";
 import { ERRORES } from "./tiendanube.errors";
 import {
@@ -112,6 +113,22 @@ export const sincronizacionService = {
       });
     }
     const configuracion = await configuracionSincronizacion();
+    const importarCompras = dto.importarCompras ?? configuracion.importarCompras;
+    const importarDesde =
+      dto.importarDesde === undefined
+        ? (configuracion.importarDesde ?? null)
+        : dto.importarDesde;
+    // Las compras se importan desde un día: sin él, no se sabe cuáles corresponden
+    if (importarCompras && !importarDesde) {
+      throw new ApiError(ERRORES.IMPORTAR_DESDE_REQUERIDO, {
+        campo: "importarDesde",
+      });
+    }
+    // Otro día de inicio obliga a leer de nuevo las compras desde ese día
+    if (importarDesde !== (configuracion.importarDesde ?? null))
+      configuracion.cursorCompras = null;
+    configuracion.importarCompras = importarCompras;
+    configuracion.importarDesde = importarDesde;
     const cambiaStock =
       (configuracion.stockSeguridad ?? 0) !== (dto.stockSeguridad ?? 0);
     configuracion.automatica = dto.automatica;
@@ -365,6 +382,18 @@ async function ejecutarCiclo(): Promise<void> {
   if (!(await tiendanubeService.conexion())) return;
   const ahora = new Date();
   const configuracion = await configuracionSincronizacion();
+
+  // Las compras se importan antes de enviar el stock, para que lo publicado ya descuente lo vendido en la tienda
+  if (tocaImportacion(configuracion, ahora)) {
+    await comprasService
+      .importar({ manual: false })
+      .catch((error: unknown) =>
+        logger.warn(
+          { err: error },
+          "No se pudieron importar las compras de la tienda online",
+        ),
+      );
+  }
 
   if (tocaActualizacionDiaria(configuracion, ahora)) {
     // Rigen los precios programados y los descuentos del día; la huella evita reenviar lo que no cambió

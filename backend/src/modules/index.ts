@@ -83,6 +83,7 @@ import {
   tiendanubeManejadoresStock,
 } from "./tiendanube/tiendanube.eventos";
 import { ConexionTiendanube } from "./tiendanube/conexion-tiendanube.entity";
+import { CompraTiendanube } from "./tiendanube/compra-tiendanube.entity";
 import {
   CategoriaTiendanube,
   FotoTiendanube,
@@ -226,4 +227,5 @@ export const ENTIDADES: EntityClass<object>[] = [
   FotoTiendanube,
   CategoriaTiendanube,
   SincronizacionTiendanube,
+  CompraTiendanube,
 ];

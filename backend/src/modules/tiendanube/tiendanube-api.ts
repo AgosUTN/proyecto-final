@@ -3,7 +3,9 @@ import {
   TiendanubeNoDisponible,
   TiendanubeRechazo,
   type AccesoTienda,
+  type CompraEnTienda,
   type DatosProductoTienda,
+  type EstadoPagoTienda,
   type TiendaOnline,
   type VarianteRegistrada,
   type VarianteTienda,
@@ -258,6 +260,87 @@ function importeLeido(valor: unknown): string | null {
   return Number.isFinite(numero) ? numero.toFixed(2) : null;
 }
 
+/** Fecha de Tiendanube (`2026-12-06T11:05:00+0000`), o `null` si no tiene una válida. */
+function fechaLeida(valor: unknown): Date | null {
+  if (typeof valor !== "string" || !valor) return null;
+  const fecha = new Date(valor.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  return Number.isNaN(fecha.getTime()) ? null : fecha;
+}
+
+/** Texto no vacío de un campo de la orden, sin espacios sobrantes; `null` si no tiene. */
+function textoLeido(valor: unknown): string | null {
+  if (typeof valor === "number") return String(valor);
+  const leido = leerTexto(valor).trim();
+  return leido || null;
+}
+
+/** Estado del pago según `payment_status`: lo reintegrado, anulado o abandonado deja la compra sin efecto. */
+function estadoPago(valor: unknown): EstadoPagoTienda {
+  if (valor === "paid" || valor === "partially_refunded") return "PAGADA";
+  if (valor === "voided" || valor === "refunded" || valor === "abandoned")
+    return "ANULADA";
+  return "PENDIENTE";
+}
+
+/** Compra de la tienda a partir de una orden de la API. */
+function compraLeida(orden: Json): CompraEnTienda {
+  const envio = (orden.shipping_address ?? null) as Json | null;
+  const detalles = (orden.payment_details ?? {}) as Json;
+  const productos = Array.isArray(orden.products)
+    ? (orden.products as Json[])
+    : [];
+  const creada = fechaLeida(orden.created_at) ?? new Date();
+  const documento = textoLeido(
+    orden.contact_identification ?? orden.billing_document,
+  )?.replace(/\D/g, "");
+  return {
+    id: id(orden.id),
+    numero: textoLeido(orden.number) ?? id(orden.id),
+    cancelada: orden.status === "cancelled" || !!orden.cancelled_at,
+    estadoPago: estadoPago(orden.payment_status),
+    fechaCreacion: creada,
+    fechaActualizacion: fechaLeida(orden.updated_at) ?? creada,
+    fechaPago: fechaLeida(orden.paid_at),
+    fechaCancelacion: fechaLeida(orden.cancelled_at),
+    total: importeLeido(orden.total) ?? "0.00",
+    envio: importeLeido(orden.shipping_cost_customer) ?? "0.00",
+    metodoPago: textoLeido(detalles.method),
+    nombreMedioPago: textoLeido(orden.gateway_name ?? orden.gateway),
+    comprador: {
+      nombre:
+        textoLeido(orden.contact_name) ??
+        textoLeido(orden.billing_name) ??
+        textoLeido((orden.customer as Json | undefined)?.name) ??
+        "",
+      documento: documento || null,
+      razonSocial: textoLeido(orden.billing_business_name),
+    },
+    retiro: orden.shipping_pickup_type === "pickup",
+    direccion: envio
+      ? {
+          nombre: textoLeido(envio.name),
+          telefono: textoLeido(envio.phone),
+          calle: textoLeido(envio.address),
+          numero: textoLeido(envio.number),
+          piso: textoLeido(envio.floor),
+          codigoPostal: textoLeido(envio.zipcode),
+          localidad: textoLeido(envio.city) ?? textoLeido(envio.locality),
+          provincia: textoLeido(envio.province),
+        }
+      : null,
+    lineas: productos.map((producto) => ({
+      varianteId:
+        producto.variant_id === null || producto.variant_id === undefined
+          ? null
+          : id(producto.variant_id),
+      nombre: textoLeido(producto.name) ?? "",
+      sku: textoLeido(producto.sku),
+      precio: importeLeido(producto.price) ?? "0.00",
+      cantidad: Number(producto.quantity) || 0,
+    })),
+  };
+}
+
 function cuerpoDatos(datos: DatosProductoTienda): Json {
   return {
     name: texto(datos.nombre),
@@ -489,5 +572,29 @@ export const tiendanubeApi: TiendaOnline = {
           ? null
           : id(categoria.parent),
     }));
+  },
+
+  async listarCompras(acceso, desde) {
+    const ordenes = await listar<Json>(
+      acceso,
+      `orders?status=any&updated_at_min=${encodeURIComponent(desde.toISOString())}`,
+    );
+    return ordenes
+      .map(compraLeida)
+      .sort(
+        (a, b) =>
+          a.fechaActualizacion.getTime() - b.fechaActualizacion.getTime(),
+      );
+  },
+
+  async obtenerCompra(acceso, compraId) {
+    const respuesta = await enviar({
+      metodo: "GET",
+      url: urlTienda(acceso, `orders/${compraId}`),
+      token: acceso.token,
+      userAgent: acceso.userAgent,
+    });
+    if (respuesta.status === 404) return null;
+    return compraLeida(await leerJson<Json>(respuesta));
   },
 };

@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { montoPositivoSchema } from "../../shared/dinero";
 import { esquemaPagina } from "../../shared/http/paginacion";
+import {
+  EntregaCompraTiendanube,
+  EstadoCompraTiendanube,
+} from "./compra-tiendanube.entity";
 
 /** Parámetros del retorno de la autorización: los que agrega Tiendanube a la dirección de redirección. */
 export const retornoQuerySchema = z.object({
@@ -64,6 +68,10 @@ export const configuracionSincronizacionSchema = z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
       .nullable(),
+    /** Si las compras de la tienda se importan como ventas; sin indicarlo, se conserva. */
+    importarCompras: z.boolean().optional(),
+    /** Día desde el que se importan las compras, `AAAA-MM-DD`; sin indicarlo, se conserva. */
+    importarDesde: z.iso.date().nullable().optional(),
   })
   .strict()
   .meta({ id: "ConfiguracionSincronizacionTiendanube" });
@@ -120,3 +128,23 @@ export const publicacionPaginaSchema = esquemaPagina({
   },
 });
 export type PublicacionPaginaDto = z.infer<typeof publicacionPaginaSchema>;
+
+export const compraIdParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+export type CompraIdParamsDto = z.infer<typeof compraIdParamsSchema>;
+
+export const ventaIdParamsSchema = z.object({
+  ventaId: z.coerce.number().int().positive(),
+});
+export type VentaIdParamsDto = z.infer<typeof ventaIdParamsSchema>;
+
+/** Compras de la tienda importadas, con filtros por estado, forma de entrega y texto (número, comprador o documento). */
+export const compraPaginaSchema = esquemaPagina({
+  ordenables: ["fecha", "total", "id"],
+  filtros: {
+    estado: z.enum(EstadoCompraTiendanube).optional(),
+    entrega: z.enum(EntregaCompraTiendanube).optional(),
+  },
+});
+export type CompraPaginaDto = z.infer<typeof compraPaginaSchema>;

@@ -123,6 +123,62 @@ export interface ImagenTienda {
   posicion: number;
 }
 
+/** Estado del pago de una compra de la tienda, a partir del `payment_status` de Tiendanube. */
+export type EstadoPagoTienda = "PENDIENTE" | "PAGADA" | "ANULADA";
+
+/** Línea de una compra de la tienda. */
+export interface LineaCompraEnTienda {
+  /** Identificador de la variante en Tiendanube; `null` si la línea no corresponde a una variante. */
+  varianteId: string | null;
+  nombre: string;
+  sku: string | null;
+  /** Precio por unidad que se cobró, con el IVA incluido: `"14900.00"`. */
+  precio: string;
+  cantidad: number;
+}
+
+/** Dirección de entrega de una compra, tal como la informa Tiendanube. */
+export interface DireccionCompraEnTienda {
+  nombre: string | null;
+  telefono: string | null;
+  calle: string | null;
+  numero: string | null;
+  piso: string | null;
+  codigoPostal: string | null;
+  localidad: string | null;
+  provincia: string | null;
+}
+
+/** Compra realizada en la tienda (orden de Tiendanube). Los importes, como texto con dos decimales. */
+export interface CompraEnTienda {
+  id: string;
+  numero: string;
+  /** La compra se canceló en Tiendanube. */
+  cancelada: boolean;
+  estadoPago: EstadoPagoTienda;
+  fechaCreacion: Date;
+  fechaActualizacion: Date;
+  fechaPago: Date | null;
+  fechaCancelacion: Date | null;
+  total: string;
+  /** Envío que pagó el comprador. */
+  envio: string;
+  /** Medio de pago (`payment_details.method`): `credit_card`, `debit_card`, `wire_transfer`, `cash`… */
+  metodoPago: string | null;
+  /** Nombre del medio de pago o de la plataforma de pago (`gateway_name`). */
+  nombreMedioPago: string | null;
+  comprador: {
+    nombre: string;
+    /** DNI o CUIT, sin separadores; `null` si no lo informó. */
+    documento: string | null;
+    razonSocial: string | null;
+  };
+  /** La compra se retira en el local. */
+  retiro: boolean;
+  direccion: DireccionCompraEnTienda | null;
+  lineas: LineaCompraEnTienda[];
+}
+
 /**
  * Operaciones sobre la tienda online. Cada implementación resuelve con la respuesta de Tiendanube y, si no la obtiene o
  * Tiendanube rechaza la solicitud, lanza `TiendanubeNoDisponible` o `TiendanubeRechazo`.
@@ -202,6 +258,11 @@ export interface TiendaOnline {
   listarCategorias(acceso: AccesoTienda): Promise<CategoriaTienda[]>;
   /** Todos los productos de la tienda, con el precio y el stock de sus variantes (`null`: stock ilimitado). */
   listarProductos(acceso: AccesoTienda): Promise<ProductoEnTienda[]>;
+
+  /** Compras modificadas desde `desde` (inclusive), de la más antigua a la más reciente. Requiere `read_orders`. */
+  listarCompras(acceso: AccesoTienda, desde: Date): Promise<CompraEnTienda[]>;
+  /** Una compra, o `null` si no existe. */
+  obtenerCompra(acceso: AccesoTienda, id: string): Promise<CompraEnTienda | null>;
 }
 
 /** Tiendanube no respondió: caída, tiempo de espera agotado, límite de solicitudes o error interno del servicio. */
