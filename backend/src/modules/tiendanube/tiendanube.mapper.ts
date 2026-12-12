@@ -104,7 +104,6 @@ export const TiendanubeMapper = {
     importarCompras: s.importarCompras,
     importarDesde: s.importarDesde ?? null,
     ultimaImportacion: s.ultimaImportacion?.toISOString() ?? null,
-    frecuenciaImportacion: s.frecuenciaMinutos ?? 5,
     conteosCompras: datos.conteosCompras,
   }),
 

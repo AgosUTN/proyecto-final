@@ -54,8 +54,10 @@ export type AplicacionTiendanubeDto = z.infer<
 /** Las rutas de la conexión no reciben parámetros. */
 export const sinParametrosSchema = z.object({}).strict();
 
-/** Frecuencias de la sincronización automática, en minutos. */
-export const FRECUENCIAS_SINCRONIZACION = [1, 5, 15, 30, 60] as const;
+/** Frecuencias de la sincronización automática, en minutos: desde cada minuto hasta una vez por día. */
+export const FRECUENCIAS_SINCRONIZACION = [
+  1, 5, 15, 30, 60, 120, 240, 480, 1440,
+] as const;
 
 /** Configuración de la sincronización con Tiendanube; todos los parámetros admiten quedar vacíos. */
 export const configuracionSincronizacionSchema = z

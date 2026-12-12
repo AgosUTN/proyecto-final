@@ -328,9 +328,9 @@ export const tiendanubeOpenApi: DocRuta[] = [
     ruta: "/sincronizacion",
     resumen: "Guardar la configuración de la sincronización",
     descripcion:
-      "La sincronización automática exige la frecuencia. Cambiar el stock de seguridad deja pendientes de envío todos " +
-      "los productos publicados. Sin hora diaria, no se realiza la actualización diaria. La importación de las compras " +
-      "exige el día desde el que se importan; `importarCompras` e `importarDesde` sin indicar conservan lo guardado.",
+      "La sincronización automática exige la frecuencia, que es la misma para los productos y las compras. " +
+      "Cambiar el stock de seguridad deja pendientes de envío todos los productos publicados. Sin hora diaria, no se " +
+      "realiza la actualización diaria. La importación de las compras exige el día desde el que se importan; `importarCompras` e `importarDesde` sin indicar conservan lo guardado.",
     permiso: "parametros:editar",
     body: configuracionSincronizacionSchema,
     respuesta: {

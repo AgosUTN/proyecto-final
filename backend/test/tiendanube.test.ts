@@ -751,7 +751,7 @@ describe("Integración con Tiendanube", () => {
     const vencerFrecuencia = () =>
       contexto.orm.em
         .fork()
-        .nativeUpdate(SincronizacionTiendanube, {}, { ultimaEjecucion: null });
+        .nativeUpdate(SincronizacionTiendanube, {}, { ultimaAutomatica: null });
 
     const configurar = (datos: Record<string, unknown>) =>
       request(contexto.app)
@@ -853,6 +853,17 @@ describe("Integración con Tiendanube", () => {
       });
       expect(guardada.datos.proximaEjecucion).not.toBeNull();
     });
+
+    it.each([1, 5, 15, 30, 60, 120, 240, 480, 1440])(
+      "decisión PUBLICACION_TIENDANUBE: admite sincronizar cada %i minutos",
+      async (frecuenciaMinutos) => {
+        const { body } = await configurar({
+          automatica: true,
+          frecuenciaMinutos,
+        }).expect(200);
+        expect(body.datos.frecuenciaMinutos).toBe(frecuenciaMinutos);
+      },
+    );
 
     it("agrega productos sin enviarlos a Tiendanube y omite los servicios", async () => {
       await vincular();

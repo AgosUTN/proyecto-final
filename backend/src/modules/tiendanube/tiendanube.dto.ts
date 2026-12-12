@@ -147,7 +147,7 @@ export const sincronizacionTiendanubeDto = z
     stockSeguridad: z.number().int().nullable(),
     horaDiaria: z.string().nullable(),
     ultimaEjecucion: z.iso.datetime().nullable(),
-    /** Próximo envío automático; `null` si la sincronización automática no está activa. */
+    /** Próxima sincronización automática, de productos y compras; `null` si no está activa. */
     proximaEjecucion: z.iso.datetime().nullable(),
     ultimaVerificacion: resultadoVerificacionDto.nullable(),
     conteos: z.object({
@@ -168,8 +168,6 @@ export const sincronizacionTiendanubeDto = z
     /** Día desde el que se importan las compras, `AAAA-MM-DD`. */
     importarDesde: z.string().nullable(),
     ultimaImportacion: z.iso.datetime().nullable(),
-    /** Minutos entre dos importaciones automáticas: la frecuencia de la sincronización o, sin ella, 5. */
-    frecuenciaImportacion: z.number().int(),
     /** Cantidad de compras importadas en cada estado. */
     conteosCompras: z.object({
       todas: z.number().int(),

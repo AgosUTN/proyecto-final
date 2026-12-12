@@ -8,11 +8,11 @@ import { BaseEntity } from "../../shared/db/base.entity";
  */
 @Entity()
 export class SincronizacionTiendanube extends BaseEntity {
-  /** Si los cambios de los productos publicados se envían solos. */
+  /** Si la sincronización se realiza sola: importa las compras, si está activo, y envía los productos con cambios. */
   @Property({ type: "boolean", default: false })
   automatica: boolean & Opt = false;
 
-  /** Minutos entre dos envíos automáticos; obligatoria para activar la sincronización automática. */
+  /** Minutos entre dos sincronizaciones automáticas, la misma para productos y compras; obligatoria para activarla. */
   @Property({ type: "integer", nullable: true })
   frecuenciaMinutos?: number | null;
 
@@ -27,6 +27,10 @@ export class SincronizacionTiendanube extends BaseEntity {
   /** Último envío automático o solicitado. */
   @Property({ type: "datetime", nullable: true })
   ultimaEjecucion?: Date | null;
+
+  /** Última sincronización automática: desde ella se cuenta la frecuencia. Un envío solicitado no la posterga. */
+  @Property({ type: "datetime", nullable: true })
+  ultimaAutomatica?: Date | null;
 
   /** Día de Argentina (`AAAA-MM-DD`) de la última actualización diaria. */
   @Property({ type: "string", length: 10, nullable: true })

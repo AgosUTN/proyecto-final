@@ -14,7 +14,7 @@ import {
 } from "./publicacion-tiendanube.entity";
 import type { SincronizacionTiendanube } from "./sincronizacion-tiendanube.entity";
 import { configuracionSincronizacion } from "./tiendanube.configuracion";
-import { comprasService, tocaImportacion } from "./tiendanube.compras";
+import { comprasService } from "./tiendanube.compras";
 import { tiendaOnline } from "./tiendanube.cliente";
 import { ERRORES } from "./tiendanube.errors";
 import {
@@ -68,14 +68,14 @@ const SINCRONIZADAS: FilterQuery<PublicacionTiendanube> = {
   idExterno: { $ne: null },
 };
 
-/** Si corresponde un envío automático: la sincronización está activa y pasó la frecuencia desde el último. */
-function tocaEnvioAutomatico(
+/** Si corresponde una sincronización automática: está activa y pasó la frecuencia desde la última. */
+function tocaSincronizacion(
   configuracion: SincronizacionTiendanube,
   ahora: Date,
 ): boolean {
   if (!configuracion.automatica || !configuracion.frecuenciaMinutos)
     return false;
-  const ultima = configuracion.ultimaEjecucion?.getTime() ?? 0;
+  const ultima = configuracion.ultimaAutomatica?.getTime() ?? 0;
   return (
     ahora.getTime() - ultima >=
     configuracion.frecuenciaMinutos * 60 * 1000 - 1000
@@ -92,6 +92,21 @@ function tocaActualizacionDiaria(
     configuracion.ultimaActualizacionDiaria !== diaEnArgentina(ahora) &&
     horaEnArgentina(ahora) >= configuracion.horaDiaria
   );
+}
+
+/**
+ * Importa las compras, si la importación está activa, antes de enviar o comparar el stock: lo que se publica ya descuenta
+ * lo vendido en la tienda. Una falla se registra y no detiene la sincronización.
+ */
+async function importarComprasAntes(): Promise<void> {
+  await comprasService
+    .importar({ manual: false })
+    .catch((error: unknown) =>
+      logger.warn(
+        { err: error },
+        "No se pudieron importar las compras de la tienda online",
+      ),
+    );
 }
 
 let ejecutando: Promise<void> | null = null;
@@ -197,11 +212,11 @@ export const sincronizacionService = {
     return { total: Math.max(configuracion.loteTotal, restantes), restantes };
   },
 
-  /** Próximo envío automático, si la sincronización automática está activa. */
+  /** Próxima sincronización automática, si está activa. */
   proximaEjecucion(configuracion: SincronizacionTiendanube): Date | null {
     if (!configuracion.automatica || !configuracion.frecuenciaMinutos)
       return null;
-    const ultima = configuracion.ultimaEjecucion?.getTime() ?? Date.now();
+    const ultima = configuracion.ultimaAutomatica?.getTime() ?? 0;
     return new Date(
       Math.max(
         Date.now(),
@@ -281,6 +296,7 @@ export const sincronizacionService = {
    */
   async verificar(): Promise<ResultadoVerificacion> {
     const { acceso } = await tiendanubeService.acceso();
+    await importarComprasAntes();
     const enTienda = await tiendaOnline.listarProductos(acceso);
     const porId = new Map(enTienda.map((producto) => [producto.id, producto]));
     const publicaciones = await em().find(
@@ -367,8 +383,9 @@ export const sincronizacionService = {
   },
 
   /**
-   * Un ciclo de la sincronización: la actualización diaria, si corresponde, y el envío de los productos pendientes, de a
-   * uno y con un EntityManager propio. Sin tienda vinculada, no hace nada. Nunca hay dos ciclos a la vez.
+   * Un ciclo de la sincronización. Con la frecuencia cumplida importa las compras y envía los productos pendientes, de a
+   * uno y con un EntityManager propio; sin ella, solo atiende los envíos solicitados y la actualización diaria, que
+   * también importan antes las compras. Sin tienda vinculada, no hace nada. Nunca hay dos ciclos a la vez.
    */
   ciclo(): Promise<void> {
     ejecutando ??= ejecutarCiclo().finally(() => {
@@ -383,19 +400,19 @@ async function ejecutarCiclo(): Promise<void> {
   const ahora = new Date();
   const configuracion = await configuracionSincronizacion();
 
-  // Las compras se importan antes de enviar el stock, para que lo publicado ya descuente lo vendido en la tienda
-  if (tocaImportacion(configuracion, ahora)) {
-    await comprasService
-      .importar({ manual: false })
-      .catch((error: unknown) =>
-        logger.warn(
-          { err: error },
-          "No se pudieron importar las compras de la tienda online",
-        ),
-      );
-  }
+  const automatica = tocaSincronizacion(configuracion, ahora);
+  const diaria = tocaActualizacionDiaria(configuracion, ahora);
+  const listaParaEnviar: FilterQuery<PublicacionTiendanube>[] = [
+    { cambioPendiente: { $ne: null } },
+    { $or: [{ proximoIntento: null }, { proximoIntento: { $lte: ahora } }] },
+  ];
+  const solicitados = await em().count(PublicacionTiendanube, {
+    $and: [...listaParaEnviar, { envioSolicitado: true }],
+  });
+  // La verificación de la actualización diaria también las importa
+  if (automatica || (solicitados > 0 && !diaria)) await importarComprasAntes();
 
-  if (tocaActualizacionDiaria(configuracion, ahora)) {
+  if (diaria) {
     // Rigen los precios programados y los descuentos del día; la huella evita reenviar lo que no cambió
     configuracion.ultimaActualizacionDiaria = diaEnArgentina(ahora);
     await em().flush();
@@ -407,11 +424,9 @@ async function ejecutarCiclo(): Promise<void> {
       );
   }
 
-  const automatico = tocaEnvioAutomatico(configuracion, ahora);
   const condiciones: FilterQuery<PublicacionTiendanube>[] = [
-    { cambioPendiente: { $ne: null } },
-    { $or: [{ proximoIntento: null }, { proximoIntento: { $lte: ahora } }] },
-    automatico
+    ...listaParaEnviar,
+    automatica
       ? { $or: [{ envioSolicitado: true }, SINCRONIZADAS] }
       : { envioSolicitado: true },
   ];
@@ -431,8 +446,10 @@ async function ejecutarCiclo(): Promise<void> {
       ),
     );
   }
-  if (automatico || pendientes.length > 0) {
+  if (automatica || pendientes.length > 0) {
     configuracion.ultimaEjecucion = new Date();
+    // La frecuencia se cuenta desde el inicio del ciclo; un envío solicitado no posterga la sincronización automática
+    if (automatica) configuracion.ultimaAutomatica = ahora;
     if (
       (await em().count(PublicacionTiendanube, { envioSolicitado: true })) === 0
     )

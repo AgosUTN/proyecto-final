@@ -13,6 +13,7 @@ import {
   EstadoCompraTiendanube,
 } from "../src/modules/tiendanube/compra-tiendanube.entity";
 import { ConexionTiendanube } from "../src/modules/tiendanube/conexion-tiendanube.entity";
+import { SincronizacionTiendanube } from "../src/modules/tiendanube/sincronizacion-tiendanube.entity";
 import {
   EstadoPublicacion,
   PublicacionTiendanube,
@@ -23,11 +24,13 @@ import { tiendanubeApi } from "../src/modules/tiendanube/tiendanube-api";
 import {
   registrarCompraSimulada,
   reiniciarTiendanubeSimulado,
+  tiendanubeSimulado,
 } from "../src/modules/tiendanube/tiendanube-simulado";
 import {
   medioDeLaCompra,
   provinciaDe,
 } from "../src/modules/tiendanube/tiendanube.compras";
+import { publicacionService } from "../src/modules/tiendanube/tiendanube.publicacion";
 import { sincronizacionService } from "../src/modules/tiendanube/tiendanube.sincronizacion";
 import { usarContextoDePrueba } from "./apoyo/contexto";
 import {
@@ -236,7 +239,7 @@ describe("Compras de la tienda online", () => {
       expect(body.datos).toMatchObject({
         importarCompras: true,
         importarDesde: "2026-12-01",
-        frecuenciaImportacion: 15,
+        frecuenciaMinutos: 15,
       });
     });
 
@@ -397,11 +400,69 @@ describe("Compras de la tienda online", () => {
       expect(await contexto.orm.em.fork().count(CompraTiendanube, {})).toBe(0);
     });
 
-    it("importa las compras en el ciclo de la sincronización", async () => {
+    const ciclo = () => contexto.enContexto(() => sincronizacionService.ciclo());
+    const compras = () => contexto.orm.em.fork().count(CompraTiendanube, {});
+    /** Simula que la última sincronización automática se hizo hace los minutos indicados. */
+    const ultimaHace = (minutos: number) =>
+      contexto.orm.em.fork().nativeUpdate(
+        SincronizacionTiendanube,
+        {},
+        { ultimaAutomatica: new Date(Date.now() - minutos * 60 * 1000) },
+      );
+
+    it("decisión COMPRA_TIENDANUBE: importa las compras con la misma frecuencia que los productos", async () => {
+      await configurar({ automatica: true, frecuenciaMinutos: 240 }).expect(200);
+      await ciclo();
       compra("509");
-      await contexto.enContexto(() => sincronizacionService.ciclo());
+      await ultimaHace(239);
+      await ciclo();
+      expect(await compras()).toBe(0);
+      await ultimaHace(240);
+      await ciclo();
       expect((await filaDe("509")).estado).toBe(
         EstadoCompraTiendanube.PENDIENTE_PAGO,
+      );
+    });
+
+    it("decisión COMPRA_TIENDANUBE: sin la sincronización automática, solo las importa a pedido", async () => {
+      compra("510");
+      await ciclo();
+      expect(await compras()).toBe(0);
+      await importar().expect(200);
+      expect(await compras()).toBe(1);
+    });
+
+    it("un envío solicitado importa antes las compras y no posterga la sincronización automática", async () => {
+      await configurar({ automatica: true, frecuenciaMinutos: 1440 }).expect(200);
+      await ciclo();
+      await ultimaHace(600);
+      const antes = await con(
+        request(contexto.app).get("/api/tiendanube/sincronizacion"),
+      ).expect(200);
+      compra("520");
+      const orden: string[] = [];
+      const listar = tiendanubeSimulado.listarCompras.bind(tiendanubeSimulado);
+      vi.spyOn(tiendanubeSimulado, "listarCompras").mockImplementation((...args) => {
+        orden.push("compras");
+        return listar(...args);
+      });
+      vi.spyOn(publicacionService, "publicar").mockImplementation(async () => {
+        orden.push("producto");
+        return undefined as never;
+      });
+      await con(
+        request(contexto.app).post("/api/tiendanube/publicaciones/enviar"),
+      )
+        .send({ productoIds: [e.productoId] })
+        .expect(200);
+      await ciclo();
+      expect(orden).toEqual(["compras", "producto"]);
+      expect(await compras()).toBe(1);
+      const despues = await con(
+        request(contexto.app).get("/api/tiendanube/sincronizacion"),
+      ).expect(200);
+      expect(despues.body.datos.proximaEjecucion).toBe(
+        antes.body.datos.proximaEjecucion,
       );
     });
   });

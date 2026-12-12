@@ -34,9 +34,6 @@ import { errorDeTiendanube, tiendanubeService } from "./tiendanube.service";
 /** Permiso de la aplicación que habilita la lectura de las compras de la tienda. */
 export const PERMISO_COMPRAS = "read_orders";
 
-/** Frecuencia de la importación cuando la sincronización no tiene una configurada, en minutos. */
-const FRECUENCIA_POR_DEFECTO = 5;
-
 /** Margen con que se vuelve a leer desde la última compra procesada, por si Tiendanube informa tarde un cambio. */
 const SOLAPAMIENTO_MS = 60 * 1000;
 
@@ -433,19 +430,6 @@ async function procesar(compra: CompraEnTienda): Promise<Procesamiento> {
 /** Inicio del día de Argentina (`AAAA-MM-DD`). */
 function inicioDelDia(dia: string): Date {
   return new Date(`${dia}T00:00:00-03:00`);
-}
-
-/** Si corresponde una importación automática: está activa y pasó la frecuencia desde la última. */
-export function tocaImportacion(
-  configuracion: SincronizacionTiendanube,
-  ahora: Date,
-): boolean {
-  if (!configuracion.importarCompras || !configuracion.importarDesde)
-    return false;
-  const frecuencia =
-    (configuracion.frecuenciaMinutos ?? FRECUENCIA_POR_DEFECTO) * 60 * 1000;
-  const ultima = configuracion.ultimaImportacion?.getTime() ?? 0;
-  return ahora.getTime() - ultima >= frecuencia - 1000;
 }
 
 let importando: Promise<ResultadoImportacion> | null = null;
