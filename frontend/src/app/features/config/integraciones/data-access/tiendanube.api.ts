@@ -6,7 +6,9 @@ import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
 import {
   AplicacionTiendanubeDto,
   ConexionTiendanubeDto,
+  CompraTiendaDto,
   ConfiguracionSincronizacionDto,
+  ResultadoImportacionDto,
   ImportacionCategoriasDto,
   SincronizacionTiendanubeDto,
 } from './models/tiendanube.dto';
@@ -18,7 +20,7 @@ const TAMANIO_OPCIONES = 100;
 
 /**
  * Llamadas HTTP de la integración con la tienda online en Tiendanube (`/api/tiendanube`): aplicación, vinculación,
- * categorías, sincronización y productos agregados a la integración.
+ * categorías, sincronización, productos agregados a la integración y compras de la tienda.
  */
 @Injectable({ providedIn: 'root' })
 export class TiendanubeApi {
@@ -107,5 +109,31 @@ export class TiendanubeApi {
     return this.http
       .put<unknown>(`${RECURSO}/productos/${productoId}/precio`, { precio })
       .pipe(map(() => undefined));
+  }
+
+  /** Compras de la tienda importadas, para `httpResource<Paginado<CompraTiendaDto>>`. */
+  comprasUrl(consulta: PageQuery): HttpResourceRequest {
+    return { url: `${RECURSO}/compras`, params: paramsDeConsulta(consulta) };
+  }
+
+  /** Importa las compras modificadas desde la última importación. */
+  importarCompras(): Observable<ResultadoImportacionDto> {
+    return this.http
+      .post<Respuesta<ResultadoImportacionDto>>(`${RECURSO}/compras/importar`, null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Lee de nuevo la compra en Tiendanube y la procesa. */
+  reintentarCompra(id: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`${RECURSO}/compras/${id}/reintentar`, null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Descarta la compra y cancela su venta pendiente. */
+  descartarCompra(id: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`${RECURSO}/compras/${id}/descartar`, null)
+      .pipe(map((r) => r.datos));
   }
 }

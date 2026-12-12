@@ -15,6 +15,11 @@ export default [
         loadComponent: () => import('./pages/tiendanube-page'),
       },
       {
+        path: 'tiendanube/compras',
+        title: 'Compras de la tienda',
+        loadComponent: () => import('./pages/compras-page'),
+      },
+      {
         path: 'tiendanube/configuracion',
         title: 'Configuración de Tiendanube',
         data: { breadcrumb: 'Tiendanube' },

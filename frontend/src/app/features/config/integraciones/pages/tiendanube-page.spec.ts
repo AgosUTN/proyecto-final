@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
@@ -48,6 +48,18 @@ const SINCRONIZACION: SincronizacionTiendanubeDto = {
     desvinculados: 0,
   },
   envio: null,
+  importarCompras: false,
+  importarDesde: null,
+  ultimaImportacion: null,
+  frecuenciaImportacion: 5,
+  conteosCompras: {
+    todas: 0,
+    pendientes: 0,
+    pagadas: 0,
+    conProblema: 0,
+    canceladas: 0,
+    descartadas: 0,
+  },
 };
 
 const FILA: PublicacionFilaDto = {
@@ -106,6 +118,7 @@ async function crear(
         [
           { path: 'config/integraciones/tiendanube', component: TiendanubePage },
           { path: 'config/integraciones/tiendanube/configuracion', component: Vacio },
+          { path: 'config/integraciones/tiendanube/compras', component: Vacio },
           { path: 'inventario/productos/:id', component: Vacio },
         ],
         withComponentInputBinding(),
@@ -224,5 +237,15 @@ describe('Integraciones › Tiendanube', () => {
     expect(
       f.raiz.querySelector('[aria-label="Seleccionar todas las filas de esta página"]'),
     ).toBeNull();
+  });
+
+  it('pasa a las compras de la tienda desde su pestaña', async () => {
+    const f = await crear();
+    const pestana = [...f.raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+      (b) => b.textContent?.trim() === 'Compras de la tienda',
+    );
+    pestana!.click();
+    await f.harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/config/integraciones/tiendanube/compras');
   });
 });

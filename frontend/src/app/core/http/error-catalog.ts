@@ -153,6 +153,8 @@ const TEXTOS: Record<string, string> = {
   VENTA_NO_CANCELABLE: 'La venta ya fue cancelada o tiene devoluciones y no admite cancelación.',
   VENTA_PEDIDO_ENTREGADO:
     'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
+  VENTA_GESTIONADA_EN_LA_TIENDA:
+    'La venta ingresó desde la tienda online. Su cobro y su cancelación se gestionan en Tiendanube.',
   VENTA_REINTEGRO_RECHAZADO:
     'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
   VENTA_CLIENTE_NO_DISPONIBLE: 'El cliente mayorista no existe o está inactivo y no puede comprar.',
@@ -225,6 +227,15 @@ const TEXTOS: Record<string, string> = {
     'La tienda online ya tiene un producto con el SKU de una de las variantes. Para no duplicarlo, el producto no se publicó.',
   TIENDANUBE_PUBLICACION_EN_CURSO:
     'La publicación del producto está en curso. Es posible reintentarla en unos instantes.',
+  TIENDANUBE_IMPORTAR_DESDE_REQUERIDO:
+    'La fecha desde la que se importan las compras es obligatoria para activar la importación.',
+  TIENDANUBE_IMPORTACION_INACTIVA:
+    'La importación de las compras de la tienda no está activa. Se activa en la configuración de Tiendanube.',
+  TIENDANUBE_SIN_PERMISO_COMPRAS:
+    'La tienda se vinculó sin el permiso de lectura de órdenes. Para importar las compras, agregar el permiso en la aplicación del portal de socios de Tiendanube y volver a vincular la tienda.',
+  TIENDANUBE_COMPRA_SIN_PROBLEMA:
+    'La compra no tiene un problema pendiente. Solo se reintenta o se descarta una compra con problema.',
+  TIENDANUBE_COMPRA_INEXISTENTE: 'La compra ya no existe en Tiendanube.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';

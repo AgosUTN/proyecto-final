@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { errorInterceptor } from '@core/http/error.interceptor';
@@ -9,6 +10,7 @@ import {
   ConexionTiendanubeDto,
   SincronizacionTiendanubeDto,
 } from '../data-access/models/tiendanube.dto';
+import { SeccionesFormulario } from '@shared/ui';
 import ConfiguracionPage from './configuracion-page';
 
 @Component({ template: '' })
@@ -57,6 +59,18 @@ const SINCRONIZACION_VACIA: SincronizacionTiendanubeDto = {
     desvinculados: 0,
   },
   envio: null,
+  importarCompras: false,
+  importarDesde: null,
+  ultimaImportacion: null,
+  frecuenciaImportacion: 5,
+  conteosCompras: {
+    todas: 0,
+    pendientes: 0,
+    pagadas: 0,
+    conProblema: 0,
+    canceladas: 0,
+    descartadas: 0,
+  },
 };
 
 const RUTA = '/config/integraciones/tiendanube/configuracion';
@@ -178,6 +192,8 @@ describe('Configuración › Integraciones › Tiendanube', () => {
       frecuenciaMinutos: 5,
       stockSeguridad: 2,
       horaDiaria: '00:05',
+      importarCompras: false,
+      importarDesde: null,
     });
     solicitud.flush({ datos: { ...SINCRONIZACION_VACIA, automatica: true, frecuenciaMinutos: 5 } });
     await esperar();
@@ -241,5 +257,66 @@ describe('Configuración › Integraciones › Tiendanube', () => {
     );
     expect(f.texto()).toContain('«Portavelas de vidrio», sin SKU.');
     expect(f.texto()).toContain('«Copa de champagne», SKU CF-0098.');
+  });
+
+  it('decisión COMPRA_TIENDANUBE: activa la importación de compras con el día de hoy propuesto y lo guarda', async () => {
+    const f = await crear(VINCULADA);
+    expect(f.texto()).toContain('Compras de la tienda');
+    expect(f.texto()).toContain('El stock se descuenta al registrarse el pago.');
+    f.control('importarCompras').click();
+    await f.harness.fixture.whenStable();
+    expect(f.control('importarDesde').value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    f.escribir('importarDesde', '2026-12-01');
+    await f.enviar();
+    const solicitud = f.backend.expectOne(
+      (r) => r.url === 'tiendanube/sincronizacion' && r.method === 'PUT',
+    );
+    expect(solicitud.request.body).toMatchObject({
+      importarCompras: true,
+      importarDesde: '2026-12-01',
+    });
+    solicitud.flush({
+      datos: { ...SINCRONIZACION_VACIA, importarCompras: true, importarDesde: '2026-12-01' },
+    });
+    await esperar();
+    f.backend.expectOne('tiendanube/conexion').flush({ datos: VINCULADA });
+    f.backend.expectOne('tiendanube/sincronizacion').flush({ datos: SINCRONIZACION_VACIA });
+  });
+
+  it('exige el día desde el que se importan las compras para activar la importación', async () => {
+    const f = await crear(VINCULADA);
+    f.control('importarCompras').click();
+    await f.harness.fixture.whenStable();
+    f.escribir('importarDesde', '');
+    await f.enviar();
+    f.backend.expectNone('tiendanube/sincronizacion');
+    expect(f.texto()).toContain('Importar desde');
+  });
+
+  it('avisa que la tienda se vinculó sin el permiso de lectura de órdenes', async () => {
+    const f = await crear(VINCULADA);
+    expect(f.texto()).toContain('La tienda se vinculó sin el permiso de lectura de órdenes.');
+  });
+
+  it('no avisa el permiso de órdenes si la tienda lo otorgó', async () => {
+    const f = await crear({ ...VINCULADA, permisos: ['write_products', 'read_orders'] });
+    expect(f.texto()).not.toContain('sin el permiso de lectura de órdenes');
+  });
+
+  it('con #compras abre la sección Sincronización y lleva la vista al bloque de las compras', async () => {
+    const desplazados: string[] = [];
+    const anterior = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      desplazados.push(this.id);
+    };
+    try {
+      const f = await crear(VINCULADA, `${RUTA}#compras`);
+      await f.harness.fixture.whenStable();
+      const ficha = f.harness.fixture.debugElement.query(By.directive(SeccionesFormulario));
+      expect(ficha.componentInstance.activa()).toBe('sincronizacion');
+      expect(desplazados).toContain('compras');
+    } finally {
+      Element.prototype.scrollIntoView = anterior;
+    }
   });
 });

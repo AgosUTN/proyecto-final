@@ -3,6 +3,7 @@ import { components } from '@core/http/generated/api';
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type Publicacion = components['schemas']['PublicacionTiendanube'];
+type CompraTienda = components['schemas']['CompraTiendanube'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -43,6 +44,15 @@ export function estadoDeAutorizacion(
     ? { texto: 'Rechazado por ARCA', tono: 'error' }
     : { texto: 'Pendiente de autorización', tono: 'adv' };
 }
+
+/** Compra de la tienda online importada como venta (decisiones de implementación, `COMPRA_TIENDANUBE`). */
+export const ESTADO_COMPRA_TIENDA: Record<CompraTienda['estado'], Estado> = {
+  PENDIENTE_PAGO: { texto: 'Pendiente de pago', tono: 'info' },
+  PAGADA: { texto: 'Pagada', tono: 'exito' },
+  CON_PROBLEMA: { texto: 'Con problema', tono: 'error' },
+  CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+  DESCARTADA: { texto: 'Descartada', tono: 'neutro' },
+};
 
 /**
  * Publicación de un producto en la tienda online (decisiones de implementación, `PUBLICACION_TIENDANUBE`). `null`: el

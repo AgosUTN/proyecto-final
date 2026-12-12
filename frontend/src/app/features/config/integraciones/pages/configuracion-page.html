@@ -163,6 +163,15 @@
                   <dd>{{ c.permisos.join(', ') || 'Sin permisos informados' }}</dd>
                 </div>
               </dl>
+              @if (sinPermisoCompras()) {
+                <app-alerta
+                  tono="adv"
+                  titulo="La tienda se vinculó sin el permiso de lectura de órdenes."
+                >
+                  Para importar las compras, agregar el permiso en la aplicación del portal de
+                  socios de Tiendanube y volver a vincular la tienda.
+                </app-alerta>
+              }
             } @else {
               <p class="formulario__intro">
                 La vinculación abre Tiendanube para que la tienda autorice a la aplicación y vuelve
@@ -338,6 +347,35 @@
             @if (conexion() && !vinculada()) {
               <span class="t-peq t-sec">Requiere la tienda vinculada.</span>
             }
+          </div>
+        </div>
+
+        <div id="compras" class="bloque-formulario ocupa-todo" aria-labelledby="titulo-compras">
+          <div class="bloque-formulario__cabecera">
+            <h2 class="bloque-formulario__titulo" id="titulo-compras">Compras de la tienda</h2>
+            <span class="bloque-formulario__resumen">
+              <label class="check integracion__acciones-bloque">
+                <input type="checkbox" formControlName="importarCompras" />
+                <span>Importar las compras</span>
+              </label>
+            </span>
+          </div>
+          <p class="formulario__intro">
+            Registra como ventas de la tienda online las compras realizadas en Tiendanube, con la
+            frecuencia de la sincronización. El stock se descuenta al registrarse el pago.
+            @if (ultimaImportacion(); as fecha) {
+              Última importación: {{ fecha }}.
+            }
+          </p>
+          <div class="grilla-campos">
+            <app-campo
+              etiqueta="Importar desde"
+              ayuda="Las compras anteriores no se importan."
+              [obligatorio]="form.controls.importarCompras.value"
+              [error]="errorDe('importarDesde')"
+            >
+              <input appInput="num" type="date" formControlName="importarDesde" />
+            </app-campo>
           </div>
         </div>
       </app-seccion-formulario>

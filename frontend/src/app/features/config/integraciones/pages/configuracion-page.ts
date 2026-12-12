@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -13,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from '@core/http/error-catalog';
@@ -45,6 +47,7 @@ import {
   VerificacionTiendanubeDto,
 } from '../data-access/models/tiendanube.dto';
 import { TiendanubeApi } from '../data-access/tiendanube.api';
+import { fechaBreve, hoyEnArgentina } from '../data-access/fechas';
 
 /** Ruta del retorno de la autorización, que se registra como dirección de redirección de la aplicación. */
 const RUTA_RETORNO = '/api/tiendanube-retorno';
@@ -68,7 +71,9 @@ type CampoConfiguracion =
   | 'automatica'
   | 'frecuenciaMinutos'
   | 'stockSeguridad'
-  | 'horaDiaria';
+  | 'horaDiaria'
+  | 'importarCompras'
+  | 'importarDesde';
 
 const CAMPOS_APLICACION = ['appId', 'nombre', 'correoContacto', 'secreto'] as const;
 const CAMPOS_SINCRONIZACION = [
@@ -77,6 +82,10 @@ const CAMPOS_SINCRONIZACION = [
   'stockSeguridad',
   'horaDiaria',
 ] as const;
+const CAMPOS_COMPRAS = ['importarCompras', 'importarDesde'] as const;
+
+/** Permiso de Tiendanube que requiere la importación de las compras. */
+const PERMISO_COMPRAS = 'read_orders';
 
 /** Aviso de la vinculación según el resultado con el que vuelve el navegador desde Tiendanube. */
 const AVISO_VINCULACION: Record<
@@ -148,6 +157,9 @@ export default class ConfiguracionPage {
   private readonly toasts = inject(ToastService);
   private readonly dialogo = inject(DialogoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  /** Bloque al que lleva la dirección (`#compras`, desde el listado de compras), hasta mostrarlo. */
+  private bloquePedido: string | null = inject(ActivatedRoute).snapshot.fragment;
 
   /** Resultado de la vinculación, en la dirección con la que vuelve el navegador desde Tiendanube. */
   readonly vinculacion = input<string | undefined>();
@@ -193,6 +205,8 @@ export default class ConfiguracionPage {
       Validators.pattern(/^\d+$/),
     ]),
     horaDiaria: [''],
+    importarCompras: [false],
+    importarDesde: [''],
   });
 
   protected readonly guardando = signal(false);
@@ -211,7 +225,11 @@ export default class ConfiguracionPage {
     [
       { id: 'aplicacion', etiqueta: 'Aplicación', campos: CAMPOS_APLICACION },
       { id: 'tienda', etiqueta: 'Tienda', campos: [] },
-      { id: 'sincronizacion', etiqueta: 'Sincronización', campos: CAMPOS_SINCRONIZACION },
+      {
+        id: 'sincronizacion',
+        etiqueta: 'Sincronización',
+        campos: [...CAMPOS_SINCRONIZACION, ...CAMPOS_COMPRAS],
+      },
     ] satisfies SeccionCampos<CampoConfiguracion>[],
     this.enviado,
   );
@@ -230,7 +248,19 @@ export default class ConfiguracionPage {
       this.conexion()?.servicio === 'simulado'
         ? ' El servicio es una simulación: no se comunica con Tiendanube.'
         : '';
-    return `Aplicación del negocio, vinculación de la tienda, categorías y sincronización.${simulado}`;
+    return `Aplicación del negocio, vinculación de la tienda, categorías, sincronización e importación de compras.${simulado}`;
+  });
+
+  /** La tienda vinculada sin el permiso de lectura de órdenes no permite importar las compras (mockup 157). */
+  protected readonly sinPermisoCompras = computed(() => {
+    const conexion = this.conexion();
+    return conexion?.vinculada === true && !conexion.permisos.includes(PERMISO_COMPRAS);
+  });
+
+  /** Fecha y hora de la última importación de compras, dentro de una oración: «hoy, 14:09». */
+  protected readonly ultimaImportacion = computed(() => {
+    const fecha = this.datosSincronizacion()?.ultimaImportacion;
+    return fecha ? fechaBreve(fecha).replace(/^(Hoy|Ayer)/, (dia) => dia.toLowerCase()) : null;
   });
 
   /**
@@ -248,6 +278,19 @@ export default class ConfiguracionPage {
   );
 
   constructor() {
+    // Con `#compras`, se abre la sección Sincronización y se lleva la vista al bloque de las compras
+    effect(() => {
+      if (this.bloquePedido !== 'compras' || !this.datosSincronizacion() || !this.ficha()) return;
+      this.bloquePedido = null;
+      untracked(() => this.ficha()?.irA('sincronizacion'));
+      afterNextRender(
+        () => document.getElementById('compras')?.scrollIntoView?.({ block: 'start' }),
+        {
+          injector: this.injector,
+        },
+      );
+    });
+
     effect(() => {
       const aplicacion = this.conexion()?.aplicacion;
       untracked(() => {
@@ -277,8 +320,11 @@ export default class ConfiguracionPage {
           frecuenciaMinutos: (datos.frecuenciaMinutos as FrecuenciaSincronizacion | null) ?? null,
           stockSeguridad: datos.stockSeguridad,
           horaDiaria: datos.horaDiaria ?? '',
+          importarCompras: datos.importarCompras,
+          importarDesde: datos.importarDesde ?? '',
         });
-        for (const campo of CAMPOS_SINCRONIZACION) this.form.controls[campo].markAsPristine();
+        for (const campo of [...CAMPOS_SINCRONIZACION, ...CAMPOS_COMPRAS])
+          this.form.controls[campo].markAsPristine();
       });
     });
 
@@ -289,6 +335,19 @@ export default class ConfiguracionPage {
         const frecuencia = this.form.controls.frecuenciaMinutos;
         frecuencia.setValidators(automatica ? [Validators.required] : []);
         frecuencia.updateValueAndValidity();
+      });
+
+    // La fecha desde la que se importan es obligatoria para activar la importación; se propone el día de hoy
+    this.form.controls.importarCompras.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((importar) => {
+        const desde = this.form.controls.importarDesde;
+        if (importar && !desde.value) {
+          desde.setValue(hoyEnArgentina());
+          desde.markAsDirty();
+        }
+        desde.setValidators(importar ? [Validators.required] : []);
+        desde.updateValueAndValidity();
       });
 
     // El resultado de la vinculación se informa una vez y se quita de la dirección
@@ -372,7 +431,7 @@ export default class ConfiguracionPage {
           secreto: valores.secreto.trim() || null,
         }),
       );
-    if (cambio(CAMPOS_SINCRONIZACION))
+    if (cambio(CAMPOS_SINCRONIZACION) || cambio(CAMPOS_COMPRAS))
       solicitudes.push(
         this.api.guardarSincronizacion({
           automatica: valores.automatica,
@@ -385,6 +444,8 @@ export default class ConfiguracionPage {
               ? null
               : Number(valores.stockSeguridad),
           horaDiaria: valores.horaDiaria || null,
+          importarCompras: valores.importarCompras,
+          importarDesde: valores.importarDesde || null,
         }),
       );
     if (solicitudes.length === 0) {

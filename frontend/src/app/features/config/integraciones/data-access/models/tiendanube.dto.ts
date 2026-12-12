@@ -26,3 +26,9 @@ export type FrecuenciaSincronizacion = NonNullable<
 >;
 /** Categoría para el filtro del listado (contrato: `CategoriaFila`). */
 export type CategoriaOpcionDto = components['schemas']['CategoriaFila'];
+/** Compra de la tienda importada como venta (contrato: `CompraTiendanube`). */
+export type CompraTiendaDto = components['schemas']['CompraTiendanube'];
+/** Estado de una compra de la tienda. */
+export type EstadoCompraTienda = CompraTiendaDto['estado'];
+/** Resultado de una importación de compras (contrato: `ResultadoImportacionTiendanube`). */
+export type ResultadoImportacionDto = components['schemas']['ResultadoImportacionTiendanube'];

@@ -1,0 +1,27 @@
+@use 'mixins' as m;
+
+.estado-integracion {
+  display: block;
+  margin-bottom: var(--esp-5);
+}
+
+.estado-integracion__datos {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  gap: var(--esp-4);
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+
+  @include m.hasta(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include m.hasta(sm) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

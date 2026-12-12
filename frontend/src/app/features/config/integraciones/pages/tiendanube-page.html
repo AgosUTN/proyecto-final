@@ -50,47 +50,15 @@
       </app-estado-vacio>
     </div>
   } @else {
-    @if (resumen(); as r) {
-      <section class="panel integracion__estado" aria-label="Estado de la integración">
-        <dl class="datos integracion__datos">
-          <div>
-            <dt>Tienda online</dt>
-            <dd>
-              @if (datosConexion()?.urlTienda; as url) {
-                <a [href]="url" target="_blank" rel="noopener">{{
-                  datosConexion()?.nombreTienda
-                }}</a>
-              } @else {
-                {{ datosConexion()?.nombreTienda }}
-              }
-              <app-sello tono="exito">Vinculada</app-sello>
-            </dd>
-          </div>
-          <div>
-            <dt>Sincronización automática</dt>
-            <dd>
-              @if (r.automatica; as texto) {
-                {{ texto }}
-              } @else {
-                <app-sello tono="neutro">Desactivada</app-sello>
-              }
-            </dd>
-          </div>
-          <div>
-            <dt>Última sincronización</dt>
-            <dd class="num">{{ r.ultima }}</dd>
-          </div>
-          <div>
-            <dt>Próxima sincronización</dt>
-            <dd class="num">{{ r.proxima }}</dd>
-          </div>
-          <div>
-            <dt>Stock de seguridad</dt>
-            <dd class="num">{{ r.stock }}</dd>
-          </div>
-        </dl>
-      </section>
-    }
+    <app-estado-integracion [conexion]="datosConexion()!" [sincronizacion]="datos()!" />
+
+    <app-pestanas
+      class="integracion__secciones"
+      etiqueta="Secciones de Tiendanube"
+      [opciones]="secciones"
+      seleccion="productos"
+      (seleccionChange)="irA($event)"
+    />
 
     @if (envio(); as e) {
       <div class="integracion__aviso">

@@ -32,7 +32,6 @@ import {
   EstadoVacio,
   InputCampo,
   MenuAcciones,
-  OpcionPestana,
   OpcionSegmentado,
   OrdenTabla,
   Paginador,
@@ -43,6 +42,7 @@ import {
   Tabla,
   ToastService,
 } from '@shared/ui';
+import { EstadoIntegracion } from '../components/estado-integracion';
 import { abrirPrecioTienda } from '../components/precio-tienda';
 import { fechaBreve } from '../data-access/fechas';
 import {
@@ -52,6 +52,14 @@ import {
   SincronizacionTiendanubeDto,
 } from '../data-access/models/tiendanube.dto';
 import { TiendanubeApi } from '../data-access/tiendanube.api';
+import {
+  PESTANAS_INTEGRACIONES,
+  RUTA_SECCION_TIENDANUBE,
+  SECCIONES_TIENDANUBE,
+  SeccionTiendanube,
+  plural,
+  textoFrecuencia,
+} from '../tiendanube.secciones';
 
 const ESPERA_BUSQUEDA_MS = 300;
 /** Intervalo de actualización de la pantalla mientras se envían productos a la tienda. */
@@ -76,16 +84,10 @@ const FILTROS: {
   { valor: 'SIN_ENVIAR', etiqueta: 'Sin enviar', conteo: 'sinEnviar' },
 ];
 
-const PESTANAS: OpcionPestana[] = [{ id: 'tiendanube', etiqueta: 'Tiendanube' }];
-
 function textoDe(error: unknown): string {
   return error instanceof ApiError
     ? textoDeErrorConDetalle(error.code, error.detalle)
     : textoDeError('');
-}
-
-function plural(cantidad: number, singular: string, varios: string): string {
-  return `${cantidad.toLocaleString('es-AR')} ${cantidad === 1 ? singular : varios}`;
 }
 
 /**
@@ -113,6 +115,7 @@ function plural(cantidad: number, singular: string, varios: string): string {
     Sello,
     Skeleton,
     ArsPipe,
+    EstadoIntegracion,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tiendanube-page.html',
@@ -126,7 +129,8 @@ export default class TiendanubePage {
   private readonly auth = inject(AuthStore);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly pestanas = PESTANAS;
+  protected readonly pestanas = PESTANAS_INTEGRACIONES;
+  protected readonly secciones = SECCIONES_TIENDANUBE;
   protected readonly fecha = fechaBreve;
   protected readonly puedeEnviar = computed(() => this.auth.puede('productos:editar'));
   private readonly puedePrecio = computed(() => this.auth.puede('precios:editar'));
@@ -230,7 +234,7 @@ export default class TiendanubePage {
       return `${tienda}. Ningún producto está agregado a la integración: se agregan desde Productos.`;
     const frecuencia =
       datos.automatica && datos.frecuenciaMinutos
-        ? ` y se sincroniza ${datos.frecuenciaMinutos === 1 ? 'cada minuto' : datos.frecuenciaMinutos === 60 ? 'cada hora' : `cada ${datos.frecuenciaMinutos} minutos`}.`
+        ? ` y se sincroniza ${textoFrecuencia(datos.frecuenciaMinutos)}.`
         : '. La sincronización automática está desactivada: los cambios se envían desde esta pantalla.';
     const partes = [
       c.pendientes ? plural(c.pendientes, 'pendiente de envío', 'pendientes de envío') : null,
@@ -241,35 +245,6 @@ export default class TiendanubePage {
       ? `; ${partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`}`
       : '';
     return `${tienda}${frecuencia} ${plural(c.publicados, 'producto publicado', 'productos publicados')}${detalle}.`;
-  });
-
-  /** Datos del panel de estado de la integración. */
-  protected readonly resumen = computed(() => {
-    const datos = this.datos();
-    if (!datos) return null;
-    const enCurso = datos.envio !== null;
-    const frecuencia =
-      datos.frecuenciaMinutos === 1
-        ? 'cada minuto'
-        : datos.frecuenciaMinutos === 60
-          ? 'cada hora'
-          : `cada ${datos.frecuenciaMinutos} minutos`;
-    return {
-      automatica: datos.automatica && datos.frecuenciaMinutos ? `Activa, ${frecuencia}` : null,
-      ultima: enCurso
-        ? 'En curso'
-        : datos.ultimaEjecucion
-          ? fechaBreve(datos.ultimaEjecucion)
-          : 'Sin sincronizaciones',
-      proxima: enCurso
-        ? 'Al terminar el envío'
-        : datos.proximaEjecucion
-          ? fechaBreve(datos.proximaEjecucion)
-          : 'Sin programar',
-      stock: datos.stockSeguridad
-        ? `${plural(datos.stockSeguridad, 'unidad', 'unidades')} por variante`
-        : 'Sin stock de seguridad',
-    };
   });
 
   /** Acciones de cada fila, calculadas una vez por página. */
@@ -361,6 +336,10 @@ export default class TiendanubePage {
       default:
         return p.pendiente && this.envio() ? 'En la cola de envío' : null;
     }
+  }
+
+  protected irA(seccion: string): void {
+    void this.router.navigate([RUTA_SECCION_TIENDANUBE[seccion as SeccionTiendanube]]);
   }
 
   protected cambiarFiltro(valor: string): void {
