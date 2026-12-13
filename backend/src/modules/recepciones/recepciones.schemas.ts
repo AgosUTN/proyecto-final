@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import { esquemaPagina } from '../../shared/http/paginacion';
+import { EstadoProducto } from './linea-recepcion.entity';
+
+/** Límites de una recepción (decisiones de implementación, RECEPCIÓN_MERCADERÍA). */
+export const LINEAS_MAXIMAS = 200;
+const ORDENES_MAXIMAS = 20;
+const CANTIDAD_MAXIMA = 100_000;
+const NUMERO_REMITO_MAXIMO = 50;
+const OBSERVACIONES_MAXIMAS = 1000;
+const OBSERVACION_LINEA_MAXIMA = 500;
+const MOTIVO_MAXIMO = 500;
+/** Tamaño máximo del archivo del remito. */
+export const REMITO_TAMANIO_MAXIMO = 10 * 1024 * 1024;
+
+/** Texto opcional: vacío, nulo o ausente se guarda como nulo. */
+const textoOpcional = (maximo: number) =>
+  z
+    .string()
+    .trim()
+    .max(maximo)
+    .nullish()
+    .transform((valor) => valor || null);
+
+const cantidad = z.number().int().min(0).max(CANTIDAD_MAXIMA);
+
+const lineaSchema = z
+  .object({
+    /** Línea de orden que consume; nula en una variante que no figura en las órdenes o en una recepción sin orden. */
+    lineaOrdenId: z.number().int().positive().nullable(),
+    varianteId: z.number().int().positive(),
+    /** Lo que declara el remito para el ítem: solo en la línea principal; 0 en las demás (RNS-REC-08). */
+    cantidadRemito: cantidad,
+    cantidadRecibida: cantidad,
+    estadoProducto: z.enum(EstadoProducto),
+    /** Obligatoria en DAÑADO e INCORRECTO (RNS-REC-05 y RNS-REC-06). */
+    observacion: textoOpcional(OBSERVACION_LINEA_MAXIMA),
+  })
+  .strict()
+  .superRefine((linea, contexto) => {
+    if (linea.estadoProducto !== EstadoProducto.CONFORME && !linea.observacion) {
+      contexto.addIssue({ code: 'invalid_type', expected: 'string', path: ['observacion'], input: null });
+    }
+  })
+  .meta({ id: 'LineaRecepcionAlta' });
+
+export const recepcionAltaSchema = z
+  .object({
+    proveedorId: z.number().int().positive(),
+    numeroRemito: z.string().trim().min(1).max(NUMERO_REMITO_MAXIMO),
+    /** Día de la recepción (`2026-12-12`); no puede ser futuro. */
+    fechaRecepcion: z.iso.date(),
+    observaciones: textoOpcional(OBSERVACIONES_MAXIMAS),
+    /** Órdenes del proveedor que consume. Vacía solo con `compras:registrar-sin-orden`. */
+    ordenIds: z
+      .array(z.number().int().positive())
+      .max(ORDENES_MAXIMAS)
+      .superRefine((ids, contexto) => {
+        if (new Set(ids).size !== ids.length) contexto.addIssue({ code: 'invalid_value', values: [], input: ids });
+      }),
+    lineas: z.array(lineaSchema).min(1).max(LINEAS_MAXIMAS),
+    /** Obligatorio si alguna línea supera la tolerancia de cantidad, con `compras:aprobar-tolerancia`. */
+    motivoAprobacion: textoOpcional(MOTIVO_MAXIMO),
+  })
+  .strict()
+  .meta({ id: 'RecepcionAlta' });
+export type RecepcionAltaDto = z.infer<typeof recepcionAltaSchema>;
+
+/** Día calendario, como `2026-12-12`. */
+const dia = z.iso.date().optional();
+
+export const recepcionPaginaSchema = esquemaPagina({
+  ordenables: ['fecha', 'remito', 'proveedor', 'id'],
+  filtros: {
+    proveedorId: z.coerce.number().int().positive().optional(),
+    /** Recibidas desde este día, inclusive. */
+    desde: dia,
+    /** Recibidas hasta este día, inclusive. */
+    hasta: dia,
+    /** Solo las que tienen incidencias sin resolver. */
+    conIncidencias: z.stringbool().default(false),
+  },
+})
+  // Lo más reciente primero, salvo que se pida otra dirección
+  .extend({ direccion: z.enum(['asc', 'desc']).default('desc') })
+  .refine((query) => !query.desde || !query.hasta || query.desde <= query.hasta, { path: ['hasta'] });
+export type RecepcionPaginaDto = z.infer<typeof recepcionPaginaSchema>;
+
+/** Variantes de bienes del proveedor, para agregar una que no figura en las órdenes (RNS-REC-04). */
+export const varianteRecepcionPaginaSchema = esquemaPagina({
+  ordenables: ['producto', 'sku'],
+  filtros: { proveedorId: z.coerce.number().int().positive() },
+});
+export type VarianteRecepcionPaginaDto = z.infer<typeof varianteRecepcionPaginaSchema>;

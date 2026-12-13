@@ -9,6 +9,19 @@ export const apiErrorSchema = z
     campos: z.record(z.string(), z.string()).optional(),
     /** Lo que informó un servicio externo sobre el error, como el motivo de un rechazo de ARCA. */
     detalle: z.string().optional(),
+    /** Cada valor que supera una tolerancia de compra, con el máximo admitido y el exceso. */
+    excesos: z
+      .array(
+        z
+          .object({
+            /** Campo del cuerpo que supera la tolerancia: `lineas.2.cantidadRemito`. */
+            campo: z.string(),
+            maximo: z.number(),
+            exceso: z.number(),
+          })
+          .meta({ id: 'ExcesoTolerancia' }),
+      )
+      .optional(),
   })
   .meta({ id: 'ApiError' });
 

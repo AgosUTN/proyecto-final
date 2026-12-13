@@ -8,6 +8,7 @@ import { ProductoVariante } from '../productos/producto-variante.entity';
 import { TipoProducto } from '../productos/producto.entity';
 import { preciosVigentes } from '../productos/productos.precios';
 import { Usuario } from '../usuarios/usuario.entity';
+import type { LineaRecepcion } from '../recepciones/linea-recepcion.entity';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { MovimientoStock, TipoMovimientoStock } from './movimiento-stock.entity';
 import { StockDisponible } from './stock-disponible.entity';
@@ -26,6 +27,8 @@ export interface DatosMovimiento {
   motivo?: string | null;
   /** Línea de venta que origina el movimiento: la venta o su reversión (RNS-VMO-01/04). */
   lineaVenta?: LineaVenta | null;
+  /** Línea de recepción que origina una entrada de compra. */
+  lineaRecepcion?: LineaRecepcion | null;
 }
 
 /** Variante con el total de stock de su producto, para calcular su nivel. */
@@ -91,6 +94,7 @@ function aplicar(stock: StockDisponible, datos: DatosMovimiento): MovimientoStoc
     variante: em().getReference(ProductoVariante, datos.variante.id),
     usuario: usuarioId === null ? null : em().getReference(Usuario, usuarioId),
     lineaVenta: datos.lineaVenta ?? null,
+    lineaRecepcion: datos.lineaRecepcion ?? null,
   });
 }
 

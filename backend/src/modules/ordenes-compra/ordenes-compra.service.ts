@@ -20,10 +20,14 @@ import { Proveedor } from '../proveedores/proveedor.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 import { LineaOrdenCompra } from './linea-orden-compra.entity';
 import { EstadoOrdenCompra, OrdenCompra } from './orden-compra.entity';
+import { ordenTieneRecepciones } from '../recepciones/recepciones.consumo';
 import {
   cantidadesDeLineas,
   cantidadesPendientesPorVariante,
+  capacidadesDeLineas,
+  ESTADOS_CON_PENDIENTE,
   type CantidadesLinea,
+  type CapacidadLinea,
 } from './ordenes-compra.cantidades';
 import { ERRORES } from './ordenes-compra.errors';
 import { siguienteNumeroDeOrden } from './ordenes-compra.numero';
@@ -38,6 +42,7 @@ import type {
   CierreConFaltanteDto,
   OrdenCompraAltaDto,
   OrdenCompraPaginaDto,
+  OrdenPorRecibirPaginaDto,
   SugerenciaQueryDto,
   VarianteElegiblePaginaDto,
 } from './ordenes-compra.schemas';
@@ -46,6 +51,12 @@ import type {
 export interface DetalleOrden {
   orden: OrdenCompra;
   cantidades: Map<LineaOrdenCompra, CantidadesLinea>;
+}
+
+/** Orden que puede recibir mercadería, con lo que admite cada línea según la tolerancia de cantidad. */
+export interface OrdenParaRecibir {
+  orden: OrdenCompra;
+  capacidades: Map<LineaOrdenCompra, CapacidadLinea>;
 }
 
 /** Stock de la variante de un bien al elegirla para una orden. */
@@ -98,10 +109,28 @@ function bloquear(id: number): Promise<OrdenCompra> {
 
 /**
  * Si la orden tiene recepciones o facturas no anuladas, que impiden cancelarla (decisiones de implementación,
- * ORDEN_COMPRA). Esos documentos se incorporan con sus módulos: hasta entonces, ninguna orden los tiene.
+ * ORDEN_COMPRA). Las facturas del proveedor se suman cuando se incorporen.
  */
-async function tieneDocumentosVigentes(_orden: OrdenCompra): Promise<boolean> {
-  return false;
+function tieneDocumentosVigentes(orden: OrdenCompra): Promise<boolean> {
+  return ordenTieneRecepciones(orden.id);
+}
+
+/** Si la orden puede recibir un remito: de bienes, esperando mercadería y con alguna línea con cantidad por consumir. */
+function puedeRecibir({ orden, capacidades }: OrdenParaRecibir): boolean {
+  return (
+    ESTADOS_CON_PENDIENTE.includes(orden.estado) &&
+    orden.lineas.getItems()[0]?.variante.producto.tipo === TipoProducto.BIEN &&
+    [...capacidades.values()].some((capacidad) => capacidad.porConsumir > 0)
+  );
+}
+
+/** Órdenes con sus líneas y lo que admite cada una. */
+async function conCapacidades(ordenes: OrdenCompra[]): Promise<OrdenParaRecibir[]> {
+  const capacidades = await capacidadesDeLineas(ordenes.flatMap((orden) => orden.lineas.getItems()));
+  return ordenes.map((orden) => ({
+    orden,
+    capacidades: new Map(orden.lineas.getItems().map((linea) => [linea, capacidades.get(linea)!])),
+  }));
 }
 
 /**
@@ -352,6 +381,74 @@ export const ordenesCompraService = {
   /** Proveedores activos con al menos una variante sugerida, para elegir por dónde empezar. */
   proveedoresConSugerencias(): Promise<ProveedorConSugerencias[]> {
     return proveedoresConSugerencias();
+  },
+
+  /**
+   * Órdenes del proveedor que pueden recibir un remito (decisiones de implementación, RECEPCIÓN_MERCADERÍA): de bienes,
+   * ENVIADA o PARCIALMENTE_RECIBIDA y con alguna línea con cantidad por consumir. Búsqueda por número (`q`). Lo que
+   * queda por consumir sale de las cantidades derivadas, que la base no calcula: se filtra antes de paginar.
+   */
+  async ordenesPorRecibir(query: OrdenPorRecibirPaginaDto) {
+    const condiciones: FilterQuery<OrdenCompra>[] = [
+      { proveedor: query.proveedorId, estado: { $in: [...ESTADOS_CON_PENDIENTE] } },
+    ];
+    if (query.q) condiciones.push({ numeroOrden: { $like: `%${escaparLike(query.q)}%` } });
+    const candidatas = await em().find(OrdenCompra, { $and: condiciones } as FilterQuery<OrdenCompra>, {
+      populate: [...POBLAR_FILA],
+      orderBy: { id: query.direccion },
+      refresh: true,
+    });
+    const disponibles = (await conCapacidades(candidatas)).filter(puedeRecibir);
+    const desde = (query.pagina - 1) * query.tamanio;
+    return {
+      datos: disponibles.slice(desde, desde + query.tamanio),
+      total: disponibles.length,
+      pagina: query.pagina,
+      tamanio: query.tamanio,
+    };
+  },
+
+  /**
+   * Órdenes que se asocian con una recepción, bloqueadas con sus líneas hasta el fin de la transacción para que dos
+   * recepciones simultáneas no consuman la misma cantidad, ni se cancele o se cierre una orden que está recibiendo
+   * (decisiones de implementación, RECEPCIÓN_MERCADERÍA). Las bloquea en orden de id, para que dos recepciones no se
+   * esperen entre sí. Devuelve solo las que existen; `recibe` indica si cada una puede recibir un remito. Debe llamarse
+   * dentro de una transacción READ COMMITTED: con el nivel por defecto de MySQL, lo consumido por otra recepción mientras
+   * se esperaba el bloqueo no se vería.
+   */
+  async paraRecibir(ordenIds: readonly number[]): Promise<(OrdenParaRecibir & { recibe: boolean })[]> {
+    if (ordenIds.length === 0) return [];
+    await em().find(
+      OrdenCompra,
+      { id: { $in: [...ordenIds] } },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, orderBy: { id: 'asc' } },
+    );
+    await em().find(
+      LineaOrdenCompra,
+      { orden: { $in: [...ordenIds] } },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, orderBy: { id: 'asc' } },
+    );
+    const ordenes = await em().find(
+      OrdenCompra,
+      { id: { $in: [...ordenIds] } },
+      { populate: [...POBLAR_FILA], orderBy: { id: 'asc' }, refresh: true },
+    );
+    return (await conCapacidades(ordenes)).map((orden) => ({ ...orden, recibe: puedeRecibir(orden) }));
+  },
+
+  /**
+   * Registra en las órdenes las unidades conformes o aceptadas de una recepción (decisiones de implementación,
+   * ORDEN_COMPRA): suma `cantidad_recibida_total` en cada línea y deja cada orden COMPLETADA si todas sus líneas
+   * alcanzan la cantidad solicitada, o PARCIALMENTE_RECIBIDA si no. Una orden que ya no espera mercadería conserva su
+   * estado. Las órdenes llegan de `paraRecibir`, con sus líneas bloqueadas.
+   */
+  registrarRecepcion(ordenes: readonly OrdenCompra[], recibidas: ReadonlyMap<number, number>): void {
+    for (const orden of ordenes) {
+      for (const linea of orden.lineas.getItems()) linea.cantidadRecibidaTotal += recibidas.get(linea.id) ?? 0;
+      if (!ESTADOS_CON_PENDIENTE.includes(orden.estado)) continue;
+      const completa = orden.lineas.getItems().every((linea) => linea.cantidadRecibidaTotal >= linea.cantidadSolicitada);
+      orden.estado = completa ? EstadoOrdenCompra.COMPLETADA : EstadoOrdenCompra.PARCIALMENTE_RECIBIDA;
+    }
   },
 
   /**

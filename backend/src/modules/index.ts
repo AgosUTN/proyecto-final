@@ -20,6 +20,10 @@ import { LineaOrdenCompra } from './ordenes-compra/linea-orden-compra.entity';
 import { OrdenCompra } from './ordenes-compra/orden-compra.entity';
 import { ordenesCompraOpenApi, ordenesCompraRouter } from './ordenes-compra/ordenes-compra.routes';
 import { ordenesCompraVerificadoresUso } from './ordenes-compra/ordenes-compra.uso';
+import { LineaRecepcion } from './recepciones/linea-recepcion.entity';
+import { RecepcionMercaderia } from './recepciones/recepcion-mercaderia.entity';
+import { recepcionesOpenApi, recepcionesRouter } from './recepciones/recepciones.routes';
+import { recepcionesVerificadoresUso } from './recepciones/recepciones.uso';
 import { ProductoCosto } from './productos/producto-costo.entity';
 import { ProductoPrecio } from './productos/producto-precio.entity';
 import { ProductoVariante } from './productos/producto-variante.entity';
@@ -88,6 +92,12 @@ export const MODULOS: Modulo[] = [
     openapi: ordenesCompraOpenApi,
     verificadoresUso: ordenesCompraVerificadoresUso,
   },
+  {
+    ruta: '/recepciones',
+    router: recepcionesRouter,
+    openapi: recepcionesOpenApi,
+    verificadoresUso: recepcionesVerificadoresUso,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -121,4 +131,6 @@ export const ENTIDADES: EntityClass<object>[] = [
   ToleranciaCompra,
   OrdenCompra,
   LineaOrdenCompra,
+  RecepcionMercaderia,
+  LineaRecepcion,
 ];

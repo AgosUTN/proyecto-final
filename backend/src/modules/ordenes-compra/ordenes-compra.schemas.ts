@@ -83,3 +83,10 @@ export type VarianteElegiblePaginaDto = z.infer<typeof varianteElegiblePaginaSch
 /** Proveedor de la sugerencia de reposición (CUU5.1). */
 export const sugerenciaQuerySchema = z.object({ proveedorId: z.coerce.number().int().positive() });
 export type SugerenciaQueryDto = z.infer<typeof sugerenciaQuerySchema>;
+
+/** Órdenes de un proveedor que pueden recibir un remito (decisiones de implementación, RECEPCIÓN_MERCADERÍA). */
+export const ordenPorRecibirPaginaSchema = esquemaPagina({
+  ordenables: ['id'],
+  filtros: { proveedorId: z.coerce.number().int().positive() },
+});
+export type OrdenPorRecibirPaginaDto = z.infer<typeof ordenPorRecibirPaginaSchema>;

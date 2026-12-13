@@ -2,6 +2,7 @@ import type { Opt } from '@mikro-orm/core';
 import { Entity, Enum, Index, ManyToOne, Property } from '@mikro-orm/decorators/legacy';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
+import { LineaRecepcion } from '../recepciones/linea-recepcion.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 import { LineaVenta } from '../ventas/linea-venta.entity';
 
@@ -25,7 +26,6 @@ export enum TipoMovimientoStock {
 /**
  * Cambio en el stock de una variante (modelo de dominio, MOVIMIENTO_STOCK). Inmutable: no se modifica ni se elimina y,
  * como evento de negocio, no se audita (RNS-AUD-05). Solo lo crea `stockService.registrarMovimiento` o el ajuste manual.
- * La relación con la línea de recepción se incorpora con ese módulo.
  */
 @Entity()
 @Index({ properties: ['variante', 'fechaMovimiento'] })
@@ -55,4 +55,8 @@ export class MovimientoStock extends BaseEntity {
   /** Línea de venta que lo originó: la venta o su reversión (RNS-VMO-01/04). */
   @ManyToOne(() => LineaVenta, { nullable: true })
   lineaVenta?: LineaVenta | null;
+
+  /** Línea de recepción que lo originó: la entrada de sus unidades conformes o aceptadas. */
+  @ManyToOne(() => LineaRecepcion, { nullable: true })
+  lineaRecepcion?: LineaRecepcion | null;
 }

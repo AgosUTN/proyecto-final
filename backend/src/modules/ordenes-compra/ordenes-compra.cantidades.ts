@@ -1,11 +1,14 @@
 import { em } from '../../shared/db/orm';
 import { TipoProducto } from '../productos/producto.entity';
+import { toleranciasEfectivas, type ToleranciasDeProducto } from '../productos/productos.tolerancias';
+import { consumosDeRemitos } from '../recepciones/recepciones.consumo';
+import { toleranciasCompraService } from '../tolerancias-compra/tolerancias-compra.service';
 import { LineaOrdenCompra } from './linea-orden-compra.entity';
 import { EstadoOrdenCompra } from './orden-compra.entity';
 
 /**
  * Cantidades derivadas de las líneas de orden de compra (decisiones de implementación, ORDEN_COMPRA). Es el único lugar
- * que las calcula: el detalle de la orden, la cantidad pendiente del stock y, cuando existan, la recepción y la factura
+ * que las calcula: el detalle de la orden, la cantidad pendiente del stock, la recepción y, cuando exista, la factura
  * del proveedor.
  */
 
@@ -39,12 +42,12 @@ interface Consumos {
 }
 
 /**
- * Cantidad consumida y facturada de cada línea. Las suman los remitos y las facturas del proveedor, que todavía no
- * existen: hasta que se incorporen, valen 0 y no se consulta la base. Al incorporarlos, se completan aquí con una sola
- * consulta por lote de líneas.
+ * Cantidad consumida y facturada de cada línea, con una consulta por lote. La consumida suma lo que tomaron los remitos
+ * (`recepciones.consumo.ts`); las facturas del proveedor la completan cuando se incorporen, junto con la facturada.
  */
-async function consumosDeLineas(_lineaIds: number[]): Promise<Map<number, Consumos>> {
-  return new Map();
+async function consumosDeLineas(lineaIds: number[]): Promise<Map<number, Consumos>> {
+  const remitos = await consumosDeRemitos(lineaIds);
+  return new Map([...remitos].map(([id, consumida]) => [id, { consumida, facturada: 0 }]));
 }
 
 /**
@@ -75,6 +78,56 @@ export async function cantidadesDeLineas<L extends LineaConContexto>(
           consumida: propios.consumida,
           facturada: propios.facturada,
           pendiente: pendienteDeLinea(linea, propios),
+        },
+      ];
+    }),
+  );
+}
+
+/** Lo que admite una línea de orden según la tolerancia de cantidad y lo que todavía puede consumirse. */
+export interface CapacidadLinea extends CantidadesLinea {
+  /** Tolerancia de cantidad que rige para el producto (TOLERANCIA_COMPRA), en porcentaje. */
+  toleranciaPorcentaje: number;
+  /** Cantidad máxima de la línea: la solicitada más la tolerancia, redondeada hacia abajo. */
+  maxima: number;
+  /** Lo que un documento nuevo puede consumir: la máxima menos la consumida; 0 si la orden ya no lo espera. */
+  porConsumir: number;
+  /** Lo que falta consumir sin contar la tolerancia: la solicitada menos la consumida. Precarga la recepción. */
+  pendienteDeConsumir: number;
+}
+
+/**
+ * Cantidad máxima de una línea según la tolerancia de cantidad (decisiones de implementación, TOLERANCIA_COMPRA):
+ * `cantidad_solicitada` × (1 + tolerancia / 100), redondeada hacia abajo. Se calcula en enteros, en centésimos de
+ * porcentaje, para que la tolerancia con dos decimales no pase por punto flotante.
+ */
+export function cantidadMaxima(solicitada: number, toleranciaPorcentaje: number): number {
+  return Math.floor((solicitada * (10_000 + Math.round(toleranciaPorcentaje * 100))) / 10_000);
+}
+
+/**
+ * Cantidades de cada línea con lo que admite su tolerancia de cantidad. Requiere `orden` y `variante.producto` cargados.
+ * Consulta además las tolerancias generales.
+ */
+export async function capacidadesDeLineas<L extends LineaConContexto & { variante: { producto: ToleranciasDeProducto } }>(
+  lineas: readonly L[],
+): Promise<Map<L, CapacidadLinea>> {
+  const base = await toleranciasCompraService.obtener();
+  const cantidades = await cantidadesDeLineas(lineas);
+  return new Map(
+    lineas.map((linea) => {
+      const propias = cantidades.get(linea)!;
+      const toleranciaPorcentaje = toleranciasEfectivas(linea.variante.producto, base).cantidad;
+      const maxima = cantidadMaxima(linea.cantidadSolicitada, toleranciaPorcentaje);
+      const espera = ESTADOS_CON_PENDIENTE.includes(linea.orden.estado);
+      return [
+        linea,
+        {
+          ...propias,
+          toleranciaPorcentaje,
+          maxima,
+          porConsumir: espera ? Math.max(maxima - propias.consumida, 0) : 0,
+          pendienteDeConsumir: espera ? Math.max(linea.cantidadSolicitada - propias.consumida, 0) : 0,
         },
       ];
     }),

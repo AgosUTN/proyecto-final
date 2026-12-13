@@ -341,6 +341,8 @@ Todas las respuestas de error tienen la forma que espera el frontend (`ApiError`
   (por ejemplo, `{ "nombre": "CATEGORIA_NOMBRE_DUPLICADO" }`). Si no hay campos, la propiedad se omite.
 - `detalle` solo aparece cuando un servicio externo informó algo sobre el error, como el motivo de un rechazo de
   ARCA (sección 7.11). Es el texto del servicio, sin modificar.
+- `excesos` solo aparece cuando un documento de compra supera una tolerancia: cada valor con su `campo`
+  (`lineas.2.cantidadRemito`), el `maximo` admitido y el `exceso`.
 
 ### 5.2 Manejador central
 
@@ -530,8 +532,9 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
 - Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
   agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor), `stock` (variante con
-  movimientos), `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas) y `ordenes-compra`
-  (proveedor con órdenes, variante y producto con líneas de orden).
+  movimientos), `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas), `ordenes-compra`
+  (proveedor con órdenes, variante y producto con líneas de orden) y `recepciones` (proveedor con recepciones, variante
+  y producto recibidos).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -540,6 +543,9 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - Toda operación que escribe más de una entidad se ejecuta dentro de `em().transactional(...)`. Dentro del callback,
   `em()` devuelve el EntityManager de la transacción, de modo que los servicios de otros módulos que se llamen ahí
   participan de ella.
+- Las operaciones que leen un dato derivado después de esperar un bloqueo usan el nivel READ COMMITTED: con el nivel por
+  defecto de MySQL, la transacción seguiría viendo lo confirmado antes de esperar. Así lo hacen las recepciones, que
+  bloquean las órdenes de compra con `ordenesCompraService.paraRecibir` y calculan lo que les queda por consumir.
 - Las operaciones sobre stock bloquean la fila (`LockMode.PESSIMISTIC_WRITE`) para evitar ventas simultáneas de
   la misma unidad. Lo hace `stockService.registrarMovimiento`, dentro de su propia transacción o de la de quien lo
   llama; el ajuste manual convierte la cantidad contada en diferencia con la fila ya bloqueada.
@@ -595,7 +601,7 @@ servicio no escribe la auditoría a mano.
 
 ### 7.6 Archivos
 
-Los archivos que guardan los módulos (por ahora, las fotos de productos) pasan por `archivosService`
+Los archivos que guardan los módulos (las fotos de productos y los remitos de las recepciones) pasan por `archivosService`
 (`modules/archivos`), que expone una interfaz única: `guardar`, `obtener` y `eliminar`. Dónde quedan los bytes lo
 decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 

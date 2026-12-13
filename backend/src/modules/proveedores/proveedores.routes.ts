@@ -13,7 +13,7 @@ export const proveedoresRouter = Router();
 
 proveedoresRouter.get(
   '/',
-  requirePermission('proveedores:gestionar', 'productos:leer'),
+  requirePermission('proveedores:gestionar', 'productos:leer', 'recepciones:registrar'),
   validar({ query: proveedorPaginaSchema }),
   controller.listar,
 );
@@ -56,8 +56,8 @@ export const proveedoresOpenApi: DocRuta[] = [
     descripcion:
       'Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición ' +
       'tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos ' +
-      'y asignarles proveedores.',
-    permiso: ['proveedores:gestionar', 'productos:leer'],
+      'y asignarles proveedores; con `recepciones:registrar`, para elegir el proveedor de una recepción.',
+    permiso: ['proveedores:gestionar', 'productos:leer', 'recepciones:registrar'],
     query: proveedorPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de proveedores.', esquema: respuestaPagina(proveedorFilaDto) },
   },
