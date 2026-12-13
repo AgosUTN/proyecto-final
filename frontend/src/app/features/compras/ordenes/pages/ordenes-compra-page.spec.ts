@@ -109,9 +109,10 @@ async function crear(
     await esperar();
   };
   const cerrarMenu = async () => {
+    // El menú del CDK atiende el teclado por keyCode, como lo informa el navegador
     document
       .querySelector('.menu-acciones')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
     await esperar();
   };
   return {

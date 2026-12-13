@@ -1,5 +1,10 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
-import { HttpHeaders, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpHeaders,
+  HttpRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -214,12 +219,20 @@ async function crear(url = '/compras/ordenes/nueva', estado?: Record<string, unk
     combo.focus();
     combo.value = q;
     combo.dispatchEvent(new Event('input', { bubbles: true }));
-    await esperar(350);
+    // La búsqueda sale después de la espera del selector; con el equipo cargado puede demorar más
+    const esBusqueda = (r: HttpRequest<unknown>) =>
+      r.url === url && r.params.get('tamanio') !== '1';
+    let busquedas = backend.match(esBusqueda);
+    for (let intento = 0; busquedas.length === 0 && intento < 40; intento++) {
+      await esperar(50);
+      busquedas = backend.match(esBusqueda);
+    }
+    expect(busquedas).toHaveLength(1);
+    const solicitud = busquedas[0]!;
     // El selector pide una sola vez el total de registros, para «Abrir la lista completa»
     backend
       .match((r) => r.url === url && r.params.get('tamanio') === '1')
       .forEach((r) => r.flush({ datos: [], total: datos.length, pagina: 1, tamanio: 1 }));
-    const solicitud = backend.expectOne((r) => r.url === url && r.params.get('tamanio') !== '1');
     solicitud.flush({ datos, total: datos.length, pagina: 1, tamanio: 6 });
     await esperar();
     return solicitud.request;

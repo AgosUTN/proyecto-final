@@ -103,34 +103,8 @@
     </span>
   </ng-template>
 
-  @if (!idProveedor()) {
-    @if (masUrgente(); as urgente) {
-      <app-estado-vacio
-        tabla-vacia
-        titulo="Seleccionar un proveedor"
-        texto="La sugerencia se calcula por proveedor. Se recomienda empezar por el proveedor con más variantes bajo el stock mínimo."
-      >
-        <button
-          vacio-acciones
-          appBoton="secundario"
-          type="button"
-          (click)="elegirProveedor(urgente)"
-        >
-          Revisar {{ urgente.razonSocial }}
-        </button>
-      </app-estado-vacio>
-    } @else if (proveedores.hasValue()) {
-      <app-estado-vacio
-        tabla-vacia
-        titulo="Sin reposiciones para sugerir"
-        texto="Todas las variantes de bienes alcanzan el stock mínimo, contando lo pendiente de recibir."
-      >
-        <a vacio-acciones appBoton="secundario" routerLink="/compras/ordenes"
-          >Ir a órdenes de compra</a
-        >
-      </app-estado-vacio>
-    }
-  } @else if (errorCarga(); as mensaje) {
+  <!-- Una sola cadena de condiciones: la tabla proyecta en «tabla-vacia» solo un elemento por rama -->
+  @if (errorCarga(); as mensaje) {
     <app-estado-vacio
       tabla-vacia
       icono="alerta"
@@ -141,11 +115,37 @@
         Reintentar
       </button>
     </app-estado-vacio>
-  } @else {
+  } @else if (idProveedor()) {
     <app-estado-vacio
       tabla-vacia
       titulo="El proveedor no tiene variantes bajo el stock mínimo"
       texto="Seleccionar otro proveedor de la lista para revisar su sugerencia."
+    />
+  } @else if (masUrgente(); as urgente) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Seleccionar un proveedor"
+      texto="La sugerencia se calcula por proveedor. Se recomienda empezar por el proveedor con más variantes bajo el stock mínimo."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="elegirProveedor(urgente)">
+        Revisar {{ urgente.razonSocial }}
+      </button>
+    </app-estado-vacio>
+  } @else if (proveedores.hasValue()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin reposiciones para sugerir"
+      texto="Todas las variantes de bienes alcanzan el stock mínimo, contando lo pendiente de recibir."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/ordenes"
+        >Ir a órdenes de compra</a
+      >
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Seleccionar un proveedor"
+      texto="La sugerencia se calcula por proveedor, con su plazo de entrega y las ventas de los últimos 90 días."
     />
   }
 </app-tabla>
