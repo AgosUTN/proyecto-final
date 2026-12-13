@@ -37,6 +37,9 @@ import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.en
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
 import { Direccion } from '../shared/direccion';
 import { Rol } from './roles/rol.entity';
+import { ConfiguracionEnvio } from './tarifas-envio/configuracion-envio.entity';
+import { TarifaEnvio } from './tarifas-envio/tarifa-envio.entity';
+import { tarifasEnvioOpenApi, tarifasEnvioRouter } from './tarifas-envio/tarifas-envio.routes';
 import { ToleranciaCompra } from './tolerancias-compra/tolerancia-compra.entity';
 import { toleranciasCompraOpenApi, toleranciasCompraRouter } from './tolerancias-compra/tolerancias-compra.routes';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
@@ -72,6 +75,7 @@ export const MODULOS: Modulo[] = [
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
   { ruta: '/politica-de-devolucion', router: politicaDevolucionRouter, openapi: politicaDevolucionOpenApi },
   { ruta: '/datos-fiscales', router: datosFiscalesRouter, openapi: datosFiscalesOpenApi },
+  { ruta: '/tarifas-de-envio', router: tarifasEnvioRouter, openapi: tarifasEnvioOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
   { ruta: '/ventas', router: ventasRouter, openapi: ventasOpenApi, verificadoresUso: ventasVerificadoresUso },
   {
@@ -111,6 +115,8 @@ export const ENTIDADES: EntityClass<object>[] = [
   MedioPago,
   PoliticaDevolucion,
   DatosFiscales,
+  TarifaEnvio,
+  ConfiguracionEnvio,
   Direccion,
   ClienteMayorista,
   Venta,

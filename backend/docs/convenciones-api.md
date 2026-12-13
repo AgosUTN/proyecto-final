@@ -588,7 +588,8 @@ servicio no escribe la auditoría a mano.
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
-  política de devolución, los datos fiscales y las tolerancias de compra que falten, con valores iniciales que el administrador ajusta desde
+  política de devolución, los datos fiscales, las tolerancias de compra, las tarifas de envío (una por provincia) y
+  la configuración de los envíos que falten, con valores iniciales que el administrador ajusta desde
   Parámetros. Las filas existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se
   consultan y se editan. Crea además la condición de pago «Contado» si no existe; las condiciones de pago son un
   maestro con alta y edición.
