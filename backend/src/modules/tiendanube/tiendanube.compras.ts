@@ -145,6 +145,7 @@ function receptorDe(compra: CompraEnTienda): ReceptorDto | null {
     condicionIva: CondicionIva.CONSUMIDOR_FINAL,
     tipoDocumento: null,
     numeroDocumento: null,
+    domicilio: null,
   };
   if (!documento) return nombre ? base : null;
   if (documento.length === 11) {

@@ -126,7 +126,7 @@ export const ventasTiendaService = {
       aplicarDescuentos(lineas, objetivoDeProductos(compra, fiscales));
       const calculo = calcularImportes(lineas, totalEnvio, fiscales);
 
-      const venta = crearVenta(
+      const venta = await crearVenta(
         {
           lineas,
           calculo,

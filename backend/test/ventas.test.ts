@@ -20,7 +20,7 @@ import { calcularVenta } from '../src/modules/ventas/ventas.calculo';
 import { proponerFacturacion } from '../src/modules/ventas/ventas.service';
 import { registrarProveedorDeDescuentos, type ConsultaDescuento } from '../src/shared/db/descuentos';
 import { registrarManejadorDeVenta } from '../src/shared/db/eventos-venta';
-import { diaEnArgentina } from '../src/shared/fecha';
+import { diaEnArgentina, sumarDias } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
 import { ENTREGA } from './apoyo/ventas';
@@ -439,12 +439,12 @@ describe('Ventas', () => {
       expect(comun.body.datos.estadoFacturacion).toBe('SIN_FACTURAR');
 
       const conCuit = await registrar({
-        receptor: { cuit: '20-12345678-6', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' },
+        receptor: { cuit: '20-12345678-6', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO', domicilio: 'San Martín 1240, Rafaela' },
       }).expect(201);
       expect(conCuit.body.datos).toMatchObject({
         estadoFacturacion: 'PENDIENTE_FACTURACION',
         cliente: 'Juan Pérez',
-        receptor: { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' },
+        receptor: { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO', domicilio: 'San Martín 1240, Rafaela' },
       });
 
       await fiscales({ montoMaximoTicket: 800_000 });
@@ -452,6 +452,23 @@ describe('Ventas', () => {
       expect(sobreElMaximo.body.datos.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
       const elegido = await registrar({ estadoFacturacion: 'SIN_FACTURAR' }).expect(201);
       expect(elegido.body.datos.estadoFacturacion).toBe('SIN_FACTURAR');
+    });
+
+    it('Ley 24.240, art. 34: la venta a distancia informa su plazo de arrepentimiento; la del mostrador, no', async () => {
+      const local = await registrar().expect(201);
+      expect(local.body.datos.arrepentimiento).toBeNull();
+
+      const retiro = await registrar({ canal: 'REDES_SOCIALES' }).expect(201);
+      expect(retiro.body.datos.arrepentimiento).toEqual({
+        dias: 10,
+        hasta: sumarDias(diaEnArgentina(), 10),
+        vigente: true,
+      });
+
+      // Con envío, el plazo corre desde la entrega
+      await canal(NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
+      const envio = await registrar({ canal: 'REDES_SOCIALES', entrega: ENTREGA }).expect(201);
+      expect(envio.body.datos.arrepentimiento).toEqual({ dias: 10, hasta: null, vigente: true });
     });
 
     it('exige identificar al comprador de una venta a facturar desde el importe que fija ARCA', async () => {
@@ -487,7 +504,11 @@ describe('Ventas', () => {
 
       // RNS-CMP-05
       const facturaA = await registrar({ receptor: { condicionIva: 'RESPONSABLE_INSCRIPTO' } }).expect(400);
-      expect(facturaA.body.campos).toEqual({ 'receptor.cuit': 'REQUERIDO', 'receptor.razonSocial': 'REQUERIDO' });
+      expect(facturaA.body.campos).toEqual({
+        'receptor.cuit': 'REQUERIDO',
+        'receptor.razonSocial': 'REQUERIDO',
+        'receptor.domicilio': 'REQUERIDO',
+      });
     });
 
     it('requiere el permiso de registrar ventas', async () => {
@@ -804,7 +825,7 @@ describe('Ventas', () => {
         canal: 'REDES_SOCIALES',
         medioPago: 'DEBITO',
         lineas: [{ varianteId: variantes[1], cantidad: 1 }],
-        receptor: { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' },
+        receptor: { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO', domicilio: 'San Martín 1240, Rafaela' },
       }).expect(201);
 
       const listar = (query: Record<string, unknown> = {}) =>

@@ -1,6 +1,11 @@
 import type { DefinicionError } from '../../shared/http/api-error';
 
 export const ERRORES = {
+  REINTEGRO_PENDIENTE: {
+    status: 409,
+    code: 'VENTA_REINTEGRO_PENDIENTE',
+    mensaje: 'La venta tiene un reintegro pendiente de una nota de crédito, que debe registrarse antes de cancelarla.',
+  },
   VARIANTE_INACTIVA: {
     status: 409,
     code: 'VENTA_VARIANTE_INACTIVA',
@@ -95,6 +100,11 @@ export const ERRORES = {
     status: 409,
     code: 'VENTA_EDICION_CON_DEVOLUCIONES',
     mensaje: 'La venta tiene devoluciones y no admite modificaciones.',
+  },
+  EDICION_CON_NOTA_DE_CREDITO: {
+    status: 409,
+    code: 'VENTA_EDICION_CON_NOTA_DE_CREDITO',
+    mensaje: 'La venta tiene una nota de crédito y no admite modificaciones.',
   },
   EDICION_PEDIDO_ENTREGADO: {
     status: 409,

@@ -72,6 +72,8 @@ export const receptorSchema = z
       .regex(/^[0-9A-Za-z]+$/)
       .nullable()
       .default(null),
+    /** Domicilio comercial. Lo exige la factura a quien no es consumidor final (RG 1415). */
+    domicilio: z.string().trim().min(1).max(200).nullable().default(null),
   })
   .strict()
   .superRefine((receptor, ctx) => {
@@ -90,6 +92,9 @@ export const receptorSchema = z
     if (receptor.condicionIva && CONDICIONES_CON_FACTURA_A.includes(receptor.condicionIva)) {
       if (!receptor.cuit) requerir('cuit');
       if (!receptor.razonSocial) requerir('razonSocial');
+    }
+    if (receptor.condicionIva && receptor.condicionIva !== CondicionIva.CONSUMIDOR_FINAL && !receptor.domicilio) {
+      requerir('domicilio');
     }
   });
 export type ReceptorDto = z.infer<typeof receptorSchema>;
@@ -208,7 +213,13 @@ export type CuotaParamsDto = z.infer<typeof cuotaParamsSchema>;
 
 /** Cobro de una cuota (CUU7.5). Un monto menor que el saldo de la cuota es un cobro parcial. */
 export const cobroCuotaSchema = z
-  .object({ monto: montoPositivoSchema })
+  .object({
+    monto: montoPositivoSchema,
+    /** Los cobros con tarjeta no se registran en la cuenta corriente. */
+    medioPago: z.enum([NombreMedioPago.EFECTIVO, NombreMedioPago.TRANSFERENCIA]),
+    /** Número de la transferencia u otro dato que figura en el recibo. */
+    referencia: z.string().trim().min(1).max(100).nullable().default(null),
+  })
   .strict()
   .meta({ id: 'CuotaCobro' });
 export type CobroCuotaDto = z.infer<typeof cobroCuotaSchema>;

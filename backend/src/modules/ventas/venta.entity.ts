@@ -95,6 +95,17 @@ export class Venta extends BaseEntity {
   @Property({ type: 'string', length: 20, nullable: true })
   numeroDocumentoReceptor?: string | null;
 
+  /** Domicilio comercial del comprador, que exige la factura a quien no es consumidor final (RG 1415). */
+  @Property({ type: 'string', length: 255, nullable: true })
+  domicilioReceptor?: string | null;
+
+  /**
+   * Días de arrepentimiento de una venta a distancia, según la política vigente al registrarla (decisiones de
+   * implementación, VENTA). `null` en las demás.
+   */
+  @Property({ type: 'integer', nullable: true })
+  diasArrepentimiento?: number | null;
+
   /**
    * Motivo del último rechazo de ARCA al emitir la factura de la venta, que no consumió número. Se borra al facturarla
    * (decisiones de implementación, VENTA).

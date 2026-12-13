@@ -13,6 +13,7 @@ export enum MotivoNoEditable {
   FACTURA_PENDIENTE = 'FACTURA_PENDIENTE',
   CANCELADA = 'CANCELADA',
   CON_DEVOLUCIONES = 'CON_DEVOLUCIONES',
+  CON_NOTA_DE_CREDITO = 'CON_NOTA_DE_CREDITO',
   PEDIDO_ENTREGADO = 'PEDIDO_ENTREGADO',
   COBRO_EN_PROCESO = 'COBRO_EN_PROCESO',
   PLAZO_VENCIDO = 'PLAZO_VENCIDO',
@@ -24,6 +25,7 @@ export const ERROR_DE_EDICION = {
   [MotivoNoEditable.FACTURA_PENDIENTE]: ERRORES.EDICION_FACTURA_PENDIENTE,
   [MotivoNoEditable.CANCELADA]: ERRORES.EDICION_CANCELADA,
   [MotivoNoEditable.CON_DEVOLUCIONES]: ERRORES.EDICION_CON_DEVOLUCIONES,
+  [MotivoNoEditable.CON_NOTA_DE_CREDITO]: ERRORES.EDICION_CON_NOTA_DE_CREDITO,
   [MotivoNoEditable.PEDIDO_ENTREGADO]: ERRORES.EDICION_PEDIDO_ENTREGADO,
   [MotivoNoEditable.COBRO_EN_PROCESO]: ERRORES.COBRO_EN_PROCESO,
   [MotivoNoEditable.PLAZO_VENCIDO]: ERRORES.EDICION_PLAZO_VENCIDO,
@@ -59,6 +61,10 @@ export function situacionDeEdicion(venta: Venta, ahora = new Date()): SituacionD
       .some((c) => c.tipo === TipoComprobante.FACTURA && c.tipoAutorizacion === TipoAutorizacion.SIN_AUTORIZACION);
     return no(pendiente ? MotivoNoEditable.FACTURA_PENDIENTE : MotivoNoEditable.FACTURADA);
   }
+  // El ajuste sobre el ticket ya modificó lo que pagó el cliente
+  if (venta.comprobantes.getItems().some((c) => c.tipo === TipoComprobante.NOTA_CREDITO)) {
+    return no(MotivoNoEditable.CON_NOTA_DE_CREDITO);
+  }
   if (venta.estado === EstadoVenta.PENDIENTE) {
     const enProceso = venta.cuotas.getItems().some((cuota) => cuota.referenciaPagoExterna && !cuota.fechaPago);
     return enProceso ? no(MotivoNoEditable.COBRO_EN_PROCESO) : { motivo: null, hasta: null };
@@ -79,5 +85,5 @@ export function diferenciaDeCobro(venta: Venta): number {
   return venta.cuotas
     .getItems()
     .filter((cuota) => cuota.fechaPago)
-    .reduce((total, cuota) => total + cuota.importe - cobradoDeCuota(cuota), 0);
+    .reduce((total, cuota) => total + cuota.importe - cuota.importeAcreditado - cobradoDeCuota(cuota), 0);
 }

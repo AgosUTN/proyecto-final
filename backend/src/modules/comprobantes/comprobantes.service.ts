@@ -1,6 +1,7 @@
 import { LockMode, NotFoundError, type FilterQuery } from '@mikro-orm/mysql';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { em } from '../../shared/db/orm';
+import { direccionEnUnaLinea } from '../../shared/direccion';
 import { diaEnArgentina } from '../../shared/fecha';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
@@ -22,13 +23,16 @@ import { Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante } from
 import { alicuotasDe } from './comprobantes.alicuotas';
 import { ERRORES } from './comprobantes.errors';
 import { generarPdf } from './comprobantes.pdf';
-import type { ComprobantePaginaDto, FacturaAltaDto, FacturaLoteDto } from './comprobantes.schemas';
+import { comprobanteOriginalDe, notasDe, saldoDe } from './notas-credito.reglas';
+import { notasCreditoService } from './notas-credito.service';
+import { FormatoDeArchivo, type ComprobantePaginaDto, type FacturaAltaDto, type FacturaLoteDto } from './comprobantes.schemas';
 import { denominacionDeComprobante } from './numero-comprobante';
 
-const POBLAR_FILA = ['venta', 'comprobanteOriginal'] as const;
+const POBLAR_FILA = ['venta', 'comprobanteOriginal', 'notas'] as const;
 /** Relaciones que necesita el PDF de un comprobante. */
 const POBLAR_PDF = [
   'comprobanteOriginal',
+  'notaCredito.lineas.lineaVenta.variante.producto',
   'venta',
   'venta.canal',
   'venta.medioPago',
@@ -70,6 +74,12 @@ export interface ArchivoDeComprobante {
 export function letraDeFactura(negocio: CondicionIva, receptor: CondicionIva | null | undefined): LetraComprobante {
   if (negocio !== CondicionIva.RESPONSABLE_INSCRIPTO) return LetraComprobante.C;
   return receptor && RECEPTORES_DE_FACTURA_A.includes(receptor) ? LetraComprobante.A : LetraComprobante.B;
+}
+
+/** Domicilio comercial del receptor: el informado en la venta o, en una venta mayorista anterior, el del cliente. */
+function domicilioDelReceptor(venta: Venta): string | null {
+  const fiscal = venta.clienteMayorista?.direccionFiscal;
+  return venta.domicilioReceptor ?? (fiscal ? direccionEnUnaLinea(fiscal).slice(0, 255) : null);
 }
 
 /**
@@ -126,6 +136,7 @@ async function emitir(
     condicionIvaReceptor: venta.condicionIvaReceptor ?? null,
     tipoDocumentoReceptor: venta.tipoDocumentoReceptor ?? null,
     numeroDocumentoReceptor: venta.numeroDocumentoReceptor ?? null,
+    domicilioReceptor: domicilioDelReceptor(venta),
     // RNS-CMP-06: el ticket y sus notas no llevan autorización; las facturas y sus notas quedan pendientes hasta
     // que ARCA las autoriza (`autorizarAlEmitir`)
     tipoAutorizacion: letra === LetraComprobante.NO_APLICA ? null : TipoAutorizacion.SIN_AUTORIZACION,
@@ -146,7 +157,7 @@ const estaPendiente = (c: Comprobante) =>
 
 /** Datos del comprobante para solicitar su autorización, con la fecha con la que se lo presenta. */
 async function solicitudDe(c: Comprobante, fecha: string): Promise<SolicitudAutorizacion> {
-  await em().populate(c, ['venta.lineas', 'comprobanteOriginal']);
+  await em().populate(c, ['venta.lineas', 'comprobanteOriginal', 'notaCredito.lineas.lineaVenta']);
   const original = c.comprobanteOriginal;
   return {
     cuitEmisor: c.cuitEmisor,
@@ -308,15 +319,22 @@ async function emitirFactura(dto: FacturaAltaDto): Promise<number> {
       { id: dto.ventaId },
       { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
     );
-    await em().populate(venta, ['lineas'], { refresh: true });
+    await em().populate(venta, ['lineas', 'clienteMayorista'], { refresh: true });
     if (!ESTADOS_FACTURABLES.includes(venta.estado)) throw new ApiError(ERRORES.VENTA_NO_FACTURABLE);
     if (venta.estadoFacturacion === EstadoFacturacion.FACTURADA) throw new ApiError(ERRORES.VENTA_YA_FACTURADA);
+    // La nota sobre el ticket ya modificó el importe de la venta, que la factura no podría documentar
+    if ((await em().count(Comprobante, { venta, tipo: TipoComprobante.NOTA_CREDITO })) > 0) {
+      throw new ApiError(ERRORES.VENTA_CON_NOTAS);
+    }
     if (dto.receptor) await ventasService.definirReceptor(venta, dto.receptor);
 
     const fiscales = await fiscalesBloqueados();
     const letra = letraDeFactura(fiscales.condicionIva, venta.condicionIvaReceptor);
-    // RNS-CMP-05: la letra A requiere el CUIT, la razón social y la condición frente al IVA del receptor
-    if (letra === LetraComprobante.A && !(venta.cuitReceptor && venta.razonSocialReceptor)) {
+    // RNS-CMP-05 y RG 1415: la letra A requiere el CUIT, la razón social, la condición frente al IVA y el domicilio
+    if (
+      letra === LetraComprobante.A &&
+      !(venta.cuitReceptor && venta.razonSocialReceptor && domicilioDelReceptor(venta))
+    ) {
       throw new ApiError(ERRORES.RECEPTOR_INCOMPLETO);
     }
     // Desde el importe que fija ARCA, la factura B o C identifica al comprador
@@ -410,6 +428,7 @@ export const comprobantesService = {
     ticket.condicionIvaReceptor = venta.condicionIvaReceptor ?? null;
     ticket.tipoDocumentoReceptor = venta.tipoDocumentoReceptor ?? null;
     ticket.numeroDocumentoReceptor = venta.numeroDocumentoReceptor ?? null;
+    ticket.domicilioReceptor = domicilioDelReceptor(venta);
     ticket.fechaCorreccion = new Date();
     await descartarArchivo(ticket);
     await em().flush();
@@ -452,27 +471,46 @@ export const comprobantesService = {
     }
     return { emitidos, rechazadas };
   },
+
+  /** Lo que resta acreditar del comprobante original de una venta, en centavos; 0 si no tiene comprobantes. */
+  async saldoPorAcreditar(ventaId: number): Promise<number> {
+    const comprobantes = await em().find(Comprobante, { venta: ventaId }, { orderBy: { id: 'asc' }, refresh: true });
+    const original = comprobanteOriginalDe(comprobantes);
+    return original ? saldoDe(original, comprobantes) : 0;
+  },
+
   /**
-   * Emite una nota de crédito de una venta (RNS-CMP-02): referencia su factura o, si no la tiene, su ticket, y lleva la
-   * misma letra. Sin importe, es por el saldo del comprobante original (cancelación de la venta); con importe, en
-   * centavos, es parcial (devolución) y sus componentes son proporcionales. La suma de las notas no supera el total
-   * del comprobante original.
+   * Emite la nota de crédito por el saldo del comprobante original de una venta, al cancelarla (RNS-VENTA-16), o por un
+   * importe menor, en centavos, con sus componentes en proporción a los del original.
    */
   async emitirNotaDeCredito(ventaId: number, importeTotal?: number): Promise<Comprobante> {
     return em().transactional(async () => {
       const venta = await em().findOneOrFail(Venta, { id: ventaId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      const total = importeTotal ?? (await comprobantesService.saldoPorAcreditar(ventaId));
+      return comprobantesService.emitirNotaParcial(venta, total, null);
+    });
+  },
+
+  /**
+   * Emite una nota de crédito de una venta bloqueada (RNS-CMP-02): referencia su factura o, si no la tiene, su ticket, y
+   * lleva la misma letra. La suma de las notas no supera el total del comprobante original. Sus componentes son los
+   * indicados o, sin ellos, proporcionales a los del original; la nota que completa el saldo lleva lo que resta de cada
+   * uno. `antesDeAutorizar` registra lo que la nota acredita, que ARCA recibe por alícuota.
+   */
+  async emitirNotaParcial(
+    venta: Venta,
+    total: number,
+    componentes: Importes | null,
+    antesDeAutorizar?: (nota: Comprobante) => Promise<void>,
+  ): Promise<Comprobante> {
+    return em().transactional(async () => {
       const comprobantes = await em().find(Comprobante, { venta }, { orderBy: { id: 'asc' }, refresh: true });
-      const original =
-        comprobantes.find((c) => c.tipo === TipoComprobante.FACTURA) ??
-        comprobantes.find((c) => c.tipo === TipoComprobante.TICKET);
+      const original = comprobanteOriginalDe(comprobantes);
       if (!original) throw new ApiError(ERRORES.SIN_COMPROBANTE_ORIGINAL);
 
-      const notas = comprobantes.filter(
-        (c) => c.tipo === TipoComprobante.NOTA_CREDITO && c.comprobanteOriginal?.id === original.id,
-      );
-      const acreditado = (campo: keyof Importes) => notas.reduce((total, nota) => total + nota[campo], 0);
-      const saldo = original.importeTotal - acreditado('importeTotal');
-      const total = importeTotal ?? saldo;
+      const notas = notasDe(original, comprobantes);
+      const acreditado = (campo: keyof Importes) => notas.reduce((suma, nota) => suma + nota[campo], 0);
+      const saldo = saldoDe(original, comprobantes);
       if (total <= 0 || total > saldo) throw new ApiError(ERRORES.NOTA_EXCEDE_ORIGINAL);
 
       let importes: Importes;
@@ -484,6 +522,8 @@ export const comprobantesService = {
           importeIva: original.importeIva - acreditado('importeIva'),
           importeTotal: total,
         };
+      } else if (componentes) {
+        importes = componentes;
       } else {
         const proporcion = (componente: number) => Math.round((componente * total) / original.importeTotal);
         const importeIva = proporcion(original.importeIva);
@@ -498,9 +538,15 @@ export const comprobantesService = {
         original,
         ...importes,
       });
+      await antesDeAutorizar?.(nota);
       await autorizarAlEmitir(nota);
       return nota;
     });
+  },
+
+  /** Comprobante con los datos de su fila. */
+  obtenerFila(id: number): Promise<Comprobante> {
+    return em().findOneOrFail(Comprobante, { id }, { populate: [...POBLAR_FILA], refresh: true });
   },
 
   /**
@@ -519,7 +565,7 @@ export const comprobantesService = {
    * su numeración, por si la autorizó en una solicitud cuya respuesta se perdió: si es este mismo comprobante, registra
    * su CAE y no lo anula; si es otro, no lo anula. Como ARCA no lo registró, el comprobante se elimina con su archivo y
    * los pendientes posteriores de su numeración toman el número anterior, para que ARCA los reciba seguidos. La venta
-   * de una factura anulada vuelve a PENDIENTE_FACTURACION.
+   * de una factura anulada vuelve a PENDIENTE_FACTURACION, y lo que acreditó una nota parcial se deja sin efecto.
    */
   async anular(id: number): Promise<void> {
     const autorizadoEnArca = await em().transactional(async () => {
@@ -555,6 +601,7 @@ export const comprobantesService = {
       if (posteriores.some((p) => !estaPendiente(p))) throw new ApiError(ERRORES.NUMERO_EN_CONFLICTO);
 
       if (c.tipo === TipoComprobante.FACTURA) await ventasService.marcarPendienteDeFacturacion(c.venta);
+      if (c.tipo === TipoComprobante.NOTA_CREDITO) await notasCreditoService.deshacer(c);
       let numero = c.numero;
       await descartarArchivo(c);
       em().remove(c);
@@ -593,12 +640,14 @@ export const comprobantesService = {
    * Archivo PDF de un comprobante. Se genera la primera vez que se pide y queda guardado en el almacenamiento de
    * archivos (convenciones, sección 7.6): las descargas siguientes devuelven el mismo archivo.
    */
-  async obtenerArchivo(id: number): Promise<ArchivoDeComprobante> {
+  async obtenerArchivo(id: number, formato?: FormatoDeArchivo): Promise<ArchivoDeComprobante> {
     return em().transactional(async () => {
       const comprobante = await em().findOneOrFail(Comprobante, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
       const nombre = `${denominacionDeComprobante(comprobante).toLowerCase().replace(/\s+/g, '-').replace('é', 'e')}.pdf`;
       const definitivo = !estaPendiente(comprobante);
-      if (comprobante.archivoPdf) {
+      // La tira de una factura se genera en cada pedido: el archivo guardado es su hoja A4
+      const enTira = formato === FormatoDeArchivo.TIRA && comprobante.tipo === TipoComprobante.FACTURA;
+      if (comprobante.archivoPdf && !enTira) {
         const guardado = await archivosService.obtener(comprobante.archivoPdf);
         if (guardado) return { ...guardado, nombre, definitivo };
       }
@@ -606,14 +655,19 @@ export const comprobantesService = {
       await em().populate(comprobante, [...POBLAR_PDF]);
       const fiscales = await datosFiscalesService.obtener();
       if (!fiscales.razonSocial) throw new ApiError(ERRORES.ARCHIVO_NO_DISPONIBLE);
-      const contenido = await generarPdf(comprobante, {
-        razonSocial: fiscales.razonSocial,
-        condicionIva: fiscales.condicionIva,
-        domicilioComercial: fiscales.domicilioComercial ?? null,
-        ingresosBrutos: fiscales.ingresosBrutos ?? null,
-        inicioActividades: fiscales.inicioActividades ?? null,
-        autorizacionDePrueba: arcaService.dePrueba,
-      });
+      const contenido = await generarPdf(
+        comprobante,
+        {
+          razonSocial: fiscales.razonSocial,
+          condicionIva: fiscales.condicionIva,
+          domicilioComercial: fiscales.domicilioComercial ?? null,
+          ingresosBrutos: fiscales.ingresosBrutos ?? null,
+          inicioActividades: fiscales.inicioActividades ?? null,
+          autorizacionDePrueba: arcaService.dePrueba,
+        },
+        enTira,
+      );
+      if (enTira) return { contenido, tipo: 'application/pdf', nombre, definitivo: false };
       // Sin los datos del negocio que exige una factura, su archivo se genera en cada pedido hasta que se completen
       const faltanDatos = !fiscales.domicilioComercial || !fiscales.ingresosBrutos || !fiscales.inicioActividades;
       if (comprobante.tipo !== TipoComprobante.TICKET && faltanDatos) {

@@ -130,6 +130,12 @@ export const direccionDto = z
   .meta({ id: 'Direccion' });
 export type DireccionDto = z.infer<typeof direccionDto>;
 
+/** Dirección en una línea, para los textos que arma el backend: «San Martín 1240, piso 2 - Rafaela, Santa Fe». */
+export function direccionEnUnaLinea(d: Direccion): string {
+  const interior = [d.piso ? `piso ${d.piso}` : null, d.departamento ? `depto. ${d.departamento}` : null].filter(Boolean);
+  return [[`${d.calle} ${d.numero}`, ...interior].join(', '), `${d.localidad}, ${NOMBRE_PROVINCIA[d.provincia]}`].join(' - ');
+}
+
 /** Copia una dirección de la entidad al DTO de salida. */
 export function mapearDireccion(d: Direccion): DireccionDto {
   return {

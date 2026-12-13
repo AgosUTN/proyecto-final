@@ -151,22 +151,38 @@ describe('Parámetros', () => {
   describe('Política de devolución', () => {
     it('devuelve el registro único con los días iniciales', async () => {
       const { body } = await con(request(contexto.app).get('/api/politica-de-devolucion')).expect(200);
-      expect(body.datos).toEqual({ diasHastaSinMotivo: 10, fechaUltimaModificacion: expect.any(String) });
+      expect(body.datos).toEqual({
+        diasHastaSinMotivo: 10,
+        diasHastaSinMotivoDistancia: 10,
+        fechaUltimaModificacion: expect.any(String),
+      });
     });
 
     it('edita los días para devolver sin motivo', async () => {
-      await con(request(contexto.app).put('/api/politica-de-devolucion')).send({ diasHastaSinMotivo: 30 }).expect(200);
+      await con(request(contexto.app).put('/api/politica-de-devolucion'))
+        .send({ diasHastaSinMotivo: 30, diasHastaSinMotivoDistancia: 15 })
+        .expect(200);
       const { body } = await con(request(contexto.app).get('/api/politica-de-devolucion')).expect(200);
-      expect(body.datos.diasHastaSinMotivo).toBe(30);
+      expect(body.datos).toMatchObject({ diasHastaSinMotivo: 30, diasHastaSinMotivoDistancia: 15 });
       expect(await contexto.orm.em.fork().count(PoliticaDevolucion, {})).toBe(1);
     });
 
     it('valida los días: entero de 0 a 365', async () => {
       const enviar = (diasHastaSinMotivo: number) =>
-        con(request(contexto.app).put('/api/politica-de-devolucion')).send({ diasHastaSinMotivo });
+        con(request(contexto.app).put('/api/politica-de-devolucion')).send({
+          diasHastaSinMotivo,
+          diasHastaSinMotivoDistancia: 10,
+        });
       expect((await enviar(366).expect(400)).body.campos).toEqual({ diasHastaSinMotivo: 'FUERA_DE_RANGO' });
       expect((await enviar(2.5).expect(400)).body.campos).toEqual({ diasHastaSinMotivo: 'FORMATO_INVALIDO' });
       await enviar(0).expect(200);
+    });
+
+    it('Ley 24.240, art. 34: las ventas a distancia admiten al menos 10 días', async () => {
+      const { body } = await con(request(contexto.app).put('/api/politica-de-devolucion'))
+        .send({ diasHastaSinMotivo: 0, diasHastaSinMotivoDistancia: 9 })
+        .expect(400);
+      expect(body.campos).toEqual({ diasHastaSinMotivoDistancia: 'FUERA_DE_RANGO' });
     });
   });
 });

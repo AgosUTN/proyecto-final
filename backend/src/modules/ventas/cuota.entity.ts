@@ -33,6 +33,13 @@ export class Cuota extends BaseEntity {
   @Property({ type: MontoType, default: 0 })
   importeCobrado: number & Opt = 0;
 
+  /**
+   * Lo que acreditaron las notas de crédito de la venta, en centavos: reduce el saldo de la cuota sin ser un cobro
+   * (decisiones de implementación, CUOTA).
+   */
+  @Property({ type: MontoType, default: 0 })
+  importeAcreditado: number & Opt = 0;
+
   /** Fecha sin hora, como `2026-12-31`. */
   @Property({ type: 'date' })
   fechaVencimiento!: string;
@@ -46,17 +53,19 @@ export class Cuota extends BaseEntity {
   referenciaPagoExterna?: string | null;
 }
 
+type ImportesDeCuota = Pick<Cuota, 'importe' | 'importeCobrado' | 'importeAcreditado' | 'fechaPago'>;
+
 /**
  * Lo cobrado de una cuota, en centavos. La cuota que se pagó antes de que existiera `importe_cobrado` no lo tiene
- * registrado: lo cobrado es su importe.
+ * registrado: lo cobrado es su importe, menos lo acreditado.
  */
-export function cobradoDeCuota(cuota: Pick<Cuota, 'importe' | 'importeCobrado' | 'fechaPago'>): number {
-  return cuota.fechaPago && cuota.importeCobrado === 0 ? cuota.importe : cuota.importeCobrado;
+export function cobradoDeCuota(cuota: ImportesDeCuota): number {
+  return cuota.fechaPago && cuota.importeCobrado === 0 ? cuota.importe - cuota.importeAcreditado : cuota.importeCobrado;
 }
 
 /**
  * Saldo pendiente de una cuota, en centavos (RNS-CUO-04): la cuota con fecha de pago no adeuda nada.
  */
-export function saldoDeCuota(cuota: Pick<Cuota, 'importe' | 'importeCobrado' | 'fechaPago'>): number {
-  return cuota.fechaPago ? 0 : cuota.importe - cuota.importeCobrado;
+export function saldoDeCuota(cuota: ImportesDeCuota): number {
+  return cuota.fechaPago ? 0 : cuota.importe - cuota.importeCobrado - cuota.importeAcreditado;
 }

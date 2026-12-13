@@ -1,10 +1,11 @@
 import { Collection, DecimalType, type Opt } from '@mikro-orm/core';
-import { Entity, Enum, ManyToOne, OneToMany, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { Entity, Enum, ManyToOne, OneToMany, OneToOne, Property, Unique } from '@mikro-orm/decorators/legacy';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
 import { TipoDocumento } from '../../shared/tipo-documento';
 import { Venta } from '../ventas/venta.entity';
+import { NotaCredito } from './nota-credito.entity';
 
 /** Tipos de comprobante (RNS-CMP-03). La nota de débito no se emite (decisiones de implementación, COMPROBANTE). */
 export enum TipoComprobante {
@@ -50,6 +51,10 @@ export class Comprobante extends BaseEntity {
 
   @OneToMany(() => Comprobante, (nota) => nota.comprobanteOriginal)
   notas = new Collection<Comprobante>(this);
+
+  /** Solo en una nota de crédito parcial: lo que acredita (decisiones de implementación, COMPROBANTE). */
+  @OneToOne(() => NotaCredito, (nota) => nota.comprobante, { nullable: true })
+  notaCredito?: NotaCredito | null;
 
   @Enum({ items: () => TipoComprobante })
   tipo!: TipoComprobante;
@@ -113,6 +118,10 @@ export class Comprobante extends BaseEntity {
 
   @Property({ type: 'string', length: 20, nullable: true })
   numeroDocumentoReceptor?: string | null;
+
+  /** Domicilio comercial del receptor (RG 1415). */
+  @Property({ type: 'string', length: 255, nullable: true })
+  domicilioReceptor?: string | null;
 
   @Enum({ items: () => TipoAutorizacion, nullable: true })
   tipoAutorizacion?: TipoAutorizacion | null;

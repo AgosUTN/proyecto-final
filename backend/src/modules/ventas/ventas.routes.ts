@@ -9,6 +9,7 @@ import {
   cuentaCorrienteDto,
   descuentoVigenteDto,
   vendedorDto,
+  cuotaCobradaDto,
   ventaDetalleDto,
   ventaFilaDto,
 } from './ventas.dto';
@@ -300,11 +301,15 @@ export const ventasOpenApi: DocRuta[] = [
     descripcion:
       'Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como ' +
       'cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda ' +
-      'pagada con la fecha del cobro (RNS-CUO-04).',
+      'pagada con la fecha del cobro (RNS-CUO-04). Cada cobro emite su recibo.',
     permiso: 'mayoristas:administrar',
     params: cuotaParamsSchema,
     body: cobroCuotaSchema,
-    respuesta: { status: 200, descripcion: 'Venta con la cuota actualizada.', esquema: respuestaDatos(ventaDetalleDto) },
+    respuesta: {
+      status: 200,
+      descripcion: 'Venta con la cuota actualizada y el recibo del cobro.',
+      esquema: respuestaDatos(cuotaCobradaDto),
+    },
     errores: [ERRORES.CUOTA_NO_COBRABLE, ERRORES.CUOTA_PAGADA, ERRORES.COBRO_SUPERA_SALDO],
   },
 ];

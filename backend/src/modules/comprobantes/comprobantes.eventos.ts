@@ -1,6 +1,5 @@
 import type { ManejadorVenta } from '../../shared/db/eventos-venta';
-import { em } from '../../shared/db/orm';
-import { Comprobante } from './comprobante.entity';
+
 import { comprobantesService } from './comprobantes.service';
 
 /**
@@ -27,7 +26,8 @@ export const comprobantesManejadoresVenta: ManejadorVenta[] = [
     evento: 'CANCELADA',
     modulo: 'comprobantes',
     manejar: async (ventaId) => {
-      if ((await em().count(Comprobante, { venta: ventaId })) === 0) return;
+      // Sin comprobantes, o con notas por todo su importe, no hay nada que acreditar
+      if ((await comprobantesService.saldoPorAcreditar(ventaId)) === 0) return;
       await comprobantesService.emitirNotaDeCredito(ventaId);
     },
   },

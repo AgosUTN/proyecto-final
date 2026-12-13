@@ -12,7 +12,7 @@ import { textoDelPdf } from './apoyo/pdf';
 import { DATOS_DE_FACTURA, cambiarFiscales, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
 
 const RUTA = '/api/comprobantes';
-const RECEPTOR_INSCRIPTO = { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' };
+const RECEPTOR_INSCRIPTO = { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO', domicilio: 'San Martín 1240, Rafaela' };
 
 describe('Letra y número de un comprobante', () => {
   it('la letra de la factura surge de la condición del negocio y la del receptor', () => {
@@ -79,6 +79,8 @@ describe('Comprobantes', () => {
           codigoAutorizacion: null,
           motivoRechazoAutorizacion: null,
           comprobanteOriginalId: null,
+          saldo: 9000,
+          notaCredito: null,
         },
       ]);
 
@@ -185,7 +187,11 @@ describe('Comprobantes', () => {
       });
 
       const invalido = await facturar(venta.datos.id, { condicionIva: 'RESPONSABLE_INSCRIPTO' }).expect(400);
-      expect(invalido.body.campos).toEqual({ 'receptor.cuit': 'REQUERIDO', 'receptor.razonSocial': 'REQUERIDO' });
+      expect(invalido.body.campos).toEqual({
+        'receptor.cuit': 'REQUERIDO',
+        'receptor.razonSocial': 'REQUERIDO',
+        'receptor.domicilio': 'REQUERIDO',
+      });
     });
 
     it('emite la factura C si el negocio es monotributista', async () => {
@@ -353,6 +359,29 @@ describe('Comprobantes', () => {
         expect((respuesta.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
         expect((respuesta.body as Buffer).length).toBeGreaterThan(1000);
       }
+    });
+
+    it('RG 1415 y RG 5003: la factura en tira lleva su CAE, el domicilio del receptor y la leyenda del monotributista', async () => {
+      const { body: venta } = await e
+        .registrar({ receptor: { ...RECEPTOR_INSCRIPTO, condicionIva: 'MONOTRIBUTISTA' } })
+        .expect(201);
+      const { body: factura } = await facturar(venta.datos.id).expect(201);
+      const tira = await con(request(contexto.app).get(`${RUTA}/${factura.datos.id}/archivo`).query({ formato: 'TIRA' }))
+        .buffer(true)
+        .parse((respuesta, listo) => {
+          const partes: Buffer[] = [];
+          respuesta.on('data', (parte: Buffer) => partes.push(parte));
+          respuesta.on('end', () => listo(null, Buffer.concat(partes)));
+        })
+        .expect(200);
+      const texto = textoDelPdf(tira.body as Buffer).replace(/\s+/g, ' ');
+      expect(texto).toContain('FACTURA A');
+      expect(texto).toContain('San Martín 1240, Rafaela');
+      expect(texto).toContain('El crédito fiscal discriminado');
+      expect(texto).toContain('CAE');
+      // El archivo guardado sigue siendo la hoja A4
+      const hoja = await archivo(factura.datos.id).expect(200);
+      expect((hoja.body as Buffer).length).not.toBe((tira.body as Buffer).length);
     });
 
     it('el PDF del ticket y de la factura de una venta cancelada conserva las líneas vendidas', async () => {

@@ -61,7 +61,7 @@ describe('Ventas mayoristas', () => {
   const cuenta = async (id = clienteId) =>
     (await con(request(contexto.app).get(`${RUTA}/${id}/cuenta-corriente`)).expect(200)).body.datos;
   const cobrar = (ventaId: number, cuotaId: number, monto: number) =>
-    con(request(contexto.app).post(`/api/ventas/${ventaId}/cuotas/${cuotaId}/cobrar`)).send({ monto });
+    con(request(contexto.app).post(`/api/ventas/${ventaId}/cuotas/${cuotaId}/cobrar`)).send({ monto, medioPago: 'EFECTIVO' });
   /** Deja vencidas las cuotas impagas de una venta. */
   const vencer = (ventaId: number) =>
     contexto.orm.em.fork().nativeUpdate(Cuota, { venta: ventaId, fechaPago: null }, { fechaVencimiento: sumarDias(hoy(), -1) });
@@ -345,6 +345,7 @@ describe('Ventas mayoristas', () => {
         cuotasDeLaVenta: 3,
         importe: 4000,
         importeCobrado: 0,
+        importeAcreditado: 0,
         saldo: 4000,
         fechaVencimiento: sumarDias(hoy(), 60),
         vencida: false,
@@ -455,7 +456,7 @@ describe('Ventas mayoristas', () => {
       await request(contexto.app)
         .post(`/api/ventas/${ventaId}/cuotas/${cuotaId}/cobrar`)
         .set('Cookie', vendedor)
-        .send({ monto: 100 })
+        .send({ monto: 100, medioPago: 'EFECTIVO' })
         .expect(403);
     });
   });

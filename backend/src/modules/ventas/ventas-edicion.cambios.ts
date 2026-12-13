@@ -66,6 +66,7 @@ export function fotografiar(venta: Venta): Foto {
       ['Comprador', venta.razonSocialReceptor ?? null],
       ['Documento del comprador', identificacionDe(venta)],
       ['Condición frente al IVA', venta.condicionIvaReceptor ? CONDICION[venta.condicionIvaReceptor] : null],
+      ['Domicilio comercial del comprador', venta.domicilioReceptor ?? null],
       ['Medio de pago', MEDIO[venta.medioPago.nombre]],
       ['Total', importe(venta.totalNeto)],
     ],

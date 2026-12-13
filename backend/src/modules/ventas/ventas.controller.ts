@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { permisosDeRol } from '../../shared/auth/permisos';
 import type { IdParamsDto } from '../../shared/http/validar';
+import { ReciboMapper } from '../recibos/recibos.mapper';
 import { ventasEdicionService as edicion } from './ventas-edicion.service';
 import { ventasMayoristasService as mayoristas } from './ventas-mayoristas.service';
 import { mapearCuentaCorriente, VentaMapper } from './ventas.mapper';
@@ -87,6 +88,7 @@ export const controller = {
   async cobrarCuota(_req: Request, res: Response) {
     const { id, cuotaId }: CuotaParamsDto = res.locals.validado.params;
     const dto: CobroCuotaDto = res.locals.validado.body;
-    res.json({ datos: VentaMapper.detalle(await mayoristas.cobrarCuota(id, cuotaId, dto)) });
+    const { venta, recibo } = await mayoristas.cobrarCuota(id, cuotaId, dto);
+    res.json({ datos: { ...VentaMapper.detalle(venta), recibo: ReciboMapper.fila(recibo) } });
   },
 };

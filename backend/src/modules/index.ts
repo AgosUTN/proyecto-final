@@ -19,7 +19,13 @@ import {
   clientesMayoristasRouter,
 } from "./clientes-mayoristas/clientes-mayoristas.routes";
 import { Comprobante } from "./comprobantes/comprobante.entity";
+import {
+  LineaNotaCredito,
+  NotaCredito,
+} from "./comprobantes/nota-credito.entity";
 import { comprobantesManejadoresVenta } from "./comprobantes/comprobantes.eventos";
+import { Recibo } from "./recibos/recibo.entity";
+import { recibosOpenApi, recibosRouter } from "./recibos/recibos.routes";
 import {
   comprobantesOpenApi,
   comprobantesRouter,
@@ -167,6 +173,7 @@ export const MODULOS: Modulo[] = [
     openapi: comprobantesOpenApi,
     manejadoresVenta: comprobantesManejadoresVenta,
   },
+  { ruta: "/recibos", router: recibosRouter, openapi: recibosOpenApi },
   {
     ruta: "/condiciones-de-pago",
     router: condicionesPagoRouter,
@@ -220,6 +227,9 @@ export const ENTIDADES: EntityClass<object>[] = [
   Cuota,
   EdicionVenta,
   Comprobante,
+  Recibo,
+  NotaCredito,
+  LineaNotaCredito,
   CondicionPago,
   ToleranciaCompra,
   AplicacionTiendanube,

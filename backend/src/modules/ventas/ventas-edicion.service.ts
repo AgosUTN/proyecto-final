@@ -158,6 +158,7 @@ function aplicarReceptor(venta: Venta, receptor: ReceptorDto | null, fiscales: D
   venta.condicionIvaReceptor = receptor?.condicionIva ?? null;
   venta.tipoDocumentoReceptor = receptor?.tipoDocumento ?? null;
   venta.numeroDocumentoReceptor = receptor?.numeroDocumento ?? null;
+  venta.domicilioReceptor = receptor?.domicilio ?? null;
 
   const propuesta = proponerFacturacion(venta.totalNeto, venta.cuitReceptor, fiscales);
   if (propuesta === EstadoFacturacion.PENDIENTE_FACTURACION) venta.estadoFacturacion = propuesta;

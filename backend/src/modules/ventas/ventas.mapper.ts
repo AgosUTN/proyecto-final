@@ -2,7 +2,10 @@ import type { DescuentoVigente } from '../../shared/db/descuentos';
 import { centavosAMonto } from '../../shared/dinero';
 import { mapearDireccion } from '../../shared/direccion';
 import { diaEnArgentina } from '../../shared/fecha';
-import type { Comprobante } from '../comprobantes/comprobante.entity';
+import { TipoComprobante, type Comprobante } from '../comprobantes/comprobante.entity';
+import { tieneReintegroPendiente, type NotaCredito } from '../comprobantes/nota-credito.entity';
+import { devueltasPorLinea } from '../comprobantes/notas-credito.consultas';
+import { saldoDe } from '../comprobantes/notas-credito.reglas';
 import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
 import type { Usuario } from '../usuarios/usuario.entity';
 import { cobradoDeCuota, saldoDeCuota, type Cuota } from './cuota.entity';
@@ -10,6 +13,7 @@ import type { EdicionVenta } from './edicion-venta.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoVenta, lineasDe, type Venta } from './venta.entity';
+import { arrepentimientoDe } from './ventas.arrepentimiento';
 import { diferenciaDeCobro, situacionDeEdicion } from './ventas-edicion.reglas';
 import type { SituacionDeCredito } from './ventas-mayoristas.service';
 import type {
@@ -25,7 +29,7 @@ type CuotaDto = VentaDetalleDto['cuotas'][number];
 type ComprobanteDto = VentaDetalleDto['comprobantes'][number];
 
 /** Requiere `variante` y `variante.producto` cargados. */
-function linea(l: LineaVenta): LineaDto {
+function linea(l: LineaVenta, cantidadDevuelta: number): LineaDto {
   return {
     id: l.id,
     varianteId: l.variante.id,
@@ -41,6 +45,7 @@ function linea(l: LineaVenta): LineaDto {
     subtotal: centavosAMonto(l.subtotal),
     alicuotaIva: l.alicuotaIva,
     estado: l.estado,
+    cantidadDevuelta,
   };
 }
 
@@ -51,6 +56,7 @@ function cuota(c: Cuota, hoy: string): CuotaDto {
     numeroCuota: c.numeroCuota,
     importe: centavosAMonto(c.importe),
     importeCobrado: centavosAMonto(cobradoDeCuota(c)),
+    importeAcreditado: centavosAMonto(c.importeAcreditado),
     saldo: centavosAMonto(saldoDeCuota(c)),
     fechaVencimiento: c.fechaVencimiento,
     fechaPago: c.fechaPago?.toISOString() ?? null,
@@ -70,7 +76,20 @@ function edicion(e: EdicionVenta): VentaDetalleDto['ediciones'][number] {
   };
 }
 
-function comprobante(c: Comprobante): ComprobanteDto {
+function notaCredito(n: NotaCredito): ComprobanteDto['notaCredito'] {
+  return {
+    clase: n.clase,
+    motivo: n.motivo,
+    detalle: n.detalle ?? null,
+    usuario: n.usuario.nombreUsuario,
+    importeReintegro: centavosAMonto(n.importeReintegro),
+    formaReintegro: n.formaReintegro ?? null,
+    fechaReintegro: n.fechaReintegro?.toISOString() ?? null,
+    reintegroPendiente: tieneReintegroPendiente(n),
+  };
+}
+
+function comprobante(c: Comprobante, todos: readonly Comprobante[]): ComprobanteDto {
   return {
     id: c.id,
     tipo: c.tipo,
@@ -83,6 +102,8 @@ function comprobante(c: Comprobante): ComprobanteDto {
     codigoAutorizacion: c.codigoAutorizacion ?? null,
     motivoRechazoAutorizacion: c.motivoRechazoAutorizacion ?? null,
     comprobanteOriginalId: c.comprobanteOriginal?.id ?? null,
+    saldo: c.tipo === TipoComprobante.NOTA_CREDITO ? null : centavosAMonto(saldoDe(c, todos)),
+    notaCredito: c.notaCredito ? notaCredito(c.notaCredito) : null,
   };
 }
 
@@ -140,6 +161,9 @@ export const VentaMapper = {
     const hoy = diaEnArgentina();
     const cuotas = v.cuotas.getItems();
     const situacion = situacionDeEdicion(v);
+    const comprobantes = [...v.comprobantes.getItems()].sort((a, b) => a.id - b.id);
+    const notas = comprobantes.flatMap((c) => (c.notaCredito ? [c.notaCredito] : []));
+    const devueltas = devueltasPorLinea(notas);
     return {
       ...VentaMapper.fila(v),
       totalBruto: centavosAMonto(v.totalBruto),
@@ -155,6 +179,7 @@ export const VentaMapper = {
         condicionIva: v.condicionIvaReceptor ?? null,
         tipoDocumento: v.tipoDocumentoReceptor ?? null,
         numeroDocumento: v.numeroDocumentoReceptor ?? null,
+        domicilio: v.domicilioReceptor ?? null,
       },
       entrega:
         v.nombreDestinatario && v.direccionDestino
@@ -164,11 +189,13 @@ export const VentaMapper = {
               direccion: mapearDireccion(v.direccionDestino),
             }
           : null,
+      arrepentimiento: arrepentimientoDe(v),
       clienteMayoristaId: v.clienteMayorista?.id ?? null,
-      lineas: lineasDe(v).map(linea),
+      lineas: lineasDe(v).map((l) => linea(l, devueltas.get(l.id) ?? 0)),
       cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),
-      comprobantes: [...v.comprobantes.getItems()].sort((a, b) => a.id - b.id).map(comprobante),
+      comprobantes: comprobantes.map((c) => comprobante(c, comprobantes)),
       cobrado: centavosAMonto(cuotas.reduce((total, c) => total + cobradoDeCuota(c), 0)),
+      reintegrado: centavosAMonto(notas.reduce((total, n) => total + (n.fechaReintegro ? n.importeReintegro : 0), 0)),
       diferenciaDeCobro: centavosAMonto(diferenciaDeCobro(v)),
       version: v.ediciones.count(),
       edicion: {
