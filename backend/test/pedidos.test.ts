@@ -243,6 +243,13 @@ describe('Pedidos', () => {
     });
   });
 
+  it('filtra el pedido de una venta', async () => {
+    const { ventaId, pedidoId } = await ventaConEnvio();
+    await ventaConEnvio();
+    const { body } = await con(api().get('/api/pedidos').query({ ventaId })).expect(200);
+    expect(body.datos.map((p: { id: number }) => p.id)).toEqual([pedidoId]);
+  });
+
   it('lista los pedidos con búsqueda por número de venta y filtro por estado', async () => {
     const primero = await ventaConEnvio();
     await ventaConEnvio();

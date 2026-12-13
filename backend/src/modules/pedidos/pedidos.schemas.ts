@@ -73,6 +73,8 @@ export const pedidoPaginaSchema = esquemaPagina({
   filtros: {
     estado: z.enum(EstadoPedido).optional(),
     operadorLogistico: z.enum(OperadorLogistico).optional(),
+    /** El pedido de una venta, para enlazarlo desde su detalle. */
+    ventaId: z.coerce.number().int().positive().optional(),
   },
 });
 export type PedidoPaginaDto = z.infer<typeof pedidoPaginaSchema>;

@@ -99,6 +99,7 @@ export const pedidosService = {
     const condiciones: FilterQuery<Pedido>[] = [];
     if (query.estado) condiciones.push({ estado: query.estado });
     if (query.operadorLogistico) condiciones.push({ operadorLogistico: query.operadorLogistico });
+    if (query.ventaId) condiciones.push({ venta: query.ventaId });
     if (query.q) {
       const patron = `%${escaparLike(query.q)}%`;
       const digitos = query.q.replace(/\D/g, '');
