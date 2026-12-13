@@ -1,6 +1,7 @@
 import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
+import { compromisosPagoService } from '../compromisos-pago/compromisos-pago.service';
 import { ordenesCompraService } from '../ordenes-compra/ordenes-compra.service';
 import { proveedoresService } from '../proveedores/proveedores.service';
 import {
@@ -15,6 +16,7 @@ import { imputacionService } from './comprobantes-proveedor.imputacion';
 import { saldoAFavorDisponible } from './comprobantes-proveedor.saldo';
 
 const ERROR_DE: Record<ImpedimentoAnulacion, (typeof ERRORES)[keyof typeof ERRORES]> = {
+  [ImpedimentoAnulacion.CON_PAGOS]: ERRORES.CON_PAGOS,
   [ImpedimentoAnulacion.CON_NOTAS]: ERRORES.CON_NOTAS,
   [ImpedimentoAnulacion.CON_REMITOS]: ERRORES.CON_REMITOS,
   [ImpedimentoAnulacion.SALDO_UTILIZADO]: ERRORES.SALDO_UTILIZADO,
@@ -29,6 +31,7 @@ export async function impedimentoDeAnulacion(comprobante: ComprobanteProveedor):
     const disponible = await saldoAFavorDisponible(comprobante.proveedor.id);
     return disponible < comprobante.importeTotal ? ImpedimentoAnulacion.SALDO_UTILIZADO : null;
   }
+  if (await compromisosPagoService.tienePagos(comprobante.id)) return ImpedimentoAnulacion.CON_PAGOS;
   const notas = await em().count(ComprobanteProveedor, {
     facturaOriginal: comprobante.id,
     estado: { $ne: EstadoComprobanteProveedor.ANULADO },
@@ -39,8 +42,8 @@ export async function impedimentoDeAnulacion(comprobante: ComprobanteProveedor):
 }
 
 /**
- * Anulación dentro de su transacción. Una factura libera lo que consumió de su orden y los remitos que había invocado; una
- * nota de crédito devuelve a su factura las unidades acreditadas. En ambos casos se recalcula la imputación del grupo.
+ * Anulación dentro de su transacción. Una factura elimina sus compromisos y libera lo que consumió de su orden y los
+ * remitos que había invocado; una nota de crédito devuelve a su factura las unidades acreditadas. En ambos casos se recalcula la imputación del grupo.
  */
 export async function anularComprobante(id: number): Promise<void> {
   const { proveedor } = await buscarOFallar(ComprobanteProveedor, id);
@@ -58,6 +61,7 @@ export async function anularComprobante(id: number): Promise<void> {
   const ordenId = comprobante.orden?.id ?? null;
   if (ordenId !== null) await ordenesCompraService.paraRecibir([ordenId]);
   comprobante.estado = EstadoComprobanteProveedor.ANULADO;
+  await compromisosPagoService.eliminarDeFactura(id);
   await em().flush();
   if (ordenId !== null) await ordenesCompraService.actualizarServicios(ordenId);
 

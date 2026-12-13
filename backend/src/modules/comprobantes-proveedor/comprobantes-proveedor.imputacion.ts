@@ -1,4 +1,5 @@
 import { em } from '../../shared/db/orm';
+import { compromisosPagoService } from '../compromisos-pago/compromisos-pago.service';
 import { RecepcionMercaderia } from '../recepciones/recepcion-mercaderia.entity';
 import {
   ComprobanteProveedor,
@@ -62,7 +63,10 @@ export const imputacionService = {
   async recalcular(semilla: { facturas?: readonly number[]; recepciones?: readonly number[] }): Promise<void> {
     // El cálculo relee los documentos: lo pendiente de guardar tiene que estar en la base
     await em().flush();
-    for (const grupo of await gruposDe(semilla)) imputarGrupo(grupo);
+    for (const grupo of await gruposDe(semilla)) {
+      // Al quedar IMPUTADA, la factura genera sus compromisos de pago
+      for (const factura of imputarGrupo(grupo)) compromisosPagoService.generar(factura);
+    }
     await em().flush();
   },
 

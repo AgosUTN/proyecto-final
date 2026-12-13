@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { compromisoPagoFilaDto } from '../compromisos-pago/compromisos-pago.dto';
 import { condicionPagoFilaDto } from '../condiciones-pago/condiciones-pago.dto';
 import { EstadoOrdenCompra } from '../ordenes-compra/orden-compra.entity';
 import { TipoProducto } from '../productos/producto.entity';
@@ -145,6 +146,8 @@ export const comprobanteProveedorDetalleDto = comprobanteProveedorFilaDto
     /** Importe que todavía admite notas de crédito; 0 en una nota o en una factura anulada. */
     importeAcreditable: z.number(),
     lineas: z.array(lineaComprobanteProveedorDto),
+    /** Cuotas que la factura generó al imputarse, en orden. */
+    compromisos: z.array(compromisoPagoFilaDto),
     /** Si puede anularse; `impedimentoAnulacion` informa por qué no, salvo que ya esté anulado. */
     anulable: z.boolean(),
     impedimentoAnulacion: z.enum(ImpedimentoAnulacion).nullable(),

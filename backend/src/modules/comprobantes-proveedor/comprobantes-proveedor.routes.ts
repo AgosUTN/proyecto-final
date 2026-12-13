@@ -251,8 +251,8 @@ export const comprobantesProveedorOpenApi: DocRuta[] = [
     ruta: '/:id/anular',
     resumen: 'Anular un comprobante de un proveedor',
     descripcion:
-      'Una factura se anula si no tiene notas de crédito vigentes ni remitos registrados contra ella: libera lo que ' +
-      'consumió de su orden. Una nota de crédito, si el saldo a favor disponible del proveedor alcanza su importe. En ' +
+      'Una factura se anula si no tiene compromisos pagados, notas de crédito vigentes ni remitos registrados contra ' +
+      'ella: elimina sus compromisos y libera lo que consumió de su orden. Una nota de crédito, si el saldo a favor disponible del proveedor alcanza su importe. En ' +
       'ambos casos se recalcula la imputación de los documentos asociados. El detalle informa `anulable` y el ' +
       'impedimento. Su número no vuelve a registrarse.',
     permiso: 'compras:gestionar',
@@ -262,7 +262,7 @@ export const comprobantesProveedorOpenApi: DocRuta[] = [
       descripcion: 'Comprobante anulado.',
       esquema: respuestaDatos(comprobanteProveedorDetalleDto),
     },
-    errores: [ERRORES.YA_ANULADO, ERRORES.CON_NOTAS, ERRORES.CON_REMITOS, ERRORES.SALDO_UTILIZADO],
+    errores: [ERRORES.YA_ANULADO, ERRORES.CON_PAGOS, ERRORES.CON_NOTAS, ERRORES.CON_REMITOS, ERRORES.SALDO_UTILIZADO],
   },
   {
     metodo: 'post',

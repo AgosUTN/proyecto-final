@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { diaEnArgentina } from '../../src/shared/fecha';
-import { lineaDeOrden, recepcion, type CambiosDeLinea, type Compras, type LineaDeOrden, type OrdenDePrueba } from './compras';
+import { lineaDeOrden, recepcion, type CambiosDeLinea, type Compras, type LineaDeOrden, type OrdenDePrueba, type VarianteDePrueba } from './compras';
 import type { ContextoDePrueba } from './contexto';
 
 export const RUTA_COMPROBANTES = '/api/comprobantes-proveedor';
@@ -122,6 +122,26 @@ export function circuito(contexto: ContextoDePrueba, compras: Compras, gerente: 
         await publicar(
           `${RUTA_COMPROBANTES}/notas-credito`,
           nota(original.id, [{ lineaFacturaId: original.lineas[0]!.id, cantidad }]),
+          gerente,
+        ).expect(201)
+      ).body.datos,
+    /**
+     * Factura de un servicio sin orden, que se imputa al registrarse y genera sus compromisos. Sin IVA, para que el total
+     * sea `importe`.
+     */
+    facturarServicio: async (
+      servicio: VarianteDePrueba,
+      importe: number,
+      cambios: CambiosDeFactura = {},
+    ) =>
+      (
+        await publicar(
+          RUTA_COMPROBANTES,
+          factura(
+            compras.proveedorId,
+            [{ lineaOrdenId: null, varianteId: servicio.id, cantidad: 1, precioUnitario: importe }],
+            { condicionPagoId: compras.condicionPagoId, importeIva: 0, importeTotal: importe, ...cambios },
+          ),
           gerente,
         ).expect(201)
       ).body.datos,

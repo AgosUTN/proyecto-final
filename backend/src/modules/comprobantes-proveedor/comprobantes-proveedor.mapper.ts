@@ -1,4 +1,5 @@
 import { centavosAMonto } from '../../shared/dinero';
+import { CompromisoPagoMapper } from '../compromisos-pago/compromisos-pago.mapper';
 import type { OrdenCompra } from '../ordenes-compra/orden-compra.entity';
 import { resumenDeVariante } from '../productos/variante-resumen';
 import { referenciaDeRecepcion } from '../recepciones/recepcion-referencia';
@@ -132,6 +133,7 @@ export const ComprobanteProveedorMapper = {
       })),
       importeAcreditable: centavosAMonto(acreditable),
       lineas: c.lineas.getItems().map((l) => linea(l, detalle)),
+      compromisos: detalle.compromisos.map(CompromisoPagoMapper.fila),
       anulable: c.estado !== EstadoComprobanteProveedor.ANULADO && detalle.impedimento === null,
       impedimentoAnulacion: detalle.impedimento,
       incidenciasPorAcreditar: incidencias.map(incidencia),

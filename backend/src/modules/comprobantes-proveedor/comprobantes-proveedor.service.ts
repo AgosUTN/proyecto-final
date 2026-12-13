@@ -4,10 +4,11 @@ import { CondicionIva } from '../../shared/condicion-iva';
 import { em } from '../../shared/db/orm';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
-import { escaparLike, paginar, paginarLista, type Pagina } from '../../shared/http/paginacion';
+import { paginar, paginarLista, type Pagina } from '../../shared/http/paginacion';
 import { archivosService } from '../archivos/archivos.service';
 import { extensionDeDocumento, tipoDeDocumento, type DocumentoAdjunto } from '../archivos/documentos';
 import type { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
+import { compromisosPagoService, type CompromisoConSituacion } from '../compromisos-pago/compromisos-pago.service';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import type { LineaOrdenCompra } from '../ordenes-compra/linea-orden-compra.entity';
 import type { CapacidadLinea } from '../ordenes-compra/ordenes-compra.cantidades';
@@ -28,6 +29,7 @@ import {
 } from './comprobante-proveedor.entity';
 import { anularComprobante, impedimentoDeAnulacion } from './comprobantes-proveedor.anulacion';
 import { remitosPorFacturar } from './comprobantes-proveedor.asociaciones';
+import { condicionDeBusqueda } from './comprobantes-proveedor.busqueda';
 import { denominacionDe } from './comprobantes-proveedor.denominacion';
 import { ERRORES } from './comprobantes-proveedor.errors';
 import { registrarFactura } from './comprobantes-proveedor.factura';
@@ -66,6 +68,8 @@ export interface DetalleComprobante {
   /** Por línea; vacío en una nota de crédito y en una factura anulada. */
   imputaciones: Map<number, ImputacionDeLinea>;
   incidencias: IncidenciaPorAcreditar[];
+  /** Cuotas que generó al imputarse. */
+  compromisos: CompromisoConSituacion[];
   /** Por qué no puede anularse; nulo si puede o si ya está anulado. */
   impedimento: ImpedimentoAnulacion | null;
 }
@@ -117,22 +121,6 @@ const POBLAR_DETALLE = [
  * calcular con lo que registró el que se adelantó.
  */
 const TRANSACCION = { isolationLevel: IsolationLevel.READ_COMMITTED };
-
-/** Denominación o número de un comprobante, como se escribe al buscarlo: «FA-A 0001-00001234», «1-1234» o «1234». */
-const NUMERO_BUSCADO = /^(?:(?:FA|NC)-([ABC])\s+)?(?:(\d{1,5})-)?(\d{1,8})$/i;
-
-/** Condiciones de la búsqueda libre: razón social del proveedor o número del comprobante. */
-function condicionDeBusqueda(q: string): FilterQuery<ComprobanteProveedor> {
-  const partes = NUMERO_BUSCADO.exec(q);
-  const porNumero = partes && {
-    numero: Number(partes[3]),
-    ...(partes[2] ? { puntoVenta: Number(partes[2]) } : {}),
-    ...(partes[1] ? { letra: partes[1].toUpperCase() as LetraComprobanteProveedor } : {}),
-  };
-  return {
-    $or: [{ proveedor: { razonSocial: { $like: `%${escaparLike(q)}%` } } }, ...(porNumero ? [porNumero] : [])],
-  } as FilterQuery<ComprobanteProveedor>;
-}
 
 /** Imputación de cada línea de una factura no anulada, con el mismo cálculo que decide su estado. */
 async function imputacionesDe(factura: ComprobanteProveedor): Promise<Map<number, ImputacionDeLinea>> {
@@ -208,6 +196,7 @@ export const comprobantesProveedorService = {
       notas,
       acreditable: 0,
       acreditadas: new Map<number, number>(),
+      compromisos: await compromisosPagoService.deFactura(id),
       impedimento: anulado ? null : await impedimentoDeAnulacion(comprobante),
     };
     if (anulado || comprobante.tipo !== TipoComprobanteProveedor.FACTURA) return { ...base, imputaciones: new Map(), incidencias: [] };

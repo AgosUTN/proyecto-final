@@ -5477,7 +5477,7 @@ export interface paths {
                     orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "ORDEN_COMPRA" | "PEDIDO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
+                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "COMPROMISO_PAGO" | "CONDICION_PAGO" | "ORDEN_COMPRA" | "PEDIDO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
                     idEntidad?: number;
                     usuarioId?: number;
                     accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -13712,7 +13712,7 @@ export interface paths {
         put?: never;
         /**
          * Anular un comprobante de un proveedor
-         * @description Una factura se anula si no tiene notas de crédito vigentes ni remitos registrados contra ella: libera lo que consumió de su orden. Una nota de crédito, si el saldo a favor disponible del proveedor alcanza su importe. En ambos casos se recalcula la imputación de los documentos asociados. El detalle informa `anulable` y el impedimento. Su número no vuelve a registrarse.
+         * @description Una factura se anula si no tiene compromisos pagados, notas de crédito vigentes ni remitos registrados contra ella: elimina sus compromisos y libera lo que consumió de su orden. Una nota de crédito, si el saldo a favor disponible del proveedor alcanza su importe. En ambos casos se recalcula la imputación de los documentos asociados. El detalle informa `anulable` y el impedimento. Su número no vuelve a registrarse.
          *
          *     Permiso requerido: `compras:gestionar`.
          */
@@ -13777,6 +13777,8 @@ export interface paths {
                 /**
                  * @description `COMPROBANTE_PROVEEDOR_YA_ANULADO`: El comprobante ya está anulado.
                  *
+                 *     `COMPROBANTE_PROVEEDOR_CON_PAGOS`: La factura tiene compromisos pagados y no puede anularse.
+                 *
                  *     `COMPROBANTE_PROVEEDOR_CON_NOTAS`: La factura tiene notas de crédito vigentes, que deben anularse antes que ella.
                  *
                  *     `COMPROBANTE_PROVEEDOR_CON_REMITOS`: La factura tiene remitos registrados contra ella y solo se corrige con notas de crédito.
@@ -13802,6 +13804,563 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los compromisos de pago
+         * @description Cada compromiso es una cuota de una factura imputada y se identifica con ella: «FA-A 0001-00001234 · 2/3». Búsqueda por razón social del proveedor o número de la factura (`q`). Filtros por proveedor, factura, rango de días de vencimiento (`desde` y `hasta`, inclusive) y estado: los guardados, VENCIDO y POR_VENCER, que alcanzan también a los que están en reclamo. El interés por mora se calcula al consultar. Por vencimiento, salvo otro orden.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "vencimiento" | "proveedor" | "monto" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId?: number;
+                    estado?: "PENDIENTE" | "EN_RECLAMO" | "PAGADO" | "VENCIDO" | "POR_VENCER";
+                    facturaId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de compromisos. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompromisoPagoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un compromiso de pago
+         * @description Con su factura de origen, su interés por mora a la fecha y su historial.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compromiso con su factura. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompromisoPagoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago/{id}/reclamo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abrir un reclamo sobre un compromiso
+         * @description Solo sobre un compromiso PENDIENTE, con su motivo (RNS-CPG-06). Mientras está EN_RECLAMO no se paga; la mora sigue corriendo.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReclamoCompromisoAlta"];
+                };
+            };
+            responses: {
+                /** @description Compromiso en reclamo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompromisoPagoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `COMPROMISO_PAGO_NO_RECLAMABLE`: Solo se abre un reclamo sobre un compromiso pendiente de pago. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago/{id}/reclamo/resolver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolver el reclamo de un compromiso
+         * @description El compromiso vuelve a PENDIENTE. El motivo del reclamo queda en el historial.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compromiso pendiente de pago. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompromisoPagoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `COMPROMISO_PAGO_SIN_RECLAMO`: El compromiso no tiene un reclamo abierto. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/configuracion-vencimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la configuración de los vencimientos
+         * @description Registro único, creado al arrancar con 7 días. Lo consultan Parámetros y la agenda de vencimientos.
+         *
+         *     Permiso requerido: uno de `parametros:editar`, `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Configuración vigente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ConfiguracionVencimientosDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar la configuración de los vencimientos
+         * @description Define con cuántos días de anticipación se avisa el vencimiento de un compromiso de pago, de 0 a 60. Con 0, solo está por vencer lo que vence en el día.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfiguracionVencimientosEdicion"];
+                };
+            };
+            responses: {
+                /** @description Configuración actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ConfiguracionVencimientosDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14288,6 +14847,12 @@ export interface components {
             importe?: number | null;
             lineaRecepcionId?: number | null;
         };
+        ReclamoCompromisoAlta: {
+            motivo: string;
+        };
+        ConfiguracionVencimientosEdicion: {
+            diasAnticipacionVencimientos: number;
+        };
         ApiError: {
             status: number;
             code: string;
@@ -14583,7 +15148,7 @@ export interface components {
             usuarioId: number;
             usuario: string;
             /** @enum {string} */
-            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "ORDEN_COMPRA" | "PEDIDO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
+            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "COMPROMISO_PAGO" | "CONDICION_PAGO" | "ORDEN_COMPRA" | "PEDIDO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
             idEntidad: number;
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -15357,8 +15922,9 @@ export interface components {
             notasCredito: components["schemas"]["NotaDeFacturaProveedor"][];
             importeAcreditable: number;
             lineas: components["schemas"]["LineaComprobanteProveedor"][];
+            compromisos: components["schemas"]["CompromisoPagoFila"][];
             anulable: boolean;
-            impedimentoAnulacion: ("CON_NOTAS" | "CON_REMITOS" | "SALDO_UTILIZADO") | null;
+            impedimentoAnulacion: ("CON_PAGOS" | "CON_NOTAS" | "CON_REMITOS" | "SALDO_UTILIZADO") | null;
             incidenciasPorAcreditar: components["schemas"]["IncidenciaPorAcreditar"][];
         };
         NotaDeFacturaProveedor: {
@@ -15403,6 +15969,26 @@ export interface components {
             diferencia: number;
             /** @enum {string} */
             cobertura: "CUBIERTA" | "ESPERA_REMITO" | "ESPERA_FACTURA" | "EXCEDE";
+        };
+        CompromisoPagoFila: {
+            id: number;
+            identificador: string;
+            numeroCuota: number;
+            cantidadCuotas: number;
+            facturaId: number;
+            factura: string;
+            proveedorId: number;
+            proveedor: string;
+            /** Format: date */
+            fechaVencimiento: string;
+            montoTotal: number;
+            montoPendiente: number;
+            interesMora: number;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "PAGADO" | "EN_RECLAMO";
+            vencido: boolean;
+            porVencer: boolean;
+            diasAtraso: number;
         };
         IncidenciaPorAcreditar: {
             lineaRecepcionId: number;
@@ -15489,6 +16075,56 @@ export interface components {
             toleranciaTotal: number;
             tasaInteresMoraAnual: number;
             condicionPago: components["schemas"]["CondicionPagoFila"] | null;
+        };
+        CompromisoPagoDetalle: {
+            id: number;
+            identificador: string;
+            numeroCuota: number;
+            cantidadCuotas: number;
+            facturaId: number;
+            factura: string;
+            proveedorId: number;
+            proveedor: string;
+            /** Format: date */
+            fechaVencimiento: string;
+            montoTotal: number;
+            montoPendiente: number;
+            interesMora: number;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "PAGADO" | "EN_RECLAMO";
+            vencido: boolean;
+            porVencer: boolean;
+            diasAtraso: number;
+            cuitProveedor: string;
+            facturaOrigen: components["schemas"]["FacturaDeCompromiso"];
+            plazoPagoDias: number;
+            tasaInteresMoraAnual: number;
+            motivoReclamo: string | null;
+            historial: components["schemas"]["MovimientoDeCompromiso"][];
+        };
+        FacturaDeCompromiso: {
+            id: number;
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO";
+            denominacion: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "OBSERVADO" | "IMPUTADO" | "ANULADO";
+            importeTotal: number;
+        };
+        MovimientoDeCompromiso: {
+            /** @enum {string} */
+            hecho: "GENERADO" | "RECLAMO_ABIERTO" | "RECLAMO_RESUELTO" | "PAGADO";
+            /** Format: date-time */
+            fechaHora: string;
+            usuario: string;
+            motivo: string | null;
+        };
+        ConfiguracionVencimientosDetalle: {
+            diasAnticipacionVencimientos: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
         };
     };
     responses: never;

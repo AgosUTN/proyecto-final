@@ -14,6 +14,13 @@ import { comprobantesManejadoresVenta } from './comprobantes/comprobantes.evento
 import { comprobantesOpenApi, comprobantesRouter } from './comprobantes/comprobantes.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
+import { compromisosPagoOpenApi, compromisosPagoRouter } from './compromisos-pago/compromisos-pago.routes';
+import { CompromisoPago } from './compromisos-pago/compromiso-pago.entity';
+import { ConfiguracionVencimientos } from './configuracion-vencimientos/configuracion-vencimientos.entity';
+import {
+  configuracionVencimientosOpenApi,
+  configuracionVencimientosRouter,
+} from './configuracion-vencimientos/configuracion-vencimientos.routes';
 import { CondicionPago } from './condiciones-pago/condicion-pago.entity';
 import { condicionesPagoOpenApi, condicionesPagoRouter } from './condiciones-pago/condiciones-pago.routes';
 import { ComprobanteProveedor } from './comprobantes-proveedor/comprobante-proveedor.entity';
@@ -123,6 +130,12 @@ export const MODULOS: Modulo[] = [
     openapi: comprobantesProveedorOpenApi,
     verificadoresUso: comprobantesProveedorVerificadoresUso,
   },
+  { ruta: '/compromisos-pago', router: compromisosPagoRouter, openapi: compromisosPagoOpenApi },
+  {
+    ruta: '/configuracion-vencimientos',
+    router: configuracionVencimientosRouter,
+    openapi: configuracionVencimientosOpenApi,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -164,4 +177,6 @@ export const ENTIDADES: EntityClass<object>[] = [
   LineaRecepcion,
   ComprobanteProveedor,
   LineaComprobanteProveedor,
+  CompromisoPago,
+  ConfiguracionVencimientos,
 ];

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CompromisoPago } from '../src/modules/compromisos-pago/compromiso-pago.entity';
 import { diaEnArgentina, sumarDias } from '../src/shared/fecha';
 import { circuito, factura, facturar, nota, type Circuito } from './apoyo/comprobantes-proveedor';
 import { prepararCompras, type Compras, type OrdenDePrueba } from './apoyo/compras';
@@ -298,6 +299,16 @@ describe('Imputación y anulación de comprobantes de proveedor', () => {
       expect(await estadoDe(resuelta.id)).toBe('IMPUTADO');
       await c.anular(credito.id).expect(200);
       expect(await estadoDe(resuelta.id)).toBe('IMPUTADO');
+    });
+
+    it('elimina sus compromisos de pago', async () => {
+      const orden = await ordenDeBienes();
+      const remito = await c.recibir([orden], [[orden.lineas[0]!]]);
+      const original = await c.facturarLinea(orden, 10, { recepcionIds: [remito.id] });
+      expect(original.compromisos).toHaveLength(1);
+      const { body } = await c.anular(original.id).expect(200);
+      expect(body.datos.compromisos).toEqual([]);
+      expect(await contexto.orm.em.fork().count(CompromisoPago, {})).toBe(0);
     });
 
     it('se anula con el proveedor inactivo y exige compras:gestionar', async () => {

@@ -546,7 +546,7 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - Las operaciones que leen un dato derivado después de esperar un bloqueo usan el nivel READ COMMITTED: con el nivel por
   defecto de MySQL, la transacción seguiría viendo lo confirmado antes de esperar. Así lo hacen las recepciones, que
   bloquean las órdenes de compra con `ordenesCompraService.paraRecibir` y calculan lo que les queda por consumir.
-- Los documentos de compra de un proveedor (recepciones y comprobantes) lo bloquean con `proveedoresService.bloquear`
+- Los documentos de compra de un proveedor (recepciones, comprobantes, reclamos y pagos) lo bloquean con `proveedoresService.bloquear`
   antes que cualquier otra fila, y recién después las órdenes y el stock. Lo que falta cubrir de una factura depende de
   todos los documentos asociados, y el orden único evita que dos operaciones se esperen entre sí.
 - Las operaciones sobre stock bloquean la fila (`LockMode.PESSIMISTIC_WRITE`) para evitar ventas simultáneas de
@@ -571,9 +571,8 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `ClienteMayorista`, `CondicionPago`, `OrdenCompra`, `Pedido`, `Producto`, `ProductoVariante`, `Proveedor`,
-  `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
-  marca desde su creación.
+  `Categoria`, `ClienteMayorista`, `CompromisoPago`, `CondicionPago`, `OrdenCompra`, `Pedido`, `Producto`,
+  `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
   una modificación, solo los campos que cambiaron; en la baja física, cada campo con su último valor; y el paso de
@@ -597,8 +596,8 @@ servicio no escribe la auditoría a mano.
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
-  política de devolución, los datos fiscales, las tolerancias de compra, las tarifas de envío (una por provincia) y
-  la configuración de los envíos que falten, con valores iniciales que el administrador ajusta desde
+  política de devolución, los datos fiscales, las tolerancias de compra, la configuración de los vencimientos, las
+  tarifas de envío (una por provincia) y la configuración de los envíos que falten, con valores iniciales que el administrador ajusta desde
   Parámetros. Las filas existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se
   consultan y se editan. Crea además la condición de pago «Contado» si no existe; las condiciones de pago son un
   maestro con alta y edición.

@@ -1,4 +1,5 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
+import type { EntidadAuditada } from '../../shared/db/auditada';
 import { em } from '../../shared/db/orm';
 import { paginar } from '../../shared/http/paginacion';
 import type { AuditoriaPaginaDto } from './auditoria.schemas';
@@ -22,5 +23,10 @@ export const auditoriaService = {
       };
     }
     return paginar(em(), ObjetoAuditoria, query, { buscarEn: ['motivoSistema'], where, populate: ['usuario'] });
+  },
+
+  /** Registros de una entidad, en el orden en que se escribieron, con su usuario. */
+  registrosDe(entidad: EntidadAuditada, idEntidad: number) {
+    return em().find(ObjetoAuditoria, { entidad, idEntidad }, { populate: ['usuario'], orderBy: { id: 'asc' } });
   },
 };

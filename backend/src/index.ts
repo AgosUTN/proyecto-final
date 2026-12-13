@@ -6,6 +6,7 @@ import { ENTIDADES } from './modules';
 import { datosFiscalesService } from './modules/datos-fiscales/datos-fiscales.service';
 import { canalesVentaService } from './modules/canales-venta/canales-venta.service';
 import { condicionesPagoService } from './modules/condiciones-pago/condiciones-pago.service';
+import { configuracionVencimientosService } from './modules/configuracion-vencimientos/configuracion-vencimientos.service';
 import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
 import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
 import { toleranciasCompraService } from './modules/tolerancias-compra/tolerancias-compra.service';
@@ -34,8 +35,8 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
 
 /**
  * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago, política de devolución, datos
- * fiscales, tolerancias de compra y tarifas de envío (convenciones, sección 7.5), y la condición de pago «Contado» (decisiones de
- * implementación, CONDICION_PAGO). Las filas existentes no se modifican.
+ * fiscales, tolerancias de compra, configuración de los vencimientos y tarifas de envío (convenciones, sección 7.5), y la
+ * condición de pago «Contado» (decisiones de implementación, CONDICION_PAGO). Las filas existentes no se modifican.
  */
 async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
   const creados = await RequestContext.create(orm.em, async () => ({
@@ -44,6 +45,7 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
     politica: await politicaDevolucionService.asegurarRegistro(),
     datosFiscales: await datosFiscalesService.asegurarRegistro(),
     tolerancias: await toleranciasCompraService.asegurarRegistro(),
+    vencimientos: await configuracionVencimientosService.asegurarRegistro(),
     envios: await tarifasEnvioService.asegurarCatalogo(),
     contado: await condicionesPagoService.asegurarContado(),
   }));
@@ -54,6 +56,7 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
     creados.politica ||
     creados.datosFiscales ||
     creados.tolerancias ||
+    creados.vencimientos ||
     envios.tarifas ||
     envios.configuracion
   ) {
@@ -61,6 +64,7 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
       ...(creados.politica ? ['la política de devolución'] : []),
       ...(creados.datosFiscales ? ['los datos fiscales'] : []),
       ...(creados.tolerancias ? ['las tolerancias de compra'] : []),
+      ...(creados.vencimientos ? ['la configuración de los vencimientos'] : []),
       ...(envios.tarifas ? [`${envios.tarifas} tarifas de envío`] : []),
       ...(envios.configuracion ? ['la configuración de los envíos'] : []),
     ];

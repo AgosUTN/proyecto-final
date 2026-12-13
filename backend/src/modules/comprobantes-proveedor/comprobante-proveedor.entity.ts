@@ -39,6 +39,8 @@ export enum EstadoComprobanteProveedor {
 
 /** Por qué un comprobante no puede anularse (decisiones de implementación, COMPROBANTE_PROVEEDOR). */
 export enum ImpedimentoAnulacion {
+  /** Tiene algún compromiso pagado. */
+  CON_PAGOS = 'CON_PAGOS',
   /** Tiene notas de crédito vigentes: primero se anulan las notas. */
   CON_NOTAS = 'CON_NOTAS',
   /** Tiene remitos registrados contra ella, que quedarían sin consumir la orden: se corrige con notas de crédito. */

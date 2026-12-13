@@ -147,6 +147,11 @@ export const ERRORES = {
     code: 'COMPROBANTE_PROVEEDOR_YA_ANULADO',
     mensaje: 'El comprobante ya está anulado.',
   },
+  CON_PAGOS: {
+    status: 409,
+    code: 'COMPROBANTE_PROVEEDOR_CON_PAGOS',
+    mensaje: 'La factura tiene compromisos pagados y no puede anularse.',
+  },
   CON_NOTAS: {
     status: 409,
     code: 'COMPROBANTE_PROVEEDOR_CON_NOTAS',

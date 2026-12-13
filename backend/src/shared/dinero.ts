@@ -133,6 +133,14 @@ export function porcentajeDeCentavos(centavos: number, porcentaje: number): numb
 }
 
 /**
+ * Interés simple de un importe en centavos, redondeado al centavo: importe × tasa anual / 100 × días / 365. Con el 36 %,
+ * $10.000 durante 10 días dan $98,63.
+ */
+export function interesDeCentavos(centavos: number, tasaAnual: number, dias: number): number {
+  return dividirRedondeando(BigInt(centavos) * centesimasDe(tasaAnual) * BigInt(dias), 10_000n * 365n);
+}
+
+/**
  * IVA contenido en un importe en centavos que ya lo incluye, redondeado al centavo: importe × alícuota / (100 +
  * alícuota). Con el 21 %, $9.000 contienen $1.561,98.
  */
