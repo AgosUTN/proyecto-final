@@ -375,6 +375,9 @@ describe('Stock', () => {
           tamanioPorCapacidad: p.tamanioPorCapacidad,
           categoriaId: p.categoriaId,
           proveedorIds: p.proveedores.map((x: { id: number }) => x.id),
+          usaToleranciaBase: p.usaToleranciaBase,
+          toleranciaPrecioPorcentaje: p.toleranciaPrecioPorcentaje,
+          toleranciaCantidadPorcentaje: p.toleranciaCantidadPorcentaje,
           variantes: [p.variantes[0]].map((v: Record<string, unknown>) => ({
             id: v['id'],
             color: v['color'],

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ESTADO_ORDEN_COMPRA, ESTADO_PRODUCTO } from '@core/estados/estados';
+import { ESTADO_ORDEN_COMPRA, ESTADO_PRODUCTO, Estado } from '@core/estados/estados';
 import { NOMBRE_RESOLUCION, NOMBRE_TIPO_MOVIMIENTO } from '@core/estados/nombres';
 import { cantidadConSigno } from '@core/formatters/cantidad';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
@@ -56,13 +56,11 @@ const fecha = new FechaPipe();
         <span class="celda-secundaria num">{{ l.codigoSku }}</span>
       </ng-template>
       <ng-template appCelda="estado" let-l>
-        <app-sello [tono]="estadosProducto[l.estadoProducto].tono">{{
-          estadosProducto[l.estadoProducto].texto
-        }}</app-sello>
+        <app-sello [tono]="estadoDe(l).tono">{{ estadoDe(l).texto }}</app-sello>
       </ng-template>
       <ng-template appCelda="resolucion" let-l>
         @if (l.resolucion) {
-          <span>{{ nombres[l.resolucion] }}</span>
+          <span>{{ resolucionDe(l) }}</span>
           <span class="celda-secundaria">{{ detalleResolucion(l) }}</span>
           @if (l.observacionResolucion) {
             <span class="celda-secundaria">{{ l.observacionResolucion }}</span>
@@ -109,8 +107,6 @@ export class DetalleRecepcion {
   readonly enlaces = input(false);
 
   protected readonly estadosOrden = ESTADO_ORDEN_COMPRA;
-  protected readonly estadosProducto = ESTADO_PRODUCTO;
-  protected readonly nombres = NOMBRE_RESOLUCION;
   protected readonly nombreVariante = nombreVariante;
   protected readonly incidencia = textoDeIncidencia;
 
@@ -171,6 +167,14 @@ export class DetalleRecepcion {
 
   protected ordenDe(linea: LineaRecepcionDto) {
     return this.recepcion().ordenes.find((o) => o.id === linea.ordenId) ?? null;
+  }
+
+  protected estadoDe(linea: LineaRecepcionDto): Estado {
+    return ESTADO_PRODUCTO[linea.estadoProducto];
+  }
+
+  protected resolucionDe(linea: LineaRecepcionDto): string {
+    return linea.resolucion ? NOMBRE_RESOLUCION[linea.resolucion] : '—';
   }
 
   /** «jperez, 14/12/2026. Entrega comprometida para el 20/12/2026.» */

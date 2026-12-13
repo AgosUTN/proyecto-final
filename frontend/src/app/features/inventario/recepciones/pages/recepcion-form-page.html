@@ -3,40 +3,39 @@
     @if (fichaSello(); as sello) {
       <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
     }
-    @if (recepcion(); as r) {
-      @if (r.tieneRemito) {
-        <button
-          cabecera-acciones
-          appBoton="secundario"
-          type="button"
-          [cargando]="moviendoRemito()"
-          [disabled]="moviendoRemito()"
-          (click)="descargarRemito()"
-        >
-          <app-icono nombre="descargar" />Descargar remito
-        </button>
-      } @else if (puedeRegistrar()) {
-        <button
-          cabecera-acciones
-          appBoton="secundario"
-          type="button"
-          [cargando]="moviendoRemito()"
-          [disabled]="moviendoRemito()"
-          (click)="adjunto.click()"
-        >
-          <app-icono nombre="documento" />Adjuntar remito
-        </button>
+    <ng-container cabecera-acciones>
+      @if (recepcion(); as r) {
+        @if (r.tieneRemito) {
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="moviendoRemito()"
+            [disabled]="moviendoRemito()"
+            (click)="descargarRemito()"
+          >
+            <app-icono nombre="descargar" />Descargar remito
+          </button>
+        } @else if (puedeRegistrar()) {
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="moviendoRemito()"
+            [disabled]="moviendoRemito()"
+            (click)="adjunto.click()"
+          >
+            <app-icono nombre="documento" />Adjuntar remito
+          </button>
+        }
+        @if (r.incidenciasPendientes > 0 && puedeResolver()) {
+          <a
+            appBoton="primario"
+            routerLink="/inventario/recepciones/incidencias"
+            [queryParams]="{ recepcionId: r.id }"
+            >Resolver incidencias</a
+          >
+        }
       }
-      @if (r.incidenciasPendientes > 0 && puedeResolver()) {
-        <a
-          cabecera-acciones
-          appBoton="primario"
-          routerLink="/inventario/recepciones/incidencias"
-          [queryParams]="{ recepcionId: r.id }"
-          >Resolver incidencias</a
-        >
-      }
-    }
+    </ng-container>
   </app-cabecera>
 }
 

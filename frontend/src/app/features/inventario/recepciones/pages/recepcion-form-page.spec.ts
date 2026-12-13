@@ -401,12 +401,16 @@ const PDF = new File(['%PDF'], 'remito-4521.pdf', { type: 'application/pdf' });
 describe('Alta de una recepción', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('precarga las líneas de la orden con lo pendiente y registra el remito', async () => {
+  it('sin proveedor no habilita las líneas y propone la fecha de hoy', async () => {
     const f = await crear();
     expect(f.texto()).toContain('Seleccionar el proveedor');
     const fecha = f.raiz().querySelector('[formControlName="fechaRecepcion"]') as HTMLInputElement;
     expect(fecha.value).toBe(diaDeHoy());
+    expect(f.filas()).toHaveLength(0);
+  });
 
+  it('precarga las líneas de la orden con lo pendiente, agrupadas por orden', async () => {
+    const f = await crear();
     await f.elegirProveedor();
     expect(f.texto()).toContain('Seleccionar las órdenes de compra');
     const busqueda = await f.elegirOrden();
@@ -423,7 +427,11 @@ describe('Alta de una recepción', () => {
     expect(f.campo(1, 'cantidadRecibida').value).toBe('24');
     expect(f.texto()).toContain('72 unidades conformes');
     expect(f.texto()).toContain('Sin incidencias');
+  });
 
+  it('registra el remito con las cantidades corregidas y abre su ficha', async () => {
+    const f = await crear();
+    await f.conOrden();
     await f.remito('  0001-00004521  ');
     await f.escribir(1, 'cantidadRemito', '20');
     await f.escribir(1, 'cantidadRecibida', '20');
