@@ -16,6 +16,11 @@ function opcional<T extends z.ZodType>(esquema: T) {
 const variables = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']),
   PORT: z.coerce.number().int().positive().default(3000),
+  /** Base con la que opera el sistema: la del servicio `mysql` o una compartida (convenciones, sección 7.5). */
+  BASE_DE_DATOS: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['local', 'compartida']).default('local'),
+  ),
   DB_HOST: z.string().min(1),
   DB_PORT: z.coerce.number().int().positive().default(3306),
   DB_NAME: z.string().min(1),
@@ -105,8 +110,24 @@ const DESCRIPCION_POR_CODIGO: Record<string, string> = {
   custom: 'obligatoria con el servicio configurado',
 };
 
+/**
+ * Con `BASE_DE_DATOS=compartida`, las variables `DB_*` son las de la base compartida. Una que falte queda sin valor, para
+ * que la validación la informe y el servidor no arranque sobre la base local.
+ */
+export function elegirBaseDeDatos(entorno: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (entorno.BASE_DE_DATOS !== 'compartida') return entorno;
+  return {
+    ...entorno,
+    DB_HOST: entorno.COMPARTIDA_DB_HOST || undefined,
+    DB_PORT: entorno.COMPARTIDA_DB_PORT || undefined,
+    DB_NAME: entorno.COMPARTIDA_DB_NAME || undefined,
+    DB_USER: entorno.COMPARTIDA_DB_USER || undefined,
+    DB_PASSWORD: entorno.COMPARTIDA_DB_PASSWORD || undefined,
+  };
+}
+
 function cargarEnv(): Env {
-  const resultado = esquemaEnv.safeParse(process.env);
+  const resultado = esquemaEnv.safeParse(elegirBaseDeDatos(process.env));
   if (resultado.success) return resultado.data;
 
   const detalle = resultado.error.issues

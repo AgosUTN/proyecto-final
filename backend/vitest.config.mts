@@ -6,7 +6,8 @@ if (!process.env.DB_NAME) {
   throw new Error('Variables de entorno ausentes. Ejecutar los tests con: docker compose exec backend npm test');
 }
 process.env.NODE_ENV = 'test';
-// Con una base compartida configurada en DB_*, los tests siguen en la base de prueba del servicio mysql
+// Con BASE_DE_DATOS=compartida, los tests siguen en la base de prueba del servicio mysql
+process.env.BASE_DE_DATOS = 'local';
 if (process.env.PRUEBAS_DB_NAME) {
   process.env.DB_HOST = 'mysql';
   process.env.DB_PORT = '3306';

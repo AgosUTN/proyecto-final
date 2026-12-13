@@ -75,6 +75,7 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
 }
 
 async function main() {
+  logger.info(`Base de datos ${env.BASE_DE_DATOS}: ${env.DB_HOST}`);
   const orm = await MikroORM.init(configuracionOrm(ENTIDADES));
 
   // Crea o actualiza las tablas según las entidades, sin borrar tablas ni columnas (convenciones, sección 7.5).

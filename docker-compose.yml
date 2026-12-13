@@ -31,12 +31,19 @@ services:
     environment:
       NODE_ENV: ${APP_ENV}
       PORT: 3000
-      # Base de datos: la del servicio mysql o, con las variables DB_*, una base compartida en otro servidor
-      DB_HOST: ${DB_HOST:-mysql}
-      DB_PORT: ${DB_PORT:-3306}
-      DB_NAME: ${DB_NAME:-${MYSQL_DATABASE}}
-      DB_USER: ${DB_USER:-${MYSQL_USER}}
-      DB_PASSWORD: ${DB_PASSWORD:-${MYSQL_PASSWORD}}
+      # Base de datos: «local» (por defecto) usa la del servicio mysql; «compartida», la de otro servidor, con los datos
+      # que se indican en las variables DB_* del .env
+      BASE_DE_DATOS: ${BASE_DE_DATOS:-}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE}
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      COMPARTIDA_DB_HOST: ${DB_HOST:-}
+      COMPARTIDA_DB_PORT: ${DB_PORT:-}
+      COMPARTIDA_DB_NAME: ${DB_NAME:-}
+      COMPARTIDA_DB_USER: ${DB_USER:-}
+      COMPARTIDA_DB_PASSWORD: ${DB_PASSWORD:-}
       # Los tests usan siempre la base de prueba del servicio mysql, nunca la compartida
       PRUEBAS_DB_NAME: ${MYSQL_DATABASE}_test
       PRUEBAS_DB_USER: ${MYSQL_USER}
