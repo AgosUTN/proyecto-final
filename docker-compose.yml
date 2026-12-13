@@ -56,7 +56,7 @@ services:
       ARCA_CERTIFICADO: ${ARCA_CERTIFICADO:-}
       ARCA_CLAVE_PRIVADA: ${ARCA_CLAVE_PRIVADA:-}
       # Tiendanube: «simulado» (por defecto) publica en una tienda en memoria; «api» usa la API de Tiendanube. Los datos
-      # de la aplicación del negocio se configuran en Parámetros › Tiendanube
+      # de la aplicación se configuran en Configuración › Integraciones
       SERVICIO_TIENDANUBE: ${SERVICIO_TIENDANUBE:-}
       TIENDANUBE_API_VERSION: ${TIENDANUBE_API_VERSION:-}
       DS_API_URL: http://ds-api:8000
