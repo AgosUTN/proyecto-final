@@ -204,10 +204,10 @@
             }
           </ng-template>
           <ng-template appCelda="anterior" let-c>
-            <span class="num t-sec">{{ c.anterior ?? 'No informado' }}</span>
+            <span class="num t-sec">{{ c.anterior ?? sinValor(c) }}</span>
           </ng-template>
           <ng-template appCelda="nuevo" let-c>
-            <span class="num">{{ c.nuevo ?? 'No informado' }}</span>
+            <span class="num">{{ c.nuevo ?? sinValor(c) }}</span>
           </ng-template>
         </app-tabla>
       } @else if (veMovimientos()) {

@@ -298,6 +298,11 @@ export default class VentaDetallePage {
     return this.veMovimientos() ? (this.historialElegido() ?? 'cambios') : 'cambios';
   });
 
+  /** Un producto o una cuota que se agregó o se quitó no tiene un valor del otro lado; los demás datos, sin informar. */
+  protected sinValor(cambio: CambioDeEdicion): string {
+    return /^(Producto|Cuota) /.test(cambio.dato) ? '—' : 'No informado';
+  }
+
   protected elegirHistorial(vista: string): void {
     this.historialElegido.set(vista as 'stock' | 'cambios');
   }

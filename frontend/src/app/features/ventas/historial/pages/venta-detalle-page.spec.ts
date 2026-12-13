@@ -279,7 +279,10 @@ describe('VentaDetallePage', () => {
             motivo: 'Se cobró una copa de más.',
             totalAnterior: 16200,
             totalNuevo: 10800,
-            cambios: [{ dato: 'Cantidad', detalle: 'Copa de vino', anterior: '3', nuevo: '2' }],
+            cambios: [
+              { dato: 'Cantidad', detalle: 'Copa de vino', anterior: '3', nuevo: '2' },
+              { dato: 'Producto quitado', detalle: 'Jarra', anterior: '1 unidad', nuevo: null },
+            ],
           },
         ],
       }),
@@ -291,6 +294,8 @@ describe('VentaDetallePage', () => {
     expect(historial.textContent).toContain('rsosa');
     expect(historial.textContent).toContain('Motivo: Se cobró una copa de más.');
     expect(historial.textContent).toContain('Cantidad');
+    expect(historial.textContent).toContain('—');
+    expect(historial.textContent).not.toContain('No informado');
     expect(texto()).toMatch(/A devolver\s*\$5\.400/);
   });
 
