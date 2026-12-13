@@ -60,6 +60,10 @@ export class Comprobante extends BaseEntity {
   @Property({ type: 'datetime' })
   fechaEmision: Date & Opt = new Date();
 
+  /** Última edición de la venta que modificó el ticket (decisiones de implementación, COMPROBANTE). */
+  @Property({ type: 'datetime', nullable: true })
+  fechaCorreccion?: Date | null;
+
   /** CUIT del negocio, con once dígitos (RNS-CMP-05). */
   @Property({ length: 11 })
   cuitEmisor!: string;

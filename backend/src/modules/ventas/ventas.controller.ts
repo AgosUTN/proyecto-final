@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { permisosDeRol } from '../../shared/auth/permisos';
 import type { IdParamsDto } from '../../shared/http/validar';
+import { ventasEdicionService as edicion } from './ventas-edicion.service';
 import { ventasMayoristasService as mayoristas } from './ventas-mayoristas.service';
 import { mapearCuentaCorriente, VentaMapper } from './ventas.mapper';
 import type {
@@ -9,6 +10,7 @@ import type {
   CuotaParamsDto,
   DescuentoVigenteQueryDto,
   VentaAltaDto,
+  VentaEdicionDto,
   VendedorPaginaDto,
   VentaMayoristaAltaDto,
   VentaPaginaDto,
@@ -42,6 +44,16 @@ export const controller = {
   async crear(_req: Request, res: Response) {
     const dto: VentaAltaDto = res.locals.validado.body;
     res.status(201).json({ datos: VentaMapper.detalle(await service.registrar(dto)) });
+  },
+
+  async editar(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    const dto: VentaEdicionDto = res.locals.validado.body;
+    const permisos = permisosDeRol(res.locals.usuario.rol);
+    const venta = await edicion.editar(id, dto, {
+      administraMayoristas: permisos.includes('mayoristas:administrar'),
+    });
+    res.json({ datos: VentaMapper.detalle(venta) });
   },
 
   async confirmarCobro(_req: Request, res: Response) {

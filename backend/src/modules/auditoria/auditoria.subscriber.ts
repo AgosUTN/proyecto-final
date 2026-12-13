@@ -95,6 +95,7 @@ export class AuditoriaSubscriber implements EventSubscriber {
     const definicion = definicionAuditoria(args.meta.class);
     const usuario = contextoSesion.usuarioId();
     if (!definicion || usuario === null || !args.changeSet) return;
+    if (definicion.cuando && !definicion.cuando()) return;
 
     const cambios = this.cambios(args.changeSet, tipo, eliminadas.get(args.entity));
     if (cambios.length === 0) return;

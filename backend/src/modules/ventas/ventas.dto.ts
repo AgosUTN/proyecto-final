@@ -7,6 +7,7 @@ import { LetraComprobante, TipoAutorizacion, TipoComprobante } from '../comproba
 import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
 import { EstadoLineaVenta } from './linea-venta.entity';
 import { EstadoFacturacion, EstadoVenta } from './venta.entity';
+import { MotivoNoEditable } from './ventas-edicion.reglas';
 
 export const ventaFilaDto = z
   .object({
@@ -141,6 +142,41 @@ export const entregaDto = z
   })
   .meta({ id: 'EntregaDeVenta' });
 
+/** Si la venta admite una edición, además del permiso `ventas:editar` (decisiones de implementación, VENTA). */
+export const edicionPosibleDto = z
+  .object({
+    editable: z.boolean(),
+    /** Por qué no se edita; `null` si es editable. */
+    motivo: z.enum(MotivoNoEditable).nullable(),
+    /** Hasta cuándo se edita una venta cobrada; `null` en una venta pendiente, que no tiene plazo, o no editable. */
+    hasta: z.iso.datetime().nullable(),
+  })
+  .meta({ id: 'EdicionPosible' });
+
+/** Edición de una venta, con los datos que modificó. */
+export const edicionVentaDto = z
+  .object({
+    id: z.number().int(),
+    fecha: z.iso.datetime(),
+    /** Nombre de usuario de quien la hizo. */
+    usuario: z.string(),
+    motivo: z.string(),
+    totalAnterior: z.number(),
+    totalNuevo: z.number(),
+    cambios: z.array(
+      z.object({
+        /** Nombre del dato: «Medio de pago», «Cantidad». */
+        dato: z.string(),
+        /** Producto al que corresponde, con sus atributos; `null` en los datos de la venta. */
+        detalle: z.string().nullable(),
+        /** Valor anterior, escrito como se muestra; `null` si no tenía. */
+        anterior: z.string().nullable(),
+        nuevo: z.string().nullable(),
+      }),
+    ),
+  })
+  .meta({ id: 'EdicionVenta' });
+
 export const ventaDetalleDto = ventaFilaDto
   .extend({
     /** Suma de precio por cantidad de las líneas (RNS-VENTA-14). */
@@ -161,6 +197,15 @@ export const ventaDetalleDto = ventaFilaDto
     cuotas: z.array(cuotaDto),
     /** Ticket, factura y notas de la venta, del primero al último emitido (RNS-CMP-01). */
     comprobantes: z.array(comprobanteDeVentaDto),
+    /** Lo cobrado de la venta, aunque una edición haya modificado su total. */
+    cobrado: z.number(),
+    /** Lo que resta cobrar (positivo) o devolver (negativo) por una edición posterior al cobro; 0 si no hay diferencia. */
+    diferenciaDeCobro: z.number(),
+    /** Cantidad de ediciones de la venta: se envía al editarla, para no pisar otra edición. */
+    version: z.number().int(),
+    edicion: edicionPosibleDto,
+    /** Ediciones de la venta, de la última a la primera. */
+    ediciones: z.array(edicionVentaDto),
   })
   .meta({ id: 'VentaDetalle' });
 export type VentaDetalleDto = z.infer<typeof ventaDetalleDto>;

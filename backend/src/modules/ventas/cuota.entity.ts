@@ -1,7 +1,9 @@
 import type { Opt } from '@mikro-orm/core';
 import { Entity, ManyToOne, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
+import { contextoEdicion } from './edicion.contexto';
 import { Venta } from './venta.entity';
 
 /**
@@ -9,6 +11,7 @@ import { Venta } from './venta.entity';
  * esté pagada o vencida se deduce de sus fechas y no se guarda (RNS-CUO-04).
  */
 @Entity()
+@Auditada('CUOTA', { cuando: contextoEdicion.enCurso })
 @Unique({ properties: ['venta', 'numeroCuota'] })
 export class Cuota extends BaseEntity {
   @ManyToOne(() => Venta)
@@ -24,7 +27,8 @@ export class Cuota extends BaseEntity {
 
   /**
    * Lo cobrado de la cuota, en centavos (decisiones de implementación, CUOTA). Un cobro parcial lo acumula sin registrar
-   * la fecha de pago (CUU7.5, camino 1.a); al alcanzar el importe, la cuota queda pagada.
+   * la fecha de pago (CUU7.5, camino 1.a); al alcanzar el importe, la cuota queda pagada. La edición
+   * de la venta modifica el importe y conserva lo cobrado.
    */
   @Property({ type: MontoType, default: 0 })
   importeCobrado: number & Opt = 0;
@@ -43,8 +47,15 @@ export class Cuota extends BaseEntity {
 }
 
 /**
- * Saldo pendiente de una cuota, en centavos (RNS-CUO-04): la cuota con fecha de pago no adeuda nada, aunque se haya
- * pagado antes de que existiera `importe_cobrado`.
+ * Lo cobrado de una cuota, en centavos. La cuota que se pagó antes de que existiera `importe_cobrado` no lo tiene
+ * registrado: lo cobrado es su importe.
+ */
+export function cobradoDeCuota(cuota: Pick<Cuota, 'importe' | 'importeCobrado' | 'fechaPago'>): number {
+  return cuota.fechaPago && cuota.importeCobrado === 0 ? cuota.importe : cuota.importeCobrado;
+}
+
+/**
+ * Saldo pendiente de una cuota, en centavos (RNS-CUO-04): la cuota con fecha de pago no adeuda nada.
  */
 export function saldoDeCuota(cuota: Pick<Cuota, 'importe' | 'importeCobrado' | 'fechaPago'>): number {
   return cuota.fechaPago ? 0 : cuota.importe - cuota.importeCobrado;

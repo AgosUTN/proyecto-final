@@ -12,6 +12,7 @@ import {
   ventaDetalleDto,
   ventaFilaDto,
 } from './ventas.dto';
+import { ERROR_DE_EDICION } from './ventas-edicion.reglas';
 import { ERRORES } from './ventas.errors';
 import {
   cambioMedioPagoSchema,
@@ -20,6 +21,7 @@ import {
   descuentoVigenteQuerySchema,
   vendedorPaginaSchema,
   ventaAltaSchema,
+  ventaEdicionSchema,
   ventaMayoristaAltaSchema,
   ventaPaginaSchema,
 } from './ventas.schemas';
@@ -36,18 +38,24 @@ ventasRouter.get(
 );
 ventasRouter.get(
   '/descuento-vigente',
-  requirePermission('ventas:registrar'),
+  requirePermission('ventas:registrar', 'ventas:editar'),
   validar({ query: descuentoVigenteQuerySchema }),
   controller.descuentoVigente,
 );
 // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
 ventasRouter.get(
   '/:id',
-  requirePermission('ventas:leer', 'ventas:registrar'),
+  requirePermission('ventas:leer', 'ventas:registrar', 'ventas:editar'),
   validar({ params: idParamsSchema }),
   controller.obtener,
 );
 ventasRouter.post('/', requirePermission('ventas:registrar'), validar({ body: ventaAltaSchema }), controller.crear);
+ventasRouter.put(
+  '/:id',
+  requirePermission('ventas:editar'),
+  validar({ params: idParamsSchema, body: ventaEdicionSchema }),
+  controller.editar,
+);
 ventasRouter.post(
   '/:id/confirmar-cobro',
   requirePermission('ventas:registrar'),
@@ -122,7 +130,7 @@ export const ventasOpenApi: DocRuta[] = [
       'Promoción que rige para una variante y una cantidad: la que aplica la venta si la línea no indica otro ' +
       'descuento. Sin `precioUnitario`, se considera el precio vigente del producto. Responde `descuento: null` si ' +
       'ninguna promoción alcanza a la línea.',
-    permiso: 'ventas:registrar',
+    permiso: ['ventas:registrar', 'ventas:editar'],
     query: descuentoVigenteQuerySchema,
     respuesta: {
       status: 200,
@@ -135,7 +143,7 @@ export const ventasOpenApi: DocRuta[] = [
     ruta: '/:id',
     resumen: 'Obtener una venta',
     descripcion: 'Venta con sus líneas y sus cuotas. También la consulta quien registra ventas (`ventas:registrar`).',
-    permiso: ['ventas:leer', 'ventas:registrar'],
+    permiso: ['ventas:leer', 'ventas:registrar', 'ventas:editar'],
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Detalle de la venta.', esquema: respuestaDatos(ventaDetalleDto) },
   },
@@ -163,6 +171,43 @@ export const ventasOpenApi: DocRuta[] = [
       ERRORES.TOTAL_INVALIDO,
       ERRORES.ENVIO_NO_CORRESPONDE,
       ERRORES.RECEPTOR_SIN_IDENTIFICAR,
+    ],
+  },
+  {
+    metodo: 'put',
+    ruta: '/:id',
+    resumen: 'Editar una venta',
+    descripcion:
+      'Corrige una venta sin facturar: la pendiente, sin límite de tiempo; la cobrada, dentro de las 72 horas desde ' +
+      'que se completó. Recibe el formulario completo, la `version` del detalle con el que se cargó y el motivo. ' +
+      'Recalcula los importes, registra los movimientos de stock de la diferencia, corrige el ticket y audita los ' +
+      'cambios. La cuota toma el nuevo total y conserva lo cobrado: `diferenciaDeCobro` informa lo que resta cobrar o ' +
+      'devolver. La edición de una venta mayorista requiere además `mayoristas:administrar`.',
+    permiso: 'ventas:editar',
+    params: idParamsSchema,
+    body: ventaEdicionSchema,
+    respuesta: { status: 200, descripcion: 'Venta editada.', esquema: respuestaDatos(ventaDetalleDto) },
+    errores: [
+      ...Object.values(ERROR_DE_EDICION),
+      ERRORES.MODIFICADA,
+      ERRORES.EDICION_SIN_CAMBIOS,
+      ERRORES_FISCALES.INCOMPLETOS,
+      ERRORES.VARIANTE_INACTIVA,
+      ERRORES.VARIANTE_SERVICIO,
+      ERRORES.PRODUCTO_SIN_PRECIO,
+      ERRORES.STOCK_INSUFICIENTE,
+      ERRORES.TOTAL_INVALIDO,
+      ERRORES.ENVIO_NO_CORRESPONDE,
+      ERRORES.ENVIO_SIN_ENTREGA,
+      ERRORES.RECEPTOR_SIN_IDENTIFICAR,
+      ERRORES.MEDIO_DE_PAGO_FIJO,
+      ERRORES.MEDIO_REQUIERE_COBRO,
+      ERRORES.MEDIO_DE_PAGO_NO_ADMITIDO,
+      ERRORES.CUOTAS_NO_COINCIDEN,
+      ERRORES.CUOTA_MENOR_A_LO_COBRADO,
+      ERRORES.VENCIMIENTO_INVALIDO,
+      ERRORES.CLIENTE_SUSPENDIDO,
+      ERRORES.LIMITE_DE_CREDITO_SUPERADO,
     ],
   },
   {

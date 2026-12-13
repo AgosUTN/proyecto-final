@@ -100,6 +100,7 @@ import { Usuario } from "./usuarios/usuario.entity";
 import { usuariosOpenApi, usuariosRouter } from "./usuarios/usuarios.routes";
 import { CodigoVerificacion } from "./verificacion/codigo-verificacion.entity";
 import { Cuota } from "./ventas/cuota.entity";
+import { EdicionVenta } from "./ventas/edicion-venta.entity";
 import { LineaVenta } from "./ventas/linea-venta.entity";
 import { Venta } from "./ventas/venta.entity";
 import { ventasOpenApi, ventasRouter } from "./ventas/ventas.routes";
@@ -217,6 +218,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   Venta,
   LineaVenta,
   Cuota,
+  EdicionVenta,
   Comprobante,
   CondicionPago,
   ToleranciaCompra,

@@ -16,7 +16,7 @@ import { arcaService } from '../arca/arca.service';
 import type { DatosFiscalesCompletos } from '../datos-fiscales/datos-fiscales.service';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import { EstadoLineaVenta } from '../ventas/linea-venta.entity';
-import { EstadoFacturacion, EstadoVenta, Venta } from '../ventas/venta.entity';
+import { EstadoFacturacion, EstadoVenta, lineasDe, Venta } from '../ventas/venta.entity';
 import { ventasService } from '../ventas/ventas.service';
 import { Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante } from './comprobante.entity';
 import { alicuotasDe } from './comprobantes.alicuotas';
@@ -76,8 +76,7 @@ export function letraDeFactura(negocio: CondicionIva, receptor: CondicionIva | n
  * es el de las líneas con alícuota 0 y el neto, el resto. Requiere las líneas cargadas.
  */
 function importesDe(venta: Venta): Importes {
-  const importeExento = venta.lineas
-    .getItems()
+  const importeExento = lineasDe(venta)
     .filter((linea) => linea.alicuotaIva === 0 && linea.estado === EstadoLineaVenta.VIGENTE)
     .reduce((total, linea) => total + linea.subtotal, 0);
   return {
@@ -389,6 +388,30 @@ export const comprobantesService = {
       letra: LetraComprobante.NO_APLICA,
       ...importesDe(venta),
     });
+  },
+
+  /**
+   * Corrige el ticket de una venta que se editó: conserva su número y su fecha de emisión, toma los importes y el
+   * receptor de la venta y descarta su archivo, que se genera de nuevo con la fecha de la corrección. Una venta pendiente
+   * no tiene ticket. Se ejecuta dentro de la transacción de la edición.
+   */
+  async corregirTicket(ventaId: number): Promise<void> {
+    const ticket = await em().findOne(
+      Comprobante,
+      { venta: ventaId, tipo: TipoComprobante.TICKET },
+      { populate: ['venta', 'venta.lineas'] },
+    );
+    if (!ticket) return;
+    const { venta } = ticket;
+    Object.assign(ticket, importesDe(venta));
+    ticket.cuitReceptor = venta.cuitReceptor ?? null;
+    ticket.razonSocialReceptor = venta.razonSocialReceptor ?? null;
+    ticket.condicionIvaReceptor = venta.condicionIvaReceptor ?? null;
+    ticket.tipoDocumentoReceptor = venta.tipoDocumentoReceptor ?? null;
+    ticket.numeroDocumentoReceptor = venta.numeroDocumentoReceptor ?? null;
+    ticket.fechaCorreccion = new Date();
+    await descartarArchivo(ticket);
+    await em().flush();
   },
 
   /**

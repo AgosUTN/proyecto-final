@@ -6,6 +6,7 @@ import type { DatosFiscales } from '../datos-fiscales/datos-fiscales.entity';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import { MedioPago, type NombreMedioPago } from '../medios-pago/medio-pago.entity';
 import { Cuota } from './cuota.entity';
+import { EdicionVenta } from './edicion-venta.entity';
 import { EstadoFacturacion, EstadoVenta, type Venta } from './venta.entity';
 import type { EntregaDto, ReceptorDto } from './ventas.schemas';
 import {
@@ -164,7 +165,12 @@ export const ventasTiendaService = {
       if (venta.medioPago.nombre !== pago.medioPago) {
         venta.medioPago = await em().findOneOrFail(MedioPago, { nombre: pago.medioPago });
       }
-      for (const cuota of venta.cuotas) cuota.fechaPago = pago.fecha;
+      // La tienda cobró el importe con el que se registró la venta, aunque después se haya editado
+      const primera = await em().findOne(EdicionVenta, { venta: ventaId }, { orderBy: { id: 'asc' } });
+      for (const cuota of venta.cuotas) {
+        cuota.fechaPago = pago.fecha;
+        if (primera) cuota.importeCobrado = primera.totalAnterior;
+      }
       await completar(venta);
     });
     return ventasService.obtener(ventaId);

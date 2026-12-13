@@ -5,17 +5,17 @@ import { CondicionIva } from '../../shared/condicion-iva';
 import { cuitConGuiones } from '../../shared/cuit';
 import { centavosAMonto } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
-import { TipoDocumento } from '../../shared/tipo-documento';
 import { codigoDeComprobante, documentoDelReceptor } from '../arca/codigos';
 import { direccionDelQr } from '../arca/qr';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
-import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { numeroDeVenta } from '../ventas/numero-venta';
+import { lineasDe } from '../ventas/venta.entity';
 import { ivaDe } from '../ventas/ventas.calculo';
 import { type Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante } from './comprobante.entity';
 import { preciosIncluyenIva as preciosDeVentaIncluyenIva } from './comprobantes.alicuotas';
 import { denominacionDeComprobante, numeroDeComprobante } from './numero-comprobante';
+import { CONDICION, DOCUMENTO, MEDIO } from './textos';
 
 /**
  * Archivo PDF de un comprobante (convenciones, sección 7.6). Usa las fuentes estándar de PDF, que no requieren
@@ -58,34 +58,12 @@ const TITULO: Record<TipoComprobante, string> = {
   [TipoComprobante.TICKET]: 'Ticket',
 };
 
-const CONDICION: Record<CondicionIva, string> = {
-  [CondicionIva.RESPONSABLE_INSCRIPTO]: 'Responsable inscripto',
-  [CondicionIva.MONOTRIBUTISTA]: 'Monotributista',
-  [CondicionIva.CONSUMIDOR_FINAL]: 'Consumidor final',
-  [CondicionIva.EXENTO]: 'Exento',
-  [CondicionIva.NO_RESPONSABLE]: 'No responsable',
-};
-
-const MEDIO: Record<NombreMedioPago, string> = {
-  [NombreMedioPago.EFECTIVO]: 'Efectivo',
-  [NombreMedioPago.DEBITO]: 'Tarjeta de débito',
-  [NombreMedioPago.CREDITO]: 'Tarjeta de crédito',
-  [NombreMedioPago.TRANSFERENCIA]: 'Transferencia',
-};
-
 const CANAL: Record<NombreCanalVenta, string> = {
   [NombreCanalVenta.MOSTRADOR]: 'Mostrador',
   [NombreCanalVenta.MERCADO_LIBRE]: 'Mercado Libre',
   [NombreCanalVenta.ECOMMERCE_PROPIO]: 'Tienda online',
   [NombreCanalVenta.REDES_SOCIALES]: 'Redes sociales',
   [NombreCanalVenta.VENTA_MANUAL_MAYORISTA]: 'Venta mayorista',
-};
-
-const DOCUMENTO: Record<TipoDocumento, string> = {
-  [TipoDocumento.DNI]: 'DNI',
-  [TipoDocumento.CUIL]: 'CUIL',
-  [TipoDocumento.CDI]: 'CDI',
-  [TipoDocumento.PASAPORTE]: 'Pasaporte',
 };
 
 /** Producto con los atributos de su variante: «Copa de vino Rigolleau · Ámbar · 350 ml». */
@@ -195,7 +173,7 @@ function renglonesDe(c: Comprobante): Renglon[] {
   };
 
   // Todas las líneas de la venta, también las de una venta cancelada: el comprobante conserva lo que se vendió
-  const renglones = c.venta.lineas.getItems().map((linea): Renglon => {
+  const renglones = lineasDe(c.venta).map((linea): Renglon => {
     const subtotal = mostrar(linea.subtotal, linea.alicuotaIva);
     const bruto = mostrar(linea.precioUnitarioVendido * linea.cantidad, linea.alicuotaIva);
     return {
@@ -209,9 +187,10 @@ function renglonesDe(c: Comprobante): Renglon[] {
   });
   if (c.venta.totalEnvio > 0) {
     // El envío lleva la alícuota general: su IVA es el que no corresponde a las líneas
-    const ivaLineas = c.venta.lineas
-      .getItems()
-      .reduce((total, linea) => total + ivaDe(linea.subtotal, linea.alicuotaIva, incluyen), 0);
+    const ivaLineas = lineasDe(c.venta).reduce(
+      (total, linea) => total + ivaDe(linea.subtotal, linea.alicuotaIva, incluyen),
+      0,
+    );
     const ivaEnvio = c.venta.totalImpuestos - ivaLineas;
     const envio = sinIva
       ? c.venta.totalEnvio - (incluyen ? ivaEnvio : 0)
@@ -378,6 +357,9 @@ function tiraDe(c: Comprobante, emisor: EmisorDeComprobante): TDocumentDefinitio
     separador,
     { text: `${TITULO[c.tipo]} N.º ${numeroDeComprobante(c.puntoVenta, c.numero)}`, bold: true },
     { text: `${fechaCorta.format(c.fechaEmision)} ${horaCorta.format(c.fechaEmision)} · Venta ${numeroDeVenta(c.venta.id)}` },
+    ...(c.fechaCorreccion
+      ? [{ text: `Corregido el ${fechaCorta.format(c.fechaCorreccion)} ${horaCorta.format(c.fechaCorreccion)}` }]
+      : []),
     ...(c.comprobanteOriginal
       ? [{ text: `Comprobante asociado: ${denominacionDeComprobante(c.comprobanteOriginal)}` }]
       : []),

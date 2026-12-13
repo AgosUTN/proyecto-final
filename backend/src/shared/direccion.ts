@@ -34,6 +34,34 @@ export enum Provincia {
   TUCUMAN = 'TUCUMAN',
 }
 
+/** Nombre de cada provincia en los textos que arma el backend. */
+export const NOMBRE_PROVINCIA: Record<Provincia, string> = {
+  [Provincia.BUENOS_AIRES]: 'Buenos Aires',
+  [Provincia.CIUDAD_AUTONOMA_DE_BUENOS_AIRES]: 'Ciudad Autónoma de Buenos Aires',
+  [Provincia.CATAMARCA]: 'Catamarca',
+  [Provincia.CHACO]: 'Chaco',
+  [Provincia.CHUBUT]: 'Chubut',
+  [Provincia.CORDOBA]: 'Córdoba',
+  [Provincia.CORRIENTES]: 'Corrientes',
+  [Provincia.ENTRE_RIOS]: 'Entre Ríos',
+  [Provincia.FORMOSA]: 'Formosa',
+  [Provincia.JUJUY]: 'Jujuy',
+  [Provincia.LA_PAMPA]: 'La Pampa',
+  [Provincia.LA_RIOJA]: 'La Rioja',
+  [Provincia.MENDOZA]: 'Mendoza',
+  [Provincia.MISIONES]: 'Misiones',
+  [Provincia.NEUQUEN]: 'Neuquén',
+  [Provincia.RIO_NEGRO]: 'Río Negro',
+  [Provincia.SALTA]: 'Salta',
+  [Provincia.SAN_JUAN]: 'San Juan',
+  [Provincia.SAN_LUIS]: 'San Luis',
+  [Provincia.SANTA_CRUZ]: 'Santa Cruz',
+  [Provincia.SANTA_FE]: 'Santa Fe',
+  [Provincia.SANTIAGO_DEL_ESTERO]: 'Santiago del Estero',
+  [Provincia.TIERRA_DEL_FUEGO]: 'Tierra del Fuego',
+  [Provincia.TUCUMAN]: 'Tucumán',
+};
+
 /** Dirección guardada dentro de la tabla de la entidad que la usa, con el nombre de la propiedad como prefijo. */
 @Embeddable()
 export class Direccion {

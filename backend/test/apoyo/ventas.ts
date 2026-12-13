@@ -21,6 +21,7 @@ const PERMISOS: Permiso[] = [
   'ventas:registrar',
   'ventas:leer',
   'ventas:cancelar',
+  'ventas:editar',
   'mayoristas:administrar',
   'stock:ajustar',
   'productos:editar',

@@ -39,7 +39,7 @@ export interface SituacionDeCredito {
  * Calcula la deuda, el crédito disponible y la suspensión de un cliente a partir de sus cuotas (RNS-CLI-05 y
  * RNS-CLI-07). Nada de eso se guarda. `refresh`: se consulta dentro de la transacción que registra una venta.
  */
-async function situacionDeCredito(cliente: ClienteMayorista): Promise<SituacionDeCredito> {
+export async function situacionDeCredito(cliente: ClienteMayorista): Promise<SituacionDeCredito> {
   const cuotasPendientes = await em().find(
     Cuota,
     { fechaPago: null, venta: { clienteMayorista: cliente.id, estado: { $ne: EstadoVenta.CANCELADA } } },

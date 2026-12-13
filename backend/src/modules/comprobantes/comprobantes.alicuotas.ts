@@ -1,6 +1,6 @@
 import type { AlicuotaDeComprobante } from '../arca/arca';
 import { ALICUOTAS_ADMITIDAS } from '../arca/codigos';
-import type { Venta } from '../ventas/venta.entity';
+import { lineasDe, type Venta } from '../ventas/venta.entity';
 import { ivaDe } from '../ventas/ventas.calculo';
 import type { Comprobante } from './comprobante.entity';
 
@@ -52,7 +52,7 @@ export function alicuotasDe(comprobante: Comprobante): AlicuotaDeComprobante[] {
   };
 
   let ivaDeLineas = 0;
-  for (const linea of venta.lineas.getItems()) {
+  for (const linea of lineasDe(venta)) {
     if (linea.alicuotaIva === 0) continue;
     const iva = ivaDe(linea.subtotal, linea.alicuotaIva, incluyen);
     ivaDeLineas += iva;

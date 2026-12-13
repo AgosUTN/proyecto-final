@@ -5,10 +5,12 @@ import { diaEnArgentina } from '../../shared/fecha';
 import type { Comprobante } from '../comprobantes/comprobante.entity';
 import { denominacionDeComprobante, numeroDeComprobante } from '../comprobantes/numero-comprobante';
 import type { Usuario } from '../usuarios/usuario.entity';
-import { saldoDeCuota, type Cuota } from './cuota.entity';
+import { cobradoDeCuota, saldoDeCuota, type Cuota } from './cuota.entity';
+import type { EdicionVenta } from './edicion-venta.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
-import { EstadoVenta, type Venta } from './venta.entity';
+import { EstadoVenta, lineasDe, type Venta } from './venta.entity';
+import { diferenciaDeCobro, situacionDeEdicion } from './ventas-edicion.reglas';
 import type { SituacionDeCredito } from './ventas-mayoristas.service';
 import type {
   CuentaCorrienteDto,
@@ -48,11 +50,23 @@ function cuota(c: Cuota, hoy: string): CuotaDto {
     id: c.id,
     numeroCuota: c.numeroCuota,
     importe: centavosAMonto(c.importe),
-    importeCobrado: centavosAMonto(c.importe - saldoDeCuota(c)),
+    importeCobrado: centavosAMonto(cobradoDeCuota(c)),
     saldo: centavosAMonto(saldoDeCuota(c)),
     fechaVencimiento: c.fechaVencimiento,
     fechaPago: c.fechaPago?.toISOString() ?? null,
     vencida: !c.fechaPago && c.fechaVencimiento < hoy,
+  };
+}
+
+function edicion(e: EdicionVenta): VentaDetalleDto['ediciones'][number] {
+  return {
+    id: e.id,
+    fecha: e.fecha.toISOString(),
+    usuario: e.usuario.nombreUsuario,
+    motivo: e.motivo,
+    totalAnterior: centavosAMonto(e.totalAnterior),
+    totalNuevo: centavosAMonto(e.totalNuevo),
+    cambios: e.cambios,
   };
 }
 
@@ -93,7 +107,8 @@ export function mapearCuentaCorriente(s: SituacionDeCredito): CuentaCorrienteDto
   };
 }
 
-/** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas y los comprobantes. */
+/** Requiere `canal`, `medioPago`, `vendedor`, `clienteMayorista` y `lineas` cargados; el detalle, además, las cuotas, los
+ * comprobantes y las ediciones. */
 export const VentaMapper = {
   vendedor: (u: Usuario): VendedorDto => ({ id: u.id, nombreUsuario: u.nombreUsuario }),
 
@@ -115,7 +130,7 @@ export const VentaMapper = {
     canal: v.canal.nombre,
     medioPago: v.medioPago.nombre,
     totalNeto: centavosAMonto(v.totalNeto),
-    unidades: v.lineas.getItems().reduce((total, l) => total + l.cantidad, 0),
+    unidades: lineasDe(v).reduce((total, l) => total + l.cantidad, 0),
     vendedor: v.vendedor?.nombreUsuario ?? null,
     cliente: v.clienteMayorista?.razonSocial ?? v.razonSocialReceptor ?? null,
     motivoRechazoFactura: v.motivoRechazoFactura ?? null,
@@ -124,6 +139,7 @@ export const VentaMapper = {
   detalle: (v: Venta): VentaDetalleDto => {
     const hoy = diaEnArgentina();
     const cuotas = v.cuotas.getItems();
+    const situacion = situacionDeEdicion(v);
     return {
       ...VentaMapper.fila(v),
       totalBruto: centavosAMonto(v.totalBruto),
@@ -149,9 +165,19 @@ export const VentaMapper = {
             }
           : null,
       clienteMayoristaId: v.clienteMayorista?.id ?? null,
-      lineas: v.lineas.getItems().map(linea),
+      lineas: lineasDe(v).map(linea),
       cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),
       comprobantes: [...v.comprobantes.getItems()].sort((a, b) => a.id - b.id).map(comprobante),
+      cobrado: centavosAMonto(cuotas.reduce((total, c) => total + cobradoDeCuota(c), 0)),
+      diferenciaDeCobro: centavosAMonto(diferenciaDeCobro(v)),
+      version: v.ediciones.count(),
+      edicion: {
+        editable: situacion.motivo === null,
+        motivo: situacion.motivo,
+        hasta: situacion.hasta?.toISOString() ?? null,
+      },
+      // La más reciente primero
+      ediciones: [...v.ediciones.getItems()].sort((a, b) => b.id - a.id).map(edicion),
     };
   },
 };

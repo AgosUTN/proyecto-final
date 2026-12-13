@@ -76,6 +76,61 @@ export const ERRORES = {
     code: 'VENTA_GESTIONADA_EN_LA_TIENDA',
     mensaje: 'La venta ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube.',
   },
+  EDICION_FACTURADA: {
+    status: 409,
+    code: 'VENTA_EDICION_FACTURADA',
+    mensaje: 'La venta está facturada y no admite modificaciones.',
+  },
+  EDICION_FACTURA_PENDIENTE: {
+    status: 409,
+    code: 'VENTA_EDICION_FACTURA_PENDIENTE',
+    mensaje: 'La venta tiene una factura pendiente de autorización. Debe anularse la factura antes de editar la venta.',
+  },
+  EDICION_CANCELADA: {
+    status: 409,
+    code: 'VENTA_EDICION_CANCELADA',
+    mensaje: 'La venta está cancelada y no admite modificaciones.',
+  },
+  EDICION_CON_DEVOLUCIONES: {
+    status: 409,
+    code: 'VENTA_EDICION_CON_DEVOLUCIONES',
+    mensaje: 'La venta tiene devoluciones y no admite modificaciones.',
+  },
+  EDICION_PEDIDO_ENTREGADO: {
+    status: 409,
+    code: 'VENTA_EDICION_PEDIDO_ENTREGADO',
+    mensaje: 'El pedido de la venta ya se entregó y la venta no admite modificaciones.',
+  },
+  EDICION_PLAZO_VENCIDO: {
+    status: 409,
+    code: 'VENTA_EDICION_PLAZO_VENCIDO',
+    mensaje: 'Venció el plazo de 72 horas para editar la venta.',
+  },
+  EDICION_SIN_CAMBIOS: {
+    status: 409,
+    code: 'VENTA_EDICION_SIN_CAMBIOS',
+    mensaje: 'La edición no modifica ningún dato de la venta.',
+  },
+  MODIFICADA: {
+    status: 409,
+    code: 'VENTA_MODIFICADA',
+    mensaje: 'La venta se modificó durante la edición. Deben consultarse sus datos actuales antes de editarla.',
+  },
+  MEDIO_DE_PAGO_FIJO: {
+    status: 409,
+    code: 'VENTA_MEDIO_DE_PAGO_FIJO',
+    mensaje: 'El medio de pago no se modifica porque el cobro no lo confirmó el negocio.',
+  },
+  MEDIO_REQUIERE_COBRO: {
+    status: 409,
+    code: 'VENTA_MEDIO_REQUIERE_COBRO',
+    mensaje: 'La venta ya está cobrada y no admite un medio de pago que requiere procesar el cobro.',
+  },
+  CUOTA_MENOR_A_LO_COBRADO: {
+    status: 409,
+    code: 'VENTA_CUOTA_MENOR_A_LO_COBRADO',
+    mensaje: 'El importe de la cuota no puede ser menor que lo cobrado de ella.',
+  },
   REINTEGRO_RECHAZADO: {
     status: 409,
     code: 'VENTA_REINTEGRO_RECHAZADO',
