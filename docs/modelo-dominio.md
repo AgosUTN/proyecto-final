@@ -514,6 +514,8 @@ Item recibido en una recepción. Diferencia cantidad recibida vs solicitada.
 | `observaciones_linea` | Text | no |  |
 | `fecha_entrega_comprometida` | Date | no |  |
 | `resolucion` | Enum | no | ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR, ACEPTADO |
+| `fecha_resolucion` | Timestamp | no | Fecha en que se registró la resolución |
+| `observacion_resolucion` | Text | no |  |
 
 **Relaciones**
 
@@ -522,6 +524,7 @@ Item recibido en una recepción. Diferencia cantidad recibida vs solicitada.
 - `LINEA_ORDEN_COMPRA`: cada `LINEA_RECEPCIÓN` se asocia con 0..1 `LINEA_ORDEN_COMPRA`; cada `LINEA_ORDEN_COMPRA` se asocia con 0..N `LINEA_RECEPCIÓN`.
 - `LINEA_COMPROBANTE_PROVEEDOR` (nota de crédito): cada `LINEA_RECEPCIÓN` se asocia con 0..1 `LINEA_COMPROBANTE_PROVEEDOR`; cada `LINEA_COMPROBANTE_PROVEEDOR` se asocia con 0..1 `LINEA_RECEPCIÓN`.
 - `MOVIMIENTO_STOCK`: cada `LINEA_RECEPCIÓN` se asocia con 0..1 `MOVIMIENTO_STOCK`; cada `MOVIMIENTO_STOCK` se asocia con una cantidad sin definir de `LINEA_RECEPCIÓN`.
+- `USUARIO` en el rol «Resolutor»: cada `LINEA_RECEPCIÓN` se asocia con 0..1 `USUARIO`, quien registró la resolución; cada `USUARIO` se asocia con 0..N `LINEA_RECEPCIÓN`.
 
 ### COMPROBANTE_PROVEEDOR
 
@@ -684,6 +687,7 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 - `ORDEN_COMPRA`: cada `USUARIO` se asocia con 0..N `ORDEN_COMPRA`; cada `ORDEN_COMPRA` se asocia con 1 `USUARIO` en el rol «Emisor».
 - `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 1 `USUARIO` en el rol «Receptor».
 - `RECEPCIÓN_MERCADERÍA`: cada `USUARIO` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
+- `LINEA_RECEPCIÓN`: cada `USUARIO` se asocia con 0..N `LINEA_RECEPCIÓN`; cada `LINEA_RECEPCIÓN` se asocia con 0..1 `USUARIO` en el rol «Resolutor».
 - `COMPROBANTE_PROVEEDOR`: cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `USUARIO` en el rol «Aprobador».
 - `VENTA`: cada `USUARIO` se asocia con 0..N `VENTA`; cada `VENTA` se asocia con 0..1 `USUARIO` en el rol «Cliente».
 - `CLIENTE_MAYORISTA`: cada `USUARIO` se asocia con 0..1 `CLIENTE_MAYORISTA`; cada `CLIENTE_MAYORISTA` se asocia con 1 `USUARIO`.
@@ -775,6 +779,7 @@ Cambios a entidades, atributos y relaciones que el equipo aprobó después de la
 | 2026-12-06 | Productos de tipo servicio: sin stock y sin precio de venta. | `PRODUCTO`, `PRODUCTO_VARIANTE`, `PRODUCTO_PRECIO`, `STOCK_DISPONIBLE` |
 | 2026-12-06 | Estados y registro del circuito de compra: la orden de compra no tiene borrador y nace ENVIADA (sin BORRADOR ni CONFIRMADA y con COMPLETADA_CON_FALTANTE) y sus observaciones son opcionales; la recepción no tiene estado, la registra un solo usuario en el rol «Receptor» y el archivo del remito y sus observaciones son opcionales; el compromiso de pago guarda PENDIENTE, PAGADO o EN_RECLAMO y el motivo del reclamo; el pago registra el interés por mora; el saldo deudor de la cuenta corriente es la suma de las cuotas sin pagar menos el saldo a favor. | `ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `USUARIO`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR` |
 | 2026-12-12 | Cierre con faltante de la orden de compra: la orden guarda el motivo y la fecha del cierre. | `ORDEN_COMPRA` |
+| 2026-12-12 | Resolución de las incidencias de una recepción: la línea guarda quién registró la resolución, su fecha y una observación. La aprobación de una tolerancia superada sigue en la recepción (aprobador, `fecha_aprobacion` y `motivo_aprobacion`). | `LINEA_RECEPCIÓN`, `USUARIO` |
 
 ## Observaciones abiertas
 

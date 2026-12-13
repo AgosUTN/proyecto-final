@@ -538,12 +538,14 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Consumo de la orden. El primer documento que llega para una línea, el remito o la factura, consume su cantidad. El
   documento que llega después se asocia con el primero y no consume la orden (secciones `RECEPCIÓN_MERCADERÍA` y
   `COMPROBANTE_PROVEEDOR`).
-    - `/cantidad_consumida` es la suma de las cantidades de los remitos y las facturas que consumieron la línea.
+    - `/cantidad_consumida` es la suma de las cantidades de los remitos y las facturas que consumieron la línea. En un
+      remito, cada ítem consume la mayor de su cantidad del remito y su cantidad recibida, menos lo que liberó la
+      resolución ESPERAR_REPOSICION (sección `RECEPCIÓN_MERCADERÍA`).
     - Un documento solo consume lo que le queda a la línea: la cantidad máxima según la tolerancia de cantidad (sección
       `TOLERANCIA_COMPRA`) menos `/cantidad_consumida`. La misma cantidad no se consume dos veces.
     - La orden admite documentos nuevos mientras alguna línea tenga cantidad por consumir.
     - Anular una factura libera la cantidad que había consumido. Una recepción no se anula (sección
-      `RECEPCIÓN_MERCADERÍA`), por lo que no libera lo que consumió.
+      `RECEPCIÓN_MERCADERÍA`): solo libera las unidades no recibidas que resuelve con ESPERAR_REPOSICION.
 - `/cantidad_facturada` es la suma de las líneas de factura asociadas con la línea, menos las de sus notas de crédito.
 - Reemplaza RNS-OC-05 y RNS-OC-08 en la mención a las «Recepciones CONFIRMADAS»: la recepción no tiene confirmación
   (sección `RECEPCIÓN_MERCADERÍA`).
@@ -606,6 +608,72 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Las diferencias entre `cantidad_remito` y `cantidad_recibida` y las no conformidades se resuelven con RNS-REC-06. La
   resolución NOTA_CREDITO_PROVEEDOR se vincula con la línea de la nota de crédito que la cubre.
 - Los productos de tipo servicio no se reciben.
+- Asociaciones en esta fase. La recepción se asocia con órdenes de compra o se registra sin orden. La asociación con
+  facturas (la factura que llegó antes que el remito) se incorpora con los comprobantes de proveedor.
+- Órdenes asociadas: una o más órdenes del mismo proveedor que la recepción, de bienes, en estado ENVIADA o
+  PARCIALMENTE_RECIBIDA y con alguna línea con cantidad por consumir (sección `ORDEN_COMPRA`). Las órdenes de servicios
+  no se reciben. Cada orden asociada tiene al menos una línea en la recepción.
+- Proveedor: activo al registrar la recepción.
+- Largos: `numero_remito_proveedor` de 1 a 50 caracteres, `observaciones_generales` hasta 1000 y
+  `observaciones_linea` hasta 500. Líneas: de 1 a 200 por recepción.
+- Precarga: al elegir una orden, cada línea de orden con cantidad por consumir genera una línea de recepción CONFORME,
+  con `cantidad_remito` y `cantidad_recibida` iguales a lo que le queda por consumir sin contar la tolerancia
+  (`cantidad_solicitada` menos `/cantidad_consumida`). Quien registra corrige lo que no coincide con el remito o con lo
+  recibido. Quitar la orden quita sus líneas.
+- Ítem del remito: las líneas de una misma línea de orden o, sin línea de orden, de una misma variante. Cada línea se
+  identifica por su ítem y su `estado_producto`: la misma combinación no se repite en la recepción, de modo que un ítem
+  tiene como máximo una línea por estado. La línea principal del ítem es la CONFORME o, si no la tiene, la primera no
+  conforme; lleva la `cantidad_remito` del ítem (RNS-REC-08).
+- `cantidad_solicitada` de la línea: copia de la `cantidad_solicitada` de su línea de orden; 0 en una línea sin línea de
+  orden. `diferencia` (`cantidad_recibida` menos `cantidad_solicitada`) se calcula y no se guarda.
+- Cantidades: enteros mayores o iguales a 0. Una línea tiene `cantidad_remito` o `cantidad_recibida` mayor que 0.
+- Faltante y sobrante de un ítem: la diferencia entre su `cantidad_remito` y la suma de las `cantidad_recibida` de sus
+  líneas, en todos los estados.
+    - Faltante (se recibió menos de lo que dice el remito): queda para resolver en la línea principal.
+    - Sobrante (se recibió más): se admite solo en un ítem con línea de orden y si su cantidad recibida no supera lo que
+      le queda por consumir según la tolerancia de cantidad. Si la supera, la recepción no se registra, ni siquiera con
+      el permiso para aprobar tolerancias. En una línea sin línea de orden no se admite.
+- Consumo: cada ítem con línea de orden consume la mayor de su `cantidad_remito` y su cantidad recibida (sección
+  `ORDEN_COMPRA`).
+- Tolerancia superada (sección `TOLERANCIA_COMPRA`):
+    - En un ítem con línea de orden, cuando su `cantidad_remito` supera lo que le queda por consumir: la cantidad máxima
+      según la tolerancia menos `/cantidad_consumida`.
+    - En una línea de una variante que no figura en las órdenes asociadas, siempre. La variante tiene que ser de un bien
+      activo, de un producto activo del proveedor, y no puede figurar en las órdenes asociadas: en ese caso, la línea
+      lleva su línea de orden.
+    - Una recepción sin órdenes no controla la tolerancia de cantidad: alcanza el permiso para registrar sin orden.
+    - Sin el permiso `compras:aprobar-tolerancia`, la recepción no se registra. El error informa cada línea que la
+      supera, con su cantidad máxima y su exceso.
+    - Con el permiso se registra con `motivo_aprobacion`, obligatorio y de hasta 500 caracteres; quedan registrados el
+      usuario de la sesión como aprobador y `fecha_aprobacion`. Si ninguna línea supera la tolerancia, el motivo no se
+      guarda.
+- Registro: la recepción se guarda en una sola operación, con las líneas de orden involucradas bloqueadas para que dos
+  recepciones simultáneas no consuman la misma cantidad. Al guardarse:
+    - cada línea CONFORME con unidades genera su movimiento ENTRADA_COMPRA;
+    - `cantidad_recibida_total` de cada línea de orden suma sus unidades conformes;
+    - cada orden asociada pasa a COMPLETADA si todas sus líneas alcanzan su `cantidad_solicitada`, o a
+      PARCIALMENTE_RECIBIDA si no.
+- Incidencias: una línea DAÑADO o INCORRECTO, y una línea principal con faltante, quedan para resolver. Las resuelve
+  quien tiene el permiso `recepciones:resolver`. Cada línea se resuelve una sola vez y la resolución no se edita; quedan
+  registrados el usuario, la fecha y una observación opcional de hasta 500 caracteres.
+- Resoluciones según la línea:
+    - DAÑADO o INCORRECTO: ACEPTADO, NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR o ESPERAR_REPOSICION. Si además es
+      la línea principal de un ítem con faltante, la misma resolución cubre el faltante.
+    - CONFORME con faltante: ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR o ACEPTADO. ACEPTADO acepta la diferencia y no
+      ingresa nada al stock.
+- ACEPTADO en una línea no conforme ingresa sus unidades al stock con un movimiento ENTRADA_COMPRA, suma esas unidades
+  a la `cantidad_recibida_total` de su línea de orden y actualiza el estado de la orden como el registro de la
+  recepción.
+- ESPERAR_REPOSICION exige `fecha_entrega_comprometida`, no anterior al día de la resolución. Libera de la línea de orden
+  las unidades no recibidas, para que otro remito las consuma: las de la línea no conforme y el faltante del ítem. No
+  cambia el estado de la orden.
+- NOTA_CREDITO_PROVEEDOR y DEVOLUCION_AL_PROVEEDOR solo registran la resolución. Hasta que se incorporen los
+  comprobantes de proveedor, NOTA_CREDITO_PROVEEDOR no se vincula con ninguna nota de crédito.
+- Una orden con unidades que no van a llegar (no conformes devueltas o con nota de crédito, faltantes aceptados) queda
+  PARCIALMENTE_RECIBIDA y se cierra con faltante (sección `ORDEN_COMPRA`). La incidencia informa si su orden puede
+  cerrarse.
+- Archivo del remito: PDF, JPG, PNG o WebP, validado por su contenido, de hasta 10 MB. Se adjunta una sola vez,
+  después de registrar la recepción, y no se reemplaza.
 - Una recepción guardada no se edita ni se anula. Si se cargó por error, un usuario con el permiso
   `compras:registrar-sin-orden` registra el remito correcto sin orden y el stock se corrige con un ajuste manual
   (CUU9.5). Se acepta la pérdida de trazabilidad por tratarse de un caso excepcional.
