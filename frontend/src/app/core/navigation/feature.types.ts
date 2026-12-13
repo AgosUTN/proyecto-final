@@ -1,4 +1,4 @@
-import { InjectionToken, Type } from '@angular/core';
+import { InjectionToken, Signal, Type } from '@angular/core';
 import { Routes } from '@angular/router';
 import { PermisoExigido } from '@core/auth/permisos';
 import { FichaIncrustable } from '@shared/ui';
@@ -6,6 +6,14 @@ import { FichaIncrustable } from '@shared/ui';
 /** Grupos del menú lateral, en el orden en que se muestran. */
 export const GRUPOS_NAV = ['Ventas', 'Inventario', 'Compras', 'Análisis', 'Configuración'] as const;
 export type GrupoNav = (typeof GRUPOS_NAV)[number];
+
+/** Aviso de un ítem del menú: cuántos registros requieren atención. */
+export interface ContadorNav {
+  cantidad: number;
+  /** Qué cuenta, para lectores de pantalla y como texto de ayuda: «3 cuotas vencidas y 2 por vencer». */
+  descripcion: string;
+  tono: 'error' | 'adv';
+}
 
 /**
  * Ítem del menú lateral. Sin ícono: la navegación del sistema de diseño es solo texto
@@ -19,6 +27,11 @@ export interface NavItem {
   /** Con varios, alcanza con tener uno (una pantalla con pestañas de distinto permiso). */
   permiso: PermisoExigido;
   orden: number;
+  /**
+   * Aviso que acompaña a la etiqueta; `null` cuando no hay registros que informar. Se invoca una vez, en un contexto de
+   * inyección y solo si el usuario ve el ítem.
+   */
+  contador?: () => Signal<ContadorNav | null>;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { NOMBRE_METODO_PAGO } from '@core/estados/nombres';
 import { MetodoPagoProveedor } from './models/proveedor-detalle.dto';
 import { ProveedorFilaDto } from './models/proveedor-fila.dto';
 
@@ -15,17 +16,7 @@ export const OPCIONES_CONDICION_TRIBUTARIA = Object.entries(TEXTOS_CONDICION_TRI
   string,
 ][];
 
-/**
- * Textos de los métodos de pago, en el orden en que se guardan y se ofrecen. Tipados con el contrato: un método nuevo
- * del backend no compila hasta tener su texto.
- */
-export const TEXTOS_METODO_PAGO: Record<MetodoPagoProveedor, string> = {
-  TRANSFERENCIA: 'Transferencia',
-  CHEQUE: 'Cheque',
-  EFECTIVO: 'Efectivo',
-};
-
-export const OPCIONES_METODO_PAGO = Object.entries(TEXTOS_METODO_PAGO) as [
+export const OPCIONES_METODO_PAGO = Object.entries(NOMBRE_METODO_PAGO) as [
   MetodoPagoProveedor,
   string,
 ][];

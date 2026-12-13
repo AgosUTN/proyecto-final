@@ -33,6 +33,16 @@
             (click)="drawer?.close()"
           >
             {{ item.etiqueta }}
+            @if (contadorDe(item); as contador) {
+              <span
+                class="sidebar__contador num"
+                [class.sidebar__contador--error]="contador.tono === 'error'"
+                [title]="contador.descripcion"
+              >
+                <span aria-hidden="true">{{ contador.cantidad }}</span>
+                <span class="sr-only">{{ contador.descripcion }}</span>
+              </span>
+            }
           </a>
         </li>
       }

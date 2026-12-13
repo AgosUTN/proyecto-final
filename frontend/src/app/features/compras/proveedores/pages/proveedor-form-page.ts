@@ -57,6 +57,7 @@ import {
   MetodoPagoProveedor,
   ProveedorDetalleDto,
 } from '../data-access/models/proveedor-detalle.dto';
+import { CuentaCorrienteProveedor } from '../components/cuenta-corriente';
 import { ProveedoresApi } from '../data-access/proveedores.api';
 import {
   CondicionTributaria,
@@ -131,6 +132,7 @@ function codigoDe(error: unknown): string {
     ArsPipe,
     PorcentajePipe,
     SelectorReferencia,
+    CuentaCorrienteProveedor,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proveedor-form-page.html',
@@ -262,7 +264,19 @@ export default class ProveedorFormPage implements FichaIncrustable {
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
-  protected readonly estado = estadoSecciones(this.form, SECCIONES, this.enviado);
+  private readonly estadoFormulario = estadoSecciones(this.form, SECCIONES, this.enviado);
+  /** La cuenta corriente se consulta en la ficha del proveedor, no en su edición ni en el modal de «Ver». */
+  protected readonly cuentaCorriente = computed(() =>
+    this.modo() === 'lectura' && this.auth.puede('compras:gestionar') && this.proveedor()
+      ? this.idProveedor()
+      : null,
+  );
+  protected readonly estado = computed(() => [
+    ...this.estadoFormulario(),
+    ...(this.cuentaCorriente() !== null
+      ? [{ id: 'cuenta-corriente', etiqueta: 'Cuenta corriente' }]
+      : []),
+  ]);
   private readonly ficha = viewChild(SeccionesFormulario);
 
   constructor() {

@@ -278,7 +278,8 @@ frontend/src/
       ├─ compras/
       │  ├─ ordenes/           órdenes de compra y sugerencias de reposición
       │  ├─ facturas/          facturas y notas de crédito de proveedores
-      │  └─ proveedores/       proveedores, compromisos, pagos y cuenta corriente
+      │  ├─ compromisos/       títulos a pagar, pagos, reclamos y agenda de vencimientos
+      │  └─ proveedores/       proveedores y cuenta corriente
       ├─ analisis/
       │  ├─ prediccion/        pronóstico de demanda (ds-api)
       │  └─ reportes/          reportes de los requerimientos de análisis
@@ -372,6 +373,7 @@ export interface NavItem {
   grupo?: 'Ventas' | 'Inventario' | 'Compras' | 'Análisis' | 'Configuración'; // sin grupo: ítem suelto (Panel)
   permiso: PermisoExigido;         // un permiso o una lista, de la que alcanza uno
   orden: number;
+  contador?: () => Signal<ContadorNav | null>;   // aviso junto a la etiqueta: cuotas vencidas y por vencer
 }
 // Sin ícono: el menú lateral es solo texto (design-system.md).
 // La lista de features llega a layout/ por el token FEATURES, provisto en app.config.ts.
@@ -753,12 +755,12 @@ Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la
 cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
 dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de compra y Tarifas de envío: `/config/parametros`,
+venta, Medios de pago, Política de devolución, Datos fiscales, Tolerancias de compra, Vencimientos y Tarifas de envío: `/config/parametros`,
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales`,
-`/config/parametros/tolerancias-de-compra` y `/config/parametros/tarifas-de-envio`; las tarifas, una por provincia, y el
+`/config/parametros/tolerancias-de-compra`, `/config/parametros/vencimientos` y `/config/parametros/tarifas-de-envio`; las tarifas, una por provincia, y el
 monto mínimo del envío gratuito se editan en un drawer), `auditoria`,
-`compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
+`compras/proveedores` (listado y formulario de alta y edición; la ficha incluye la cuenta corriente, con los saldos,
+las cuotas por factura y los movimientos, para quien tiene `compras:gestionar`), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
 búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
 de pago precargada con la habitual y una fila editable por línea, con las variantes elegibles del proveedor, su stock
 disponible, lo pendiente de recibir y el mínimo, el filtro «Solo bajo el stock mínimo» en la lista completa y el costo
@@ -790,6 +792,11 @@ remitos, o sin orden según el permiso, con las líneas precargadas, el control 
 tolerancia superada; la nota de crédito usa el mismo formulario y se precarga con `?factura=<id>`; ficha en
 `/compras/facturas/:id/ver`, un componente propio con la imputación por línea, los documentos asociados, los compromisos
 y las acciones de anular, adjuntar el comprobante y registrar una nota de crédito),
+`compras/compromisos` (pestañas Compromisos y Vencimientos: `/compras/compromisos` y
+`/compras/compromisos/vencimientos`; listado de los títulos a pagar, uno por cuota, con filtros por estado, proveedor y
+vencimiento; ficha en `/compras/compromisos/:id/ver` con la factura de origen, la mora, el pago y el historial; drawers
+para registrar el pago, con el interés a la fecha y el saldo a favor, y para abrir y resolver un reclamo; agenda de las
+cuotas vencidas y por vencer, agrupadas por día; el ítem del menú informa su cantidad con `contador`),
 `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
 cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
@@ -820,7 +827,7 @@ Los maestros con página propia (categorías, usuarios, roles, proveedores, prod
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
 «Ver» de otros formularios con las claves `categoria`, `usuario`, `rol`, `proveedor`, `producto` y `cliente-mayorista`;
 condiciones de pago registra `condicion-pago`, y órdenes de compra, `orden-compra` (la orden emitida no se edita: su
-única vista es la ficha), recepciones, `recepcion`, y facturas de proveedor, `comprobante-proveedor`, con el
+única vista es la ficha), recepciones, `recepcion`, facturas de proveedor, `comprobante-proveedor`, y compromisos, `compromiso-pago`, con el
 mismo criterio. La orden, la recepción y la factura se enlazan entre sí con esas fichas. Los productos se muestran en solo lectura también en `:id` cuando la
 sesión no tiene `productos:editar`.
 
@@ -841,7 +848,8 @@ sesión no tiene `productos:editar`.
 | `inventario/recepciones` | `/inventario/recepciones` | Listado, registro del remito contra las órdenes con su archivo adjunto (sin OCR; mockups 41 a 43), ficha con las líneas, sus resoluciones y los movimientos, y bandeja de incidencias en `/inventario/recepciones/incidencias` | CUU4.1 a 4.4 | `recepciones:registrar` o `recepciones:resolver`; el registro, `recepciones:registrar`; las incidencias, `recepciones:resolver`; sin orden, `compras:registrar-sin-orden`; sobre la tolerancia, `compras:aprobar-tolerancia` |
 | `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante, PDF y sugerencias de reposición que precargan el alta | CUU5.1, 5.2 | `compras:gestionar`; la emisión y la orden desde la sugerencia, también `proveedores:gestionar` |
 | `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
-| `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |
+| `compras/compromisos` | `/compras/compromisos` | Títulos a pagar, ficha, pago, reclamo y agenda de vencimientos | CUU6.2, 6.3 | `compras:gestionar` |
+| `compras/proveedores` | `/compras/proveedores` | Proveedores, con su cuenta corriente en la ficha | CUU5.3 | `proveedores:gestionar`; la cuenta corriente, también `compras:gestionar` |
 | `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |
 | `analisis/prediccion` | `/analisis/prediccion` | Pronóstico con nivel de confianza | CUU11.2 | `analisis:leer` |
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |

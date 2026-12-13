@@ -1,8 +1,19 @@
 import { DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, isDevMode, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EnvironmentInjector,
+  Signal,
+  computed,
+  inject,
+  isDevMode,
+  runInInjectionContext,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
-import { FEATURES } from '@core/navigation/feature.types';
+import { ContadorNav, FEATURES, NavItem } from '@core/navigation/feature.types';
 import { construirMenu } from '@core/navigation/navegacion';
 import { NOMBRE_APP } from '@core/navigation/titulo.strategy';
 import { Boton, Icono } from '@shared/ui';
@@ -28,6 +39,23 @@ export class Sidebar {
   protected readonly nombre = NOMBRE_APP;
   protected readonly usuario = this.auth.usuario;
   protected readonly menu = computed(() => construirMenu(this.features, (p) => this.auth.puede(p)));
+  /** Avisos de los ítems visibles, por ruta. */
+  private readonly inyector = inject(EnvironmentInjector);
+  private readonly contadores = computed(
+    () =>
+      new Map<string, Signal<ContadorNav | null>>(
+        this.menu()
+          .flatMap((grupo) => grupo.items)
+          .flatMap(({ ruta, contador }) =>
+            contador
+              ? [[ruta, untracked(() => runInInjectionContext(this.inyector, contador))] as const]
+              : [],
+          ),
+      ),
+  );
+  protected contadorDe(item: NavItem): ContadorNav | null {
+    return this.contadores().get(item.ruta)?.() ?? null;
+  }
   protected readonly desarrollo = isDevMode();
   protected readonly drawer = inject(DialogRef, { optional: true });
   protected readonly enDrawer = this.drawer !== null;

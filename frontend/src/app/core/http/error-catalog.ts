@@ -103,8 +103,7 @@ const TEXTOS: Record<string, string> = {
   // Recepciones de mercadería
   RECEPCION_PROVEEDOR_NO_DISPONIBLE:
     'El proveedor no existe o está inactivo. Debe seleccionarse un proveedor activo.',
-  RECEPCION_REMITO_DUPLICADO:
-    'Ya existe una recepción con ese número de remito para el proveedor.',
+  RECEPCION_REMITO_DUPLICADO: 'Ya existe una recepción con ese número de remito para el proveedor.',
   RECEPCION_FECHA_FUTURA: 'La fecha de recepción no puede ser posterior al día de hoy.',
   RECEPCION_SIN_ORDEN_NO_PERMITIDA:
     'La recepción debe asociarse al menos con una orden de compra o con una factura. El registro sin ellas requiere un permiso específico.',
@@ -117,8 +116,7 @@ const TEXTOS: Record<string, string> = {
     'La línea no corresponde a una línea de las facturas seleccionadas.',
   RECEPCION_ORDEN_NO_DISPONIBLE:
     'Una de las órdenes de compra ya no admite remitos o no corresponde al proveedor. Quitarla y seleccionarla nuevamente.',
-  RECEPCION_ORDEN_SIN_LINEAS:
-    'Cada orden de compra debe tener al menos una línea en la recepción.',
+  RECEPCION_ORDEN_SIN_LINEAS: 'Cada orden de compra debe tener al menos una línea en la recepción.',
   RECEPCION_LINEA_ORDEN_INVALIDA:
     'La línea no corresponde a una línea de las órdenes de compra seleccionadas.',
   RECEPCION_VARIANTE_NO_DISPONIBLE:
@@ -136,10 +134,8 @@ const TEXTOS: Record<string, string> = {
     'Supera la tolerancia de cantidad. La recepción solo se registra con el permiso para aprobar tolerancias y un motivo.',
   RECEPCION_MOTIVO_APROBACION_REQUERIDO:
     'La recepción supera la tolerancia de cantidad. El motivo de la aprobación es obligatorio.',
-  RECEPCION_REMITO_FORMATO:
-    'El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.',
-  RECEPCION_REMITO_YA_ADJUNTO:
-    'La recepción ya tiene el archivo del remito, que no se reemplaza.',
+  RECEPCION_REMITO_FORMATO: 'El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.',
+  RECEPCION_REMITO_YA_ADJUNTO: 'La recepción ya tiene el archivo del remito, que no se reemplaza.',
   RECEPCION_LINEA_SIN_INCIDENCIA: 'La línea no tiene una incidencia para resolver.',
   RECEPCION_LINEA_RESUELTA: 'La incidencia ya tiene una resolución, que no se modifica.',
   RECEPCION_RESOLUCION_NO_PERMITIDA:
@@ -154,8 +150,7 @@ const TEXTOS: Record<string, string> = {
     'El proveedor no existe o está inactivo y no admite facturas nuevas.',
   COMPROBANTE_PROVEEDOR_REPETIDO:
     'Ya existe un comprobante del proveedor con ese tipo, letra, punto de venta y número, vigente o anulado.',
-  COMPROBANTE_PROVEEDOR_FECHA_FUTURA:
-    'La fecha de emisión no puede ser posterior al día de hoy.',
+  COMPROBANTE_PROVEEDOR_FECHA_FUTURA: 'La fecha de emisión no puede ser posterior al día de hoy.',
   COMPROBANTE_PROVEEDOR_TOTAL_NO_COINCIDE:
     'El importe total debe ser la suma del neto gravado, el exento, el IVA y las percepciones.',
   COMPROBANTE_PROVEEDOR_LINEAS_NO_COINCIDEN:
@@ -175,8 +170,7 @@ const TEXTOS: Record<string, string> = {
   COMPROBANTE_PROVEEDOR_VARIAS_ORDENES: 'Una factura corresponde a una sola orden de compra.',
   COMPROBANTE_PROVEEDOR_LINEA_ORDEN_INVALIDA:
     'La línea no corresponde a una línea de la orden de compra.',
-  COMPROBANTE_PROVEEDOR_LINEA_REMITO_INVALIDA:
-    'La línea no figura en los remitos seleccionados.',
+  COMPROBANTE_PROVEEDOR_LINEA_REMITO_INVALIDA: 'La línea no figura en los remitos seleccionados.',
   COMPROBANTE_PROVEEDOR_VARIANTE_NO_DISPONIBLE:
     'La variante no existe, está inactiva o su producto no es del proveedor.',
   COMPROBANTE_PROVEEDOR_VARIANTE_EN_ORDEN:
@@ -218,6 +212,20 @@ const TEXTOS: Record<string, string> = {
     'El archivo del comprobante debe ser un PDF o una imagen JPG, PNG o WebP.',
   COMPROBANTE_PROVEEDOR_ARCHIVO_YA_ADJUNTO:
     'El comprobante ya tiene su archivo, que no se reemplaza.',
+
+  // Compromisos de pago
+  COMPROMISO_PAGO_NO_RECLAMABLE: 'Solo se abre un reclamo sobre un compromiso pendiente de pago.',
+  COMPROMISO_PAGO_SIN_RECLAMO: 'El compromiso no tiene un reclamo abierto.',
+  COMPROMISO_PAGO_YA_PAGADO: 'El compromiso ya está pagado.',
+  COMPROMISO_PAGO_EN_RECLAMO:
+    'El compromiso está en reclamo y no puede pagarse hasta que se resuelva.',
+  COMPROMISO_PAGO_FECHA_FUTURA: 'La fecha de pago no puede ser posterior al día de hoy.',
+  COMPROMISO_PAGO_FECHA_ANTERIOR:
+    'La fecha de pago no puede ser anterior a la emisión de la factura.',
+  COMPROMISO_PAGO_SALDO_EXCEDIDO:
+    'El saldo a favor aplicado no puede superar el total que se paga.',
+  COMPROMISO_PAGO_SALDO_INSUFICIENTE: 'El proveedor no tiene ese saldo a favor disponible.',
+  COMPROMISO_PAGO_METODO_NO_ACEPTADO: 'El método de pago no es uno de los que acepta el proveedor.',
 
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:

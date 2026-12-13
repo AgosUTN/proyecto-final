@@ -1,0 +1,193 @@
+@let c = compromiso();
+@if (modo() !== 'ficha') {
+  <app-cabecera
+    compacta
+    [titulo]="fichaTitulo() ?? 'Compromiso de pago'"
+    [bajada]="noEncontrado() ? null : bajada()"
+  >
+    <ng-container cabecera-junto>
+      @for (estado of estados(); track estado.texto) {
+        <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+      }
+    </ng-container>
+    <ng-container cabecera-acciones>
+      @if (c?.estado === 'PENDIENTE') {
+        <button appBoton="secundario" type="button" (click)="reclamar(c!)">Abrir reclamo</button>
+        <button appBoton="primario" type="button" (click)="pagar(c!)">Registrar pago</button>
+      } @else if (c?.estado === 'EN_RECLAMO') {
+        <button appBoton="primario" type="button" (click)="resolver(c!)">Resolver reclamo</button>
+      }
+    </ng-container>
+  </app-cabecera>
+}
+
+@if (noEncontrado()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="El compromiso solicitado no existe"
+      texto="Es posible que se haya eliminado al anular su factura. Volver al listado para seleccionar otro."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/compromisos"
+        >Ir a compromisos de pago</a
+      >
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio icono="alerta" titulo="No fue posible cargar el compromiso" [texto]="mensaje">
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <div class="formulario formulario--lectura" [formGroup]="form">
+    @if (errorAccion(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    }
+    @if (c?.estado === 'EN_RECLAMO') {
+      <app-alerta tono="adv" titulo="El compromiso está en reclamo y no puede pagarse.">
+        Motivo: {{ c!.motivoReclamo }}
+      </app-alerta>
+    }
+
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del compromiso"
+      pestanas="telefono"
+      [secciones]="secciones()"
+    >
+      <app-seccion-formulario seccion="titulo" titulo="Título a pagar">
+        @if (!c) {
+          <app-skeleton [anchos]="['80%', '60%', '70%']" />
+        } @else {
+          <div class="grilla-campos grilla-campos--2">
+            <app-selector-referencia
+              etiqueta="Proveedor"
+              formControlName="proveedorId"
+              soloLectura
+              [fuente]="fuenteProveedor"
+              [actual]="proveedor()"
+            />
+            <app-selector-referencia
+              etiqueta="Factura de origen"
+              formControlName="facturaId"
+              soloLectura
+              [fuente]="fuenteFactura"
+              [actual]="c.facturaOrigen"
+            />
+            <app-campo
+              etiqueta="Emisión de la factura"
+              lecturaTexto
+              [valorLectura]="c.facturaOrigen.fechaEmision | fecha"
+            />
+            <app-campo
+              etiqueta="Total de la factura"
+              [valorLectura]="c.facturaOrigen.importeTotal | ars"
+            />
+            <app-campo
+              etiqueta="Vencimiento"
+              lecturaTexto
+              [valorLectura]="c.fechaVencimiento | fecha"
+            />
+            <app-campo
+              etiqueta="Plazo de pago"
+              lecturaTexto
+              [valorLectura]="cantidad(c.plazoPagoDias, 'día', 'días')"
+            />
+            <app-campo etiqueta="Importe de la cuota" [valorLectura]="c.montoTotal | ars" />
+            <app-campo
+              etiqueta="Interés por mora anual"
+              [valorLectura]="c.tasaInteresMoraAnual | porcentaje: 2"
+            />
+          </div>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="pago" [titulo]="c?.pago ? 'Pago' : 'Pendiente a hoy'">
+        @if (!c) {
+          <app-skeleton [anchos]="['60%', '50%']" />
+        } @else if (c.pago; as p) {
+          <div class="grilla-campos grilla-campos--2">
+            <app-campo etiqueta="Fecha de pago" lecturaTexto [valorLectura]="p.fechaPago | fecha" />
+            <app-campo etiqueta="Registrado por" lecturaTexto [valorLectura]="p.registrador" />
+            <app-campo etiqueta="Interés por mora" [valorLectura]="p.montoInteresMora | ars" />
+            <app-campo
+              etiqueta="Saldo a favor aplicado"
+              [valorLectura]="p.montoSaldoAFavor | ars"
+            />
+            <app-campo etiqueta="Pagado con dinero" [valorLectura]="p.montoPagado | ars" />
+            @if (p.metodoPago; as metodo) {
+              <app-campo
+                etiqueta="Método de pago"
+                lecturaTexto
+                [valorLectura]="nombreMetodo[metodo]"
+              />
+              <app-campo
+                etiqueta="Número de comprobante"
+                lecturaTexto
+                [valorLectura]="p.numeroComprobante ?? '—'"
+              />
+            }
+            @if (p.numeroCuentaBancaria; as cuenta) {
+              <app-campo etiqueta="Cuenta bancaria" lecturaTexto [valorLectura]="cuenta" />
+            }
+            @if (p.observaciones; as observaciones) {
+              <app-campo class="ocupa-todo" etiqueta="Observaciones">
+                <textarea appInput rows="3" disabled [value]="observaciones"></textarea>
+              </app-campo>
+            }
+          </div>
+        } @else {
+          <div class="grilla-campos grilla-campos--2">
+            <app-campo etiqueta="Importe pendiente" [valorLectura]="c.montoPendiente | ars" />
+            <app-campo
+              etiqueta="Días de atraso"
+              [valorLectura]="c.diasAtraso.toLocaleString('es-AR')"
+            />
+            <app-campo etiqueta="Interés por mora a hoy" [valorLectura]="c.interesMora | ars" />
+            <app-campo etiqueta="Total a hoy" [valorLectura]="total() | ars" />
+            <app-campo
+              etiqueta="Saldo a favor del proveedor"
+              [valorLectura]="c.saldoAFavor | ars"
+            />
+          </div>
+          <p class="formulario__nota">
+            El título se paga por su total, en un solo pago. El interés se calcula hasta la fecha de
+            pago.
+          </p>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="historial" titulo="Historial" ancha>
+        @if (!c) {
+          <app-skeleton [anchos]="['90%', '70%']" />
+        } @else {
+          <app-tabla
+            etiqueta="Historial del compromiso"
+            [columnas]="columnasHistorial"
+            [filas]="c.historial"
+            [claveFila]="claveMovimiento"
+            densidad="compacta"
+          >
+            <ng-template appCelda="hecho" let-m>
+              <span class="celda-principal">{{ textoHecho[m.hecho] }}</span>
+              @if (m.motivo) {
+                <span class="celda-secundaria">{{ m.motivo }}</span>
+              }
+            </ng-template>
+          </app-tabla>
+        }
+      </app-seccion-formulario>
+    </app-secciones-formulario>
+
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [secciones]="ficha">
+        <a appBoton="terciario" routerLink="/compras/compromisos">Volver</a>
+      </app-barra-acciones>
+    }
+  </div>
+}

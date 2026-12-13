@@ -38,6 +38,12 @@ export default [
         loadComponent: () => import('./pages/tolerancias-page'),
       },
       {
+        path: 'vencimientos',
+        title: 'Vencimientos',
+        data: { breadcrumb: 'Vencimientos' },
+        loadComponent: () => import('./pages/vencimientos-page'),
+      },
+      {
         path: 'tarifas-de-envio',
         title: 'Tarifas de envío',
         data: { breadcrumb: 'Tarifas de envío' },

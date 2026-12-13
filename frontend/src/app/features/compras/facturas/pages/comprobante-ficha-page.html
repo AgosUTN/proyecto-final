@@ -300,7 +300,15 @@
               densidad="compacta"
             >
               <ng-template appCelda="titulo" let-compromiso>
-                <span class="celda-principal num sin-corte">{{ compromiso.identificador }}</span>
+                @if (modo() === 'ficha') {
+                  <span class="celda-principal num sin-corte">{{ compromiso.identificador }}</span>
+                } @else {
+                  <a
+                    class="celda-principal num sin-corte"
+                    [routerLink]="['/compras/compromisos', compromiso.id, 'ver']"
+                    >{{ compromiso.identificador }}</a
+                  >
+                }
               </ng-template>
               <ng-template appCelda="estado" let-compromiso>
                 @for (estado of estadosDe(compromiso); track estado.texto) {
