@@ -24,7 +24,7 @@ import { StockDisponible } from '../stock/stock-disponible.entity';
 import { ERRORES as ERRORES_STOCK } from '../stock/stock.errors';
 import { stockService } from '../stock/stock.service';
 import { Usuario } from '../usuarios/usuario.entity';
-import { Cuota } from './cuota.entity';
+import { Cuota, saldoDeCuota } from './cuota.entity';
 import { EstadoLineaVenta, LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoFacturacion, EstadoVenta, Venta } from './venta.entity';
@@ -521,6 +521,47 @@ export const ventasService = {
     }
     venta.estado = EstadoVenta.ENTREGADA;
     await em().flush();
+  },
+
+  /**
+   * Registra en la línea y en la venta lo que devolvió una devolución procesada (RNS-VENTA-05; decisiones de
+   * implementación, LINEA_VENTA). `devuelta` es la cantidad de la línea devuelta por todas sus devoluciones procesadas.
+   * La venta queda en DEVOLUCION_TOTAL cuando todas sus líneas se devolvieron completas. Lo usa devoluciones al procesar
+   * el reintegro, en su transacción y con la venta bloqueada.
+   */
+  async registrarDevolucion(linea: LineaVenta, devuelta: number): Promise<void> {
+    if (devuelta <= 0 || devuelta > linea.cantidad) {
+      throw new Error(`La línea ${linea.id} no admite ${devuelta} unidades devueltas.`);
+    }
+    linea.estado = devuelta === linea.cantidad ? EstadoLineaVenta.DEVOLUCION_TOTAL : EstadoLineaVenta.DEVOLUCION_PARCIAL;
+    const venta = linea.venta;
+    const total = venta.lineas.getItems().every((l) => l.estado === EstadoLineaVenta.DEVOLUCION_TOTAL);
+    venta.estado = total ? EstadoVenta.DEVOLUCION_TOTAL : EstadoVenta.DEVOLUCION_PARCIAL;
+    await em().flush();
+  },
+
+  /**
+   * Imputa un importe a las cuotas pendientes de una venta, desde la última (decisiones de implementación, DEVOLUCIÓN):
+   * la nota de crédito de una devolución cancela primero lo adeudado. Devuelve lo imputado, en centavos; el resto se
+   * reintegra en dinero. Una cuota saldada queda pagada, con la referencia indicada. Lo usa devoluciones al procesar.
+   */
+  async imputarACuotas(venta: Venta, importe: number, referencia: string): Promise<number> {
+    let restante = importe;
+    const cuotas = [...venta.cuotas.getItems()].sort((a, b) => b.numeroCuota - a.numeroCuota);
+    for (const cuota of cuotas) {
+      if (restante === 0) break;
+      const saldo = saldoDeCuota(cuota);
+      if (saldo === 0) continue;
+      const aplicado = Math.min(saldo, restante);
+      cuota.importeCobrado += aplicado;
+      restante -= aplicado;
+      if (aplicado === saldo) {
+        cuota.fechaPago = new Date();
+        cuota.referenciaPagoExterna = referencia;
+      }
+    }
+    await em().flush();
+    return importe - restante;
   },
 
   /** Deja la venta facturada. Lo usa comprobantes al emitir su factura. */
