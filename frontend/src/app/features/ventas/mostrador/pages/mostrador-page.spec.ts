@@ -244,7 +244,11 @@ describe('MostradorPage', () => {
     await esperar();
 
     expect(texto()).toContain('Venta V-00012 registrada por $9.000.');
-    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/8/archivo', '_blank', 'noopener');
+    expect(abrir).toHaveBeenCalledWith(
+      '/api/comprobantes/8/archivo?formato=TIRA',
+      '_blank',
+      'noopener',
+    );
     expect(store.lineas()).toEqual([]);
   });
 
@@ -409,6 +413,7 @@ describe('MostradorPage', () => {
 
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await cambiar('input[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe', 'input');
     await pulsar('Cobrar $4.500');
     const alta = backend.expectOne('ventas');
     expect(alta.request.body.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
@@ -418,6 +423,7 @@ describe('MostradorPage', () => {
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: 'Corrientes 1250, Santa Fe',
     });
     alta.flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
     await esperar();
@@ -426,7 +432,11 @@ describe('MostradorPage', () => {
     factura.flush({ datos: { id: 9, tipo: 'FACTURA' } });
     await esperar();
 
-    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/9/archivo', '_blank', 'noopener');
+    expect(abrir).toHaveBeenCalledWith(
+      '/api/comprobantes/9/archivo?formato=TIRA',
+      '_blank',
+      'noopener',
+    );
     expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
   });
 
@@ -437,6 +447,7 @@ describe('MostradorPage', () => {
     await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await cambiar('input[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe', 'input');
     await pulsar('Cobrar $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
     await esperar();
@@ -458,6 +469,7 @@ describe('MostradorPage', () => {
     await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await cambiar('input[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe', 'input');
     await pulsar('Cobrar $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
     await esperar();

@@ -25,6 +25,7 @@ import {
   NOMBRE_CANAL,
   NOMBRE_CONDICION_IVA,
   NOMBRE_MEDIO,
+  NOMBRE_MOTIVO_NOTA,
   NOMBRE_TIPO_DOCUMENTO,
   NOMBRE_TIPO_MOVIMIENTO,
 } from '@core/estados/nombres';
@@ -39,6 +40,7 @@ import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
+  AccionMenu,
   Alerta,
   Boton,
   Cabecera,
@@ -48,6 +50,7 @@ import {
   DialogoService,
   EstadoVacio,
   InputCampo,
+  MenuAcciones,
   OpcionSegmentado,
   Panel,
   RenglonTotal,
@@ -68,6 +71,7 @@ import {
   ComprobanteDeVentaDto,
   ComprobanteDto,
   CuotaDto,
+  FormaReintegro,
   LineaVentaDto,
   MovimientoDeVentaDto,
   VentaDetalleDto,
@@ -91,6 +95,14 @@ type CambioDeEdicion = EdicionVenta['cambios'][number] & { clave: string; edicio
 
 const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
 
+/** Estados de una venta que admite notas de crédito parciales. */
+const ESTADOS_CON_NOTA: VentaDetalleDto['estado'][] = [
+  'COMPLETADA',
+  'ENTREGADA',
+  'DEVOLUCION_PARCIAL',
+  'DEVOLUCION_TOTAL',
+];
+
 /**
  * Detalle de una venta (patrón Detalle, mockup 04): líneas y totales en la columna principal; comprador, comprobantes
  * y pago en la columna lateral. Debajo de las líneas, el historial: los movimientos que originó la venta, para quien
@@ -103,6 +115,7 @@ const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    MenuAcciones,
     Cabecera,
     Panel,
     Tabla,
@@ -228,8 +241,88 @@ export default class VentaDetallePage {
   }
 
   protected estadoDeLinea(linea: LineaVentaDto): Estado | null {
+    if (linea.cantidadDevuelta > 0 && linea.cantidadDevuelta < linea.cantidad) {
+      return {
+        texto: `${linea.cantidadDevuelta} de ${linea.cantidad} ${linea.cantidadDevuelta === 1 ? 'devuelta' : 'devueltas'}`,
+        tono: 'adv',
+      };
+    }
     return linea.estado === 'VIGENTE' ? null : ESTADO_LINEA[linea.estado];
   }
+
+  // --- Notas de crédito y arrepentimiento ------------------------------------------------------
+  /** Comprobantes de la venta, del último al primero: las notas quedan sobre el comprobante que modifican. */
+  protected readonly comprobantes = computed(() =>
+    [...(this.venta()?.comprobantes ?? [])].reverse(),
+  );
+
+  /** Comprobante que una nota parcial modifica y por qué motivo. */
+  protected detalleDeNota(comprobante: ComprobanteDeVentaDto): string | null {
+    const nota = comprobante.notaCredito;
+    if (!nota) return null;
+    const original = this.venta()?.comprobantes.find(
+      (c) => c.id === comprobante.comprobanteOriginalId,
+    );
+    const motivo = nota.motivo === 'OTRO' ? nota.detalle : `${NOMBRE_MOTIVO_NOTA[nota.motivo]}.`;
+    return [original ? `Sobre ${original.denominacion}.` : null, motivo].filter(Boolean).join(' ');
+  }
+
+  /** Se acredita la factura autorizada o, en una venta que no se factura, su ticket. */
+  protected admiteNota(comprobante: ComprobanteDeVentaDto): boolean {
+    const venta = this.venta();
+    if (!venta || !this.auth.puede('ventas:cancelar') || !comprobante.saldo) return false;
+    if (!ESTADOS_CON_NOTA.includes(venta.estado)) return false;
+    return comprobante.tipo === 'FACTURA'
+      ? comprobante.tipoAutorizacion !== 'SIN_AUTORIZACION'
+      : comprobante.tipo === 'TICKET' && venta.estadoFacturacion === 'SIN_FACTURAR';
+  }
+
+  protected readonly reintegros = computed(() =>
+    (this.venta()?.comprobantes ?? []).flatMap(({ id, notaCredito: nota }) =>
+      nota?.fechaReintegro && nota.importeReintegro > 0
+        ? [{ id, fecha: nota.fechaReintegro, importe: nota.importeReintegro }]
+        : [],
+    ),
+  );
+
+  protected accionesDeReintegro(comprobante: ComprobanteDeVentaDto): AccionMenu[] {
+    const accion = (etiqueta: string, forma: FormaReintegro): AccionMenu => ({
+      etiqueta,
+      alHacer: () => this.reintegrar(comprobante, forma),
+    });
+    return [
+      accion('Reintentar el reintegro a la tarjeta', 'REINTEGRO_PROCESADOR'),
+      accion('Registrar la entrega en efectivo', 'DINERO_EFECTIVO'),
+      accion('Registrar la transferencia', 'TRANSFERENCIA_BANCARIA'),
+    ];
+  }
+
+  /** Resuelve el reintegro de una nota que el procesador de pagos no pudo realizar. */
+  private reintegrar(comprobante: ComprobanteDeVentaDto, forma: FormaReintegro): void {
+    if (this.enCurso()) return;
+    this.enCurso.set(true);
+    this.errorAccion.set(null);
+    this.api
+      .reintegrarNota(comprobante.id, forma)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.enCurso.set(false);
+          this.toast.exito('Reintegro registrado.');
+          this.detalle.reload();
+        },
+        error: (error: unknown) => this.alFallar(error),
+      });
+  }
+
+  /** Plazo en el que el comprador de una venta a distancia puede arrepentirse (Ley 24.240, artículo 34). */
+  protected readonly plazoArrepentimiento = computed(() => {
+    const venta = this.venta();
+    const plazo = venta?.arrepentimiento;
+    if (!plazo || venta.estado === 'CANCELADA') return null;
+    if (!plazo.hasta) return `${plazo.dias} días desde la entrega`;
+    return `${plazo.vigente ? 'Hasta el' : 'Venció el'} ${new FechaPipe().transform(plazo.hasta)}`;
+  });
 
   protected readonly renglones = computed<RenglonTotal[]>(() => {
     const venta = this.venta();

@@ -1,0 +1,323 @@
+@if (impedimento(); as motivo) {
+  <app-cabecera compacta [titulo]="titulo()" />
+  <app-panel>
+    <app-estado-vacio
+      icono="alerta"
+      titulo="La venta no admite una nota de crédito"
+      [texto]="motivo"
+    >
+      <a vacio-acciones appBoton="secundario" [routerLink]="['/ventas', id()]">Ver venta</a>
+    </app-estado-vacio>
+  </app-panel>
+} @else if (datos(); as d) {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="bajada()" />
+
+  @if (error(); as mensaje) {
+    <app-alerta
+      class="nota__aviso"
+      tono="error"
+      rol="alert"
+      titulo="La nota de crédito no se emitió."
+      >{{ mensaje }}</app-alerta
+    >
+  }
+
+  <app-secciones-pagina
+    #paginas
+    etiqueta="Secciones de la nota de crédito"
+    [secciones]="secciones()"
+  />
+
+  <div class="detalle detalle--amplio nota" [formGroup]="form">
+    <div class="detalle__principal">
+      @if (esDevolucion()) {
+        <app-tabla
+          [appSeccionPagina]="paginas"
+          seccion="carga"
+          enPares
+          etiqueta="Productos que se devuelven"
+          densidad="compacta"
+          [columnas]="columnas"
+          [filas]="lineas()"
+          [claveFila]="claveLinea"
+        >
+          <div tabla-herramientas class="nota__cab">
+            <app-segmentado
+              etiqueta="Clase de nota de crédito"
+              [opciones]="clases"
+              [valor]="clase()"
+              (valorChange)="elegirClase($event)"
+            />
+            <span class="panel__meta" aria-live="polite">{{ resumenUnidades() }}</span>
+          </div>
+
+          <ng-template appCelda="producto" let-l>
+            <span class="celda-principal">{{ l.producto }}</span>
+            <span class="celda-secundaria num"
+              >{{ l.codigoSku }}{{ atributosDe(l) ? ' · ' + atributosDe(l) : '' }}</span
+            >
+          </ng-template>
+          <ng-template appCelda="facturado" let-l>
+            <span class="num sin-corte">{{ facturado(l) }}</span>
+            @if (l.devueltas > 0) {
+              <span class="celda-secundaria num"
+                >{{ l.devueltas }} {{ l.devueltas === 1 ? 'ya devuelta' : 'ya devueltas' }}</span
+              >
+            }
+          </ng-template>
+          <ng-template appCelda="devueltas" let-l>
+            @if (porDevolver(l) === 0) {
+              <span class="t-sec">Sin unidades</span>
+            } @else {
+              <input
+                class="linea-venta__cantidad"
+                appInput="num"
+                tamanio="sm"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [attr.aria-label]="
+                  'Unidades devueltas de ' + l.producto + ', hasta ' + porDevolver(l)
+                "
+                [value]="devueltasDe(l)"
+                (change)="cambiarDevueltas(l, $event)"
+              />
+            }
+          </ng-template>
+          <ng-template appCelda="stock" let-l>
+            @if (devueltasDe(l) === 0) {
+              <span class="t-sec">Sin devolver</span>
+            } @else {
+              <input
+                class="linea-venta__cantidad"
+                appInput="num"
+                tamanio="sm"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [attr.aria-label]="'Unidades que vuelven al stock de ' + l.producto"
+                [value]="alStockDe(l)"
+                (change)="cambiarAlStock(l, $event)"
+              />
+            }
+          </ng-template>
+          <ng-template appCelda="importe" let-l>
+            <span
+              class="num"
+              [class.celda-principal]="devueltasDe(l) > 0"
+              [class.t-sec]="devueltasDe(l) === 0"
+              >{{ importeDe(l) | ars }}</span
+            >
+          </ng-template>
+
+          @if (envio(); as e) {
+            <div tabla-pie class="nota__envio">
+              <div>
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="acreditaEnvio()"
+                    (change)="alternarEnvio($event)"
+                  />
+                  <span>Acreditar también el envío</span>
+                </label>
+                @if (notaEnvio(); as nota) {
+                  <span class="nota__envio-nota t-peq t-sec">{{ nota }}</span>
+                }
+              </div>
+              <span
+                class="num"
+                [class.celda-principal]="acreditaEnvio()"
+                [class.t-sec]="!acreditaEnvio()"
+                >{{ e.importe | ars }}</span
+              >
+            </div>
+          }
+        </app-tabla>
+
+        <app-panel [appSeccionPagina]="paginas" seccion="carga">
+          <div class="formulario grilla-campos">
+            <app-campo class="ocupa-2" etiqueta="Motivo" obligatorio [error]="errorDe('motivo')">
+              <select appInput formControlName="motivo">
+                <option value="" disabled>Seleccionar</option>
+                @for (opcion of motivos(); track opcion[0]) {
+                  <option [value]="opcion[0]">{{ opcion[1] }}</option>
+                }
+              </select>
+            </app-campo>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Detalle"
+              ayuda="Figura en la nota de crédito."
+              [obligatorio]="exigeDetalle()"
+              [error]="errorDe('detalle')"
+            >
+              <input appInput formControlName="detalle" autocomplete="off" maxlength="255" />
+            </app-campo>
+          </div>
+        </app-panel>
+      } @else {
+        <app-panel sinRelleno [appSeccionPagina]="paginas" seccion="carga">
+          <div class="nota__cab nota__cab--panel">
+            <app-segmentado
+              etiqueta="Clase de nota de crédito"
+              [opciones]="clases"
+              [valor]="clase()"
+              (valorChange)="elegirClase($event)"
+            />
+          </div>
+          <div class="panel__cuerpo formulario grilla-campos">
+            <app-campo class="ocupa-2" etiqueta="Concepto" obligatorio [error]="errorDe('motivo')">
+              <select appInput formControlName="motivo">
+                <option value="" disabled>Seleccionar</option>
+                @for (opcion of motivos(); track opcion[0]) {
+                  <option [value]="opcion[0]">{{ opcion[1] }}</option>
+                }
+              </select>
+            </app-campo>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Importe a acreditar"
+              prefijo="$"
+              obligatorio
+              [ayuda]="'Con IVA incluido. Hasta ' + (d.saldo | ars) + '.'"
+              [error]="errorDe('importe')"
+            >
+              <input
+                appInput="num"
+                appImporte
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                formControlName="importe"
+              />
+            </app-campo>
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Detalle"
+              obligatorio
+              ayuda="Figura en la nota de crédito."
+              [error]="errorDe('detalle')"
+            >
+              <textarea appInput rows="3" maxlength="255" formControlName="detalle"></textarea>
+            </app-campo>
+          </div>
+        </app-panel>
+      }
+    </div>
+
+    <div class="detalle__lateral">
+      <app-panel [titulo]="tituloImporte()" [appSeccionPagina]="paginas" seccion="importe">
+        <div class="nota__cuerpo formulario">
+          <app-totales [renglones]="renglones()" [total]="total() | ars" [nota]="notaIva()" />
+          <dl class="datos datos--en-linea nota__saldos">
+            <div>
+              <dt>
+                {{ d.comprobante?.tipo === 'FACTURA' ? 'Total de la factura' : 'Total del ticket' }}
+              </dt>
+              <dd class="num">{{ d.comprobante?.importeTotal | ars }}</dd>
+            </div>
+            <div>
+              <dt>Acreditado antes</dt>
+              <dd class="num">{{ acreditadoAntes() | ars }}</dd>
+            </div>
+            <div class="nota__destacado">
+              <dt>Saldo resultante</dt>
+              <dd class="num">{{ saldoResultante() | ars }}</dd>
+            </div>
+          </dl>
+          @if (conReintegro()) {
+            <div class="nota__grupo">
+              <span class="nota__etiqueta">Reintegro al cliente</span>
+              @if (formas().length > 1) {
+                <app-segmentado
+                  etiqueta="Reintegro al cliente"
+                  completo
+                  [opciones]="formas()"
+                  [valor]="forma() ?? ''"
+                  (valorChange)="elegirForma($event)"
+                />
+              }
+              <p class="nota__ayuda" [class.nota__ayuda--error]="superaCobro()" aria-live="polite">
+                {{ ayudaReintegro() }}
+              </p>
+            </div>
+          }
+        </div>
+      </app-panel>
+
+      @if (cuotas().length > 0) {
+        <app-panel
+          titulo="Cuenta corriente"
+          sinRelleno
+          [appSeccionPagina]="paginas"
+          seccion="importe"
+        >
+          <dl class="datos datos--en-linea">
+            <div>
+              <dt>
+                {{
+                  cuotas().length === 1
+                    ? 'Saldo de la cuota ' + cuotas()[0].numeroCuota
+                    : 'Saldo de ' + cuotas().length + ' cuotas'
+                }}
+              </dt>
+              <dd class="num">{{ saldoCuotas() | ars }}</dd>
+            </div>
+            @for (descuento of descuentos(); track descuento.numeroCuota) {
+              <div>
+                <dt>Se acredita en la cuota {{ descuento.numeroCuota }}</dt>
+                <dd class="num">{{ -descuento.importe | ars }}</dd>
+              </div>
+            }
+            <div class="nota__destacado">
+              <dt>Saldo resultante</dt>
+              <dd class="num">{{ saldoCuotasResultante() | ars }}</dd>
+            </div>
+            <div>
+              <dt>A devolver al cliente</dt>
+              <dd class="num">{{ aDevolver() | ars }}</dd>
+            </div>
+          </dl>
+        </app-panel>
+      }
+    </div>
+  </div>
+
+  <app-barra-acciones [aviso]="aviso()">
+    <a appBoton="terciario" [routerLink]="['/ventas', d.ventaId]">Cancelar</a>
+    <button
+      appBoton="primario"
+      type="button"
+      [cargando]="emitiendo()"
+      [disabled]="emitiendo()"
+      (click)="emitir(paginas)"
+    >
+      Emitir nota de crédito
+    </button>
+  </app-barra-acciones>
+} @else if (errorCarga(); as mensaje) {
+  <app-cabecera compacta titulo="Nota de crédito" />
+  <app-panel>
+    @if (inexistente()) {
+      <app-estado-vacio
+        titulo="La venta no existe"
+        texto="El número consultado no corresponde a una venta registrada."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/ventas">Volver al historial</a>
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio icono="alerta" titulo="No fue posible cargar la venta" [texto]="mensaje">
+        <button vacio-acciones appBoton="secundario" type="button" (click)="recurso.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    }
+  </app-panel>
+} @else {
+  <app-cabecera compacta titulo="Nota de crédito" />
+  <div class="detalle detalle--amplio">
+    <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
+    <app-panel><app-skeleton /></app-panel>
+  </div>
+}

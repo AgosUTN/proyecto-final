@@ -35,6 +35,15 @@ import { RUTA_SECCION, SECCIONES_PARAMETROS, SeccionParametros } from '../parame
 
 /** Plazo de devolución sin motivo: de 0 a 365 días, igual que en el backend. */
 const DIAS_MAXIMOS = 365;
+/** Plazo de arrepentimiento mínimo de una venta a distancia (Ley 24.240, artículo 34). */
+const DIAS_MINIMOS_A_DISTANCIA = 10;
+
+const plazoDesde = (minimo: number) => [
+  Validators.required,
+  Validators.min(minimo),
+  Validators.max(DIAS_MAXIMOS),
+  Validators.pattern(/^\d+$/),
+];
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -72,6 +81,7 @@ export default class PoliticaPage {
 
   protected readonly secciones = SECCIONES_PARAMETROS;
   protected readonly diasMaximos = DIAS_MAXIMOS;
+  protected readonly diasMinimosADistancia = DIAS_MINIMOS_A_DISTANCIA;
 
   protected readonly detalle = httpResource<Respuesta<PoliticaDevolucionDetalleDto>>(
     () => this.api.obtenerUrl,
@@ -84,35 +94,23 @@ export default class PoliticaPage {
   );
 
   protected readonly form = this.fb.group({
-    diasHastaSinMotivo: [
-      0,
-      [
-        Validators.required,
-        Validators.min(0),
-        Validators.max(DIAS_MAXIMOS),
-        Validators.pattern(/^\d+$/),
-      ],
-    ],
+    diasHastaSinMotivo: [0, plazoDesde(0)],
+    diasHastaSinMotivoDistancia: [DIAS_MINIMOS_A_DISTANCIA, plazoDesde(DIAS_MINIMOS_A_DISTANCIA)],
   });
 
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
 
-  protected readonly bajada = computed(() => {
-    const politica = this.politica();
-    if (!politica) return null;
-    const dias = politica.diasHastaSinMotivo;
-    if (dias === 0) return 'Las devoluciones se aceptan solo con un motivo que las justifique.';
-    const plazo = dias === 1 ? '1 día' : `${dias} días`;
-    return `Las devoluciones sin motivo se aceptan dentro de ${plazo}. Pasado ese plazo, requieren un motivo.`;
-  });
+  protected readonly bajada =
+    'Valores que el sistema usa en las ventas, los comprobantes y las devoluciones.';
 
   constructor() {
     effect(() => {
       const politica = this.politica();
-      if (politica)
-        untracked(() => this.form.reset({ diasHastaSinMotivo: politica.diasHastaSinMotivo }));
+      if (!politica) return;
+      const { diasHastaSinMotivo, diasHastaSinMotivoDistancia } = politica;
+      untracked(() => this.form.reset({ diasHastaSinMotivo, diasHastaSinMotivoDistancia }));
     });
   }
 
@@ -120,17 +118,19 @@ export default class PoliticaPage {
     void this.router.navigate([RUTA_SECCION[seccion as SeccionParametros]]);
   }
 
-  protected errorDias(): string | null {
-    const control = this.form.controls.diasHastaSinMotivo;
+  protected errorDias(campo: 'diasHastaSinMotivo' | 'diasHastaSinMotivoDistancia'): string | null {
+    const control = this.form.controls[campo];
     if (!(control.touched || this.enviado())) return null;
     if (control.errors?.['pattern']) return 'Ingresar una cantidad entera de días.';
     return textoDeValidacion(control.errors);
   }
 
   protected aviso(): string | null {
-    return this.enviado() && this.form.invalid
+    if (!this.enviado() || this.form.valid) return null;
+    const campos = Object.values(this.form.controls).filter((control) => control.invalid).length;
+    return campos === 1
       ? '1 campo requiere corrección en Plazo de devolución.'
-      : null;
+      : `${campos} campos requieren corrección en Plazo de devolución.`;
   }
 
   protected guardar(): void {

@@ -11,6 +11,7 @@ const CUOTA: CuotaPendienteDto = {
   cuotasDeLaVenta: 3,
   importe: 40000,
   importeCobrado: 15000,
+  importeAcreditado: 0,
   saldo: 25000,
   fechaVencimiento: '2026-11-20',
   vencida: true,
@@ -30,9 +31,10 @@ async function crear() {
   await fixture.whenStable();
   const raiz = fixture.nativeElement as HTMLElement;
   const monto = () => raiz.querySelector('input[formcontrolname="monto"]') as HTMLInputElement;
-  const escribir = async (valor: string) => {
-    monto().value = valor;
-    monto().dispatchEvent(new Event('input'));
+  const escribir = async (valor: string, control = 'monto') => {
+    const campo = raiz.querySelector(`input[formcontrolname="${control}"]`) as HTMLInputElement;
+    campo.value = valor;
+    campo.dispatchEvent(new Event('input'));
     await fixture.whenStable();
   };
   const enviar = async () => {
@@ -40,7 +42,7 @@ async function crear() {
     await fixture.whenStable();
   };
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
-  return { close, monto, escribir, enviar, texto };
+  return { raiz, close, monto, escribir, enviar, texto };
 }
 
 describe('CobrarCuota', () => {
@@ -50,12 +52,31 @@ describe('CobrarCuota', () => {
     expect(texto()).toContain('V-00412, cuota 1 de 3');
     expect(texto()).toContain('20/11/2026');
     expect(texto()).toContain('Vencida');
-    expect(texto()).toMatch(/Cobrado\s*\$15\.000/);
+    expect(texto()).toMatch(/Cobrado antes\s*\$15\.000 de \$40\.000/);
     expect(texto()).toMatch(/Saldo\s*\$25\.000/);
     expect(monto().value).toBe('25.000');
 
     await enviar();
-    expect(close).toHaveBeenCalledWith(25000);
+    expect(close).toHaveBeenCalledWith({
+      cobro: { monto: 25000, medioPago: 'EFECTIVO', referencia: null },
+      abrirRecibo: true,
+    });
+  });
+
+  it('envía el medio de pago y la referencia que figuran en el recibo', async () => {
+    const { raiz, escribir, enviar, close } = await crear();
+
+    [...raiz.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Transferencia')!
+      .click();
+    await escribir(' Transferencia 0088412 ', 'referencia');
+    (raiz.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await enviar();
+
+    expect(close).toHaveBeenCalledWith({
+      cobro: { monto: 25000, medioPago: 'TRANSFERENCIA', referencia: 'Transferencia 0088412' },
+      abrirRecibo: false,
+    });
   });
 
   it('CUU7.5, camino 1.a: admite un monto menor que el saldo', async () => {
@@ -64,7 +85,9 @@ describe('CobrarCuota', () => {
     await escribir('10000.5');
     await enviar();
 
-    expect(close).toHaveBeenCalledWith(10000.5);
+    expect(close).toHaveBeenCalledWith(
+      expect.objectContaining({ cobro: expect.objectContaining({ monto: 10000.5 }) }),
+    );
   });
 
   it('no admite un monto mayor que el saldo ni uno en cero', async () => {

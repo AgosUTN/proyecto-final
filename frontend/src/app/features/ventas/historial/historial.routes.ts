@@ -28,6 +28,13 @@ export default [
         loadComponent: () => import('./pages/venta-editar-page'),
       },
       {
+        path: ':id/nota-de-credito',
+        title: 'Nota de crédito',
+        canActivate: [permissionGuard('ventas:cancelar')],
+        data: { breadcrumb: 'Nota de crédito' },
+        loadComponent: () => import('./pages/nota-credito-page'),
+      },
+      {
         // Compra de la tienda online que no se registró como venta por un problema
         path: 'compras/:id/completar',
         title: 'Completar compra',

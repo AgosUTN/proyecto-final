@@ -396,6 +396,7 @@ describe('VentaRedesSocialesPage', () => {
 
     await cambiar('[formcontrolname="numero"]', '30-71234567-1');
     await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await cambiar('[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe');
     await pulsar('Registrar venta por $4.500');
     const alta = backend.expectOne('ventas');
     expect(alta.request.body.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
@@ -418,6 +419,7 @@ describe('VentaRedesSocialesPage', () => {
     await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
     await cambiar('[formcontrolname="numero"]', '30-71234567-1');
     await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await cambiar('[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe');
     await pulsar('Registrar venta por $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
     await esperar();
@@ -438,6 +440,7 @@ describe('VentaRedesSocialesPage', () => {
     await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
     await cambiar('[formcontrolname="numero"]', '30-71234567-1');
     await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await cambiar('[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe');
     await pulsar('Registrar venta por $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
     await esperar();

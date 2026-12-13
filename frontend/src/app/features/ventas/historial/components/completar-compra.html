@@ -88,7 +88,7 @@
     <app-datos-comprador
       [appSeccionPagina]="paginas"
       seccion="cliente"
-      [inicial]="compra().receptor"
+      [inicial]="receptorInicial()"
       [ayuda]="ayudaDocumento()"
     />
     @if (direccion(); as inicial) {

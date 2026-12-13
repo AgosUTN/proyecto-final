@@ -6158,7 +6158,7 @@ export interface paths {
         };
         /**
          * Editar la política de devolución
-         * @description Define los días desde la compra en los que se acepta una devolución sin motivo, de 0 a 365.
+         * @description Define los días en los que se acepta una devolución sin motivo: en las ventas en el local, de 0 a 365; en las ventas a distancia, de 10 a 365 desde la entrega (Ley 24.240, artículo 34).
          *
          *     Permiso requerido: `parametros:editar`.
          */
@@ -7565,6 +7565,8 @@ export interface paths {
                  *
                  *     `VENTA_EDICION_CON_DEVOLUCIONES`: La venta tiene devoluciones y no admite modificaciones.
                  *
+                 *     `VENTA_EDICION_CON_NOTA_DE_CREDITO`: La venta tiene una nota de crédito y no admite modificaciones.
+                 *
                  *     `VENTA_EDICION_PEDIDO_ENTREGADO`: El pedido de la venta ya se entregó y la venta no admite modificaciones.
                  *
                  *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
@@ -8218,7 +8220,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar el cobro de una cuota
-         * @description Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda pagada con la fecha del cobro (RNS-CUO-04).
+         * @description Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda pagada con la fecha del cobro (RNS-CUO-04). Cada cobro emite su recibo.
          *
          *     Permiso requerido: `mayoristas:administrar`.
          */
@@ -8238,14 +8240,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Venta con la cuota actualizada. */
+                /** @description Venta con la cuota actualizada y el recibo del cobro. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            datos: components["schemas"]["VentaDetalle"];
+                            datos: components["schemas"]["CuotaCobrada"];
                         };
                     };
                 };
@@ -8499,7 +8501,9 @@ export interface paths {
                  *
                  *     `COMPROBANTE_VENTA_YA_FACTURADA`: La venta ya tiene una factura emitida.
                  *
-                 *     `COMPROBANTE_RECEPTOR_INCOMPLETO`: La factura A requiere el CUIT, la razón social y la condición frente al IVA del receptor.
+                 *     `COMPROBANTE_VENTA_CON_NOTAS`: La venta tiene una nota de crédito sobre su ticket y ya no se factura.
+                 *
+                 *     `COMPROBANTE_RECEPTOR_INCOMPLETO`: La factura A requiere el CUIT, la razón social, la condición frente al IVA y el domicilio del receptor.
                  *
                  *     `COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR`: El importe de la factura exige identificar al comprador con su CUIT o su documento.
                  *
@@ -8866,6 +8870,351 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comprobantes/nota-credito/venta/{ventaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar lo que resta acreditar de una venta
+         * @description Productos con sus unidades devueltas, envío, saldo del comprobante, formas de reintegro y cuotas sin cobrar: los datos con los que se carga una nota de crédito parcial. `motivo` informa por qué la venta no la admite.
+         *
+         *     Permiso requerido: `ventas:cancelar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ventaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lo que resta acreditar. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["AcreditacionDeVenta"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/nota-credito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir una nota de crédito parcial
+         * @description Acredita los productos que devuelve el cliente y, si corresponde, el envío (`DEVOLUCION`), o un importe sin devolución de productos (`AJUSTE`), sobre la factura autorizada de la venta o, si se registró sin factura, sobre su ticket. Admite varias notas hasta el importe del comprobante. La devolución actualiza el estado de la venta y solo las unidades de `cantidadAlStock` vuelven al stock. En una venta mayorista descuenta primero las cuotas sin cobrar; el resto se devuelve al cliente en la forma indicada. Si ARCA no responde, la nota queda pendiente; si la rechaza, no se emite. El procesador de pagos reintegra después de la autorización: si no lo concreta, el reintegro queda pendiente.
+         *
+         *     Permiso requerido: `ventas:cancelar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotaCreditoAlta"];
+                };
+            };
+            responses: {
+                /** @description Nota de crédito emitida. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_NOTA_VENTA_NO_ADMITE`: Solo se emiten notas de crédito de una venta completada o entregada que no esté cancelada.
+                 *
+                 *     `COMPROBANTE_NOTA_SIN_FACTURA`: La venta está pendiente de facturación. La nota de crédito se emite sobre su factura.
+                 *
+                 *     `COMPROBANTE_NOTA_FACTURA_PENDIENTE`: La factura está pendiente de autorización de ARCA. La nota de crédito requiere una factura autorizada.
+                 *
+                 *     `COMPROBANTE_SIN_SALDO`: El comprobante original ya tiene notas de crédito por todo su importe.
+                 *
+                 *     `COMPROBANTE_NOTA_EXCEDE_ORIGINAL`: El importe de la nota de crédito supera el saldo del comprobante original.
+                 *
+                 *     `COMPROBANTE_NOTA_CANTIDAD_INVALIDA`: La cantidad supera las unidades que resta devolver del producto.
+                 *
+                 *     `COMPROBANTE_NOTA_ENVIO_NO_CORRESPONDE`: La venta no tiene un envío cobrado o ya se acreditó.
+                 *
+                 *     `COMPROBANTE_NOTA_SIN_IMPORTE`: Los productos indicados no tienen un importe para acreditar.
+                 *
+                 *     `COMPROBANTE_REINTEGRO_REQUERIDO`: La nota de crédito deja un importe a favor del cliente y requiere la forma de reintegro.
+                 *
+                 *     `COMPROBANTE_REINTEGRO_NO_ADMITIDO`: La forma de reintegro no corresponde al cobro de la venta.
+                 *
+                 *     `COMPROBANTE_REINTEGRO_SUPERA_COBRO`: El importe supera lo que cobró el procesador de pagos. El reintegro requiere otra forma.
+                 *
+                 *     `COMPROBANTE_AUTORIZACION_RECHAZADA`: ARCA rechazó la autorización del comprobante.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comprobantes/{id}/reintegrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolver el reintegro pendiente de una nota de crédito
+         * @description Solicita de nuevo al procesador de pagos el reintegro que no concretó (`REINTEGRO_PROCESADOR`) o registra que el importe se devolvió por otra forma.
+         *
+         *     Permiso requerido: `ventas:cancelar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReintegroDeNota"];
+                };
+            };
+            responses: {
+                /** @description Nota de crédito reintegrada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ComprobanteFila"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROBANTE_SIN_REINTEGRO_PENDIENTE`: La nota de crédito no tiene un reintegro pendiente.
+                 *
+                 *     `COMPROBANTE_REINTEGRO_RECHAZADO`: El procesador de pagos no reintegró el importe. El reintegro sigue pendiente.
+                 *
+                 *     `COMPROBANTE_REINTEGRO_NO_ADMITIDO`: La forma de reintegro no corresponde al cobro de la venta.
+                 *
+                 *     `COMPROBANTE_REINTEGRO_SUPERA_COBRO`: El importe supera lo que cobró el procesador de pagos. El reintegro requiere otra forma.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comprobantes/{id}": {
         parameters: {
             query?: never;
@@ -8878,7 +9227,7 @@ export interface paths {
         post?: never;
         /**
          * Anular un comprobante pendiente de autorización
-         * @description Anula una factura o una nota que ARCA no autorizó (`SIN_AUTORIZACION`). Antes consulta a ARCA su numeración: si ARCA autorizó ese mismo comprobante en una solicitud cuya respuesta se perdió, registra su CAE y responde `COMPROBANTE_YA_AUTORIZADO`. Como ARCA no lo registró, el comprobante se elimina con su archivo (baja física) y los pendientes posteriores del mismo punto de venta, tipo y letra toman el número anterior. La venta de una factura anulada vuelve a quedar pendiente de facturación; la de una nota anulada admite emitirla de nuevo.
+         * @description Anula una factura o una nota que ARCA no autorizó (`SIN_AUTORIZACION`). Antes consulta a ARCA su numeración: si ARCA autorizó ese mismo comprobante en una solicitud cuya respuesta se perdió, registra su CAE y responde `COMPROBANTE_YA_AUTORIZADO`. Como ARCA no lo registró, el comprobante se elimina con su archivo (baja física) y los pendientes posteriores del mismo punto de venta, tipo y letra toman el número anterior. La venta de una factura anulada vuelve a quedar pendiente de facturación; la de una nota anulada admite emitirla de nuevo. Al anular una nota parcial se deja sin efecto lo que acreditó: el stock, las cuotas y el estado de la venta.
          *
          *     Permiso requerido: `ventas:cancelar`.
          */
@@ -8945,6 +9294,10 @@ export interface paths {
                  *
                  *     `COMPROBANTE_CON_NOTAS`: La factura tiene notas de crédito asociadas, que deben anularse antes.
                  *
+                 *     `COMPROBANTE_NOTA_REINTEGRADA`: El procesador de pagos ya reintegró el importe de la nota de crédito, que no se anula.
+                 *
+                 *     `COMPROBANTE_NOTA_SIN_STOCK`: Las unidades que la nota de crédito devolvió al stock ya no están disponibles. La nota no se anula.
+                 *
                  *     `COMPROBANTE_YA_AUTORIZADO`: ARCA ya había autorizado el comprobante. Se registró su CAE y el comprobante no se anula.
                  *
                  *     `COMPROBANTE_NUMERO_EN_CONFLICTO`: ARCA tiene autorizado otro comprobante con el mismo número. El comprobante no se anula.
@@ -8993,13 +9346,15 @@ export interface paths {
         };
         /**
          * Obtener el archivo de un comprobante
-         * @description PDF del comprobante: el ticket y sus notas, en tira de 80 mm; las facturas y sus notas, en hoja A4. Se genera la primera vez que se pide y queda guardado; el de un comprobante pendiente se genera de nuevo cuando ARCA lo autoriza, con su CAE y su código QR. También lo descarga quien registra ventas (`ventas:registrar`).
+         * @description PDF del comprobante: el ticket, en tira de 80 mm; las facturas y las notas, en hoja A4. Con `formato=TIRA`, la factura se genera en tira de 80 mm, con su CAE y su código QR, para la impresora del mostrador. Se genera la primera vez que se pide y queda guardado; el de un comprobante pendiente se genera de nuevo cuando ARCA lo autoriza, con su CAE y su código QR. También lo descarga quien registra ventas (`ventas:registrar`).
          *
          *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    formato?: "HOJA" | "TIRA";
+                };
                 header?: never;
                 path: {
                     id: number;
@@ -9075,6 +9430,298 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recibos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los cobros a clientes mayoristas
+         * @description Cobros de cuotas con su recibo, del más reciente al más antiguo salvo otra dirección. Filtros por cliente mayorista y por venta. Los cobros anteriores a los recibos no figuran.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    clienteMayoristaId?: number;
+                    ventaId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de recibos. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ReciboFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recibos/{id}/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el archivo de un recibo
+         * @description PDF del recibo en hoja A4, con la letra X. Se genera en cada pedido; el de un recibo anulado lo indica.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo del recibo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `RECIBO_ARCHIVO_NO_DISPONIBLE`: El recibo requiere la razón social y el CUIT del negocio, que se completan en los datos fiscales. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recibos/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular un recibo
+         * @description Deja sin efecto el cobro: la cuota vuelve a adeudar su importe. El recibo se conserva con la fecha de su anulación. No se anula el de una venta cancelada ni el de un cobro que una nota de crédito ya reintegró.
+         *
+         *     Permiso requerido: `mayoristas:administrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recibo anulado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ReciboFila"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECIBO_YA_ANULADO`: El recibo ya está anulado.
+                 *
+                 *     `RECIBO_VENTA_CANCELADA`: La venta está cancelada y sus recibos no se anulan.
+                 *
+                 *     `RECIBO_COBRO_REINTEGRADO`: Una nota de crédito ya reintegró parte de lo cobrado. El recibo no puede anularse.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -12131,6 +12778,7 @@ export interface components {
         };
         PoliticaDevolucionEdicion: {
             diasHastaSinMotivo: number;
+            diasHastaSinMotivoDistancia: number;
         };
         DatosFiscalesEdicion: {
             cuit: string;
@@ -12213,6 +12861,8 @@ export interface components {
                 tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
                 /** @default null */
                 numeroDocumento: string | null;
+                /** @default null */
+                domicilio: string | null;
             } | null;
             /** @enum {string} */
             estadoFacturacion?: "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
@@ -12250,6 +12900,8 @@ export interface components {
                 tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
                 /** @default null */
                 numeroDocumento: string | null;
+                /** @default null */
+                domicilio: string | null;
             } | null;
             /** @default null */
             cuotas: {
@@ -12291,6 +12943,10 @@ export interface components {
         };
         CuotaCobro: {
             monto: number;
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "TRANSFERENCIA";
+            /** @default null */
+            referencia: string | null;
         };
         FacturaAlta: {
             ventaId: number;
@@ -12305,6 +12961,8 @@ export interface components {
                 tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
                 /** @default null */
                 numeroDocumento: string | null;
+                /** @default null */
+                domicilio: string | null;
             };
         };
         FacturaLote: {
@@ -12312,6 +12970,38 @@ export interface components {
         };
         NotaCancelacion: {
             ventaId: number;
+        };
+        NotaCreditoAlta: {
+            /** @constant */
+            clase: "DEVOLUCION";
+            ventaId: number;
+            /** @default null */
+            formaReintegro: ("DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE") | null;
+            /** @enum {string} */
+            motivo: "DEFECTO_FABRICACION" | "PRODUCTO_EQUIVOCADO" | "DANADO_EN_ENVIO" | "CAMBIO_OPINION" | "OTRO";
+            /** @default null */
+            detalle: string | null;
+            lineas: {
+                lineaVentaId: number;
+                cantidad: number;
+                cantidadAlStock: number;
+            }[];
+            /** @default false */
+            acreditaEnvio: boolean;
+        } | {
+            /** @constant */
+            clase: "AJUSTE";
+            ventaId: number;
+            /** @default null */
+            formaReintegro: ("DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE") | null;
+            /** @enum {string} */
+            motivo: "DESCUENTO" | "BONIFICACION" | "DIFERENCIA_PRECIO" | "OTRO";
+            detalle: string;
+            importe: number;
+        };
+        ReintegroDeNota: {
+            /** @enum {string} */
+            formaReintegro: "DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE";
         };
         CondicionPagoAlta: {
             nombre: string;
@@ -12372,6 +13062,8 @@ export interface components {
                 tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
                 /** @default null */
                 numeroDocumento: string | null;
+                /** @default null */
+                domicilio: string | null;
             } | null;
             entrega?: components["schemas"]["EntregaAlta"] | null;
         };
@@ -12708,6 +13400,7 @@ export interface components {
         };
         PoliticaDevolucionDetalle: {
             diasHastaSinMotivo: number;
+            diasHastaSinMotivoDistancia: number;
             /** Format: date-time */
             fechaUltimaModificacion: string;
         };
@@ -12819,11 +13512,13 @@ export interface components {
             cobroEnProceso: boolean;
             receptor: components["schemas"]["ReceptorVenta"];
             entrega: components["schemas"]["EntregaDeVenta"] | null;
+            arrepentimiento: components["schemas"]["Arrepentimiento"] | null;
             clienteMayoristaId: number | null;
             lineas: components["schemas"]["LineaVenta"][];
             cuotas: components["schemas"]["Cuota"][];
             comprobantes: components["schemas"]["ComprobanteDeVenta"][];
             cobrado: number;
+            reintegrado: number;
             diferenciaDeCobro: number;
             version: number;
             edicion: components["schemas"]["EdicionPosible"];
@@ -12835,11 +13530,17 @@ export interface components {
             condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
             tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
             numeroDocumento: string | null;
+            domicilio: string | null;
         };
         EntregaDeVenta: {
             nombreDestinatario: string;
             telefonoContacto: string | null;
             direccion: components["schemas"]["Direccion"];
+        };
+        Arrepentimiento: {
+            dias: number;
+            hasta: string | null;
+            vigente: boolean;
         };
         LineaVenta: {
             id: number;
@@ -12857,12 +13558,14 @@ export interface components {
             alicuotaIva: number;
             /** @enum {string} */
             estado: "VIGENTE" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL" | "CANCELADA";
+            cantidadDevuelta: number;
         };
         Cuota: {
             id: number;
             numeroCuota: number;
             importe: number;
             importeCobrado: number;
+            importeAcreditado: number;
             saldo: number;
             /** Format: date */
             fechaVencimiento: string;
@@ -12884,10 +13587,23 @@ export interface components {
             codigoAutorizacion: string | null;
             motivoRechazoAutorizacion: string | null;
             comprobanteOriginalId: number | null;
+            saldo: number | null;
+            notaCredito: {
+                /** @enum {string} */
+                clase: "DEVOLUCION" | "AJUSTE";
+                /** @enum {string} */
+                motivo: "DEFECTO_FABRICACION" | "PRODUCTO_EQUIVOCADO" | "DANADO_EN_ENVIO" | "CAMBIO_OPINION" | "DESCUENTO" | "BONIFICACION" | "DIFERENCIA_PRECIO" | "OTRO";
+                detalle: string | null;
+                usuario: string;
+                importeReintegro: number;
+                formaReintegro: ("DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE") | null;
+                fechaReintegro: string | null;
+                reintegroPendiente: boolean;
+            } | null;
         };
         EdicionPosible: {
             editable: boolean;
-            motivo: ("FACTURADA" | "FACTURA_PENDIENTE" | "CANCELADA" | "CON_DEVOLUCIONES" | "PEDIDO_ENTREGADO" | "COBRO_EN_PROCESO" | "PLAZO_VENCIDO") | null;
+            motivo: ("FACTURADA" | "FACTURA_PENDIENTE" | "CANCELADA" | "CON_DEVOLUCIONES" | "CON_NOTA_DE_CREDITO" | "PEDIDO_ENTREGADO" | "COBRO_EN_PROCESO" | "PLAZO_VENCIDO") | null;
             hasta: string | null;
         };
         EdicionVenta: {
@@ -12935,6 +13651,7 @@ export interface components {
             numeroCuota: number;
             importe: number;
             importeCobrado: number;
+            importeAcreditado: number;
             saldo: number;
             /** Format: date */
             fechaVencimiento: string;
@@ -12942,6 +13659,64 @@ export interface components {
             ventaId: number;
             venta: string;
             cuotasDeLaVenta: number;
+        };
+        CuotaCobrada: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** @enum {string} */
+            estadoFacturacion: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            totalNeto: number;
+            unidades: number;
+            vendedor: string | null;
+            cliente: string | null;
+            motivoRechazoFactura: string | null;
+            totalBruto: number;
+            totalDescuentos: number;
+            totalImpuestos: number;
+            totalEnvio: number;
+            preciosIncluyenIva: boolean;
+            cobroEnProceso: boolean;
+            receptor: components["schemas"]["ReceptorVenta"];
+            entrega: components["schemas"]["EntregaDeVenta"] | null;
+            arrepentimiento: components["schemas"]["Arrepentimiento"] | null;
+            clienteMayoristaId: number | null;
+            lineas: components["schemas"]["LineaVenta"][];
+            cuotas: components["schemas"]["Cuota"][];
+            comprobantes: components["schemas"]["ComprobanteDeVenta"][];
+            cobrado: number;
+            reintegrado: number;
+            diferenciaDeCobro: number;
+            version: number;
+            edicion: components["schemas"]["EdicionPosible"];
+            ediciones: components["schemas"]["EdicionVenta"][];
+            recibo: components["schemas"]["ReciboFila"];
+        };
+        ReciboFila: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fecha: string;
+            ventaId: number;
+            venta: string;
+            numeroCuota: number;
+            cantidadCuotas: number;
+            /** Format: date */
+            fechaVencimiento: string;
+            saldoAnterior: number;
+            importe: number;
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            referencia: string | null;
+            usuario: string;
+            fechaAnulacion: string | null;
         };
         ComprobanteFila: {
             id: number;
@@ -12967,6 +13742,7 @@ export interface components {
             venta: string;
             comprobanteOriginalId: number | null;
             comprobanteOriginal: string | null;
+            saldo: number | null;
             tipoAutorizacion: ("CAE" | "CAEA" | "SIN_AUTORIZACION") | null;
             codigoAutorizacion: string | null;
             fechaVencimientoAutorizacion: string | null;
@@ -12979,6 +13755,55 @@ export interface components {
                 code: string;
                 mensaje: string;
                 detalle: string | null;
+            }[];
+        };
+        AcreditacionDeVenta: {
+            ventaId: number;
+            venta: string;
+            motivo: ("VENTA_NO_ADMITE" | "SIN_FACTURA" | "FACTURA_PENDIENTE" | "SIN_SALDO") | null;
+            comprobante: {
+                id: number;
+                /** @enum {string} */
+                tipo: "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO" | "TICKET";
+                /** @enum {string} */
+                letra: "A" | "B" | "C" | "E" | "NO_APLICA";
+                denominacion: string;
+                /** Format: date-time */
+                fechaEmision: string;
+                importeTotal: number;
+                importeIva: number;
+                cuitReceptor: string | null;
+                razonSocialReceptor: string | null;
+                tipoDocumentoReceptor: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                numeroDocumentoReceptor: string | null;
+            } | null;
+            saldo: number;
+            arrepentimiento: components["schemas"]["Arrepentimiento"] | null;
+            lineas: {
+                lineaVentaId: number;
+                producto: string;
+                codigoSku: string;
+                color: string | null;
+                material: string | null;
+                tamanio: string | null;
+                cantidad: number;
+                devueltas: number;
+                importe: number;
+                importeAcreditado: number;
+                alicuotaIva: number;
+            }[];
+            envio: {
+                importe: number;
+                acreditado: number;
+                alicuotaIva: number;
+            };
+            formasReintegro: ("DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE")[];
+            reintegrable: number | null;
+            cuotasPendientes: {
+                numeroCuota: number;
+                /** Format: date */
+                fechaVencimiento: string;
+                saldo: number;
             }[];
         };
         CondicionPagoFila: {

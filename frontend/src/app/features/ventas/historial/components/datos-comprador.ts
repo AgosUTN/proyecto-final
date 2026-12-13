@@ -20,6 +20,7 @@ import {
   campoConError,
   compradorDe,
   condicionExigeCuit,
+  condicionExigeDomicilio,
   erroresDeReceptor,
   identificacionesDe,
   receptorDe,
@@ -69,6 +70,16 @@ import { Campo, InputCampo, Panel } from '@shared/ui';
         >
           <input appInput formControlName="razonSocial" autocomplete="off" maxlength="150" />
         </app-campo>
+        @if (exigeDomicilio()) {
+          <app-campo
+            class="comprador__domicilio"
+            etiqueta="Domicilio comercial"
+            obligatorio
+            [error]="errores().domicilio ?? null"
+          >
+            <input appInput formControlName="domicilio" autocomplete="off" maxlength="200" />
+          </app-campo>
+        }
       </form>
     </app-panel>
   `,
@@ -83,6 +94,10 @@ import { Campo, InputCampo, Panel } from '@shared/ui';
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       gap: var(--esp-3) var(--esp-4);
       align-items: start;
+    }
+
+    .comprador__domicilio {
+      grid-column: 1 / -1;
     }
   `,
 })
@@ -102,6 +117,9 @@ export class DatosDelComprador implements OnInit {
   });
   protected readonly condiciones = Object.entries(NOMBRE_CONDICION_IVA) as [CondicionIva, string][];
   protected readonly exigeCuit = computed(() => condicionExigeCuit(this.datos().condicionIva));
+  protected readonly exigeDomicilio = computed(() =>
+    condicionExigeDomicilio(this.datos().condicionIva),
+  );
   protected readonly identificaciones = computed(() =>
     identificacionesDe(this.datos().condicionIva),
   );

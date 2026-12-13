@@ -55,6 +55,7 @@ describe('receptor de una factura', () => {
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: null,
     });
     expect(receptorDe(comprador({ identificacion: 'DNI', numero: ' 28456789 ' }))).toEqual({
       cuit: null,
@@ -62,6 +63,7 @@ describe('receptor de una factura', () => {
       condicionIva: 'CONSUMIDOR_FINAL',
       tipoDocumento: 'DNI',
       numeroDocumento: '28456789',
+      domicilio: null,
     });
     expect(receptorDe(comprador({ razonSocial: 'Ana Ruiz' }))?.razonSocial).toBe('Ana Ruiz');
   });
@@ -73,19 +75,27 @@ describe('receptor de una factura', () => {
       condicionIva: null,
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: null,
     };
     expect(compradorDe(sinDatos)).toEqual(COMPRADOR_SIN_DATOS);
-    expect(compradorDe({ ...sinDatos, tipoDocumento: 'DNI', numeroDocumento: '28456789' })).toEqual(
-      comprador({ identificacion: 'DNI', numero: '28456789' }),
-    );
+    expect(
+      compradorDe({
+        ...sinDatos,
+        tipoDocumento: 'DNI',
+        numeroDocumento: '28456789',
+        domicilio: null,
+      }),
+    ).toEqual(comprador({ identificacion: 'DNI', numero: '28456789' }));
     expect(
       compradorDe({
         ...sinDatos,
         cuit: '30712345671',
         razonSocial: 'Hotel Plaza SA',
         condicionIva: 'RESPONSABLE_INSCRIPTO',
+        domicilio: 'Corrientes 1250, Santa Fe',
       }),
     ).toEqual({
+      domicilio: 'Corrientes 1250, Santa Fe',
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       identificacion: 'CUIT',
       numero: '30712345671',
@@ -123,7 +133,20 @@ describe('receptor de una factura', () => {
         comprador({ condicionIva: 'RESPONSABLE_INSCRIPTO', identificacion: 'CUIT' }),
         CONTROL,
       ),
-    ).toEqual({ numero: 'Campo obligatorio.', razonSocial: 'Campo obligatorio.' });
+    ).toEqual({
+      numero: 'Campo obligatorio.',
+      razonSocial: 'Campo obligatorio.',
+      domicilio: 'Campo obligatorio.',
+    });
+  });
+
+  it('RG 1415: el domicilio comercial se informa solo si el comprador no es consumidor final', () => {
+    const exento = comprador({ condicionIva: 'EXENTO', razonSocial: 'Biblioteca Popular' });
+    expect(validarComprador(exento, CONTROL).domicilio).toBe('Campo obligatorio.');
+    expect(receptorDe({ ...exento, domicilio: ' Rivadavia 45 ' })?.domicilio).toBe('Rivadavia 45');
+    expect(
+      receptorDe(comprador({ razonSocial: 'Ana Ruiz', domicilio: 'Rivadavia 45' }))?.domicilio,
+    ).toBeNull();
   });
 
   it('desde el importe que fija ARCA, exige identificar al comprador', () => {

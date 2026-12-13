@@ -10,9 +10,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { filter, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { ESTADO_FACTURACION, ESTADO_VENTA, Estado } from '@core/estados/estados';
-import { NOMBRE_CONDICION_IVA } from '@core/estados/nombres';
+import { NOMBRE_CONDICION_IVA, NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { CuitPipe, formatearCuit } from '@core/formatters/cuit.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
@@ -21,6 +22,7 @@ import { textoDeError } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
+  AccionMenu,
   AccionesFila,
   Alerta,
   Boton,
@@ -29,23 +31,29 @@ import {
   ColumnaTabla,
   DialogoService,
   EstadoVacio,
+  MenuAcciones,
+  OpcionSegmentado,
   Paginador,
   Panel,
   SeccionDePagina,
   SeccionPagina,
   SeccionesPagina,
+  Segmentado,
   Sello,
   Skeleton,
   Tabla,
   ToastService,
 } from '@shared/ui';
-import { abrirCobrarCuota } from '../components/cobrar-cuota';
+import { CobroDeCuota, abrirCobrarCuota } from '../components/cobrar-cuota';
 import {
   CuentaCorrienteDto,
   CuotaPendienteDto,
+  ReciboDto,
   VentaFilaDto,
 } from '../data-access/models/ventas-mayoristas.dto';
 import { VentasMayoristasApi } from '../data-access/ventas-mayoristas.api';
+
+type Historial = 'compras' | 'cobros';
 
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
@@ -67,6 +75,8 @@ function codigoDe(error: unknown): string {
     Tabla,
     CeldaTabla,
     AccionesFila,
+    MenuAcciones,
+    Segmentado,
     Paginador,
     Sello,
     Alerta,
@@ -189,7 +199,8 @@ export default class ClienteMayoristaFichaPage {
     ...(this.veCompras()
       ? [{ id: 'compras', etiqueta: 'Compras', cuenta: this.totalCompras() || null }]
       : []),
-    { id: 'datos', etiqueta: 'Crédito y datos' },
+    { id: 'cobros', etiqueta: 'Cobros', cuenta: this.totalRecibos() || null },
+    { id: 'datos', etiqueta: 'Datos' },
   ]);
   protected readonly errorCompras = computed(() =>
     this.compras.error() ? textoDeError(codigoDe(this.compras.error())) : null,
@@ -210,23 +221,115 @@ export default class ClienteMayoristaFichaPage {
     this.pagina.set(1);
   }
 
+  // --- Cobros ----------------------------------------------------------------------------------
+  /** Historial que se muestra en la segunda tabla; en teléfono lo elige la pestaña. */
+  private readonly historialElegido = signal<Historial>('compras');
+  protected readonly historial = computed<Historial>(() =>
+    this.veCompras() ? this.historialElegido() : 'cobros',
+  );
+  protected readonly opcionesHistorial: OpcionSegmentado[] = [
+    { valor: 'compras', etiqueta: 'Compras' },
+    { valor: 'cobros', etiqueta: 'Cobros' },
+  ];
+  protected elegirHistorial(valor: string): void {
+    this.historialElegido.set(valor as Historial);
+  }
+
+  protected readonly paginaRecibos = signal(1);
+  protected readonly tamanioRecibos = signal(5);
+  protected readonly recibos = httpResource<Paginado<ReciboDto>>(() =>
+    this.api.recibosUrl(Number(this.id()), this.paginaRecibos(), this.tamanioRecibos()),
+  );
+  protected readonly filasRecibos = computed(() =>
+    this.recibos.hasValue() ? this.recibos.value().datos : [],
+  );
+  protected readonly totalRecibos = computed(() =>
+    this.recibos.hasValue() ? this.recibos.value().total : 0,
+  );
+  protected readonly errorRecibos = computed(() =>
+    this.recibos.error() ? textoDeError(codigoDe(this.recibos.error())) : null,
+  );
+  protected readonly columnasRecibos: ColumnaTabla<ReciboDto>[] = [
+    { clave: 'numero', encabezado: 'Recibo', principal: true },
+    { clave: 'fecha', encabezado: 'Fecha' },
+    { clave: 'cuota', encabezado: 'Cuota' },
+    { clave: 'medio', encabezado: 'Medio de pago', secundaria: true },
+    { clave: 'importe', encabezado: 'Importe', alinear: 'fin' },
+  ];
+  protected readonly claveRecibo = (r: ReciboDto) => r.id;
+  protected readonly medioDe = (r: ReciboDto) => NOMBRE_MEDIO[r.medioPago];
+  protected readonly urlDeRecibo = (r: ReciboDto) => this.api.urlDeRecibo(r.id);
+
+  protected cambiarTamanioRecibos(tamanio: number): void {
+    this.tamanioRecibos.set(tamanio);
+    this.paginaRecibos.set(1);
+  }
+
+  protected accionesDeRecibo(recibo: ReciboDto): AccionMenu[] {
+    const abrir = { etiqueta: 'Abrir recibo', alHacer: () => this.abrirRecibo(recibo.id) };
+    return recibo.fechaAnulacion
+      ? [abrir]
+      : [abrir, { etiqueta: 'Anular', peligro: true, alHacer: () => this.anular(recibo) }];
+  }
+
+  private abrirRecibo(reciboId: number): void {
+    window.open(this.api.urlDeRecibo(reciboId), '_blank', 'noopener');
+  }
+
+  private anular(recibo: ReciboDto): void {
+    if (this.cobrando() !== null) return;
+    this.errorCobro.set(null);
+    this.dialogo
+      .confirmar({
+        titulo: `Anular el recibo ${recibo.numero}`,
+        mensaje: `La cuota ${recibo.numeroCuota} de la venta ${recibo.venta} vuelve a adeudar ${formatearArs(recibo.importe)}. El recibo conserva su número y queda anulado. La acción es irreversible.`,
+        accion: 'Anular recibo',
+        cancelar: 'Volver',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.api.anularRecibo(recibo.id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.toast.exito('Recibo anulado.');
+          this.actualizar();
+        },
+        error: (error: unknown) => {
+          this.fallo.set('El recibo no se anuló.');
+          this.errorCobro.set(textoDeError(codigoDe(error)));
+          this.actualizar();
+        },
+      });
+  }
+
+  /** Un cobro o su anulación cambia la deuda, los recibos y el estado de las compras. */
+  private actualizar(): void {
+    this.cuenta.reload();
+    this.recibos.reload();
+    this.compras.reload();
+  }
+
   // --- Cobro de una cuota (CUU7.5) -------------------------------------------------------------
   protected readonly cobrando = signal<number | null>(null);
   protected readonly errorCobro = signal<string | null>(null);
+  protected readonly fallo = signal('El cobro no se registró.');
 
   protected cobrar(cuota: CuotaPendienteDto): void {
     const cliente = this.cliente();
     if (!cliente || this.cobrando() !== null) return;
     abrirCobrarCuota(this.dialogo, { cuota, cliente: cliente.razonSocial })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((monto) => this.registrarCobro(cuota, monto));
+      .subscribe((datos) => this.registrarCobro(cuota, datos));
   }
 
-  private registrarCobro(cuota: CuotaPendienteDto, monto: number): void {
+  private registrarCobro(cuota: CuotaPendienteDto, { cobro, abrirRecibo }: CobroDeCuota): void {
     this.cobrando.set(cuota.id);
     this.errorCobro.set(null);
     this.api
-      .cobrarCuota(cuota.ventaId, cuota.id, monto)
+      .cobrarCuota(cuota.ventaId, cuota.id, cobro)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (venta) => {
@@ -238,10 +341,14 @@ export default class ClienteMayoristaFichaPage {
               ? `Cobro parcial registrado. La cuota conserva un saldo de ${formatearArs(cobrada.saldo)}.`
               : 'Cobro registrado.',
           );
-          this.cuenta.reload();
+          if (abrirRecibo) this.abrirRecibo(venta.recibo.id);
+          this.historialElegido.set('cobros');
+          this.paginaRecibos.set(1);
+          this.actualizar();
         },
         error: (error: unknown) => {
           this.cobrando.set(null);
+          this.fallo.set('El cobro no se registró.');
           this.errorCobro.set(textoDeError(codigoDe(error)));
           this.cuenta.reload();
         },

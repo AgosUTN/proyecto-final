@@ -1,4 +1,4 @@
-<app-cabecera compacta titulo="Parámetros" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Parámetros" [bajada]="bajada" />
 
 <app-pestanas
   class="secciones"
@@ -32,21 +32,22 @@
 
       <section class="ficha" aria-labelledby="politica-plazo">
         <div class="ficha__cuerpo formulario__campos">
-          <h2 id="politica-plazo" class="t-panel">Plazo de devolución</h2>
+          <h2 id="politica-plazo" class="t-panel">Plazo de devolución sin motivo</h2>
           <p class="formulario__intro">
-            Días posteriores a la compra en los que se acepta una devolución sin indicar motivo.
-            Rige para las solicitudes nuevas.
+            Días corridos desde la entrega en los que se acepta una devolución sin indicar un
+            motivo.
           </p>
           @if (detalle.isLoading() && !politica()) {
             <app-skeleton [anchos]="['40%', '70%']" />
           } @else {
             <div class="grilla-campos">
               <app-campo
-                etiqueta="Días para devolver sin motivo"
+                class="ocupa-2"
+                etiqueta="Ventas en el local"
                 sufijo="días"
                 obligatorio
                 [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, toda devolución requiere un motivo.'"
-                [error]="errorDias()"
+                [error]="errorDias('diasHastaSinMotivo')"
               >
                 <input
                   appInput="num"
@@ -58,6 +59,36 @@
                   formControlName="diasHastaSinMotivo"
                 />
               </app-campo>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Ventas a distancia"
+                sufijo="días"
+                obligatorio
+                [ayuda]="
+                  'De ' +
+                  diasMinimosADistancia +
+                  ' a ' +
+                  diasMaximos +
+                  '. La Ley 24.240 exige al menos ' +
+                  diasMinimosADistancia +
+                  '.'
+                "
+                [error]="errorDias('diasHastaSinMotivoDistancia')"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="numeric"
+                  [min]="diasMinimosADistancia"
+                  [max]="diasMaximos"
+                  step="1"
+                  formControlName="diasHastaSinMotivoDistancia"
+                />
+              </app-campo>
+              <p class="formulario__nota ocupa-todo">
+                Son ventas a distancia las de redes sociales, la tienda online y Mercado Libre. Su
+                comprobante informa el plazo de arrepentimiento.
+              </p>
               @if (politica(); as p) {
                 <p class="formulario__nota ocupa-todo">
                   Última modificación: {{ p.fechaUltimaModificacion | fecha: 'hora' }}

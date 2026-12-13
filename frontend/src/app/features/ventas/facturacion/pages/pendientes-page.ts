@@ -19,7 +19,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { Paginado } from '@shared/data-access/api.types';
-import { pageQueryDesdeUrl } from '@shared/data-access/page-query';
+import { PageQuery, pageQueryDesdeUrl } from '@shared/data-access/page-query';
 import { conInstantes, rangoInvalido } from '@shared/data-access/rango-fechas';
 import {
   Alerta,
@@ -31,21 +31,29 @@ import {
   DialogoService,
   EstadoVacio,
   InputCampo,
+  OpcionSegmentado,
   OrdenTabla,
   Paginador,
   Pestanas,
+  Segmentado,
   Sello,
   Tabla,
 } from '@shared/ui';
 import { FacturacionApi, VENTAS_POR_LOTE } from '../data-access/facturacion.api';
 import { VentaFilaDto } from '../data-access/models/facturacion.dto';
+import { fueraDePlazo, limiteDeFacturacion, ultimoDiaFueraDePlazo } from '../data-access/plazo';
 import { RUTA_SECCION, SECCIONES_FACTURACION, SeccionFacturacion } from '../facturacion.secciones';
 
 const ESPERA_BUSQUEDA_MS = 300;
 
 /** Filtros propios del listado que se borran con «Quitar filtros». */
-const FILTROS = ['desde', 'hasta'] as const;
+const FILTROS = ['desde', 'hasta', 'plazo'] as const;
 type Filtro = (typeof FILTROS)[number];
+
+const PLAZOS: OpcionSegmentado[] = [
+  { valor: 'todas', etiqueta: 'Todas' },
+  { valor: 'fuera', etiqueta: 'Fuera de plazo' },
+];
 
 /** Venta que el lote no facturó, con el texto de su motivo. */
 interface Rechazo {
@@ -90,6 +98,7 @@ function enTramos<T>(lista: T[], tamanio: number): T[][] {
     Alerta,
     Boton,
     InputCampo,
+    Segmentado,
     Sello,
     ArsPipe,
     FechaPipe,
@@ -113,8 +122,50 @@ export default class PendientesPage {
   protected readonly rangoInvalido = computed(() => rangoInvalido(this.query()));
 
   protected readonly lista = httpResource<Paginado<VentaFilaDto>>(() =>
-    this.rangoInvalido() ? undefined : this.api.pendientesUrl(conInstantes(this.query())),
+    this.rangoInvalido() ? undefined : this.api.pendientesUrl(conInstantes(this.consulta())),
   );
+
+  // --- Plazo de facturación --------------------------------------------------------------------
+  protected readonly plazos = PLAZOS;
+  protected readonly plazo = computed(() => this.query().filtros?.['plazo'] ?? 'todas');
+
+  /** «Fuera de plazo» son las ventas de los meses anteriores: se consultan con la fecha final del listado. */
+  private readonly consulta = computed<PageQuery>(() => {
+    const { plazo, ...filtros } = this.query().filtros ?? {};
+    if (plazo === 'fuera') {
+      const limite = ultimoDiaFueraDePlazo();
+      if (!filtros['hasta'] || filtros['hasta'] > limite) filtros['hasta'] = limite;
+    }
+    return { ...this.query(), filtros };
+  });
+
+  /** Cuántas ventas quedaron fuera de plazo, sin los filtros del listado. */
+  private readonly fueraDePlazo = httpResource<Paginado<VentaFilaDto>>(() =>
+    this.api.pendientesUrl(
+      conInstantes({ pagina: 1, tamanio: 1, filtros: { hasta: ultimoDiaFueraDePlazo() } }),
+    ),
+  );
+  protected readonly avisoPlazo = computed(() => {
+    const total = this.fueraDePlazo.hasValue() ? this.fueraDePlazo.value().total : 0;
+    if (total === 0) return null;
+    return total === 1
+      ? {
+          titulo: '1 venta está fuera del plazo de facturación.',
+          detalle: 'Al facturarla, lleva la fecha de hoy.',
+        }
+      : {
+          titulo: `${total.toLocaleString('es-AR')} ventas están fuera del plazo de facturación.`,
+          detalle: 'Al facturarlas, llevan la fecha de hoy.',
+        };
+  });
+  protected readonly limiteDe = (v: VentaFilaDto) => limiteDeFacturacion(v.fecha);
+  protected readonly vencida = (v: VentaFilaDto) => fueraDePlazo(v.fecha);
+
+  protected filtrarPlazo(valor: string): void {
+    this.query.actualizar({
+      filtros: { ...this.query().filtros, plazo: valor === 'fuera' ? valor : '' },
+    });
+  }
 
   protected readonly filas = computed<VentaFilaDto[]>(() =>
     this.lista.hasValue() && !this.rangoInvalido() ? this.lista.value().datos : [],
@@ -148,6 +199,7 @@ export default class PendientesPage {
     { clave: 'cliente', encabezado: 'Comprador' },
     { clave: 'total', encabezado: 'Total', alinear: 'fin', ordenable: true },
     { clave: 'estado', encabezado: 'Estado', secundaria: true },
+    { clave: 'plazo', encabezado: 'Plazo' },
   ];
   protected readonly claveFila = (v: VentaFilaDto) => v.id;
   protected readonly descripcionFila = (v: VentaFilaDto) => `la venta ${v.numero}`;
@@ -261,6 +313,7 @@ export default class PendientesPage {
           });
           this.seleccion.set([]);
           this.lista.reload();
+          this.fueraDePlazo.reload();
         },
         error: (error: unknown) => {
           // Un lote anterior pudo emitir facturas: el listado se consulta de nuevo para reflejarlo

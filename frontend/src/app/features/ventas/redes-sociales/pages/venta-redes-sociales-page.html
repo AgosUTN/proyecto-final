@@ -219,6 +219,16 @@
           >
             <input appInput formControlName="razonSocial" autocomplete="off" maxlength="150" />
           </app-campo>
+          @if (exigeDomicilio()) {
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Domicilio comercial"
+              obligatorio
+              [error]="errores().domicilio ?? null"
+            >
+              <input appInput formControlName="domicilio" autocomplete="off" maxlength="200" />
+            </app-campo>
+          }
         </form>
       } @else {
         <p class="redes__nota">{{ notaComprador() }}</p>

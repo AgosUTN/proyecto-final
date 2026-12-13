@@ -170,7 +170,7 @@ describe('CompraCompletarPage', () => {
     expect(solicitud.request.body).toMatchObject({
       fechaActualizacion: COMPRA.fechaActualizacion,
       lineas: [{ varianteId: 3 }, { varianteId: 8 }],
-      receptor: { tipoDocumento: 'DNI', numeroDocumento: '31456789' },
+      receptor: { tipoDocumento: 'DNI', numeroDocumento: '31456789', domicilio: null },
       entrega: { direccion: { calle: 'Corrientes', provincia: 'ENTRE_RIOS' } },
     });
     solicitud.flush({

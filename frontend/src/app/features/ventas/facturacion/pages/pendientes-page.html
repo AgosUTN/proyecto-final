@@ -8,6 +8,11 @@
   (seleccionChange)="irA($event)"
 />
 
+@if (avisoPlazo(); as aviso) {
+  <app-alerta class="facturacion__resultado" tono="adv" rol="status" [titulo]="aviso.titulo">
+    La factura se emite hasta el último día del mes de la entrega. {{ aviso.detalle }}
+  </app-alerta>
+}
 @if (errorLote(); as mensaje) {
   <app-alerta
     class="facturacion__resultado"
@@ -84,6 +89,13 @@
       [value]="texto()"
       (input)="buscar($event)"
     />
+    <app-segmentado
+      class="facturacion__plazo"
+      etiqueta="Plazo de facturación"
+      [opciones]="plazos"
+      [valor]="plazo()"
+      (valorChange)="filtrarPlazo($event)"
+    />
     <label class="facturacion__fecha">
       <span class="t-peq">Desde</span>
       <input
@@ -147,6 +159,13 @@
 
   <ng-template appCelda="total" let-v>
     <span class="num celda-principal">{{ v.totalNeto | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="plazo" let-v>
+    <span class="num">{{ limiteDe(v) | fecha }}</span>
+    @if (vencida(v)) {
+      <app-sello class="facturacion__sello" tono="error">Fuera de plazo</app-sello>
+    }
   </ng-template>
 
   <ng-template appCelda="estado" let-v>

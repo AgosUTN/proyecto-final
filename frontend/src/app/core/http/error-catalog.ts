@@ -195,7 +195,8 @@ const TEXTOS: Record<string, string> = {
   // Comprobantes
   COMPROBANTE_VENTA_NO_FACTURABLE: 'El estado de la venta no admite la emisión de una factura.',
   COMPROBANTE_VENTA_YA_FACTURADA: 'La venta ya tiene una factura emitida.',
-  COMPROBANTE_RECEPTOR_INCOMPLETO: 'La factura A requiere el CUIT y la razón social del comprador.',
+  COMPROBANTE_RECEPTOR_INCOMPLETO:
+    'La factura A requiere el CUIT, la razón social y el domicilio comercial del comprador.',
   COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR:
     'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
   COMPROBANTE_SIN_ORIGINAL:
@@ -219,6 +220,40 @@ const TEXTOS: Record<string, string> = {
     'ARCA no respondió la consulta del comprobante. Sin esa confirmación, el comprobante no se anula.',
   COMPROBANTE_VENTA_NO_CANCELADA:
     'La nota de crédito por el saldo se emite solo para una venta cancelada.',
+  COMPROBANTE_VENTA_CON_NOTAS:
+    'La venta tiene una nota de crédito sobre su ticket y ya no se factura.',
+  COMPROBANTE_NOTA_VENTA_NO_ADMITE:
+    'Solo se emiten notas de crédito de una venta completada o entregada que no esté cancelada.',
+  COMPROBANTE_NOTA_FACTURA_PENDIENTE:
+    'La factura está pendiente de autorización de ARCA. La nota de crédito requiere una factura autorizada.',
+  COMPROBANTE_NOTA_SIN_FACTURA:
+    'La venta está pendiente de facturación. La nota de crédito se emite sobre su factura.',
+  COMPROBANTE_NOTA_CANTIDAD_INVALIDA:
+    'La cantidad supera las unidades que resta devolver del producto.',
+  COMPROBANTE_NOTA_ENVIO_NO_CORRESPONDE: 'La venta no tiene un envío cobrado o ya se acreditó.',
+  COMPROBANTE_NOTA_SIN_IMPORTE: 'Los productos indicados no tienen un importe para acreditar.',
+  COMPROBANTE_REINTEGRO_REQUERIDO:
+    'La nota de crédito deja un importe a favor del cliente y requiere la forma de reintegro.',
+  COMPROBANTE_REINTEGRO_NO_ADMITIDO: 'La forma de reintegro no corresponde al cobro de la venta.',
+  COMPROBANTE_REINTEGRO_SUPERA_COBRO:
+    'El importe supera lo que cobró el procesador de pagos. El reintegro requiere otra forma.',
+  COMPROBANTE_REINTEGRO_RECHAZADO:
+    'El procesador de pagos no reintegró el importe. El reintegro sigue pendiente.',
+  COMPROBANTE_SIN_REINTEGRO_PENDIENTE: 'La nota de crédito no tiene un reintegro pendiente.',
+  COMPROBANTE_NOTA_REINTEGRADA:
+    'El procesador de pagos ya reintegró el importe de la nota de crédito, que no se anula.',
+  COMPROBANTE_NOTA_SIN_STOCK:
+    'Las unidades que la nota de crédito devolvió al stock ya no están disponibles. La nota no se anula.',
+  VENTA_REINTEGRO_PENDIENTE:
+    'La venta tiene un reintegro pendiente de una nota de crédito, que debe registrarse antes de cancelarla.',
+  VENTA_EDICION_CON_NOTA_DE_CREDITO:
+    'La venta tiene una nota de crédito y no admite modificaciones.',
+  RECIBO_YA_ANULADO: 'El recibo ya está anulado.',
+  RECIBO_VENTA_CANCELADA: 'La venta está cancelada y sus recibos no se anulan.',
+  RECIBO_COBRO_REINTEGRADO:
+    'Una nota de crédito ya reintegró parte de lo cobrado. El recibo no puede anularse.',
+  RECIBO_ARCHIVO_NO_DISPONIBLE:
+    'El recibo requiere la razón social y el CUIT del negocio, que se completan en los datos fiscales.',
   COMPROBANTE_SIN_SALDO: 'El comprobante original ya tiene notas de crédito por todo su importe.',
 
   // Tienda online en Tiendanube

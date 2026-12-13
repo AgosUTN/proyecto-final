@@ -14,6 +14,8 @@ export interface DatosComprador {
   identificacion: Identificacion;
   numero: string;
   razonSocial: string;
+  /** Domicilio comercial, para quien no es consumidor final (RG 1415). */
+  domicilio: string;
 }
 
 /** Error de cada campo del comprador, con su texto. */
@@ -21,6 +23,7 @@ export interface ErroresComprador {
   identificacion?: string;
   numero?: string;
   razonSocial?: string;
+  domicilio?: string;
 }
 
 export const COMPRADOR_SIN_DATOS: DatosComprador = {
@@ -28,6 +31,7 @@ export const COMPRADOR_SIN_DATOS: DatosComprador = {
   identificacion: 'NINGUNA',
   numero: '',
   razonSocial: '',
+  domicilio: '',
 };
 
 /** Condiciones frente al IVA que llevan factura A: exigen CUIT y razón social (RNS-CMP-05). */
@@ -35,6 +39,11 @@ const CONDICIONES_CON_CUIT: CondicionIva[] = ['RESPONSABLE_INSCRIPTO', 'MONOTRIB
 
 export function condicionExigeCuit(condicion: CondicionIva | null | undefined): boolean {
   return !!condicion && CONDICIONES_CON_CUIT.includes(condicion);
+}
+
+/** La factura informa el domicilio comercial de quien no es consumidor final (RG 1415). */
+export function condicionExigeDomicilio(condicion: CondicionIva | null | undefined): boolean {
+  return !!condicion && condicion !== 'CONSUMIDOR_FINAL';
 }
 
 /** Identificaciones que admite una condición frente al IVA: la que lleva factura A, solo el CUIT. */
@@ -62,6 +71,7 @@ export function receptorDe(datos: DatosComprador): Receptor | null {
     condicionIva,
     tipoDocumento: conDocumento ? identificacion : null,
     numeroDocumento: conDocumento ? numero.trim() : null,
+    domicilio: condicionExigeDomicilio(condicionIva) ? datos.domicilio.trim() || null : null,
   };
 }
 
@@ -74,6 +84,7 @@ export function compradorDe(receptor: Receptor): DatosComprador {
       identificacion: 'CUIT',
       numero: receptor.cuit,
       razonSocial: receptor.razonSocial ?? '',
+      domicilio: receptor.domicilio ?? '',
     };
   }
   return {
@@ -83,6 +94,7 @@ export function compradorDe(receptor: Receptor): DatosComprador {
       : (receptor.tipoDocumento ?? 'NINGUNA'),
     numero: receptor.numeroDocumento ?? '',
     razonSocial: receptor.razonSocial ?? '',
+    domicilio: receptor.domicilio ?? '',
   };
 }
 
@@ -117,6 +129,9 @@ export function validarComprador(
   if (condicionExigeCuit(datos.condicionIva) && !datos.razonSocial.trim()) {
     errores.razonSocial = 'Campo obligatorio.';
   }
+  if (condicionExigeDomicilio(datos.condicionIva) && !datos.domicilio.trim()) {
+    errores.domicilio = 'Campo obligatorio.';
+  }
   return errores;
 }
 
@@ -125,6 +140,7 @@ export function erroresDeReceptor(campos: Record<string, string> | undefined): E
   const errores: ErroresComprador = {};
   for (const [campo, codigo] of Object.entries(campos ?? {})) {
     if (campo === 'receptor.razonSocial') errores.razonSocial = textoDeCampo(codigo);
+    else if (campo === 'receptor.domicilio') errores.domicilio = textoDeCampo(codigo);
     else if (campo === 'receptor.condicionIva') errores.identificacion = textoDeCampo(codigo);
     else if (campo.startsWith('receptor.')) errores.numero = textoDeCampo(codigo);
   }
@@ -134,10 +150,11 @@ export function erroresDeReceptor(campos: Record<string, string> | undefined): E
 /** Campo del comprador que se enfoca ante un error, en el orden en que se corrigen. */
 export function campoConError(
   errores: ErroresComprador,
-): 'identificacion' | 'numero' | 'razonSocial' | null {
+): 'identificacion' | 'numero' | 'razonSocial' | 'domicilio' | null {
   if (errores.identificacion) return 'identificacion';
   if (errores.numero) return 'numero';
-  return errores.razonSocial ? 'razonSocial' : null;
+  if (errores.razonSocial) return 'razonSocial';
+  return errores.domicilio ? 'domicilio' : null;
 }
 
 function textoDeCampo(codigo: string): string {

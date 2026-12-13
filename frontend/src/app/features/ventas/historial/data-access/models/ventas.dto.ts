@@ -47,6 +47,12 @@ export type DescuentoVigenteDto = components['schemas']['DescuentoVigente'];
 /** Crédito y cuotas impagas de un cliente mayorista (contrato: `CuentaCorrienteMayorista`). */
 export type CuentaCorrienteDto = components['schemas']['CuentaCorrienteMayorista'];
 
+/** Lo que puede acreditarse de una venta con una nota de crédito (contrato: `AcreditacionDeVenta`). */
+export type AcreditacionDto = components['schemas']['AcreditacionDeVenta'];
+export type NotaCreditoAltaDto = components['schemas']['NotaCreditoAlta'];
+export type MotivoNota = NotaCreditoAltaDto['motivo'];
+export type FormaReintegro = AcreditacionDto['formasReintegro'][number];
+
 /** Compra de la tienda online con un problema, con lo que se necesita para registrarla como venta. */
 export type CompraParaCompletarDto = components['schemas']['CompraTiendanubeParaCompletar'];
 export type CompraCompletarDto = components['schemas']['CompraTiendanubeCompletar'];

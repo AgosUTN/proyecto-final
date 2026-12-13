@@ -103,6 +103,11 @@ export class CompletarCompra implements OnInit {
 
   private readonly paginas = viewChild.required(SeccionesPagina);
   private readonly comprador = viewChild.required(DatosDelComprador);
+  /** Tiendanube no informa el domicilio comercial del comprador: se completa si la factura lo lleva. */
+  protected readonly receptorInicial = computed(() => ({
+    ...this.compra().receptor,
+    domicilio: null,
+  }));
   private readonly entrega = viewChild(DatosDeEntrega);
 
   protected readonly variantes = fuenteVariantes((consulta) => this.api.buscarVariantes(consulta));

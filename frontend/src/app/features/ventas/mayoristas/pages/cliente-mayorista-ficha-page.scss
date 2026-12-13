@@ -1,3 +1,5 @@
+@use 'mixins' as m;
+
 .ficha__aviso {
   margin-bottom: var(--esp-3);
 }
@@ -8,4 +10,30 @@
 
 .ficha__destacado {
   font-weight: 600;
+}
+
+.ficha__anulado {
+  display: block;
+  margin-top: var(--esp-1);
+}
+
+// Fuera del teléfono, las compras y los cobros comparten un lugar; en teléfono cada uno tiene su pestaña
+.ficha__titulo-telefono {
+  display: none;
+}
+
+@include m.desde(sm) {
+  .ficha__oculta {
+    display: none;
+  }
+}
+
+@include m.hasta(sm) {
+  .ficha__historial {
+    display: none;
+  }
+
+  .ficha__titulo-telefono {
+    display: block;
+  }
 }

@@ -11,6 +11,8 @@ import {
   ComprobanteDto,
   DatosFiscalesDto,
   DescuentoVigenteDto,
+  FormaReintegro,
+  NotaCreditoAltaDto,
   ReceptorDto,
   VarianteDto,
   VentaDetalleDto,
@@ -47,8 +49,8 @@ export class VentasApi {
   }
 
   /**
-   * Movimientos de stock que originó una venta, del más antiguo al más reciente: su salida y, si se canceló, su
-   * reversión (RNS-MOV-08). Para `httpResource<Paginado<MovimientoDeVentaDto>>`; exige el permiso de consultar stock.
+   * Movimientos de stock que originó una venta, del más reciente al más antiguo: su salida, las devoluciones y, si se
+   * canceló, su reversión (RNS-MOV-08). Para `httpResource<Paginado<MovimientoDeVentaDto>>`; exige el permiso de consultar stock.
    */
   movimientosUrl(ventaId: number): HttpResourceRequest {
     return {
@@ -57,7 +59,7 @@ export class VentasApi {
         pagina: 1,
         tamanio: TAMANIO_MAXIMO,
         orden: 'fecha',
-        direccion: 'asc',
+        direccion: 'desc',
         filtros: { ventaId: String(ventaId) },
       }),
     };
@@ -122,6 +124,31 @@ export class VentasApi {
   emitirNotaDeCancelacion(ventaId: number): Observable<ComprobanteDto> {
     return this.http
       .post<Respuesta<ComprobanteDto>>('comprobantes/nota-cancelacion', { ventaId })
+      .pipe(map((r) => r.datos));
+  }
+
+  // --- Nota de crédito parcial -----------------------------------------------------------------
+  /** Lo que puede acreditarse de una venta, para `httpResource<Respuesta<AcreditacionDto>>`. */
+  acreditacionUrl(ventaId: number): string {
+    return `comprobantes/nota-credito/venta/${ventaId}`;
+  }
+
+  /** Emite una nota de crédito por los productos devueltos o por un importe. */
+  emitirNotaParcial(dto: NotaCreditoAltaDto): Observable<ComprobanteDto> {
+    return this.http
+      .post<Respuesta<ComprobanteDto>>('comprobantes/nota-credito', dto)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Solicita de nuevo al procesador el reintegro pendiente de una nota, o registra que se hizo por otra forma. */
+  reintegrarNota(
+    comprobanteId: number,
+    formaReintegro: FormaReintegro,
+  ): Observable<ComprobanteDto> {
+    return this.http
+      .post<Respuesta<ComprobanteDto>>(`comprobantes/${comprobanteId}/reintegrar`, {
+        formaReintegro,
+      })
       .pipe(map((r) => r.datos));
   }
 

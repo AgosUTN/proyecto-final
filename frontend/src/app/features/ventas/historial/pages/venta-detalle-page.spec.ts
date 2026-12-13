@@ -56,12 +56,15 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
     version: 0,
     edicion: { editable: false, motivo: 'PLAZO_VENCIDO', hasta: null },
     ediciones: [],
+    reintegrado: 0,
+    arrepentimiento: null,
     receptor: {
       cuit: null,
       razonSocial: null,
       condicionIva: null,
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: null,
     },
     clienteMayoristaId: null,
     entrega: null,
@@ -81,6 +84,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         subtotal: 16200,
         alicuotaIva: 21,
         estado: 'VIGENTE',
+        cantidadDevuelta: 0,
       },
     ],
     cuotas: [
@@ -89,6 +93,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         numeroCuota: 1,
         importe: 16200,
         importeCobrado: 16200,
+        importeAcreditado: 0,
         saldo: 0,
         fechaVencimiento: '2026-11-14',
         fechaPago: '2026-11-14T14:42:00.000Z',
@@ -108,6 +113,8 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         codigoAutorizacion: null,
         motivoRechazoAutorizacion: null,
         comprobanteOriginalId: null,
+        saldo: null,
+        notaCredito: null,
       },
     ],
     ...cambios,
@@ -134,6 +141,8 @@ function facturada(
         codigoAutorizacion: null,
         motivoRechazoAutorizacion: null,
         comprobanteOriginalId: null,
+        saldo: null,
+        notaCredito: null,
         ...factura,
       },
     ],
@@ -347,6 +356,7 @@ describe('VentaDetallePage', () => {
           condicionIva: 'RESPONSABLE_INSCRIPTO',
           tipoDocumento: null,
           numeroDocumento: null,
+          domicilio: null,
         },
         cuotas: [
           {
@@ -354,6 +364,7 @@ describe('VentaDetallePage', () => {
             numeroCuota: 1,
             importe: 8100,
             importeCobrado: 3000,
+            importeAcreditado: 0,
             saldo: 5100,
             fechaVencimiento: '2026-11-20',
             fechaPago: null,
@@ -364,6 +375,7 @@ describe('VentaDetallePage', () => {
             numeroCuota: 2,
             importe: 8100,
             importeCobrado: 0,
+            importeAcreditado: 0,
             saldo: 8100,
             fechaVencimiento: '2026-12-20',
             fechaPago: null,
@@ -414,6 +426,7 @@ describe('VentaDetallePage', () => {
       condicionIva: 'RESPONSABLE_INSCRIPTO' as const,
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: null,
     };
     datos.facturar(receptor).subscribe((factura) => cierre.next(factura));
     const solicitud = backend.expectOne('comprobantes/facturar');
@@ -740,6 +753,82 @@ describe('VentaDetallePage', () => {
     expect(raiz.querySelector('#otro-medio')).toBeNull();
   });
 
+  it('muestra la nota de crédito parcial, su reintegro y el plazo de arrepentimiento', async () => {
+    const base = venta();
+    const factura = {
+      ...base.comprobantes[0],
+      id: 8,
+      tipo: 'FACTURA' as const,
+      denominacion: 'Factura B 0001-00000008',
+      importeTotal: 16200,
+      tipoAutorizacion: 'CAE' as const,
+      saldo: 10800,
+    };
+    const { texto, panel, raiz, backend } = await crear(
+      venta({
+        estado: 'DEVOLUCION_PARCIAL',
+        estadoFacturacion: 'FACTURADA',
+        canal: 'REDES_SOCIALES',
+        reintegrado: 0,
+        arrepentimiento: { dias: 10, hasta: '2026-11-24', vigente: true },
+        lineas: [{ ...base.lineas[0], estado: 'DEVOLUCION_PARCIAL', cantidadDevuelta: 1 }],
+        comprobantes: [
+          factura,
+          {
+            ...factura,
+            id: 10,
+            tipo: 'NOTA_CREDITO',
+            denominacion: 'Nota de crédito B 0001-00000001',
+            importeTotal: 5400,
+            saldo: null,
+            comprobanteOriginalId: 8,
+            notaCredito: {
+              clase: 'DEVOLUCION',
+              usuario: 'lgomez',
+              motivo: 'CAMBIO_OPINION',
+              detalle: null,
+              formaReintegro: 'REINTEGRO_PROCESADOR',
+              importeReintegro: 5400,
+              fechaReintegro: null,
+              reintegroPendiente: true,
+            },
+          },
+        ],
+      }),
+      ['ventas:leer', 'ventas:cancelar'],
+    );
+
+    expect(texto()).toContain('1 de 3 devuelta');
+    expect(texto()).toMatch(/Plazo de arrepentimiento\s*Hasta el 24\/11\/2026/);
+    const comprobantes = panel('Comprobantes').textContent!.replace(/\s+/g, ' ');
+    expect(comprobantes).toContain('-$5.400');
+    expect(comprobantes).toContain('Sobre Factura B 0001-00000008. Cambio de opinión.');
+    expect(comprobantes).toContain('Saldo sin acreditar: $10.800');
+    expect(comprobantes).toContain('Reintegro pendiente: $5.400');
+    expect(
+      [...raiz.querySelectorAll('a')]
+        .find((a) => a.textContent?.trim() === 'Emitir nota de crédito')
+        ?.getAttribute('href'),
+    ).toBe('/ventas/412/nota-de-credito');
+
+    (
+      raiz.querySelector(
+        'button[aria-label="Registrar el reintegro de Nota de crédito B 0001-00000001"]',
+      ) as HTMLButtonElement
+    ).click();
+    await esperar();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent?.includes('Registrar la entrega en efectivo'))!
+      .click();
+    await esperar();
+    const reintegro = backend.expectOne('comprobantes/10/reintegrar');
+    expect(reintegro.request.body).toEqual({ formaReintegro: 'DINERO_EFECTIVO' });
+    reintegro.flush({ datos: {} });
+    await esperar();
+    backend.expectOne('ventas/412').flush({ datos: venta() });
+    await esperar();
+  });
+
   it('RNS-MOV-08: muestra los movimientos de stock de la venta a quien consulta el stock', async () => {
     const { responderMovimientos, tablaMovimientos } = await crear(venta(), [
       'ventas:leer',
@@ -750,7 +839,7 @@ describe('VentaDetallePage', () => {
     const params = solicitud.request.params;
     expect(params.get('ventaId')).toBe('412');
     expect(params.get('orden')).toBe('fecha');
-    expect(params.get('direccion')).toBe('asc');
+    expect(params.get('direccion')).toBe('desc');
     const contenido = tablaMovimientos().textContent!.replace(/\s+/g, ' ');
     expect(contenido).toContain('1 movimiento');
     expect(tablaMovimientos().querySelector('a')?.getAttribute('href')).toBe(

@@ -24,6 +24,7 @@ import {
   Identificacion,
   campoConError,
   condicionExigeCuit,
+  condicionExigeDomicilio,
   erroresDeReceptor,
   identificacionesDe,
   receptorDe,
@@ -299,12 +300,16 @@ export default class MostradorPage {
     identificacion: 'NINGUNA' as Identificacion,
     numero: '',
     razonSocial: '',
+    domicilio: '',
   });
   private readonly datosComprador = toSignal(this.comprador.valueChanges, {
     initialValue: this.comprador.getRawValue(),
   });
   protected readonly condiciones = Object.entries(NOMBRE_CONDICION_IVA) as [CondicionIva, string][];
   /** La condición lleva factura A: exige CUIT y razón social (RNS-CMP-05). */
+  protected readonly exigeDomicilio = computed(() =>
+    condicionExigeDomicilio(this.datosComprador().condicionIva),
+  );
   protected readonly exigeCuit = computed(() =>
     condicionExigeCuit(this.datosComprador().condicionIva),
   );

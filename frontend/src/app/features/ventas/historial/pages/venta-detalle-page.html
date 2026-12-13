@@ -372,6 +372,12 @@
                 <dd>{{ condiciones[v.receptor.condicionIva] }}</dd>
               </div>
             }
+            @if (v.receptor.domicilio) {
+              <div>
+                <dt>Domicilio comercial</dt>
+                <dd>{{ v.receptor.domicilio }}</dd>
+              </div>
+            }
             @if (v.clienteMayoristaId !== null) {
               <div>
                 <dt>Tipo de cliente</dt>
@@ -407,6 +413,12 @@
               <dt>Costo de envío</dt>
               <dd class="num">{{ v.totalEnvio | ars }}</dd>
             </div>
+            @if (plazoArrepentimiento(); as plazo) {
+              <div>
+                <dt>Plazo de arrepentimiento</dt>
+                <dd class="num">{{ plazo }}</dd>
+              </div>
+            }
           </dl>
         </app-panel>
       }
@@ -419,13 +431,15 @@
           <p class="venta__sin-datos">La venta no tiene comprobantes emitidos.</p>
         } @else {
           <ul class="venta__comprobantes">
-            @for (c of v.comprobantes; track c.id) {
+            @for (c of comprobantes(); track c.id) {
               <li>
                 <div class="venta__comprobante-cab">
                   <a class="celda-principal" [href]="urlDe(c)" target="_blank" rel="noopener">{{
                     c.denominacion
                   }}</a>
-                  <span class="num">{{ c.importeTotal | ars }}</span>
+                  <span class="num">{{
+                    (c.tipo === 'NOTA_CREDITO' ? -c.importeTotal : c.importeTotal) | ars
+                  }}</span>
                 </div>
                 <div class="venta__comprobante-pie">
                   <span class="t-peq t-sec num">{{ c.fechaEmision | fecha: 'hora' }}</span>
@@ -470,6 +484,40 @@
                     {{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}
                   </p>
                 }
+                @if (detalleDeNota(c); as detalle) {
+                  <p class="venta__comprobante-nota t-peq t-sec num">{{ detalle }}</p>
+                }
+                @if (c.notaCredito?.reintegroPendiente) {
+                  <p class="venta__comprobante-nota t-peq">
+                    Reintegro pendiente: {{ c.notaCredito?.importeReintegro | ars }}
+                  </p>
+                  @if (puedeAnular()) {
+                    <div class="venta__comprobante-accion">
+                      <app-menu-acciones
+                        texto="Registrar reintegro"
+                        tamanio="sm"
+                        [etiqueta]="'Registrar el reintegro de ' + c.denominacion"
+                        [acciones]="accionesDeReintegro(c)"
+                        [deshabilitado]="enCurso()"
+                      />
+                    </div>
+                  }
+                }
+                @if (c.saldo !== null && c.saldo < c.importeTotal) {
+                  <p class="venta__comprobante-nota t-peq t-sec num">
+                    Saldo sin acreditar: {{ c.saldo | ars }}
+                  </p>
+                }
+                @if (admiteNota(c)) {
+                  <div class="venta__comprobante-accion">
+                    <a
+                      appBoton="terciario"
+                      tamanio="sm"
+                      [routerLink]="['/ventas', v.id, 'nota-de-credito']"
+                      >Emitir nota de crédito</a
+                    >
+                  </div>
+                }
               </li>
             }
           </ul>
@@ -495,6 +543,18 @@
             <dt>{{ diferencia() === 0 ? 'Importe' : 'Total de la venta' }}</dt>
             <dd class="num">{{ v.totalNeto | ars }}</dd>
           </div>
+          @if (v.reintegrado > 0) {
+            @for (r of reintegros(); track r.id) {
+              <div>
+                <dt>Reintegrado el {{ r.fecha | fecha }}</dt>
+                <dd class="num">{{ -r.importe | ars }}</dd>
+              </div>
+            }
+            <div class="venta__diferencia">
+              <dt>Neto</dt>
+              <dd class="num">{{ v.cobrado - v.reintegrado | ars }}</dd>
+            </div>
+          }
           @if (diferencia() !== 0) {
             <div>
               <dt>Cobrado</dt>
@@ -503,6 +563,12 @@
             <div class="venta__diferencia">
               <dt>{{ diferencia() > 0 ? 'A cobrar' : 'A devolver' }}</dt>
               <dd class="num">{{ (diferencia() > 0 ? diferencia() : -diferencia()) | ars }}</dd>
+            </div>
+          }
+          @if (!v.entrega && plazoArrepentimiento(); as plazo) {
+            <div>
+              <dt>Plazo de arrepentimiento</dt>
+              <dd class="num">{{ plazo }}</dd>
             </div>
           }
           @if (v.cuotas.length === 1) {
@@ -544,6 +610,11 @@
                     <span class="celda-secundaria num"
                       >Cobrado: {{ cuota.importeCobrado | ars }}. Saldo:
                       {{ cuota.saldo | ars }}</span
+                    >
+                  }
+                  @if (cuota.importeAcreditado > 0) {
+                    <span class="celda-secundaria num"
+                      >Acreditado: {{ cuota.importeAcreditado | ars }}</span
                     >
                   }
                 </span>
