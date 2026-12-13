@@ -17,6 +17,11 @@ export type LineaPorRecibirDto = components['schemas']['LineaPorRecibir'];
 export type OrdenReferencia = Pick<OrdenPorRecibirDto, 'id' | 'numeroOrden'> &
   Partial<OrdenPorRecibirDto>;
 
+/** Factura de bienes que llegó antes que su remito y todavía lo espera (contrato: `FacturaPorRecibir`). */
+export type FacturaPorRecibirDto = components['schemas']['FacturaPorRecibir'];
+/** Factura o nota de crédito que nombra la recepción guardada (contrato: `ComprobanteProveedorReferencia`). */
+export type ComprobanteReferenciaDto = components['schemas']['ComprobanteProveedorReferencia'];
+
 /** Línea de la bandeja de incidencias (contrato: `IncidenciaRecepcion`). */
 export type IncidenciaDto = components['schemas']['IncidenciaRecepcion'];
 /** Resolución de una incidencia (contrato: `ResolucionIncidencia`). */

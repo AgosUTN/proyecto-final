@@ -178,6 +178,26 @@
                 lecturaTexto
                 [valorLectura]="o.usuarioEmision ?? '—'"
               />
+              @if (o.recepciones.length) {
+                <app-selector-referencia
+                  class="ocupa-2"
+                  etiqueta="Recepciones"
+                  multiple
+                  formControlName="recepcionIds"
+                  [fuente]="fuenteRecepciones"
+                  [actual]="o.recepciones"
+                />
+              }
+              @if (o.comprobantes.length) {
+                <app-selector-referencia
+                  class="ocupa-2"
+                  etiqueta="Facturas y notas de crédito"
+                  multiple
+                  formControlName="comprobanteIds"
+                  [fuente]="fuenteComprobantes"
+                  [actual]="o.comprobantes"
+                />
+              }
             }
             @if (!o || o.observaciones) {
               <app-campo

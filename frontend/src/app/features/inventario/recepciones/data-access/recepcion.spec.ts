@@ -6,6 +6,7 @@ import {
   errorDeRemito,
   opcionesDeResolucion,
   resumenDe,
+  itemsDeFacturas,
   sobranteNoAdmitido,
   superaTolerancia,
   textoDeIncidencia,
@@ -160,5 +161,43 @@ describe('Remito escaneado', () => {
     expect(errorDeRemito({ type: 'application/pdf', size: 10 * 1024 * 1024 + 1 })).toContain(
       '10 MB',
     );
+  });
+});
+
+describe('Ítems de las facturas que llegaron antes que el remito', () => {
+  const linea = (cambios: object) => ({
+    lineaFacturaId: 1,
+    lineaOrdenId: 1 as number | null,
+    varianteId: 10,
+    codigoSku: 'CRI-077',
+    productoId: 1,
+    producto: 'Copa de vino',
+    color: null,
+    material: null,
+    tamanio: null,
+    cantidadFacturada: 30,
+    pendiente: 30,
+    porConsumir: 5,
+    ...cambios,
+  });
+
+  it('suma lo pendiente de un ítem que está en dos facturas y cuenta una vez lo que admite la orden', () => {
+    const items = itemsDeFacturas([
+      { ordenId: 77, lineas: [linea({})] },
+      { ordenId: 77, lineas: [linea({ lineaFacturaId: 2, pendiente: 10 })] },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ ordenId: 77, lineaOrdenId: 1, pendiente: 40, maximo: 45 });
+  });
+
+  it('agrupa por variante una línea de factura que no figura en la orden', () => {
+    const items = itemsDeFacturas([
+      {
+        ordenId: 77,
+        lineas: [linea({}), linea({ lineaOrdenId: null, varianteId: 20, porConsumir: 0 })],
+      },
+    ]);
+    expect(items.map((i) => i.lineaOrdenId)).toEqual([1, null]);
+    expect(items[1]).toMatchObject({ pendiente: 30, maximo: 30, toleranciaPorcentaje: 0 });
   });
 });

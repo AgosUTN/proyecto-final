@@ -5,6 +5,9 @@ type Comprobante = components['schemas']['ComprobanteFila'];
 type OrdenCompra = components['schemas']['OrdenCompraFila'];
 type LineaRecepcion = components['schemas']['LineaRecepcion'];
 type Pedido = components['schemas']['PedidoFila'];
+type ComprobanteProveedor = components['schemas']['ComprobanteProveedorReferencia'];
+type ImputacionLinea = components['schemas']['ImputacionLineaComprobante'];
+type Compromiso = components['schemas']['CompromisoPagoFila'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -49,6 +52,44 @@ export const ESTADO_PRODUCTO: Record<LineaRecepcion['estadoProducto'], Estado> =
   DANADO: { texto: 'Dañado', tono: 'error' },
   INCORRECTO: { texto: 'Incorrecto', tono: 'error' },
 };
+
+/**
+ * Estados de una factura o una nota de crédito de un proveedor (decisiones de implementación, COMPROBANTE_PROVEEDOR).
+ * Pendiente espera un remito u otra factura; observada factura más de lo que puede llegar y requiere una nota de crédito
+ * o su anulación; imputada ya generó sus compromisos de pago.
+ */
+export const ESTADO_COMPROBANTE_PROVEEDOR: Record<ComprobanteProveedor['estado'], Estado> = {
+  PENDIENTE: { texto: 'Pendiente de imputación', tono: 'info' },
+  OBSERVADO: { texto: 'Observada', tono: 'error' },
+  IMPUTADO: { texto: 'Imputada', tono: 'exito' },
+  ANULADO: { texto: 'Anulada', tono: 'neutro' },
+};
+
+/** Cómo cubren los remitos cada línea de una factura de proveedor. */
+export const COBERTURA_LINEA: Record<ImputacionLinea['cobertura'], Estado> = {
+  CUBIERTA: { texto: 'Cubierta', tono: 'exito' },
+  ESPERA_REMITO: { texto: 'Espera un remito', tono: 'info' },
+  ESPERA_FACTURA: { texto: 'Espera otra factura', tono: 'info' },
+  EXCEDE: { texto: 'Excede', tono: 'error' },
+};
+
+/**
+ * Estados de un compromiso de pago (decisiones de implementación, COMPROMISO_PAGO). Vencido y por vencer se infieren del
+ * vencimiento: reemplazan a «Pendiente» y acompañan a «En reclamo», porque el reclamo no detiene la mora.
+ */
+export function estadosDeCompromiso(
+  compromiso: Pick<Compromiso, 'estado' | 'vencido' | 'porVencer'>,
+): Estado[] {
+  if (compromiso.estado === 'PAGADO') return [{ texto: 'Pagado', tono: 'exito' }];
+  const vencimiento: Estado[] = compromiso.vencido
+    ? [{ texto: 'Vencido', tono: 'error' }]
+    : compromiso.porVencer
+      ? [{ texto: 'Por vencer', tono: 'adv' }]
+      : [];
+  if (compromiso.estado === 'EN_RECLAMO')
+    return [{ texto: 'En reclamo', tono: 'adv' }, ...vencimiento];
+  return vencimiento.length ? vencimiento : [{ texto: 'Pendiente', tono: 'info' }];
+}
 
 /**
  * Estados de un pedido (RNS-ENV-02). Pendiente de preparación y preparado esperan una acción del depósito; despachado

@@ -238,6 +238,8 @@ frontend/src/
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
    │  │                        canales, medios de pago, condiciones frente al IVA, tipos de comprobante, tipos de
    │  │                        movimiento de stock y provincias)
+   │  ├─ compras/              documento.ts (importes, subtotales, plan de cuotas y documento escaneado; lo usan la orden de
+   │  │                        compra, la recepción y la factura de proveedor)
    │  └─ ventas/               ticket.ts (líneas, promoción e importes de una venta en curso, con el mismo cálculo que la API;
    │                           lo usan el mostrador, la venta por redes sociales y la venta mayorista) · receptor.ts
    │                           (datos del comprador de una factura y sus controles; lo usan el mostrador, la venta
@@ -272,9 +274,10 @@ frontend/src/
       │  ├─ productos/         alta, edición, variantes, precios, fotos
       │  ├─ stock/             consulta, movimientos y ajuste manual
       │  ├─ sin-rotacion/      detección y promoción de liquidación
-      │  └─ recepciones/       recepción de mercadería contra la orden de compra
+      │  └─ recepciones/       recepción de mercadería contra la orden de compra o la factura que llegó antes
       ├─ compras/
       │  ├─ ordenes/           órdenes de compra y sugerencias de reposición
+      │  ├─ facturas/          facturas y notas de crédito de proveedores
       │  └─ proveedores/       proveedores, compromisos, pagos y cuenta corriente
       ├─ analisis/
       │  ├─ prediccion/        pronóstico de demanda (ds-api)
@@ -774,12 +777,19 @@ stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `inventario/recepciones` (pestañas Recepciones e
 Incidencias, esta última para quien las resuelve: `/inventario/recepciones` y `/inventario/recepciones/incidencias`;
-listado con búsqueda y filtros por proveedor, fechas e incidencias; registro en `/inventario/recepciones/nueva`, con las
+listado con búsqueda y filtros por proveedor, fechas e incidencias; registro en `/inventario/recepciones/nueva`, contra
+órdenes de compra o contra las facturas que llegaron antes, que no consumen la orden ni tienen tolerancia, con las
 líneas agrupadas por orden y precargadas con lo pendiente, la división de una línea por estado, las variantes que no
 figuran en las órdenes, la aprobación de una tolerancia superada y la recepción sin orden según el permiso; el remito
 escaneado se sube después de guardar y, si la subida falla, se adjunta desde la ficha; ficha en
 `/inventario/recepciones/:id/ver`, con la resolución de cada incidencia y los movimientos de stock; la bandeja agrupa las
 incidencias por recepción, las resuelve en un drawer y enlaza a la orden que puede cerrarse con faltante),
+`compras/facturas` (listado de facturas y notas de crédito con filtros por tipo, estado, proveedor y fechas; alta en
+`/compras/facturas/nueva`, con la factura contra la orden, si llegó antes que el remito o es de servicios, contra los
+remitos, o sin orden según el permiso, con las líneas precargadas, el control de los importes y la aprobación de una
+tolerancia superada; la nota de crédito usa el mismo formulario y se precarga con `?factura=<id>`; ficha en
+`/compras/facturas/:id/ver`, un componente propio con la imputación por línea, los documentos asociados, los compromisos
+y las acciones de anular, adjuntar el comprobante y registrar una nota de crédito),
 `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
 cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
@@ -810,8 +820,8 @@ Los maestros con página propia (categorías, usuarios, roles, proveedores, prod
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
 «Ver» de otros formularios con las claves `categoria`, `usuario`, `rol`, `proveedor`, `producto` y `cliente-mayorista`;
 condiciones de pago registra `condicion-pago`, y órdenes de compra, `orden-compra` (la orden emitida no se edita: su
-única vista es la ficha), y recepciones, `recepcion`, con el
-mismo criterio. Los productos se muestran en solo lectura también en `:id` cuando la
+única vista es la ficha), recepciones, `recepcion`, y facturas de proveedor, `comprobante-proveedor`, con el
+mismo criterio. La orden, la recepción y la factura se enlazan entre sí con esas fichas. Los productos se muestran en solo lectura también en `:id` cuando la
 sesión no tiene `productos:editar`.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |

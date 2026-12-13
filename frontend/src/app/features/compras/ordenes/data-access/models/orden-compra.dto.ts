@@ -35,3 +35,8 @@ export type ProveedorReferencia = Pick<ProveedorOpcionDto, 'id' | 'razonSocial'>
 /** Condición de pago del selector: una fila de la búsqueda o la habitual del proveedor (id y nombre). */
 export type CondicionPagoReferencia = Pick<CondicionPagoOpcionDto, 'id' | 'nombre'> &
   Partial<CondicionPagoOpcionDto>;
+
+/** Recepción de una orden (contrato: `RecepcionReferencia`). */
+export type RecepcionDeOrdenDto = components['schemas']['RecepcionReferencia'];
+/** Factura o nota de crédito de una orden (contrato: `ComprobanteProveedorReferencia`). */
+export type ComprobanteDeOrdenDto = components['schemas']['ComprobanteProveedorReferencia'];

@@ -97,7 +97,13 @@ import {
   type StockDeVariante,
 } from '../data-access/orden-compra';
 import { OrdenesCompraApi } from '../data-access/ordenes-compra.api';
-import { fuenteCondiciones, fuenteProveedores, fuenteVariantes } from '../data-access/referencias';
+import {
+  fuenteComprobantes,
+  fuenteCondiciones,
+  fuenteProveedores,
+  fuenteRecepciones,
+  fuenteVariantes,
+} from '../data-access/referencias';
 import { PrecargaOrden, precargaDesde } from '../data-access/sugerencias';
 import { AccionesOrdenCompra } from './acciones-orden';
 
@@ -277,6 +283,9 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
     condicionPagoId: this.fb.control<number | null>(null, Validators.required),
     observaciones: this.fb.control('', Validators.maxLength(OBSERVACIONES_MAXIMAS)),
     lineas: this.fb.array<LineaForm>([]),
+    // Solo en la ficha: los documentos que se registraron contra la orden
+    recepcionIds: this.fb.control<number[]>([]),
+    comprobanteIds: this.fb.control<number[]>([]),
   });
   protected get lineas() {
     return this.form.controls.lineas;
@@ -307,6 +316,8 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
 
   // --- Proveedor ---------------------------------------------------------------------------
   protected readonly fuenteProveedor = fuenteProveedores(this.api);
+  protected readonly fuenteRecepciones = fuenteRecepciones;
+  protected readonly fuenteComprobantes = fuenteComprobantes;
   /** Proveedor de las líneas cargadas: el último elegido y confirmado. */
   protected readonly proveedor = signal<ProveedorReferencia | null>(null);
   /** Plazo de entrega, monto mínimo, tasa de mora y condición habitual del proveedor elegido. */
@@ -432,6 +443,8 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
           proveedorId: orden.proveedorId,
           condicionPagoId: orden.condicionPagoId,
           observaciones: orden.observaciones ?? '',
+          recepcionIds: orden.recepciones.map((r) => r.id),
+          comprobanteIds: orden.comprobantes.map((c) => c.id),
         }),
       );
     });

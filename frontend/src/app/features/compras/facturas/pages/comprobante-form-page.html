@@ -1,0 +1,492 @@
+<app-cabecera compacta [titulo]="titulo()" [bajada]="bajada()" />
+
+<input
+  #adjunto
+  class="sr-only"
+  type="file"
+  [accept]="tiposArchivo"
+  tabindex="-1"
+  aria-hidden="true"
+  (change)="elegirArchivo($event)"
+/>
+
+<form class="formulario" [formGroup]="form" (ngSubmit)="registrar()" novalidate>
+  @if (errorAccion(); as mensaje) {
+    <app-alerta tono="error" rol="alert" titulo="El comprobante no se registró.">{{
+      mensaje
+    }}</app-alerta>
+  }
+  @if (errorPropuesta(); as mensaje) {
+    <app-alerta tono="error" rol="alert" titulo="No fue posible cargar los datos del proveedor.">
+      {{ mensaje }}
+      @if (proveedor(); as p) {
+        <button appBoton="terciario" tamanio="sm" type="button" (click)="cargarPropuesta(p.id)">
+          Reintentar
+        </button>
+      }
+    </app-alerta>
+  }
+  @if (errorFactura(); as mensaje) {
+    <app-alerta tono="error" rol="alert" titulo="No fue posible cargar la factura.">{{
+      mensaje
+    }}</app-alerta>
+  }
+
+  <app-secciones-formulario
+    #ficha
+    etiqueta="Secciones del comprobante"
+    pestanas="telefono"
+    [secciones]="estado()"
+  >
+    <app-seccion-formulario seccion="comprobante" titulo="Comprobante" ancha>
+      <div class="grilla-campos">
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Proveedor"
+          obligatorio
+          formControlName="proveedorId"
+          [fuente]="fuenteProveedor"
+          [actual]="proveedor()"
+          [ayuda]="ayudaProveedor()"
+          [error]="errorDe('proveedorId')"
+          (seleccion)="elegirProveedor($event)"
+        />
+        <app-campo etiqueta="Tipo" obligatorio>
+          <app-segmentado
+            etiqueta="Tipo de comprobante"
+            completo
+            [opciones]="opcionesTipo"
+            [valor]="tipoElegido()"
+            (valorChange)="cambiarTipo($event)"
+          />
+        </app-campo>
+        @if (esNota()) {
+          <app-campo
+            etiqueta="Letra"
+            ayuda="La de la factura que acredita."
+            lecturaTexto
+            [valorLectura]="factura()?.letra ?? '—'"
+          />
+        } @else {
+          <app-campo
+            etiqueta="Letra"
+            obligatorio
+            ayuda="Propuesta según el proveedor. Debe coincidir con la del comprobante."
+            [error]="errorLetra()"
+          >
+            <select appInput formControlName="letra">
+              <option [ngValue]="null" disabled>Seleccionar</option>
+              @for (letra of letras; track letra) {
+                <option [ngValue]="letra">{{ letra }}</option>
+              }
+            </select>
+          </app-campo>
+        }
+
+        <app-campo etiqueta="Punto de venta" obligatorio [error]="errorDe('puntoVenta')">
+          <input
+            appInput="num"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="5"
+            formControlName="puntoVenta"
+            (blur)="completar('puntoVenta')"
+          />
+        </app-campo>
+        <app-campo etiqueta="Número" obligatorio [error]="errorDe('numero')">
+          <input
+            appInput="num"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="8"
+            formControlName="numero"
+            (blur)="completar('numero')"
+          />
+        </app-campo>
+        <app-campo etiqueta="Fecha de emisión" obligatorio [error]="errorDe('fechaEmision')">
+          <input appInput type="date" [max]="hoy" formControlName="fechaEmision" />
+        </app-campo>
+        <app-campo etiqueta="CAE" ayuda="Opcional." [error]="errorDe('cae')">
+          <input
+            appInput="num"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            formControlName="cae"
+          />
+        </app-campo>
+
+        @if (esNota()) {
+          <div class="comprobante__documentos ocupa-2">
+            @for (clave of contextoDocumentos(); track clave) {
+              <app-selector-referencia
+                etiqueta="Factura que acredita"
+                obligatorio
+                placeholder="Número de factura"
+                formControlName="facturaId"
+                [fuente]="fuenteFactura"
+                [actual]="facturaActual()"
+                [error]="errorDocumento()"
+                (seleccion)="cargarFactura($event.id)"
+              />
+            } @empty {
+              <app-campo
+                etiqueta="Factura que acredita"
+                ayuda="Se habilita al seleccionar el proveedor."
+                lecturaTexto
+                valorLectura="—"
+              />
+            }
+          </div>
+        } @else {
+          <div class="comprobante__documentos">
+            <app-campo
+              etiqueta="Se registra contra"
+              [obligatorio]="!form.controls.sinOrden.value"
+              [ayuda]="form.controls.sinOrden.value ? null : ayudaAsociacion()"
+              lecturaTexto
+              [valorLectura]="form.controls.sinOrden.value ? 'Sin orden ni remito' : null"
+            >
+              <app-segmentado
+                etiqueta="Documento de la factura"
+                completo
+                [opciones]="opcionesAsociacion"
+                [valor]="documentoElegido()"
+                (valorChange)="cambiarDocumento($event)"
+              />
+            </app-campo>
+            @if (puedeSinOrden()) {
+              <label class="check">
+                <input type="checkbox" formControlName="sinOrden" (change)="cambiarSinOrden()" />
+                <span>Registrar sin orden</span>
+              </label>
+            }
+          </div>
+          <div class="comprobante__documentos ocupa-2">
+            @if (asociacion() === 'NINGUNA') {
+              <app-campo
+                etiqueta="Orden de compra"
+                ayuda="Una factura sin orden de compra ni remito solo admite servicios."
+                lecturaTexto
+                valorLectura="Sin orden de compra"
+                [error]="errorDocumento()"
+              />
+            } @else {
+              @for (clave of contextoDocumentos(); track clave) {
+                @if (asociacion() === 'ORDEN') {
+                  <app-selector-referencia
+                    etiqueta="Orden de compra"
+                    obligatorio
+                    placeholder="Número de orden"
+                    formControlName="ordenId"
+                    [fuente]="fuenteOrden"
+                    [actual]="orden()"
+                    [error]="errorDocumento()"
+                    (seleccion)="elegirOrden($event)"
+                  />
+                } @else {
+                  <app-selector-referencia
+                    etiqueta="Remitos"
+                    obligatorio
+                    multiple
+                    placeholder="Número de remito"
+                    formControlName="recepcionIds"
+                    [maximo]="remitosMaximos"
+                    [fuente]="fuenteRemito"
+                    [ayuda]="ayudaRemitos()"
+                    [error]="errorDocumento()"
+                    (seleccion)="agregarRemito($event)"
+                  />
+                  @if (ordenesDeRemitos().length > 1) {
+                    <app-campo
+                      etiqueta="Orden de la factura"
+                      obligatorio
+                      ayuda="Los remitos reúnen ítems de más de una orden. Una factura corresponde a una sola."
+                    >
+                      <select appInput formControlName="ordenDeRemitosId">
+                        @for (o of ordenesDeRemitos(); track o.id) {
+                          <option [ngValue]="o.id">{{ o.numeroOrden }}</option>
+                        }
+                      </select>
+                    </app-campo>
+                  }
+                }
+              } @empty {
+                <app-campo
+                  [etiqueta]="asociacion() === 'ORDEN' ? 'Orden de compra' : 'Remitos'"
+                  ayuda="Se habilita al seleccionar el proveedor."
+                  lecturaTexto
+                  valorLectura="—"
+                />
+              }
+            }
+          </div>
+        }
+        <app-campo
+          etiqueta="Vencimiento del CAE"
+          [ayuda]="form.controls.fechaVencimientoCae.disabled ? 'Se habilita con el CAE.' : null"
+          [error]="errorDe('fechaVencimientoCae')"
+        >
+          <input appInput type="date" formControlName="fechaVencimientoCae" />
+        </app-campo>
+
+        @if (!esNota()) {
+          @if (eligeCondicion()) {
+            <app-selector-referencia
+              class="ocupa-2"
+              etiqueta="Condición de pago"
+              obligatorio
+              formControlName="condicionPagoId"
+              [fuente]="fuenteCondicion"
+              [actual]="condicion()"
+              [ayuda]="condicion() ? textoDelPlan(condicion()!) : null"
+              [error]="errorCondicion()"
+              (seleccion)="condicion.set($event)"
+            />
+          } @else {
+            @let origen = ordenDeCondicion();
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Condición de pago"
+              [ayuda]="
+                origen
+                  ? 'Copiada de la orden ' + origen.numeroOrden + '. No se modifica.'
+                  : 'Se copia de la orden de compra.'
+              "
+              lecturaTexto
+              [valorLectura]="origen ? textoDelPlan(origen) : '—'"
+            />
+          }
+          <app-campo
+            etiqueta="Interés por mora anual"
+            [valorLectura]="tasaMora() === null ? '—' : (tasaMora() | porcentaje: 2)"
+          />
+        }
+        <app-campo
+          etiqueta="Comprobante escaneado"
+          ayuda="PDF o imagen de hasta 10 MB. Opcional."
+          [error]="errorArchivo()"
+        >
+          <div class="comprobante__archivo">
+            @if (archivo(); as elegido) {
+              <span class="chip">
+                <app-icono nombre="documento" [tamanio]="14" />
+                <span class="comprobante__archivo-nombre">{{ elegido.name }}</span>
+                <button
+                  class="chip__quitar"
+                  type="button"
+                  [attr.aria-label]="'Quitar ' + elegido.name"
+                  (click)="archivo.set(null)"
+                >
+                  <app-icono nombre="cerrar" [tamanio]="14" />
+                </button>
+              </span>
+            }
+            <button appBoton="terciario" tamanio="sm" type="button" (click)="adjunto.click()">
+              {{ archivo() ? 'Cambiar' : 'Adjuntar archivo' }}
+            </button>
+          </div>
+        </app-campo>
+      </div>
+    </app-seccion-formulario>
+
+    <app-seccion-formulario
+      seccion="lineas"
+      [titulo]="esNota() ? 'Líneas que acredita' : 'Líneas y control contra la orden'"
+      ancha
+    >
+      <div seccion-cabecera class="bloque-formulario__resumen comprobante__resumen">
+        <span class="bloque-formulario__meta">Precios netos de IVA</span>
+      </div>
+
+      @if (!proveedor()) {
+        <app-estado-vacio
+          titulo="Seleccionar el proveedor"
+          [texto]="
+            esNota()
+              ? 'Las líneas acreditan las de una factura del proveedor.'
+              : 'Las líneas se precargan desde la orden de compra o los remitos que invoca la factura.'
+          "
+        />
+      } @else if (esNota() && !factura()) {
+        <app-estado-vacio
+          titulo="Seleccionar la factura que acredita"
+          texto="Las líneas se precargan con las unidades facturadas de más y las incidencias de los remitos que esperan una nota de crédito."
+        />
+      } @else if (
+        !esNota() &&
+        asociacion() !== 'NINGUNA' &&
+        !orden() &&
+        !form.controls.recepcionIds.value.length
+      ) {
+        <app-estado-vacio
+          [titulo]="
+            asociacion() === 'ORDEN' ? 'Seleccionar la orden de compra' : 'Seleccionar los remitos'
+          "
+          texto="Sus ítems se cargan con las cantidades y los precios que corresponden. Corregir los que no coincidan con la factura recibida."
+        />
+      } @else {
+        @if (esNota()) {
+          @if (vistasNota().length) {
+            <app-lineas-nota
+              [vistas]="vistasNota()"
+              [fuente]="fuenteLineaFactura"
+              (elegir)="elegirLineaDeFactura($event)"
+              (cambiarConcepto)="cambiarConcepto($event)"
+              (quitar)="quitarLinea($event)"
+            />
+          }
+        } @else if (vistasFactura().length) {
+          <app-lineas-factura
+            [vistas]="vistasFactura()"
+            [origen]="
+              asociacion() === 'ORDEN' ? 'Orden' : asociacion() === 'REMITOS' ? 'Remito' : null
+            "
+            (elegir)="elegirItem($event)"
+            (quitar)="quitarLinea($event)"
+          />
+        }
+
+        <div class="lineas__pie">
+          <div class="comprobante__controles">
+            <button
+              appBoton="terciario"
+              tamanio="sm"
+              type="button"
+              [disabled]="
+                (esNota() ? vistasNota().length : vistasFactura().length) >= lineasMaximas
+              "
+              (click)="agregarLinea()"
+            >
+              <app-icono nombre="mas" />Agregar línea
+            </button>
+            @if (errorLineas(); as mensaje) {
+              <p class="campo__error comprobante__error" role="alert">
+                <app-icono nombre="alerta" [tamanio]="14" />
+                <span>{{ mensaje }}</span>
+              </p>
+            }
+            <ul class="comprobante__lista" aria-label="Controles del comprobante">
+              @for (control of controles(); track control.titulo ?? control.texto) {
+                <li [class]="'comprobante__control comprobante__control--' + control.tono">
+                  <app-icono [nombre]="control.icono" />
+                  <span>
+                    @if (control.titulo) {
+                      <strong>{{ control.titulo }}</strong>
+                    }
+                    {{ control.texto }}
+                  </span>
+                </li>
+              }
+            </ul>
+          </div>
+          <div class="comprobante__importes">
+            <div class="comprobante__importes-campos">
+              <app-campo
+                etiqueta="Neto gravado"
+                prefijo="$"
+                obligatorio
+                [error]="errorDe('importeNeto')"
+              >
+                <input
+                  appInput="num"
+                  appImporte
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  formControlName="importeNeto"
+                />
+              </app-campo>
+              <app-campo etiqueta="Exento" prefijo="$" [error]="errorDe('importeExento')">
+                <input
+                  appInput="num"
+                  appImporte
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  formControlName="importeExento"
+                />
+              </app-campo>
+              <app-campo etiqueta="IVA" prefijo="$" obligatorio [error]="errorDe('importeIva')">
+                <input
+                  appInput="num"
+                  appImporte
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  formControlName="importeIva"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Percepciones"
+                prefijo="$"
+                [error]="errorDe('importePercepciones')"
+              >
+                <input
+                  appInput="num"
+                  appImporte
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  formControlName="importePercepciones"
+                />
+              </app-campo>
+            </div>
+            <div aria-live="polite">
+              @if (errorImportes(); as mensaje) {
+                <p class="campo__error comprobante__error">
+                  <app-icono nombre="alerta" [tamanio]="14" />
+                  <span>{{ mensaje }}</span>
+                </p>
+              } @else if (controlaSumas()) {
+                <p class="comprobante__conforme">
+                  <app-icono nombre="check" [tamanio]="14" />
+                  <span>El neto más el exento coincide con las líneas.</span>
+                </p>
+              }
+            </div>
+            <app-totales [total]="total() | ars" />
+          </div>
+        </div>
+
+        @if (tituloTolerancia(); as tituloAviso) {
+          <div #avisoTolerancia class="comprobante__tolerancia">
+            <app-alerta tono="adv" rol="status" [titulo]="tituloAviso">
+              @if (puedeAprobar()) {
+                Se registra con un motivo. Quedan registrados el usuario que la aprueba y la fecha.
+              } @else {
+                La sesión no tiene el permiso para aprobar tolerancias y la factura no puede
+                registrarse. Corregir los valores o solicitar el registro a un usuario con ese
+                permiso.
+              }
+            </app-alerta>
+          </div>
+          @if (puedeAprobar()) {
+            <app-campo
+              class="comprobante__tolerancia"
+              etiqueta="Motivo de la aprobación"
+              obligatorio
+              [error]="errorMotivo()"
+            >
+              <textarea
+                appInput
+                rows="3"
+                [attr.maxlength]="motivoMaximo"
+                formControlName="motivoAprobacion"
+              ></textarea>
+            </app-campo>
+          }
+        }
+      }
+    </app-seccion-formulario>
+  </app-secciones-formulario>
+
+  <app-barra-acciones [aviso]="aviso()" [secciones]="ficha">
+    <a appBoton="terciario" routerLink="/compras/facturas">Cancelar</a>
+    <button appBoton="primario" type="submit" [cargando]="guardando()">
+      {{ etiquetaRegistrar() }}
+    </button>
+  </app-barra-acciones>
+</form>

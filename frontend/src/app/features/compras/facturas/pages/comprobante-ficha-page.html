@@ -1,0 +1,330 @@
+@let c = comprobante();
+@if (modo() !== 'ficha') {
+  <app-cabecera
+    compacta
+    [titulo]="fichaTitulo() ?? 'Comprobante de proveedor'"
+    [bajada]="noEncontrado() ? null : bajada()"
+  >
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
+    }
+    <ng-container cabecera-acciones>
+      @if (c) {
+        @if (c.tieneArchivo) {
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="enCurso() === 'archivo'"
+            [disabled]="enCurso() !== null"
+            (click)="descargar()"
+          >
+            <app-icono nombre="descargar" />Descargar comprobante
+          </button>
+        } @else {
+          <button
+            appBoton="secundario"
+            type="button"
+            [cargando]="enCurso() === 'archivo'"
+            [disabled]="enCurso() !== null"
+            (click)="adjunto.click()"
+          >
+            <app-icono nombre="documento" />Adjuntar comprobante
+          </button>
+        }
+        @if (c.anulable) {
+          <button
+            appBoton="secundario"
+            type="button"
+            [disabled]="enCurso() !== null"
+            (click)="anular()"
+          >
+            {{ esFactura() ? 'Anular factura' : 'Anular nota de crédito' }}
+          </button>
+        }
+        @if (admiteNota()) {
+          <a
+            [appBoton]="c.estado === 'OBSERVADO' ? 'primario' : 'secundario'"
+            routerLink="/compras/facturas/nueva"
+            [queryParams]="{ factura: c.id }"
+            >Registrar nota de crédito</a
+          >
+        }
+      }
+    </ng-container>
+  </app-cabecera>
+}
+
+<input
+  #adjunto
+  class="sr-only"
+  type="file"
+  [accept]="tiposArchivo"
+  tabindex="-1"
+  aria-hidden="true"
+  (change)="elegirArchivo($event)"
+/>
+
+@if (noEncontrado()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="El comprobante solicitado no existe"
+      texto="Volver al listado para seleccionar otro comprobante."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/facturas"
+        >Ir a facturas de proveedor</a
+      >
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="No fue posible cargar el comprobante"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <div class="formulario formulario--lectura" [formGroup]="form">
+    @if (errorAccion(); as mensaje) {
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    }
+
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones del comprobante"
+      pestanas="telefono"
+      [secciones]="secciones()"
+    >
+      <app-seccion-formulario
+        seccion="lineas"
+        [titulo]="c?.tipo === 'NOTA_CREDITO' ? 'Líneas que acredita' : 'Imputación por línea'"
+        ancha
+      >
+        @if (!c) {
+          <app-skeleton [anchos]="['90%', '90%', '60%']" />
+        } @else {
+          @if (c.estado === 'OBSERVADO') {
+            <app-alerta tono="error" [titulo]="tituloObservada()">
+              Las cantidades se comparan con las de los remitos, sin tolerancia. Para resolverla,
+              registrar una nota de crédito por las unidades de más o anular la factura. El número
+              de una factura anulada no vuelve a registrarse.
+            </app-alerta>
+          }
+          @if (esFactura()) {
+            <app-tabla
+              etiqueta="Imputación de la factura por línea"
+              [columnas]="columnasImputacion"
+              [filas]="c.lineas"
+              [claveFila]="claveLinea"
+              densidad="compacta"
+            >
+              <ng-template appCelda="variante" let-l>
+                <span class="celda-principal">{{ nombreVariante(l) }}</span>
+                <span class="celda-secundaria num">{{ l.codigoSku }}</span>
+              </ng-template>
+              <ng-template appCelda="precio" let-l>
+                <span class="num">{{ l.precioUnitario | ars }}</span>
+                @if (l.desvioPrecio) {
+                  <span class="celda-secundaria num"
+                    >{{ textoDeDesvio(l.desvioPrecio) }} contra la orden</span
+                  >
+                }
+              </ng-template>
+              <ng-template appCelda="diferencia" let-l>
+                <span
+                  class="num"
+                  [class.comprobante__excede]="l.imputacion?.cobertura === 'EXCEDE'"
+                  >{{ diferenciaDe(l) }}</span
+                >
+              </ng-template>
+              <ng-template appCelda="estado" let-l>
+                @if (coberturaDe(l); as cobertura) {
+                  <app-sello [tono]="cobertura.tono">{{ cobertura.texto }}</app-sello>
+                } @else {
+                  <span class="t-sec">—</span>
+                }
+              </ng-template>
+            </app-tabla>
+            @if (textoIncidencias(); as texto) {
+              <p class="formulario__nota">{{ texto }}</p>
+            }
+          } @else {
+            <app-tabla
+              etiqueta="Líneas de la nota de crédito"
+              [columnas]="columnasNota"
+              [filas]="c.lineas"
+              [claveFila]="claveLinea"
+              densidad="compacta"
+            >
+              <ng-template appCelda="variante" let-l>
+                <span class="celda-principal">{{ nombreVariante(l) }}</span>
+                <span class="celda-secundaria num">{{ l.codigoSku }}</span>
+              </ng-template>
+            </app-tabla>
+          }
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="comprobante" titulo="Comprobante" ancha>
+        @if (!c) {
+          <app-skeleton [anchos]="['80%', '60%', '70%']" />
+        } @else {
+          <div class="grilla-campos">
+            <app-selector-referencia
+              class="ocupa-2"
+              etiqueta="Proveedor"
+              formControlName="proveedorId"
+              [fuente]="fuenteProveedor"
+              [actual]="proveedor()"
+            />
+            <app-campo etiqueta="CUIT" lecturaTexto [valorLectura]="c.cuitProveedor | cuit" />
+            <app-campo
+              etiqueta="Fecha de emisión"
+              lecturaTexto
+              [valorLectura]="c.fechaEmision | fecha"
+            />
+            @if (esFactura()) {
+              @if (c.orden) {
+                <app-selector-referencia
+                  etiqueta="Orden de compra"
+                  formControlName="ordenId"
+                  [fuente]="fuenteOrden"
+                  [actual]="c.orden"
+                />
+              } @else {
+                <app-campo
+                  etiqueta="Orden de compra"
+                  lecturaTexto
+                  valorLectura="Sin orden de compra"
+                />
+              }
+              @if (c.recepciones.length) {
+                <app-selector-referencia
+                  etiqueta="Remitos"
+                  multiple
+                  formControlName="recepcionIds"
+                  [fuente]="fuenteRemito"
+                  [actual]="c.recepciones"
+                />
+              } @else {
+                <app-campo etiqueta="Remitos" lecturaTexto valorLectura="Sin remitos" />
+              }
+            } @else if (c.facturaOriginal) {
+              <app-selector-referencia
+                class="ocupa-2"
+                etiqueta="Factura que acredita"
+                formControlName="facturaId"
+                [fuente]="fuenteComprobante"
+                [actual]="c.facturaOriginal"
+              />
+            }
+            <app-campo etiqueta="CAE" lecturaTexto [valorLectura]="c.cae ?? '—'" />
+            <app-campo
+              etiqueta="Vencimiento del CAE"
+              lecturaTexto
+              [valorLectura]="c.fechaVencimientoCae ? (c.fechaVencimientoCae | fecha) : '—'"
+            />
+            @if (c.notasCredito.length) {
+              <app-selector-referencia
+                class="ocupa-2"
+                etiqueta="Notas de crédito"
+                multiple
+                formControlName="notaIds"
+                [fuente]="fuenteComprobante"
+                [actual]="c.notasCredito"
+              />
+            }
+            @if (c.condicion; as condicion) {
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Condición de pago"
+                lecturaTexto
+                [valorLectura]="condicion.nombre + ' · ' + textoDelPlan(condicion)"
+              />
+              <app-campo
+                etiqueta="Interés por mora anual"
+                [valorLectura]="condicion.tasaInteresMoraAnual | porcentaje: 2"
+              />
+            }
+            <app-campo
+              etiqueta="Comprobante escaneado"
+              lecturaTexto
+              [valorLectura]="c.tieneArchivo ? 'Adjunto' : 'Sin adjuntar'"
+            />
+            @if (c.motivoAprobacion) {
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Tolerancias aprobadas por"
+                lecturaTexto
+                [valorLectura]="(c.aprobador ?? '—') + ', ' + (c.fechaAprobacion | fecha: 'hora')"
+              />
+              <app-campo class="ocupa-todo" etiqueta="Motivo de la aprobación">
+                <textarea appInput rows="2" disabled [value]="c.motivoAprobacion"></textarea>
+              </app-campo>
+            }
+          </div>
+          <div class="grilla-campos comprobante__importes">
+            <app-campo etiqueta="Neto gravado" [valorLectura]="c.importeNeto | ars" />
+            <app-campo etiqueta="Exento" [valorLectura]="c.importeExento | ars" />
+            <app-campo etiqueta="IVA" [valorLectura]="c.importeIva | ars" />
+            <app-campo etiqueta="Percepciones" [valorLectura]="c.importePercepciones | ars" />
+            <app-campo etiqueta="Total" [valorLectura]="c.importeTotal | ars" />
+            @if (esFactura() && c.estado !== 'ANULADO') {
+              <app-campo
+                etiqueta="Admite notas de crédito por"
+                [valorLectura]="c.importeAcreditable | ars"
+              />
+            }
+          </div>
+          @if (impedimento(); as texto) {
+            <p class="formulario__nota comprobante__nota">{{ texto }}</p>
+          }
+        }
+      </app-seccion-formulario>
+
+      @if (esFactura() && c) {
+        <app-seccion-formulario seccion="compromisos" titulo="Compromisos de pago" ancha>
+          @if (c.compromisos.length) {
+            <app-tabla
+              etiqueta="Compromisos de pago de la factura"
+              [columnas]="columnasCompromisos"
+              [filas]="c.compromisos"
+              [claveFila]="claveCompromiso"
+              densidad="compacta"
+            >
+              <ng-template appCelda="titulo" let-compromiso>
+                <span class="celda-principal num sin-corte">{{ compromiso.identificador }}</span>
+              </ng-template>
+              <ng-template appCelda="estado" let-compromiso>
+                @for (estado of estadosDe(compromiso); track estado.texto) {
+                  <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+                }
+              </ng-template>
+            </app-tabla>
+          } @else {
+            <p class="formulario__nota">
+              {{
+                c.estado === 'ANULADO'
+                  ? 'Una factura anulada no tiene compromisos de pago.'
+                  : 'La factura genera sus compromisos de pago, uno por cuota, cuando queda imputada.'
+              }}
+            </p>
+          }
+        </app-seccion-formulario>
+      }
+    </app-secciones-formulario>
+
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [secciones]="ficha">
+        <a appBoton="terciario" routerLink="/compras/facturas">Volver</a>
+      </app-barra-acciones>
+    }
+  </div>
+}

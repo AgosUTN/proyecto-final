@@ -7,6 +7,7 @@ import { crudApi } from '@shared/data-access/crud-api';
 import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
 import { ConsultaReferencia } from '@shared/ui';
 import {
+  FacturaPorRecibirDto,
   OrdenPorRecibirDto,
   ProveedorOpcionDto,
   RecepcionAltaDto,
@@ -65,6 +66,21 @@ export class RecepcionesApi {
     proveedorId: number,
   ): Observable<Paginado<OrdenPorRecibirDto>> {
     return this.http.get<Paginado<OrdenPorRecibirDto>>('recepciones/ordenes-por-recibir', {
+      params: paramsDeConsulta({
+        pagina,
+        tamanio,
+        q,
+        filtros: { proveedorId: String(proveedorId) },
+      }),
+    });
+  }
+
+  /** Facturas del proveedor que llegaron antes que su remito, con lo que les falta cubrir (selector del alta). */
+  buscarFacturas(
+    { q, pagina, tamanio }: ConsultaReferencia,
+    proveedorId: number,
+  ): Observable<Paginado<FacturaPorRecibirDto>> {
+    return this.http.get<Paginado<FacturaPorRecibirDto>>('recepciones/facturas-por-recibir', {
       params: paramsDeConsulta({
         pagina,
         tamanio,

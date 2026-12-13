@@ -1,8 +1,14 @@
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { cantidad, nombreVariante } from '@core/formatters/texto';
-import { FuenteReferencia } from '@shared/ui';
-import { OrdenReferencia, ProveedorReferencia, VarianteProveedorDto } from './models/recepcion.dto';
+import { FuenteReferencia, buscarEnLista, fuenteDeConsulta } from '@shared/ui';
+import {
+  ComprobanteReferenciaDto,
+  FacturaPorRecibirDto,
+  OrdenReferencia,
+  ProveedorReferencia,
+  VarianteDeLinea,
+} from './models/recepcion.dto';
 import { RecepcionesApi } from './recepciones.api';
 
 const fecha = new FechaPipe();
@@ -68,12 +74,51 @@ export function fuenteOrdenes(
   };
 }
 
-/** Variantes del proveedor para agregar a la recepción (RNS-REC-04). Las que ya tienen su línea no se pueden elegir. */
+/** Facturas de bienes del proveedor que llegaron antes que su remito. */
+export function fuenteFacturas(
+  api: RecepcionesApi,
+  proveedorId: () => number,
+): FuenteReferencia<FacturaPorRecibirDto> {
+  return {
+    nombre: { singular: 'factura', plural: 'facturas', femenino: true },
+    clave: (f) => f.id,
+    etiqueta: (f) => f.denominacion,
+    codigo: (f) => f.numeroOrden,
+    columnas: [
+      { clave: 'numero', encabezado: 'Factura', principal: true, valor: (f) => f.denominacion },
+      { clave: 'emision', encabezado: 'Emisión', valor: (f) => fecha.transform(f.fechaEmision) },
+      { clave: 'orden', encabezado: 'Orden de compra', valor: (f) => f.numeroOrden },
+      {
+        clave: 'lineas',
+        encabezado: 'Pendiente',
+        alinear: 'fin',
+        valor: (f) => cantidad(f.lineas.filter((l) => l.pendiente > 0).length, 'línea', 'líneas'),
+      },
+    ],
+    buscar: (consulta) => api.buscarFacturas(consulta, proveedorId()),
+    paginada: true,
+    descripcion: 'Facturas del proveedor que esperan su mercadería.',
+    ficha: 'comprobante-proveedor',
+  };
+}
+
+/** Facturas de una recepción guardada, cada una con su ficha. */
+export const fuenteFacturasAsociadas = fuenteDeConsulta<ComprobanteReferenciaDto>({
+  nombre: { singular: 'factura', plural: 'facturas', femenino: true },
+  etiqueta: (f) => f.denominacion,
+  ficha: 'comprobante-proveedor',
+});
+
+/**
+ * Variantes para agregar una línea: las del proveedor (RNS-REC-04) o, contra facturas, solo las que ellas incluyen, que
+ * informa `deFacturas`. Las que ya tienen su línea no se pueden elegir.
+ */
 export function fuenteVariantes(
   api: RecepcionesApi,
   proveedorId: () => number,
   enLaRecepcion: (varianteId: number) => boolean,
-): FuenteReferencia<VarianteProveedorDto> {
+  deFacturas: () => readonly VarianteDeLinea[] | null,
+): FuenteReferencia<VarianteDeLinea> {
   return {
     nombre: { singular: 'variante', plural: 'variantes', femenino: true },
     clave: (v) => v.varianteId,
@@ -83,10 +128,18 @@ export function fuenteVariantes(
       { clave: 'codigoSku', encabezado: 'SKU', valor: (v) => v.codigoSku },
       { clave: 'producto', encabezado: 'Variante', principal: true, valor: nombreVariante },
     ],
-    buscar: (consulta) => api.buscarVariantes(consulta, proveedorId()),
+    buscar: (consulta) => {
+      const variantes = deFacturas();
+      return variantes
+        ? buscarEnLista(variantes, consulta, (v) => `${v.codigoSku} ${nombreVariante(v)}`)
+        : api.buscarVariantes(consulta, proveedorId());
+    },
     paginada: true,
-    descripcion:
-      'Variantes activas de los productos del proveedor. Las que ya figuran en la recepción no se pueden elegir.',
+    get descripcion() {
+      return deFacturas()
+        ? 'Variantes de las facturas seleccionadas. Las que ya figuran en la recepción no se pueden elegir.'
+        : 'Variantes activas de los productos del proveedor. Las que ya figuran en la recepción no se pueden elegir.';
+    },
     noElegible: (v) => (enLaRecepcion(v.varianteId) ? 'En la recepción' : null),
   };
 }
