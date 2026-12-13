@@ -166,7 +166,7 @@ export const ordenPorRecibirDto = z
     fechaEmision: z.iso.date(),
     fechaEntregaEstimada: z.iso.date(),
     estado: z.enum(EstadoOrdenCompra),
-    /** Solo las líneas con cantidad por consumir. */
+    /** Todas sus líneas: una ya consumida también puede llegar en el remito, y supera la tolerancia de cantidad. */
     lineas: z.array(lineaPorRecibirDto),
   })
   .meta({ id: 'OrdenPorRecibir' });

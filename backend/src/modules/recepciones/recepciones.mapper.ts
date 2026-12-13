@@ -151,9 +151,7 @@ export const OrdenPorRecibirMapper = {
     fechaEmision: o.fechaEmision,
     fechaEntregaEstimada: o.fechaEntregaEstimada,
     estado: o.estado,
-    lineas: [...capacidades]
-      .filter(([, capacidad]) => capacidad.porConsumir > 0)
-      .map(([l, capacidad]) => lineaPorRecibir(l, capacidad)),
+    lineas: [...capacidades].map(([l, capacidad]) => lineaPorRecibir(l, capacidad)),
   }),
 };
 

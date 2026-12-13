@@ -66,9 +66,10 @@ describe('Recepciones de mercadería', () => {
         ]),
       ).expect(201);
       const { body } = await consultar('/ordenes-por-recibir', { proveedorId: compras.proveedorId }).expect(200);
-      // La línea ya consumida no se ofrece
+      // La línea ya consumida se informa sin pendiente: no se precarga, pero su variante conserva su línea de orden
       expect(body.datos[0].lineas).toEqual([
         expect.objectContaining({ varianteId: ambar!.id, cantidadConsumida: 4, pendiente: 6, maximo: 6 }),
+        expect.objectContaining({ varianteId: verde!.id, cantidadConsumida: 5, pendiente: 0, maximo: 0 }),
       ]);
     });
 

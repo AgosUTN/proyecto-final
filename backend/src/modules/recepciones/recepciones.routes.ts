@@ -103,8 +103,8 @@ export const recepcionesOpenApi: DocRuta[] = [
     resumen: 'Buscar las órdenes de un proveedor que pueden recibir un remito',
     descripcion:
       'Órdenes de bienes del proveedor, ENVIADA o PARCIALMENTE_RECIBIDA, con alguna línea con cantidad por consumir. ' +
-      'Búsqueda por número (`q`). Cada una con sus líneas por consumir: lo pendiente sin tolerancia, que precarga la ' +
-      'recepción, y el máximo que admite la tolerancia de cantidad.',
+      'Búsqueda por número (`q`). Cada una con todas sus líneas: lo pendiente sin tolerancia, que precarga la ' +
+      'recepción, y el máximo que admite la tolerancia de cantidad (0 en una línea ya consumida).',
     permiso: 'recepciones:registrar',
     query: ordenPorRecibirPaginaSchema,
     respuesta: {
