@@ -429,12 +429,189 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `monto_identificacion_consumidor_final`: importe desde el cual ARCA exige identificar al consumidor final. Valor
   inicial: 10.000.000.
 
+## DEVOLUCIÓN
+
+**Reglas**
+
+- Cada devolución corresponde a una sola línea de venta (RNS-DEV-02). Una solicitud que abarca varias líneas se
+  registra en una misma operación, con una devolución por línea, y cada una sigue su propio circuito: evaluación,
+  recepción, reintegro y nota de crédito.
+- La registra un empleado con `devoluciones:registrar` (CUU10.1). La solicitud iniciada por el propio cliente queda
+  fuera del alcance.
+- Solo se solicita sobre una venta ENTREGADA o en DEVOLUCION_PARCIAL (RNS-DEV-11).
+- `cantidad_devuelta`: de 1 en adelante. La suma de las cantidades de las devoluciones de la línea, sin contar las
+  RECHAZADA ni las RECHAZADA_EN_RECEPCION, no supera la cantidad vendida (RNS-DEV-01 y RNS-DEV-03).
+- `fecha_devolucion`: la fecha en que se registra la solicitud.
+- El número de la devolución es su identificador, sin atributo propio, y es el código de gestión del trámite
+  (CUU10.1). Se muestra con el prefijo «D-» y al menos cinco dígitos: «D-00012».
+- `motivo`, sin valores en el modelo de dominio (observación abierta 2; RNS-DEV-06): DEFECTO_FABRICACION,
+  PRODUCTO_EQUIVOCADO, DANADO_EN_ENVIO, CAMBIO_OPINION y OTRO. Los tres primeros son imputables al negocio
+  (RNS-DEV-09, sección `EVALUACION`).
+- Plazo (RNS-DEV-07): DEFECTO_FABRICACION, PRODUCTO_EQUIVOCADO y DANADO_EN_ENVIO no tienen límite. CAMBIO_OPINION y
+  OTRO se solicitan hasta `dias_hasta_sin_motivo` días corridos desde la entrega (sección `POLITICA_DEVOLUCION`). La
+  entrega es la `fecha_entrega` del pedido o, en una venta sin pedido, el día de la venta, en la zona horaria de
+  Argentina.
+- `estado`, sin valores en el modelo de dominio: los de RNS-DEV-06, con las transiciones de RNS-DEV-08.
+    - La solicitud se registra SOLICITADA y pasa a PENDIENTE_APROBACION en el mismo acto, porque toda solicitud se deriva
+      a evaluación (CUU10.4).
+    - PENDIENTE_APROBACION pasa a APROBADA o RECHAZADA con la evaluación (sección `EVALUACION`).
+    - APROBADA pasa a RECIBIDA o a RECHAZADA_EN_RECEPCION al recibir la mercadería.
+    - RECIBIDA pasa a PROCESADA con el reintegro.
+    - RECHAZADA, RECHAZADA_EN_RECEPCION y PROCESADA son finales. No hay anulación de una solicitud: se rechaza.
+- Importe (RNS-DEV-05): el reembolso es exactamente lo que pagó el cliente por las unidades devueltas.
+    - Atributo nuevo `importe_reembolso`: la proporción del subtotal de la línea que corresponde a la cantidad devuelta,
+      redondeada al centavo, más su IVA cuando los precios no lo incluyen (sección `VENTA`). La devolución que completa
+      la cantidad de la línea lleva el resto, de modo que las devoluciones de una línea suman exactamente lo cobrado.
+    - `precio_unitario_reembolso`: `importe_reembolso` dividido por la cantidad devuelta, redondeado al centavo. Es
+      informativo. No hay penalidades: el importe no difiere de lo pagado.
+    - Atributo nuevo `importe_envio_reembolsado`: lo que la devolución reintegra del envío (sección `EVALUACION`). Es 0
+      cuando no se reembolsa.
+- `metodo_devolucion`, sin valores en el modelo de dominio: los de RNS-DEV-04 (DINERO_EFECTIVO, CREDITO_TIENDA,
+  TRANSFERENCIA_BANCARIA, CUPON y MERCADO_LIBRE_REVERSAL) más REINTEGRO_PROCESADOR, el reintegro por el procesador de
+  pagos al medio de pago original (CUU10.3).
+    - Se ofrecen DINERO_EFECTIVO, TRANSFERENCIA_BANCARIA y REINTEGRO_PROCESADOR. MERCADO_LIBRE_REVERSAL se ofrece en las
+      ventas del canal MERCADO_LIBRE, desde su integración.
+    - CREDITO_TIENDA y CUPON se conservan como valores, pero no se ofrecen: el sistema no registra saldos a favor de los
+      clientes y la tienda online queda fuera del alcance.
+    - Valor inicial: REINTEGRO_PROCESADOR si la venta se cobró por el procesador de pagos y DINERO_EFECTIVO en los demás
+      casos. Se cambia hasta que la devolución queda PROCESADA.
+- Recepción (CUU10.2): quien tiene `devoluciones:verificar` registra la llegada de la mercadería de una devolución
+  APROBADA, con los atributos nuevos `apto_reingreso` (si la mercadería vuelve a la venta) y `observaciones_recepcion`
+  (opcional, hasta 500 caracteres; obligatorio si no es apta).
+    - La devolución pasa a RECIBIDA y se registra un movimiento DEVOLUCIÓN por la cantidad devuelta (RNS-VMO-02). Si la
+      mercadería no es apta, se registra además una PÉRDIDA por la misma cantidad, con el motivo.
+    - El movimiento se asocia con la variante y no con la línea, que admite a lo sumo dos movimientos (RNS-VMO-04). Su
+      `motivo` nombra la devolución: «Devolución D-00012».
+    - Mercadería dañada por una causa no imputable a fábrica (CUU10.2, camino 1.a): quien tiene `devoluciones:evaluar`
+      pasa la devolución a RECHAZADA_EN_RECEPCION, con observaciones obligatorias. No hay movimiento de stock ni
+      reintegro (RNS-DEV-08).
+- Reintegro (CUU10.3): con la devolución RECIBIDA, se reintegran `importe_reembolso` e `importe_envio_reembolsado` por
+  el método elegido.
+    - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos. Con los demás métodos, lo confirma el
+      empleado.
+    - Reintegro aprobado o confirmado: la devolución pasa a PROCESADA, se emite su nota de crédito (RNS-DEV-10) y la
+      venta y la línea actualizan su estado (RNS-VENTA-05, sección `LINEA_VENTA`).
+    - Reintegro rechazado por el procesador (CUU10.3, camino 2.a): la devolución sigue RECIBIDA y el sistema lo informa.
+      Se reintenta o se elige otro método.
+- Nota de crédito (RNS-DEV-10): una por devolución, por `importe_reembolso` más `importe_envio_reembolsado`. Referencia
+  el comprobante original de la venta, que es su factura o, si no la tiene, su TICKET (sección `COMPROBANTE`).
+- Es un evento de negocio: no se audita (RNS-AUD-05).
+
+**Baja**
+
+- No se elimina. Una solicitud que no procede se rechaza en la evaluación o en la recepción.
+
+## EVALUACION
+
+**Reglas**
+
+- Una por devolución (RNS-EVAL-01). La registra quien tiene `devoluciones:evaluar` sobre una devolución
+  PENDIENTE_APROBACION, y queda como su evaluador (RNS-EVAL-04).
+- `devolucion_aprobada` decide el paso a APROBADA o RECHAZADA (RNS-EVAL-02).
+- `observaciones`: hasta 500 caracteres; obligatorias si la devolución se rechaza (RNS-EVAL-03).
+- `fecha_evaluacion`: el momento en que se registra.
+- `reembolsa_envio` (RNS-DEV-09): se propone verdadero si la devolución se aprueba por un motivo imputable al negocio
+  (sección `DEVOLUCIÓN`) y falso en los demás casos; quien evalúa puede cambiarlo. Es falso si la devolución se rechaza
+  o si la venta no tiene envío.
+- Envío reembolsado: la devolución que reembolsa el envío reintegra todo lo que queda sin reembolsar del `total_envio`
+  de la venta, de modo que entre todas sus devoluciones no lo superan (RNS-DEV-09). Si no queda saldo, reintegra 0.
+- Sin una evaluación aprobada no hay movimiento de stock ni reintegro (RNS-EVAL-05).
+- Es un evento de negocio: no se audita (RNS-AUD-05).
+
+**Baja**
+
+- No se elimina ni se modifica.
+
 ## POLITICA_DEVOLUCION
 
 **Reglas**
 
 - Registro único: se crea al arrancar con 10 días y solo se edita.
 - `dias_hasta_sin_motivo`: de 0 a 365.
+- `dias_hasta_sin_motivo` es el plazo de los motivos CAMBIO_OPINION y OTRO (sección `DEVOLUCIÓN`). Reemplaza RNS-DEV-07
+  en el máximo: el plazo lo define el negocio dentro del rango de 0 a 365 días, en lugar de un máximo de 30.
+
+## PEDIDO
+
+**Reglas**
+
+- Se crea al completarse una venta que lleva pedido (RNS-ENV-01; sección `VENTA`, regla «Venta con envío»), con el
+  evento COMPLETADA de la venta. Nace PENDIENTE_PREPARACION.
+- Atributos duplicados del diagrama (observación abierta 3): `nombre_destinatario` es uno solo, de hasta 150
+  caracteres; queda `telefono_contacto`, de hasta 30 caracteres, y no se usa `telefono_destinatario`, porque se
+  superponen; `observaciones` es texto opcional de hasta 500 caracteres.
+- Destinatario y destino (RNS-ENV-04 a RNS-ENV-06): el pedido los copia de los datos de entrega de la venta al crearse
+  y no cambian si cambian los datos del cliente. `direccion_destino` es obligatoria, con calle, número, código postal,
+  localidad y provincia; piso y departamento son opcionales.
+- La venta con envío suma a sus datos de entrega los atributos nuevos y opcionales `email_destinatario`,
+  `tipo_documento` y `numero_documento`, con los nombres de `PEDIDO`, que los copia. `tipo_documento`, que el modelo de
+  dominio no completa (observación abierta 2): DNI o CUIT. Se informan los dos o ninguno (RNS-ENV-06), y el número
+  tiene hasta 20 caracteres.
+- `fecha_entrega_estimada`: el día de la venta, en la zona horaria de Argentina, más los `dias_entrega` de la tarifa
+  de la provincia de destino (sección `TARIFA_ENVIO`). Se modifica hasta el despacho.
+- Transiciones (RNS-ENV-02), con `pedidos:gestionar`:
+    - PENDIENTE_PREPARACION → PREPARADO, con al menos un bulto (RNS-ENV-08). Registra `fecha_fin_preparacion` y, como
+      «Empleado_Despacho», al usuario que confirma la preparación (RNS-ENV-07).
+    - PREPARADO → DESPACHADO, después de la verificación física de la mercadería (RNS-ENV-13, sección
+      `MOVIMIENTO_STOCK`). Registra `fecha_despacho` y `operador_logistico`.
+    - DESPACHADO → ENTREGADO, con `fecha_entrega`. La venta pasa a ENTREGADA en el mismo acto (RNS-ENV-16).
+    - DESPACHADO → NO_ENTREGADO, cuando la entrega no se logra. NO_ENTREGADO → DESPACHADO, en cada reintento.
+- Reemplaza RNS-ENV-14 en el operador: `operador_logistico` es PROPIO (reparto propio del negocio) o ANDREANI. Se asigna
+  al despachar y queda vacío en PENDIENTE_PREPARACION y PREPARADO. Hasta la integración con Andreani, el seguimiento es
+  manual: `codigo_seguimiento` se registra cuando el operador lo informa.
+- `costo_envio_operador` (RNS-ENV-12): se registra desde el despacho, cuando se conoce. Es informativo y no modifica
+  los totales de la venta.
+- Cancelación (RNS-ENV-03 y RNS-ENV-17): la cancelación de la venta con el pedido PENDIENTE_PREPARACION o PREPARADO lo
+  deja CANCELADO. Si estaba PREPARADO, el sistema avisa dentro de la aplicación a quien gestiona los pedidos para que
+  deshaga los bultos. Los bultos y los datos del pedido cancelado se conservan.
+- Reemplaza RNS-ENV-03 y RNS-VENTA-16 con el pedido NO_ENTREGADO: cuando la mercadería vuelve al negocio sin
+  entregarse, la venta se cancela con `ventas:cancelar` y el pedido pasa a CANCELADO. Desde DESPACHADO o ENTREGADO, la
+  venta sigue sin cancelarse.
+- `cantidad_reservada` de `STOCK_DISPONIBLE` cuenta las líneas de las ventas COMPLETADAS cuyo pedido está
+  PENDIENTE_PREPARACION o PREPARADO (RNS-MOV-07).
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
+
+**Baja**
+
+- No se elimina: se cancela con su venta.
+
+## BULTO
+
+**Reglas**
+
+- Precarga (RNS-ENV-15): al preparar el pedido, el sistema propone un bulto con el peso estimado (suma de
+  `peso_unitario` × cantidad de las líneas), la mayor de cada medida entre las variantes de la venta y, como valor
+  declarado, la suma de los subtotales de las líneas. Un dato sin valor en el catálogo queda vacío. Quien prepara el
+  pedido corrige los datos, divide la mercadería en más bultos o los quita.
+- `peso_kg`, `largo_cm`, `ancho_cm` y `alto_cm`: mayores que 0, con hasta dos decimales.
+- `valor_declarado` (RNS-ENV-09): el subtotal de las líneas que contiene el bulto. La suma de los valores declarados del
+  pedido no supera la suma de los subtotales de las líneas de la venta.
+- Se agregan, modifican y quitan mientras el pedido está PENDIENTE_PREPARACION.
+- `codigo_seguimiento` y `etiqueta_url` los informa el operador logístico; hasta la integración con Andreani quedan
+  vacíos.
+
+**Baja**
+
+- Se elimina mientras el pedido está PENDIENTE_PREPARACION. Después se conserva con el pedido.
+
+## TARIFA_ENVIO
+
+**Reglas**
+
+- Lista fija: una fila por provincia, que se crea al arrancar y solo se edita desde Parámetros (`parametros:editar`).
+  No tiene alta ni baja por la API.
+- `importe`: opcional y vacío al crearse. `dias_entrega`: de 0 a 60, con valor inicial 5.
+- Reemplaza RNS-ENV-10 hasta la integración con Andreani: el envío no se cotiza por peso, medidas y código postal, sino
+  con la tarifa de la provincia de destino.
+- Importe del envío: al registrar una venta con envío por redes sociales, el sistema propone como `total_envio` el
+  `importe` de la tarifa de la provincia de destino, y quien registra la venta lo puede cambiar. Si la tarifa no tiene
+  importe, se informa a mano. Una vez registrada la venta, el importe no cambia (RNS-ENV-11).
+- Envío gratuito (RNS-VENTA-15): atributo `monto_minimo_envio_gratis`, opcional, del registro único
+  `CONFIGURACION_ENVIO`, que no figura en el modelo de dominio (como `DATOS_FISCALES`). Se crea vacío al arrancar y se
+  edita con las tarifas. Sin valor, no hay envío gratuito. Cuando el total de la venta sin el envío lo
+  alcanza, el sistema propone `total_envio` en 0.
+- La venta mayorista no usa las tarifas: su envío lo define quien la registra (RNS-VENTA-15, sección `VENTA`).
+- No se audita: RNS-AUD-02 no la incluye.
 
 ## PROVEEDOR
 

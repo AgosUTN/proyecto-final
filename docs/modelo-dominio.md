@@ -27,7 +27,7 @@ En el diagrama figura como clase suelta, sin generalizaciones dibujadas. Sus atr
 - **Stock**: `STOCK_DISPONIBLE`, `MOVIMIENTO_STOCK`
 - **Ventas y facturación**: `VENTA`, `LINEA_VENTA`, `CANAL_VENTA`, `MEDIO_PAGO`, `CUOTA`, `COMPROBANTE`
 - **Devoluciones**: `DEVOLUCIÓN`, `EVALUACION`, `POLITICA_DEVOLUCION`
-- **Pedidos y envíos**: `PEDIDO`, `BULTO`
+- **Pedidos y envíos**: `PEDIDO`, `BULTO`, `TARIFA_ENVIO`
 - **Compras y proveedores**: `PROVEEDOR`, `ORDEN_COMPRA`, `LINEA_ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `LINEA_RECEPCIÓN`, `COMPROBANTE_PROVEEDOR`, `LINEA_COMPROBANTE_PROVEEDOR`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR`, `CONDICION_PAGO`, `TOLERANCIA_COMPRA`
 - **Usuarios, clientes y auditoría**: `USUARIO`, `ROL`, `CLIENTE_MINORISTA`, `CLIENTE_MAYORISTA`, `OBJETO_AUDITORIA`
 
@@ -402,6 +402,16 @@ Item devuelto en una devolución. Puede ser devolución parcial.
 
 - `PEDIDO`: cada `BULTO` se asocia con 1 `PEDIDO`; cada `PEDIDO` se asocia con 1..N `BULTO`. Compuesta: `PEDIDO` es el todo.
 
+### TARIFA_ENVIO
+
+[CATÁLOGO] Tarifa fija de envío por provincia de destino, hasta la cotización del operador logístico.
+
+| Atributo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `provincia` | Enum | sí | Las 24 jurisdicciones del tipo `Direccion` |
+| `importe` | Decimal | no | Importe que se cobra al comprador |
+| `dias_entrega` | Integer | sí | Días corridos hasta la entrega estimada |
+
 ## Compras y proveedores
 
 ### PROVEEDOR
@@ -774,6 +784,7 @@ Cambios a entidades, atributos y relaciones que el equipo aprobó después de la
 | 2026-12-06 | Tolerancias de compra: base general y tolerancia propia por producto. | `TOLERANCIA_COMPRA` (nueva), `PRODUCTO` |
 | 2026-12-06 | Productos de tipo servicio: sin stock y sin precio de venta. | `PRODUCTO`, `PRODUCTO_VARIANTE`, `PRODUCTO_PRECIO`, `STOCK_DISPONIBLE` |
 | 2026-12-06 | Estados y registro del circuito de compra: la orden de compra no tiene borrador y nace ENVIADA (sin BORRADOR ni CONFIRMADA y con COMPLETADA_CON_FALTANTE) y sus observaciones son opcionales; la recepción no tiene estado, la registra un solo usuario en el rol «Receptor» y el archivo del remito y sus observaciones son opcionales; el compromiso de pago guarda PENDIENTE, PAGADO o EN_RECLAMO y el motivo del reclamo; el pago registra el interés por mora; el saldo deudor de la cuenta corriente es la suma de las cuotas sin pagar menos el saldo a favor. | `ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `USUARIO`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR` |
+| 2026-12-11 | Tarifas de envío: una tarifa fija por provincia de destino, que propone el importe del envío y la fecha de entrega estimada del pedido hasta la cotización del operador logístico. | `TARIFA_ENVIO` (nueva) |
 | 2026-12-12 | Cierre con faltante de la orden de compra: la orden guarda el motivo y la fecha del cierre. | `ORDEN_COMPRA` |
 
 ## Observaciones abiertas
@@ -781,8 +792,8 @@ Cambios a entidades, atributos y relaciones que el equipo aprobó después de la
 Puntos del diagrama que quedaron incompletos o inconsistentes. En las secciones anteriores se transcriben tal cual. Antes de implementar una entidad afectada, el equipo define la resolución y actualiza este documento.
 
 1. **`CLIENTE_MAYORISTA.estado`**: la nota del propio modelo indica que el estado SUSPENDIDO se infiere de un pago atrasado y que el atributo debería reemplazarse por `activo`.
-2. **Enumeraciones incompletas**: `DESCUENTO.tipo_descuento` termina en `|` (`MEDIO_PAGO.nombre` quedó definido con cuatro valores). No tienen valores definidos `LINEA_VENTA.estado`, `DEVOLUCIÓN.motivo`, `DEVOLUCIÓN.metodo_devolucion` ni `DEVOLUCIÓN.estado`. `PEDIDO.tipo_documento` solo indica «CUIT para mayoristas, DNI para minoristas como mínimo».
-3. **`PEDIDO`**: `nombre_destinatario` figura dos veces; `observaciones` no tiene tipo (la multiplicidad quedó escrita dentro del nombre); `telefono_contacto` y `telefono_destinatario` se superponen.
+2. **Enumeraciones incompletas**: `DESCUENTO.tipo_descuento` termina en `|` (`MEDIO_PAGO.nombre` quedó definido con cuatro valores). No tienen valores definidos `LINEA_VENTA.estado`, `DEVOLUCIÓN.motivo`, `DEVOLUCIÓN.metodo_devolucion` ni `DEVOLUCIÓN.estado`. `PEDIDO.tipo_documento` solo indica «CUIT para mayoristas, DNI para minoristas como mínimo». Resueltas en las decisiones de implementación las de `DEVOLUCIÓN` y `PEDIDO.tipo_documento` (secciones `DEVOLUCIÓN` y `PEDIDO`).
+3. **`PEDIDO`** (resuelta): `nombre_destinatario` figura dos veces; `observaciones` no tiene tipo (la multiplicidad quedó escrita dentro del nombre); `telefono_contacto` y `telefono_destinatario` se superponen. Resuelta en las decisiones de implementación (`PEDIDO`).
 4. **`MOVIMIENTO_STOCK` — `LINEA_RECEPCIÓN`**: falta la multiplicidad del lado de `LINEA_RECEPCIÓN`.
 5. **`COMPROBANTE` reflexiva**: tal como está, cada comprobante se asocia con exactamente un «Comprobante_Devolucion», lo que obligaría a que toda factura tenga una nota de crédito. Lo esperable es que una nota de crédito refiera a 1 comprobante original y que un comprobante original tenga 0..N notas de crédito; los roles parecen invertidos.
 6. **`RECEPCIÓN_MERCADERÍA` — `USUARIO` [1..N]** (resuelta): el diagrama asociaba cada recepción con uno o más usuarios. Corresponde 1, el empleado que recibe, en el rol «Receptor», y la relación ya figura así. Resuelta en las decisiones de implementación (`RECEPCIÓN_MERCADERÍA`).
