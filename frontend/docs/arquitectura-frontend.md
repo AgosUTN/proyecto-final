@@ -767,7 +767,9 @@ reposición en `/compras/ordenes/sugerencias`, con el patrón Listado: el provee
 referencia entre los que tienen variantes bajo el stock mínimo y queda en la URL; una fila por variante con su stock,
 lo pendiente, el mínimo, lo vendido en 90 días, el costo vigente, la cantidad sugerida editable y el sello de baja
 confianza, todas seleccionadas; «Crear orden con las seleccionadas» abre el alta precargada con el proveedor, su
-condición habitual y las líneas, por el estado de la navegación y no por la URL (`data-access/sugerencias.ts`)), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+condición habitual y las líneas, por el estado de la navegación y no por la URL (`data-access/sugerencias.ts`)), `config/descuentos` (listado con
+filtro por estado; alta, edición y consulta en un drawer, con alcance en toda la tienda, una categoría, un producto o
+una variante, porcentaje o importe por unidad, cantidad mínima por línea y vigencia; cancelación desde la fila), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
