@@ -169,6 +169,15 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   de su producto es menor que `PRODUCTO.stock_minimo`.
 - No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
   ni en el modelo de dominio.
+- Stock sin rotación (CUU8.1, RN10): una variante está sin rotación cuando no tiene ventas en los últimos 30, 60 o
+  90 días (30 por defecto). Se analiza por variante, agrupada bajo su producto:
+    - Solo cuentan como movimiento las ventas que no están canceladas, en cualquier canal. Las entradas, los ajustes y
+      las devoluciones no cuentan.
+    - Los días se cuentan en días calendario de Argentina desde la última venta o, si la variante nunca se vendió,
+      desde su alta.
+    - Solo se analizan las variantes activas de bienes activos con `cantidad_disponible` mayor que 0.
+    - `valor_inmovilizado` es `cantidad_disponible` por el costo vigente del producto (RNS-STK-18); sin costo vigente,
+      vale 0. El total suma el de todas las variantes detectadas.
 
 ## MOVIMIENTO_STOCK
 

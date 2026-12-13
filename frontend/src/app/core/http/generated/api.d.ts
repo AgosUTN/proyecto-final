@@ -1139,9 +1139,9 @@ export interface paths {
         };
         /**
          * Listar categorías
-         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría; con `stock:leer`, para filtrar el stock.
+         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría; con `stock:leer`, para filtrar el stock; con `analisis:leer`, para filtrar el stock sin rotación.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`, `stock:leer`, `descuentos:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`, `stock:leer`, `descuentos:editar`, `analisis:leer`.
          */
         get: {
             parameters: {
@@ -5450,6 +5450,91 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sin-rotacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detectar el stock sin rotación
+         * @description CUU8.1: variantes activas de bienes activos con stock disponible y sin ventas no canceladas en los últimos `periodo` días (30, 60 o 90). Una variante que nunca se vendió cuenta los días desde su alta. El valor inmovilizado es el disponible por el costo vigente del producto; la respuesta suma el de todas las variantes detectadas. Búsqueda (`q`) por nombre o código interno del producto y por SKU; filtro por categoría.
+         *
+         *     Permiso requerido: `analisis:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "diasSinVenta" | "valorInmovilizado" | "producto";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    periodo?: number;
+                    categoriaId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de variantes sin rotación. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SinRotacionPagina"];
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13936,6 +14021,29 @@ export interface components {
             ultimaActualizacion: string;
             precioVigente: number | null;
             ultimosMovimientos: components["schemas"]["MovimientoStockFila"][];
+        };
+        SinRotacionPagina: {
+            datos: components["schemas"]["SinRotacionFila"][];
+            total: number;
+            pagina: number;
+            tamanio: number;
+            valorInmovilizado: number;
+            productos: number;
+        };
+        SinRotacionFila: {
+            varianteId: number;
+            productoId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            categoria: string;
+            disponible: number;
+            ultimaVenta: string | null;
+            diasSinVenta: number;
+            costoVigente: number | null;
+            valorInmovilizado: number;
         };
         ObjetoAuditoriaFila: {
             id: number;
