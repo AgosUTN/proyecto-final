@@ -4,8 +4,10 @@ import type { CapacidadLinea } from '../ordenes-compra/ordenes-compra.cantidades
 import type { OrdenParaRecibir } from '../ordenes-compra/ordenes-compra.service';
 import type { ProductoVariante } from '../productos/producto-variante.entity';
 import type { MovimientoStock } from '../stock/movimiento-stock.entity';
+import { EstadoProducto } from './linea-recepcion.entity';
 import type { RecepcionMercaderia } from './recepcion-mercaderia.entity';
 import type {
+  IncidenciaDto,
   LineaPorRecibirDto,
   LineaRecepcionDto,
   MovimientoDeRecepcionDto,
@@ -113,6 +115,30 @@ export const RecepcionMapper = {
       ordenes: r.ordenes.getItems().map(orden),
       lineas: lineas.map(linea),
       movimientos: movimientos.map(movimiento),
+    };
+  },
+};
+
+/** Requiere `recepcion.proveedor`, `variante.producto` y `lineaOrden.orden` cargados. */
+export const IncidenciaMapper = {
+  fila: (conItem: LineaConItem): IncidenciaDto => {
+    const { linea: l, propia, item } = conItem;
+    return {
+      lineaId: l.id,
+      recepcionId: l.recepcion.id,
+      numeroRemito: l.recepcion.numeroRemitoProveedor,
+      fechaRecepcion: l.recepcion.fechaRecepcion,
+      proveedorId: l.recepcion.proveedor.id,
+      proveedor: l.recepcion.proveedor.razonSocial,
+      orden: l.lineaOrden ? orden(l.lineaOrden.orden) : null,
+      ...variante(l.variante),
+      estadoProducto: l.estadoProducto,
+      cantidadRemito: item.remito,
+      cantidadRecibida: l.cantidadRecibida,
+      noConformes: l.estadoProducto === EstadoProducto.CONFORME ? 0 : l.cantidadRecibida,
+      faltante: faltanteDe(conItem),
+      observacion: l.observacionesLinea ?? null,
+      resolucionesPermitidas: resolucionesPermitidas(propia, item),
     };
   },
 };

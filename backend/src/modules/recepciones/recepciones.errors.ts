@@ -90,4 +90,29 @@ export const ERRORES = {
     code: 'RECEPCION_REMITO_YA_ADJUNTO',
     mensaje: 'La recepción ya tiene el archivo del remito adjunto.',
   },
+  SIN_INCIDENCIA: {
+    status: 409,
+    code: 'RECEPCION_LINEA_SIN_INCIDENCIA',
+    mensaje: 'La línea es conforme y no tiene faltante: no hay incidencia para resolver.',
+  },
+  YA_RESUELTA: {
+    status: 409,
+    code: 'RECEPCION_LINEA_RESUELTA',
+    mensaje: 'La incidencia de la línea ya tiene una resolución, que no se modifica.',
+  },
+  RESOLUCION_NO_PERMITIDA: {
+    status: 409,
+    code: 'RECEPCION_RESOLUCION_NO_PERMITIDA',
+    mensaje: 'La resolución no corresponde a la incidencia de la línea.',
+  },
+  FECHA_COMPROMETIDA_ANTERIOR: {
+    status: 409,
+    code: 'RECEPCION_FECHA_COMPROMETIDA_ANTERIOR',
+    mensaje: 'La fecha de entrega comprometida no puede ser anterior al día de hoy.',
+  },
+  ORDEN_CERRADA: {
+    status: 409,
+    code: 'RECEPCION_ORDEN_CERRADA',
+    mensaje: 'La orden de compra de la línea ya no admite remitos: la reposición no puede esperarse.',
+  },
 } as const satisfies Record<string, DefinicionError>;

@@ -3,10 +3,13 @@ import { permisosDeRol } from '../../shared/auth/permisos';
 import type { IdParamsDto } from '../../shared/http/validar';
 import type { OrdenPorRecibirPaginaDto } from '../ordenes-compra/ordenes-compra.schemas';
 import { VarianteElegibleMapper } from '../ordenes-compra/ordenes-compra.mapper';
-import { OrdenPorRecibirMapper, RecepcionMapper } from './recepciones.mapper';
+import { IncidenciaMapper, OrdenPorRecibirMapper, RecepcionMapper } from './recepciones.mapper';
 import type {
+  IncidenciaPaginaDto,
+  LineaParamsDto,
   RecepcionAltaDto,
   RecepcionPaginaDto,
+  ResolucionDto,
   VarianteRecepcionPaginaDto,
 } from './recepciones.schemas';
 import { recepcionesService as service } from './recepciones.service';
@@ -40,6 +43,18 @@ export const controller = {
     const query: VarianteRecepcionPaginaDto = res.locals.validado.query;
     const pagina = await service.variantes(query);
     res.json({ ...pagina, datos: pagina.datos.map(VarianteElegibleMapper.fila) });
+  },
+
+  async incidencias(_req: Request, res: Response) {
+    const query: IncidenciaPaginaDto = res.locals.validado.query;
+    const pagina = await service.incidencias(query);
+    res.json({ ...pagina, datos: pagina.datos.map(IncidenciaMapper.fila) });
+  },
+
+  async resolver(_req: Request, res: Response) {
+    const { lineaId }: LineaParamsDto = res.locals.validado.params;
+    const dto: ResolucionDto = res.locals.validado.body;
+    res.json({ datos: RecepcionMapper.detalle(await service.resolver(lineaId, dto)) });
   },
 
   async adjuntarRemito(req: Request, res: Response) {

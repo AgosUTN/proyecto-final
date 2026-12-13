@@ -8,7 +8,7 @@ import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { archivosService } from '../archivos/archivos.service';
 import type { LineaOrdenCompra } from '../ordenes-compra/linea-orden-compra.entity';
-import type { CapacidadLinea } from '../ordenes-compra/ordenes-compra.cantidades';
+import { ESTADOS_CON_PENDIENTE, type CapacidadLinea } from '../ordenes-compra/ordenes-compra.cantidades';
 import { ordenesCompraService, type OrdenParaRecibir } from '../ordenes-compra/ordenes-compra.service';
 import type { OrdenPorRecibirPaginaDto } from '../ordenes-compra/ordenes-compra.schemas';
 import { ProductoVariante } from '../productos/producto-variante.entity';
@@ -18,20 +18,23 @@ import { Proveedor } from '../proveedores/proveedor.entity';
 import { MovimientoStock, TipoMovimientoStock } from '../stock/movimiento-stock.entity';
 import { stockService } from '../stock/stock.service';
 import { Usuario } from '../usuarios/usuario.entity';
-import { EstadoProducto, LineaRecepcion } from './linea-recepcion.entity';
+import { EstadoProducto, LineaRecepcion, ResolucionIncidencia } from './linea-recepcion.entity';
 import { RecepcionMercaderia } from './recepcion-mercaderia.entity';
 import { lineaDeItem } from './recepciones.consumo';
 import { ERRORES } from './recepciones.errors';
 import {
   agruparItems,
   claveDeLinea,
+  resolucionesPermitidas,
   tieneIncidencia,
   type Item,
   type LineaDeItem,
 } from './recepciones.items';
 import type {
+  IncidenciaPaginaDto,
   RecepcionAltaDto,
   RecepcionPaginaDto,
+  ResolucionDto,
   VarianteRecepcionPaginaDto,
 } from './recepciones.schemas';
 
@@ -357,8 +360,8 @@ async function registrar(dto: RecepcionAltaDto, permisos: readonly Permiso[]): P
 }
 
 /**
- * Recepción de mercadería con el remito del proveedor (CUU4.1 a 4.4): registro, consulta y archivo del
- * remito.
+ * Recepción de mercadería con el remito del proveedor (CUU4.1 a 4.4): registro, consulta, archivo del remito y
+ * resolución de sus incidencias.
  */
 export const recepcionesService = {
   async listar(query: RecepcionPaginaDto) {
@@ -422,6 +425,100 @@ export const recepcionesService = {
   /** Variantes de bienes del proveedor, para agregar una que no figura en las órdenes (RNS-REC-04). */
   variantes(query: VarianteRecepcionPaginaDto) {
     return ordenesCompraService.variantesElegibles({ ...query, tipo: TipoProducto.BIEN, soloBajoMinimo: false });
+  },
+
+  /**
+   * Incidencias sin resolver (CUU4.4): líneas no conformes y faltantes según el remito, con su recepción, su proveedor,
+   * su orden y su variante. Las más recientes primero.
+   */
+  async incidencias(query: IncidenciaPaginaDto) {
+    const { lineas } = await incidenciasSinResolver();
+    const condiciones: FilterQuery<LineaRecepcion>[] = [{ id: { $in: alMenosUno(lineas) } }];
+    if (query.proveedorId !== undefined) condiciones.push({ recepcion: { proveedor: query.proveedorId } });
+    if (query.recepcionId !== undefined) condiciones.push({ recepcion: query.recepcionId });
+    const pagina = await paginar(em(), LineaRecepcion, query, {
+      where: { $and: condiciones } as FilterQuery<LineaRecepcion>,
+      populate: ['recepcion.proveedor', 'recepcion.lineas', 'variante.producto', 'lineaOrden.orden'],
+      ordenes: { fecha: (direccion) => ({ recepcion: { fechaRecepcion: direccion, id: direccion } }) },
+    });
+    const items = new Map<RecepcionMercaderia, LineaConItem[]>();
+    const datos = pagina.datos.map((linea) => {
+      if (!items.has(linea.recepcion)) items.set(linea.recepcion, lineasConItem(linea.recepcion));
+      return items.get(linea.recepcion)!.find((conItem) => conItem.linea === linea)!;
+    });
+    return { ...pagina, datos };
+  },
+
+  /**
+   * Resuelve la incidencia de una línea (CUU4.4; RNS-REC-06; decisiones de implementación, RECEPCIÓN_MERCADERÍA). Una
+   * sola vez y sin edición posterior. ACEPTADO en una línea no conforme ingresa sus unidades al stock y las suma a lo
+   * recibido en la orden; ESPERAR_REPOSICION libera lo no recibido para que otro remito lo consuma; las demás solo
+   * registran la resolución.
+   */
+  async resolver(lineaId: number, dto: ResolucionDto): Promise<DetalleRecepcion> {
+    const usuarioId = contextoSesion.usuarioId();
+    if (usuarioId === null) throw new Error('La resolución de una incidencia requiere una sesión.');
+    const recepcionId = await em().transactional(async () => {
+      // La línea bloqueada impide que dos resoluciones simultáneas se registren las dos
+      const bloqueada = await em().findOneOrFail(
+        LineaRecepcion,
+        { id: lineaId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+      );
+      const recepcion = await em().findOneOrFail(
+        RecepcionMercaderia,
+        { id: bloqueada.recepcion.id },
+        { populate: ['lineas.variante', 'lineas.lineaOrden.orden'], refresh: true },
+      );
+      const { linea, propia, item } = lineasConItem(recepcion).find((conItem) => conItem.linea.id === lineaId)!;
+
+      if (!tieneIncidencia(propia, item)) throw new ApiError(ERRORES.SIN_INCIDENCIA);
+      if (linea.resolucion) throw new ApiError(ERRORES.YA_RESUELTA);
+      if (!resolucionesPermitidas(propia, item).includes(dto.resolucion)) {
+        throw new ApiError(ERRORES.RESOLUCION_NO_PERMITIDA, { campo: 'resolucion' });
+      }
+
+      // La orden se bloquea antes que el stock, en el mismo orden que el registro de una recepción
+      const ordenes = linea.lineaOrden ? await ordenesCompraService.paraRecibir([linea.lineaOrden.orden.id]) : [];
+      const esperar = dto.resolucion === ResolucionIncidencia.ESPERAR_REPOSICION;
+      if (esperar) {
+        if (dto.fechaEntregaComprometida! < diaEnArgentina()) {
+          throw new ApiError(ERRORES.FECHA_COMPROMETIDA_ANTERIOR, { campo: 'fechaEntregaComprometida' });
+        }
+        // La reposición llega en otro remito: la orden tiene que seguir admitiéndolos
+        if (linea.lineaOrden && !ESTADOS_CON_PENDIENTE.includes(linea.lineaOrden.orden.estado)) {
+          throw new ApiError(ERRORES.ORDEN_CERRADA, { campo: 'resolucion' });
+        }
+      }
+
+      const ingresa =
+        dto.resolucion === ResolucionIncidencia.ACEPTADO &&
+        linea.estadoProducto !== EstadoProducto.CONFORME &&
+        linea.cantidadRecibida > 0;
+      if (ingresa) {
+        await stockService.registrarMovimiento({
+          variante: linea.variante,
+          tipo: TipoMovimientoStock.ENTRADA_COMPRA,
+          cantidad: linea.cantidadRecibida,
+          lineaRecepcion: linea,
+        });
+        if (linea.lineaOrden) {
+          ordenesCompraService.registrarRecepcion(
+            ordenes.map(({ orden }) => orden),
+            new Map([[linea.lineaOrden.id, linea.cantidadRecibida]]),
+          );
+        }
+      }
+
+      linea.resolucion = dto.resolucion;
+      linea.fechaEntregaComprometida = esperar ? dto.fechaEntregaComprometida! : null;
+      linea.fechaResolucion = new Date();
+      linea.observacionResolucion = dto.observacion;
+      linea.usuarioResolucion = em().getReference(Usuario, usuarioId);
+      await em().flush();
+      return recepcion.id;
+    }, TRANSACCION);
+    return recepcionesService.obtener(recepcionId);
   },
 
   /**

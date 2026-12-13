@@ -6,12 +6,15 @@ import type { DocRuta } from '../../shared/openapi/tipos';
 import { varianteElegibleDto } from '../ordenes-compra/ordenes-compra.dto';
 import { ordenPorRecibirPaginaSchema } from '../ordenes-compra/ordenes-compra.schemas';
 import { controller } from './recepciones.controller';
-import { ordenPorRecibirDto, recepcionDetalleDto, recepcionFilaDto } from './recepciones.dto';
+import { incidenciaDto, ordenPorRecibirDto, recepcionDetalleDto, recepcionFilaDto } from './recepciones.dto';
 import { ERRORES } from './recepciones.errors';
 import {
+  incidenciaPaginaSchema,
+  lineaParamsSchema,
   recepcionAltaSchema,
   recepcionPaginaSchema,
   REMITO_TAMANIO_MAXIMO,
+  resolucionSchema,
   varianteRecepcionPaginaSchema,
 } from './recepciones.schemas';
 import { TIPOS_REMITO } from './recepciones.service';
@@ -44,6 +47,12 @@ recepcionesRouter.get(
   controller.variantes,
 );
 recepcionesRouter.get(
+  '/incidencias',
+  requirePermission('recepciones:resolver'),
+  validar({ query: incidenciaPaginaSchema }),
+  controller.incidencias,
+);
+recepcionesRouter.get(
   '/:id',
   requirePermission('recepciones:registrar', 'recepciones:resolver'),
   validar({ params: idParamsSchema }),
@@ -68,6 +77,13 @@ recepcionesRouter.post(
   validar({ params: idParamsSchema }),
   controller.adjuntarRemito,
 );
+recepcionesRouter.post(
+  '/lineas/:lineaId/resolucion',
+  requirePermission('recepciones:resolver'),
+  validar({ params: lineaParamsSchema, body: resolucionSchema }),
+  controller.resolver,
+);
+
 export const recepcionesOpenApi: DocRuta[] = [
   {
     metodo: 'get',
@@ -107,6 +123,17 @@ export const recepcionesOpenApi: DocRuta[] = [
     permiso: 'recepciones:registrar',
     query: varianteRecepcionPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de variantes.', esquema: respuestaPagina(varianteElegibleDto) },
+  },
+  {
+    metodo: 'get',
+    ruta: '/incidencias',
+    resumen: 'Listar las incidencias sin resolver',
+    descripcion:
+      'Líneas no conformes y líneas con faltante según el remito que todavía no tienen resolución (CUU4.4), con su ' +
+      'recepción, su proveedor, su orden y su variante. Filtros por proveedor y recepción. Lo más reciente primero.',
+    permiso: 'recepciones:resolver',
+    query: incidenciaPaginaSchema,
+    respuesta: { status: 200, descripcion: 'Página de incidencias.', esquema: respuestaPagina(incidenciaDto) },
   },
   {
     metodo: 'get',
@@ -173,5 +200,27 @@ export const recepcionesOpenApi: DocRuta[] = [
     permiso: ['recepciones:registrar', 'recepciones:resolver'],
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Archivo del remito.', binaria: [...TIPOS_REMITO] },
+  },
+  {
+    metodo: 'post',
+    ruta: '/lineas/:lineaId/resolucion',
+    resumen: 'Resolver la incidencia de una línea',
+    descripcion:
+      'Una sola vez, sin edición posterior (RNS-REC-06). Línea DAÑADO o INCORRECTO: ACEPTADO, ' +
+      'NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR o ESPERAR_REPOSICION. Línea conforme con faltante: ' +
+      'ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR o ACEPTADO. ACEPTADO en una no conforme ingresa sus unidades al stock ' +
+      'y las suma a lo recibido en la orden; ESPERAR_REPOSICION exige `fechaEntregaComprometida`, no anterior al día ' +
+      'de hoy, y libera lo no recibido para que otro remito lo consuma.',
+    permiso: 'recepciones:resolver',
+    params: lineaParamsSchema,
+    body: resolucionSchema,
+    respuesta: { status: 200, descripcion: 'Recepción con la resolución.', esquema: respuestaDatos(recepcionDetalleDto) },
+    errores: [
+      ERRORES.SIN_INCIDENCIA,
+      ERRORES.YA_RESUELTA,
+      ERRORES.RESOLUCION_NO_PERMITIDA,
+      ERRORES.FECHA_COMPROMETIDA_ANTERIOR,
+      ERRORES.ORDEN_CERRADA,
+    ],
   },
 ];

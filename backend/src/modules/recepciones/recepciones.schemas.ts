@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { esquemaPagina } from '../../shared/http/paginacion';
-import { EstadoProducto } from './linea-recepcion.entity';
+import { EstadoProducto, ResolucionIncidencia } from './linea-recepcion.entity';
 
 /** Límites de una recepción (decisiones de implementación, RECEPCIÓN_MERCADERÍA). */
 export const LINEAS_MAXIMAS = 200;
@@ -66,6 +66,25 @@ export const recepcionAltaSchema = z
   .meta({ id: 'RecepcionAlta' });
 export type RecepcionAltaDto = z.infer<typeof recepcionAltaSchema>;
 
+export const resolucionSchema = z
+  .object({
+    resolucion: z.enum(ResolucionIncidencia),
+    /** Obligatoria con ESPERAR_REPOSICION y no anterior al día de hoy; se ignora con las demás. */
+    fechaEntregaComprometida: z.iso.date().nullish(),
+    observacion: textoOpcional(MOTIVO_MAXIMO),
+  })
+  .strict()
+  .superRefine((dto, contexto) => {
+    if (dto.resolucion === ResolucionIncidencia.ESPERAR_REPOSICION && !dto.fechaEntregaComprometida) {
+      contexto.addIssue({ code: 'invalid_type', expected: 'string', path: ['fechaEntregaComprometida'], input: null });
+    }
+  })
+  .meta({ id: 'ResolucionIncidencia' });
+export type ResolucionDto = z.infer<typeof resolucionSchema>;
+
+export const lineaParamsSchema = z.object({ lineaId: z.coerce.number().int().positive() });
+export type LineaParamsDto = z.infer<typeof lineaParamsSchema>;
+
 /** Día calendario, como `2026-12-12`. */
 const dia = z.iso.date().optional();
 
@@ -85,6 +104,15 @@ export const recepcionPaginaSchema = esquemaPagina({
   .extend({ direccion: z.enum(['asc', 'desc']).default('desc') })
   .refine((query) => !query.desde || !query.hasta || query.desde <= query.hasta, { path: ['hasta'] });
 export type RecepcionPaginaDto = z.infer<typeof recepcionPaginaSchema>;
+
+export const incidenciaPaginaSchema = esquemaPagina({
+  ordenables: ['fecha', 'id'],
+  filtros: {
+    proveedorId: z.coerce.number().int().positive().optional(),
+    recepcionId: z.coerce.number().int().positive().optional(),
+  },
+}).extend({ direccion: z.enum(['asc', 'desc']).default('desc') });
+export type IncidenciaPaginaDto = z.infer<typeof incidenciaPaginaSchema>;
 
 /** Variantes de bienes del proveedor, para agregar una que no figura en las órdenes (RNS-REC-04). */
 export const varianteRecepcionPaginaSchema = esquemaPagina({

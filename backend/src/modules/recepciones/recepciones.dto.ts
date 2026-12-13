@@ -115,6 +115,31 @@ export const recepcionDetalleDto = recepcionFilaDto
   .meta({ id: 'RecepcionDetalle' });
 export type RecepcionDetalleDto = z.infer<typeof recepcionDetalleDto>;
 
+export const incidenciaDto = z
+  .object({
+    lineaId: z.number().int(),
+    recepcionId: z.number().int(),
+    numeroRemito: z.string(),
+    fechaRecepcion: z.iso.date(),
+    proveedorId: z.number().int(),
+    proveedor: z.string(),
+    /** Orden de la línea; nula sin línea de orden. */
+    orden: ordenDeRecepcionDto.nullable(),
+    ...variante,
+    estadoProducto: z.enum(EstadoProducto),
+    /** Lo que declara el remito para el ítem. */
+    cantidadRemito: z.number().int(),
+    cantidadRecibida: z.number().int(),
+    /** Unidades no conformes de la línea; 0 en una conforme. */
+    noConformes: z.number().int(),
+    /** Lo que dice el remito y no llegó, si la línea es la principal del ítem. */
+    faltante: z.number().int(),
+    observacion: z.string().nullable(),
+    resolucionesPermitidas: z.array(z.enum(ResolucionIncidencia)),
+  })
+  .meta({ id: 'IncidenciaRecepcion' });
+export type IncidenciaDto = z.infer<typeof incidenciaDto>;
+
 export const lineaPorRecibirDto = z
   .object({
     lineaOrdenId: z.number().int(),
