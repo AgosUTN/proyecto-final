@@ -368,6 +368,27 @@ export default class VentaDetallePage {
     );
   });
 
+  /** RNS-DEV-11: la venta entregada o con una devolución parcial admite una solicitud de devolución. */
+  protected readonly puedeSolicitarDevolucion = computed(() => {
+    const venta = this.venta();
+    return (
+      !!venta &&
+      (venta.estado === 'ENTREGADA' || venta.estado === 'DEVOLUCION_PARCIAL') &&
+      this.auth.puede('devoluciones:registrar')
+    );
+  });
+  /** La venta con devoluciones procesadas enlaza a ellas, para quien consulta las devoluciones. */
+  protected readonly veDevoluciones = computed(() => {
+    const venta = this.venta();
+    return (
+      !!venta &&
+      (venta.estado === 'DEVOLUCION_PARCIAL' || venta.estado === 'DEVOLUCION_TOTAL') &&
+      (this.auth.puede('devoluciones:registrar') ||
+        this.auth.puede('devoluciones:verificar') ||
+        this.auth.puede('devoluciones:evaluar'))
+    );
+  });
+
   protected readonly opcionesMedio = MEDIOS.map((medio) => [medio, NOMBRE_MEDIO[medio]] as const);
   protected readonly otroMedio = signal<MedioPago>('EFECTIVO');
 

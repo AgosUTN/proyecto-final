@@ -608,6 +608,21 @@ describe('VentaDetallePage', () => {
     expect(boton('Emitir factura')).toBeDefined();
   });
 
+  it('RNS-DEV-11: la venta entregada ofrece solicitar una devolución a quien las registra', async () => {
+    const { raiz } = await crear(venta(), [...TODOS, 'devoluciones:registrar']);
+    const enlace = raiz.querySelector('a[href="/ventas/devoluciones/nueva?venta=412"]');
+    expect(enlace?.textContent?.trim()).toBe('Solicitar devolución');
+  });
+
+  it('la venta con devoluciones enlaza a ellas y sin el permiso no ofrece solicitar otra', async () => {
+    const { raiz, texto } = await crear(venta({ estado: 'DEVOLUCION_PARCIAL' }), [
+      ...TODOS,
+      'devoluciones:verificar',
+    ]);
+    expect(raiz.querySelector('a[href="/ventas/devoluciones?ventaId=412"]')).not.toBeNull();
+    expect(texto()).not.toContain('Solicitar devolución');
+  });
+
   it('no ofrece acciones a quien solo consulta el historial', async () => {
     const { boton } = await crear(venta({ estado: 'PENDIENTE', cuotas: [] }), ['ventas:leer']);
 

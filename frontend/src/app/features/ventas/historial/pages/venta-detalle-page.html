@@ -39,6 +39,24 @@
         Emitir nota de crédito
       </button>
     }
+    @if (veDevoluciones()) {
+      <a
+        cabecera-acciones
+        appBoton="terciario"
+        routerLink="/ventas/devoluciones"
+        [queryParams]="{ ventaId: v.id }"
+        >Ver devoluciones</a
+      >
+    }
+    @if (puedeSolicitarDevolucion()) {
+      <a
+        cabecera-acciones
+        appBoton="secundario"
+        routerLink="/ventas/devoluciones/nueva"
+        [queryParams]="{ venta: v.id }"
+        >Solicitar devolución</a
+      >
+    }
     @if (puedeCancelar()) {
       <button
         cabecera-acciones
