@@ -610,7 +610,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   `CONFIGURACION_ENVIO`, que no figura en el modelo de dominio (como `DATOS_FISCALES`). Se crea vacío al arrancar y se
   edita con las tarifas. Sin valor, no hay envío gratuito. Cuando el total de la venta sin el envío lo
   alcanza, el sistema propone `total_envio` en 0.
-- La venta mayorista no usa las tarifas: su envío lo define quien la registra (RNS-VENTA-15, sección `VENTA`).
+- Venta mayorista: el sistema propone `total_envio` de la misma forma, con la tarifa de la provincia de la
+  `direccion_entrega` del cliente mayorista y el envío gratuito, y quien registra la venta lo puede cambiar, como indica
+  RNS-VENTA-15 (sección `VENTA`). Sin importe en la tarifa, se informa a mano.
 - No se audita: RNS-AUD-02 no la incluye.
 
 ## PROVEEDOR
