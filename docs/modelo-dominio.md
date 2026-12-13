@@ -28,7 +28,7 @@ En el diagrama figura como clase suelta, sin generalizaciones dibujadas. Sus atr
 - **Ventas y facturación**: `VENTA`, `LINEA_VENTA`, `CANAL_VENTA`, `MEDIO_PAGO`, `CUOTA`, `COMPROBANTE`
 - **Devoluciones**: `DEVOLUCIÓN`, `EVALUACION`, `POLITICA_DEVOLUCION`
 - **Pedidos y envíos**: `PEDIDO`, `BULTO`, `TARIFA_ENVIO`
-- **Compras y proveedores**: `PROVEEDOR`, `ORDEN_COMPRA`, `LINEA_ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `LINEA_RECEPCIÓN`, `COMPROBANTE_PROVEEDOR`, `LINEA_COMPROBANTE_PROVEEDOR`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR`, `CONDICION_PAGO`, `TOLERANCIA_COMPRA`
+- **Compras y proveedores**: `PROVEEDOR`, `ORDEN_COMPRA`, `LINEA_ORDEN_COMPRA`, `RECEPCIÓN_MERCADERÍA`, `LINEA_RECEPCIÓN`, `COMPROBANTE_PROVEEDOR`, `LINEA_COMPROBANTE_PROVEEDOR`, `COMPROMISO_PAGO`, `PAGO_PROVEEDOR`, `CUENTA_CORRIENTE_PROVEEDOR`, `CONFIGURACION_VENCIMIENTOS`, `CONDICION_PAGO`, `TOLERANCIA_COMPRA`
 - **Usuarios, clientes y auditoría**: `USUARIO`, `ROL`, `CLIENTE_MINORISTA`, `CLIENTE_MAYORISTA`, `OBJETO_AUDITORIA`
 
 ## Catálogo y precios
@@ -572,6 +572,7 @@ Factura o nota de crédito que emite un proveedor. Origen de la deuda con el pro
 - `RECEPCIÓN_MERCADERÍA`: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `RECEPCIÓN_MERCADERÍA`; cada `RECEPCIÓN_MERCADERÍA` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
 - Consigo misma (reflexiva): un extremo en el rol «Factura_Original» con multiplicidad 0..1 y otro extremo en el rol «Nota_Credito» con multiplicidad 0..N. Cada nota de crédito se asocia con 0..1 factura original; cada factura se asocia con 0..N notas de crédito.
 - `COMPROMISO_PAGO`: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..N `COMPROMISO_PAGO`; cada `COMPROMISO_PAGO` se asocia con 1 `COMPROBANTE_PROVEEDOR`.
+- `USUARIO` en el rol «Registrador»: cada `COMPROBANTE_PROVEEDOR` se asocia con 1 `USUARIO`; cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
 - `USUARIO` en el rol «Aprobador»: cada `COMPROBANTE_PROVEEDOR` se asocia con 0..1 `USUARIO`; cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`.
 
 ### LINEA_COMPROBANTE_PROVEEDOR
@@ -623,12 +624,13 @@ Comprobante de pago efectivo. Auditoría de caja, conciliación bancaria.
 | `fecha_pago` | Date | sí |  |
 | `metodo_pago` | Enum | no | TRANSFERENCIA \| CHEQUE \| EFECTIVO. Vacío si todo se cubre con saldo a favor |
 | `numero_comprobante` | String | no | Cheque, referencia transferencia, etc |
-| `numero_cuenta_bancaria` | String | sí | Si es transferencia |
-| `observaciones` | Text | sí |  |
+| `numero_cuenta_bancaria` | String | no | Solo si es transferencia |
+| `observaciones` | Text | no |  |
 
 **Relaciones**
 
 - `COMPROMISO_PAGO`: cada `PAGO_PROVEEDOR` se asocia con 1 `COMPROMISO_PAGO`; cada `COMPROMISO_PAGO` se asocia con 0..1 `PAGO_PROVEEDOR`.
+- `USUARIO` en el rol «Registrador»: cada `PAGO_PROVEEDOR` se asocia con 1 `USUARIO`; cada `USUARIO` se asocia con 0..N `PAGO_PROVEEDOR`.
 
 ### CUENTA_CORRIENTE_PROVEEDOR
 
@@ -646,6 +648,14 @@ Resumen de deuda acumulada. Vista agregada para decisiones comerciales.
 **Relaciones**
 
 - `PROVEEDOR`: cada `CUENTA_CORRIENTE_PROVEEDOR` se asocia con 1 `PROVEEDOR`; cada `PROVEEDOR` se asocia con 1 `CUENTA_CORRIENTE_PROVEEDOR`.
+
+### CONFIGURACION_VENCIMIENTOS
+
+Parámetro de los avisos de vencimiento de los compromisos de pago. Registro único, sin relaciones.
+
+| Atributo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `dias_anticipacion_vencimientos` | Integer | sí | De 0 a 60; por defecto, 7 |
 
 ### CONDICION_PAGO
 
@@ -704,6 +714,8 @@ Credencial de acceso. Auditoría, permisos, trazabilidad.
 - `CLIENTE_MINORISTA`: cada `USUARIO` se asocia con 0..1 `CLIENTE_MINORISTA`; cada `CLIENTE_MINORISTA` se asocia con 1 `USUARIO`.
 - `VENTA`: cada `USUARIO` se asocia con 0..N `VENTA`; cada `VENTA` se asocia con 0..1 `USUARIO` en el rol «Vendedor».
 - `PEDIDO`: cada `USUARIO` se asocia con 0..N `PEDIDO`; cada `PEDIDO` se asocia con 0..1 `USUARIO` en el rol «Empleado_Despacho».
+- `COMPROBANTE_PROVEEDOR` en el rol «Registrador»: cada `USUARIO` se asocia con 0..N `COMPROBANTE_PROVEEDOR`; cada `COMPROBANTE_PROVEEDOR` se asocia con 1 `USUARIO`.
+- `PAGO_PROVEEDOR` en el rol «Registrador»: cada `USUARIO` se asocia con 0..N `PAGO_PROVEEDOR`; cada `PAGO_PROVEEDOR` se asocia con 1 `USUARIO`.
 
 ### ROL
 
@@ -791,6 +803,7 @@ Cambios a entidades, atributos y relaciones que el equipo aprobó después de la
 | 2026-12-11 | Tarifas de envío: una tarifa fija por provincia de destino, que propone el importe del envío y la fecha de entrega estimada del pedido hasta la cotización del operador logístico. | `TARIFA_ENVIO` (nueva) |
 | 2026-12-12 | Cierre con faltante de la orden de compra: la orden guarda el motivo y la fecha del cierre. | `ORDEN_COMPRA` |
 | 2026-12-12 | Resolución de las incidencias de una recepción: la línea guarda quién registró la resolución, su fecha y una observación. La aprobación de una tolerancia superada sigue en la recepción (aprobador, `fecha_aprobacion` y `motivo_aprobacion`). | `LINEA_RECEPCIÓN`, `USUARIO` |
+| 2026-12-13 | Comprobantes y pagos a proveedores: el comprobante y el pago guardan quién los registró, en el rol «Registrador»; el número de cuenta bancaria y las observaciones del pago son opcionales; parámetro con los días de anticipación de los avisos de vencimiento. | `COMPROBANTE_PROVEEDOR`, `PAGO_PROVEEDOR`, `USUARIO`, `CONFIGURACION_VENCIMIENTOS` (nueva) |
 
 ## Observaciones abiertas
 
