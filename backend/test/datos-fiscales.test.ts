@@ -11,6 +11,9 @@ import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 const DATOS_VALIDOS = {
   cuit: '30-71234567-1',
   razonSocial: 'Bazar Champagne Florentina S.R.L.',
+  domicilioComercial: 'San Martín 1250, Paraná, Entre Ríos',
+  ingresosBrutos: '901-123456-7',
+  inicioActividades: '1996-03-01',
   condicionIva: 'RESPONSABLE_INSCRIPTO',
   puntoVenta: 3,
   alicuotaIvaGeneral: 21,
@@ -41,6 +44,9 @@ describe('Datos fiscales', () => {
     expect(body.datos).toEqual({
       cuit: null,
       razonSocial: null,
+      domicilioComercial: null,
+      ingresosBrutos: null,
+      inicioActividades: null,
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       puntoVenta: 1,
       alicuotaIvaGeneral: 21,
@@ -66,6 +72,16 @@ describe('Datos fiscales', () => {
     await editar(DATOS_VALIDOS).expect(200);
     const { body } = await editar({ ...DATOS_VALIDOS, montoMaximoTicket: null }).expect(200);
     expect(body.datos.montoMaximoTicket).toBeNull();
+  });
+
+  it('los datos que figuran en las facturas son opcionales', async () => {
+    const sinDatos = { domicilioComercial: null, ingresosBrutos: null, inicioActividades: null };
+    const { body } = await editar({ ...DATOS_VALIDOS, ...sinDatos }).expect(200);
+    expect(body.datos).toMatchObject({ ...sinDatos, completos: true });
+    expect((await editar({ ...DATOS_VALIDOS, domicilioComercial: ' ', inicioActividades: '1996-13-01' }).expect(400)).body.campos).toEqual({
+      domicilioComercial: 'DEMASIADO_CORTO',
+      inicioActividades: 'FORMATO_INVALIDO',
+    });
   });
 
   it('valida el formulario completo', async () => {

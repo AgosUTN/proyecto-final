@@ -6,6 +6,11 @@ export const datosFiscalesDetalleDto = z
     /** Once dígitos, sin guiones; `null` hasta que se informa. */
     cuit: z.string().nullable(),
     razonSocial: z.string().nullable(),
+    /** Datos del negocio que exigen las facturas y sus notas; `null` hasta que se informan. */
+    domicilioComercial: z.string().nullable(),
+    ingresosBrutos: z.string().nullable(),
+    /** Fecha sin hora (`1996-03-01`). */
+    inicioActividades: z.string().nullable(),
     condicionIva: z.enum(CONDICIONES_IVA_NEGOCIO),
     puntoVenta: z.number().int(),
     alicuotaIvaGeneral: z.number(),

@@ -12135,6 +12135,12 @@ export interface components {
         DatosFiscalesEdicion: {
             cuit: string;
             razonSocial: string;
+            /** @default null */
+            domicilioComercial: string | null;
+            /** @default null */
+            ingresosBrutos: string | null;
+            /** @default null */
+            inicioActividades: string | null;
             /** @enum {string} */
             condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "EXENTO";
             puntoVenta: number;
@@ -12708,6 +12714,9 @@ export interface components {
         DatosFiscalesDetalle: {
             cuit: string | null;
             razonSocial: string | null;
+            domicilioComercial: string | null;
+            ingresosBrutos: string | null;
+            inicioActividades: string | null;
             /** @enum {string} */
             condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "EXENTO";
             puntoVenta: number;

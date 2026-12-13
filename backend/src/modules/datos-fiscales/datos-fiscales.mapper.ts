@@ -7,6 +7,9 @@ export const DatosFiscalesMapper = {
   detalle: (d: DatosFiscales): DatosFiscalesDetalleDto => ({
     cuit: d.cuit ?? null,
     razonSocial: d.razonSocial ?? null,
+    domicilioComercial: d.domicilioComercial ?? null,
+    ingresosBrutos: d.ingresosBrutos ?? null,
+    inicioActividades: d.inicioActividades ?? null,
     condicionIva: d.condicionIva as DatosFiscalesDetalleDto['condicionIva'],
     puntoVenta: d.puntoVenta,
     alicuotaIvaGeneral: d.alicuotaIvaGeneral,

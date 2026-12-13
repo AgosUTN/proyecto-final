@@ -655,8 +655,19 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   original. La nota por el saldo lleva lo que resta de cada uno, de modo que las notas suman exactamente el original.
 - `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El de un comprobante pendiente se
   genera de nuevo cuando ARCA lo autoriza; el de un comprobante autorizado lleva su CAE, el vencimiento del CAE y el
-  código QR que exige ARCA. El TICKET y sus notas van en tira de 80 mm; las facturas y sus notas, en hoja A4. La letra A muestra los importes sin IVA y lo discrimina al pie; las
-  demás, con el IVA incluido y el IVA contenido al pie.
+  código QR que exige ARCA. El TICKET va en tira de 80 mm; las facturas y todas las notas, en hoja A4.
+- Formato de las facturas y las notas (RG 1415 y RG 4540): la palabra «ORIGINAL»; el negocio con su domicilio comercial,
+  condición frente al IVA, CUIT, Ingresos Brutos e inicio de actividades (sección `DATOS_FISCALES`); la letra con el
+  código de ARCA; la numeración y la fecha; el receptor y la condición de venta.
+    - La letra A muestra los importes sin IVA y lo discrimina por alícuota al pie. La letra B lleva el IVA incluido e
+      informa al pie el «IVA Contenido» y los «Otros Impuestos Nacionales Indirectos», que son siempre 0, con la leyenda
+      del Régimen de Transparencia Fiscal al Consumidor (Ley 27.743).
+    - Una nota informa el comprobante asociado, con su fecha, y el motivo: la anulación total de la venta o una
+      devolución parcial.
+    - La nota de un TICKET lleva la letra X, sin código de ARCA, y la leyenda «DOCUMENTO NO VÁLIDO COMO FACTURA». La X es
+      solo del archivo: la letra registrada es NO APLICA.
+    - El domicilio del receptor figura solo en las ventas de un cliente mayorista, las únicas que lo registran.
+    - Mientras falte un dato del negocio, el archivo se genera en cada pedido y no queda guardado.
 - Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
   comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
   `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).
@@ -683,6 +694,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   Se crea vacío.
 - `razon_social`: de 1 a 150 caracteres. Se crea vacía.
 - No se registran ventas mientras `cuit` o `razon_social` estén vacíos.
+- `domicilio_comercial` (hasta 150 caracteres), `ingresos_brutos` (hasta 30: el número de inscripción o la condición de
+  no contribuyente) e `inicio_actividades` (fecha sin hora): figuran en las facturas y sus notas. Son opcionales, se
+  crean vacíos y no condicionan el registro de ventas; Parámetros advierte los que faltan.
 - `condicion_iva`: RESPONSABLE_INSCRIPTO, MONOTRIBUTISTA o EXENTO. Define la letra de las facturas (sección
   `COMPROBANTE`). Valor inicial: RESPONSABLE_INSCRIPTO.
 - `punto_venta`: el de los comprobantes que emite el sistema (RNS-CMP-07). Valor inicial: 1.

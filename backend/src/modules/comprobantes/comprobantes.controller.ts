@@ -48,7 +48,8 @@ export const controller = {
     const archivo = await service.obtenerArchivo(id);
     // El archivo no cambia una vez generado, salvo el de un comprobante pendiente, que cambia cuando ARCA lo autoriza
     res
-      .set('Cache-Control', archivo.definitivo ? 'private, max-age=86400' : 'no-store')
+      // El archivo de un ticket cambia si se edita su venta: el navegador confirma siempre si tiene el vigente
+      .set('Cache-Control', archivo.definitivo ? 'private, no-cache' : 'no-store')
       .set('Content-Disposition', `inline; filename="${archivo.nombre}"`)
       .type(archivo.tipo)
       .send(archivo.contenido);

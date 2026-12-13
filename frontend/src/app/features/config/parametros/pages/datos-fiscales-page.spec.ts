@@ -16,6 +16,9 @@ const esperar = () => new Promise((r) => setTimeout(r, 0));
 const INICIALES: DatosFiscalesDetalleDto = {
   cuit: null,
   razonSocial: null,
+  domicilioComercial: null,
+  ingresosBrutos: null,
+  inicioActividades: null,
   condicionIva: 'RESPONSABLE_INSCRIPTO',
   puntoVenta: 1,
   alicuotaIvaGeneral: 21,
@@ -30,6 +33,9 @@ const COMPLETOS: DatosFiscalesDetalleDto = {
   ...INICIALES,
   cuit: '30712345671',
   razonSocial: 'Bazar Champagne Florentina S.R.L.',
+  domicilioComercial: 'San Martín 1250, Paraná, Entre Ríos',
+  ingresosBrutos: '901-123456-7',
+  inicioActividades: '1996-03-01',
   completos: true,
 };
 
@@ -110,6 +116,8 @@ describe('Datos fiscales', () => {
     f.escribir('cuit', '30-71234567-1');
     f.escribir('puntoVenta', '3');
     f.control('preciosIncluyenIva').click();
+    f.escribir('domicilioComercial', ' San Martín 1250, Paraná ');
+    f.escribir('inicioActividades', '1996-03-01');
     await f.enviar();
     await esperar();
 
@@ -117,6 +125,9 @@ describe('Datos fiscales', () => {
     expect(pedido.request.body).toEqual({
       razonSocial: 'Bazar Champagne Florentina S.R.L.',
       cuit: '30-71234567-1',
+      domicilioComercial: 'San Martín 1250, Paraná',
+      ingresosBrutos: null,
+      inicioActividades: '1996-03-01',
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       puntoVenta: 3,
       alicuotaIvaGeneral: 21,
@@ -132,6 +143,12 @@ describe('Datos fiscales', () => {
     await esperar();
     await f.harness.fixture.whenStable();
     expect(f.texto()).toContain('El IVA se suma a los precios de venta.');
+  });
+
+  it('advierte los datos que faltan en las facturas, sin impedir guardar', async () => {
+    const f = await crear({ ...COMPLETOS, ingresosBrutos: null });
+    expect(f.texto()).toContain('Datos obligatorios en las facturas.');
+    expect(f.control('domicilioComercial').value).toBe('San Martín 1250, Paraná, Entre Ríos');
   });
 
   it('muestra debajo del campo el error que informa el servidor', async () => {

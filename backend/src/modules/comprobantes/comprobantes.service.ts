@@ -33,6 +33,7 @@ const POBLAR_PDF = [
   'venta.canal',
   'venta.medioPago',
   'venta.vendedor',
+  'venta.clienteMayorista',
   'venta.lineas',
   'venta.lineas.variante',
   'venta.lineas.variante.producto',
@@ -608,8 +609,16 @@ export const comprobantesService = {
       const contenido = await generarPdf(comprobante, {
         razonSocial: fiscales.razonSocial,
         condicionIva: fiscales.condicionIva,
+        domicilioComercial: fiscales.domicilioComercial ?? null,
+        ingresosBrutos: fiscales.ingresosBrutos ?? null,
+        inicioActividades: fiscales.inicioActividades ?? null,
         autorizacionDePrueba: arcaService.dePrueba,
       });
+      // Sin los datos del negocio que exige una factura, su archivo se genera en cada pedido hasta que se completen
+      const faltanDatos = !fiscales.domicilioComercial || !fiscales.ingresosBrutos || !fiscales.inicioActividades;
+      if (comprobante.tipo !== TipoComprobante.TICKET && faltanDatos) {
+        return { contenido, tipo: 'application/pdf', nombre, definitivo: false };
+      }
       const { clave } = await archivosService.guardar(contenido, 'application/pdf');
       comprobante.archivoPdf = clave;
       await em().flush();
