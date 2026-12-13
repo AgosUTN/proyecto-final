@@ -122,8 +122,7 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
   (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
 - `/cantidad_reservada` (vendido en ventas completadas cuyo pedido no se despachó) y `/cantidad_pendiente` (pedido a
-  proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07). Hasta que se implementen
-  los pedidos, `/cantidad_reservada` vale 0.
+  proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07).
 - `/cantidad_pendiente` es la suma, por variante, de la cantidad pendiente de sus líneas de órdenes de compra ENVIADA o
   PARCIALMENTE_RECIBIDA: la solicitada menos la recibida (sección `ORDEN_COMPRA`). Las órdenes canceladas, completadas
   o cerradas con faltante no suman.

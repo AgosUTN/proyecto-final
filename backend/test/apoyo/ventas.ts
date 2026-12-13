@@ -26,6 +26,7 @@ const PERMISOS: Permiso[] = [
   'productos:editar',
   'precios:editar',
   'pedidos:gestionar',
+  'stock:leer',
 ];
 
 export interface EscenarioDeVentas {

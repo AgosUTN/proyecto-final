@@ -156,6 +156,23 @@ describe('Pedidos', () => {
     expect((await accion(pedidoId, 'entregar').expect(409)).body.code).toBe('PEDIDO_NO_ENTREGABLE');
   });
 
+  it('RNS-MOV-07: el stock reserva las unidades del pedido hasta su despacho', async () => {
+    const reservada = async () => {
+      const { body } = await con(api().get(`/api/stock/${e.variantes[0]}`)).expect(200);
+      return body.datos.reservada as number;
+    };
+    const { pedidoId } = await ventaConEnvio();
+    expect(await reservada()).toBe(2);
+    const listado = await con(api().get('/api/stock').query({ q: 'Copa' })).expect(200);
+    expect(listado.body.datos.find((f: { varianteId: number }) => f.varianteId === e.variantes[0]).reservada).toBe(2);
+
+    await cargarBultos(pedidoId).expect(200);
+    await accion(pedidoId, 'preparar').expect(200);
+    expect(await reservada()).toBe(2);
+    await accion(pedidoId, 'despachar', { operadorLogistico: 'PROPIO' }).expect(200);
+    expect(await reservada()).toBe(0);
+  });
+
   it('un pedido no entregado se despacha nuevamente', async () => {
     const { pedidoId } = await despachado();
     expect((await accion(pedidoId, 'reintentar').expect(409)).body.code).toBe('PEDIDO_NO_REINTENTABLE');

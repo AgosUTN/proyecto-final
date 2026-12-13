@@ -36,7 +36,7 @@ export const MovimientoStockMapper = {
 
 /** Requiere `producto`, `producto.categoria` y `stock` cargados en la variante. */
 export const StockMapper = {
-  fila: ({ variante: v, totalProducto, precioVigente, pendiente }: VarianteConTotal): StockFilaDto => {
+  fila: ({ variante: v, totalProducto, precioVigente, pendiente, reservada }: VarianteConTotal): StockFilaDto => {
     const disponible = v.stock?.cantidadDisponible ?? 0;
     return {
       varianteId: v.id,
@@ -49,7 +49,7 @@ export const StockMapper = {
       categoria: v.producto.categoria.nombre,
       activo: v.activo,
       disponible,
-      reservada: 0,
+      reservada,
       pendiente,
       totalProducto,
       stockMinimoProducto: v.producto.stockMinimo,
