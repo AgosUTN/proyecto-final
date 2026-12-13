@@ -493,9 +493,10 @@ lista vacía. El catálogo de códigos se define en el backend (`backend/src/sha
 el tipo `Permiso` de `core/auth/permisos.ts` se deriva del contrato generado (sección 5.10): un permiso nuevo llega
 al regenerar los tipos, sin copiarlo a mano.
 
-**Configuración de referencia de los roles iniciales.** La tabla resume los perfiles de RNS-ROL-01 y sirve para
-configurar los primeros roles desde la pantalla de usuarios y roles. No forma parte del código: cada rol tiene los
-permisos que le asigna el administrador.
+**Roles iniciales de referencia.** La tabla resume los perfiles de RNS-ROL-01. El backend crea estos cuatro roles una
+sola vez, junto con el administrador inicial (`ROLES_DE_REFERENCIA`, `modules/roles/roles.service.ts`); después se
+editan o se dan de baja desde la pantalla de usuarios y roles, como cualquier otro rol. El frontend no los conoce: cada
+rol tiene los permisos que le asigna el administrador.
 
 | Permiso | Gerente | Vendedor | Operario de depósito | Administrativo |
 |---|:-:|:-:|:-:|:-:|
@@ -504,22 +505,25 @@ permisos que le asigna el administrador.
 | `ventas:leer` | ✔ | ✔ | | ✔ |
 | `ventas:cancelar` | ✔ | | | |
 | `mayoristas:administrar` (clientes, ventas, cobros) | ✔ | | | |
-| `devoluciones:registrar` / `devoluciones:verificar` | ✔ | ✔ | ✔ | |
-| `devoluciones:evaluar` | ✔ | | | |
+| `devoluciones:registrar` (solicitud y reintegro) / `devoluciones:verificar` (recepción) | ✔ | ✔ | ✔ | |
+| `devoluciones:evaluar` (evaluación y rechazo en la recepción) | ✔ | | | |
 | `pedidos:gestionar` (preparación y despacho) | ✔ | | ✔ | |
 | `stock:leer` | ✔ | ✔ | ✔ | ✔ |
 | `stock:ajustar` | ✔ | | ✔ | |
 | `productos:leer` | ✔ | ✔ | ✔ | ✔ |
-| `productos:editar` / `precios:editar` / `descuentos:editar` | ✔ | | | |
+| `productos:editar` / `precios:editar` | ✔ | | | |
+| `descuentos:editar` (promociones y liquidación) | ✔ | | | |
 | `recepciones:registrar` | ✔ | | ✔ | |
 | `recepciones:resolver` (incidencias) | ✔ | | | ✔ |
 | `compras:gestionar` (órdenes de compra) | ✔ | | | ✔ |
+| `compras:aprobar-tolerancia` / `compras:registrar-sin-orden` | ✔ | | | |
 | `proveedores:gestionar` (proveedores, compromisos, pagos) | ✔ | | | ✔ |
 | `analisis:leer` (pronóstico, sin rotación, reportes) | ✔ | | | ✔ |
 | `auditoria:leer` | ✔ | | | |
 | `usuarios:administrar` / `parametros:editar` | ✔ | | | |
 
-> Configuración propuesta a partir de RNS-ROL-01 y de los actores de los casos de uso.
+> Configuración a partir de RNS-ROL-01 y de los actores de los casos de uso. El gerente recibe todos los permisos del
+> catálogo vigente al crearse.
 
 **Panel.** El panel muestra cada sección según el permiso de sus datos: por ejemplo, las cifras de ventas con
 `ventas:leer` y los vencimientos con `proveedores:gestionar`. Un perfil sin acceso a finanzas ve así un panel reducido,
