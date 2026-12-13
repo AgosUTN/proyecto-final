@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { RequestContext, type FilterQuery } from "@mikro-orm/mysql";
 import { contextoSesion } from "../../shared/auth/contexto-sesion";
 import { CondicionIva } from "../../shared/condicion-iva";
@@ -58,7 +59,7 @@ export interface ConteosCompras {
 }
 
 /** La compra no puede registrarse como venta por el motivo indicado. */
-class ProblemaCompra extends Error {}
+export class ProblemaCompra extends Error {}
 
 /** Etiqueta de cada medio de pago que informa Tiendanube. */
 const ETIQUETAS_METODO: Record<string, string> = {
@@ -199,23 +200,11 @@ function entregaDe(compra: CompraEnTienda): EntregaDto | null {
   };
 }
 
-/** Compra lista para registrarla como venta, con el nombre de cada línea para informar un problema. */
-interface CompraArmada {
-  alta: CompraTiendaAlta;
-  nombres: string[];
-}
-
-/**
- * Arma la venta de una compra (decisiones de implementación, `COMPRA_TIENDANUBE`): cada línea se vincula con la
- * variante del sistema por el identificador de la variante publicada, nunca por el SKU, y las líneas de una misma
- * variante se suman. Lanza `ProblemaCompra` si un producto no está vinculado, si el total no coincide o si los datos de
- * entrega o del comprador no se reconocen.
- */
-async function armar(compra: CompraEnTienda): Promise<CompraArmada> {
-  const lineas = compra.lineas.filter((linea) => linea.cantidad > 0);
-  if (lineas.length === 0)
-    throw new ProblemaCompra("La compra no tiene productos.");
-  const ids = lineas.flatMap((linea) =>
+/** Variante del sistema de cada variante publicada que figura en la compra, por su identificador en Tiendanube. */
+export async function variantesVinculadas(
+  compra: CompraEnTienda,
+): Promise<Map<string, number>> {
+  const ids = compra.lineas.flatMap((linea) =>
     linea.varianteId ? [linea.varianteId] : [],
   );
   const vinculadas = await em().find(
@@ -223,12 +212,76 @@ async function armar(compra: CompraEnTienda): Promise<CompraArmada> {
     { idExterno: { $in: ids }, variante: { $ne: null } },
     { populate: ["variante"] },
   );
-  const varianteDe = new Map(
-    vinculadas.map((fila) => [fila.idExterno, fila.variante!.id]),
-  );
-  const sinVinculo = lineas.filter(
-    (linea) => !linea.varianteId || !varianteDe.has(linea.varianteId),
-  );
+  return new Map(vinculadas.map((fila) => [fila.idExterno, fila.variante!.id]));
+}
+
+/**
+ * Resumen de lo que la venta toma de la compra: productos, importes, comprador y entrega. Si cambia después de
+ * registrarse la venta, la compra lo informa. El pago y la cancelación no forman parte, porque se aplican a la venta.
+ */
+export function huellaDe(compra: CompraEnTienda): string {
+  const { lineas, total, envio, comprador, retiro, direccion } = compra;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        lineas
+          .filter((l) => l.cantidad > 0)
+          .map((l) => [l.varianteId, l.nombre, l.precio, l.cantidad]),
+        [total, envio, retiro],
+        [comprador.nombre, comprador.documento, comprador.razonSocial],
+        direccion && [
+          direccion.nombre,
+          direccion.telefono,
+          direccion.calle,
+          direccion.numero,
+          direccion.piso,
+          direccion.codigoPostal,
+          direccion.localidad,
+          direccion.provincia,
+        ],
+      ]),
+    )
+    .digest("hex");
+}
+
+/** Compra lista para registrarla como venta, con el nombre de cada línea para informar un problema. */
+interface CompraArmada {
+  alta: CompraTiendaAlta;
+  nombres: string[];
+  /** Posición en la compra de la primera línea que originó cada línea de la venta. */
+  posiciones: number[];
+}
+
+/** Lo que una persona indica al completar una compra con problema, en lugar de lo que se deduce de Tiendanube. */
+export interface IndicacionesCompra {
+  /** Variante del sistema de cada línea de la compra, en su mismo orden. */
+  variantes: readonly number[];
+  receptor: ReceptorDto | null;
+  entrega: EntregaDto | null;
+}
+
+/**
+ * Arma la venta de una compra (decisiones de implementación, `COMPRA_TIENDANUBE`): cada línea se vincula con la
+ * variante del sistema por el identificador de la variante publicada, nunca por el SKU, y las líneas de una misma
+ * variante se suman. Lanza `ProblemaCompra` si un producto no está vinculado, si el total no coincide o si los datos de
+ * entrega o del comprador no se reconocen. Con `indicaciones`, la variante de cada línea, el comprador y la entrega son
+ * los indicados.
+ */
+export async function armar(
+  compra: CompraEnTienda,
+  indicaciones?: IndicacionesCompra,
+): Promise<CompraArmada> {
+  const lineas = compra.lineas
+    .map((linea, posicion) => ({ ...linea, posicion }))
+    .filter((linea) => linea.cantidad > 0);
+  if (lineas.length === 0)
+    throw new ProblemaCompra("La compra no tiene productos.");
+  const vinculadas = indicaciones ? null : await variantesVinculadas(compra);
+  const varianteDe = (linea: (typeof lineas)[number]) =>
+    indicaciones
+      ? indicaciones.variantes[linea.posicion]
+      : vinculadas?.get(linea.varianteId ?? "");
+  const sinVinculo = lineas.filter((linea) => varianteDe(linea) === undefined);
   if (sinVinculo.length > 0) {
     const nombres = [...new Set(sinVinculo.map((linea) => `«${linea.nombre}»`))];
     throw new ProblemaCompra(
@@ -238,14 +291,15 @@ async function armar(compra: CompraEnTienda): Promise<CompraArmada> {
 
   const agrupadas = new Map<
     number,
-    { cantidad: number; importe: number; nombre: string }
+    { cantidad: number; importe: number; nombre: string; posicion: number }
   >();
   for (const linea of lineas) {
-    const varianteId = varianteDe.get(linea.varianteId!)!;
+    const varianteId = varianteDe(linea)!;
     const actual = agrupadas.get(varianteId) ?? {
       cantidad: 0,
       importe: 0,
       nombre: linea.nombre,
+      posicion: linea.posicion,
     };
     actual.cantidad += linea.cantidad;
     actual.importe += montoACentavos(Number(linea.precio)) * linea.cantidad;
@@ -267,6 +321,7 @@ async function armar(compra: CompraEnTienda): Promise<CompraArmada> {
   const filas = [...agrupadas.entries()];
   return {
     nombres: filas.map(([, linea]) => linea.nombre),
+    posiciones: filas.map(([, linea]) => linea.posicion),
     alta: {
       fecha: compra.fechaCreacion,
       // Con cantidades sumadas, el precio por unidad es el promedio de lo cobrado
@@ -278,8 +333,8 @@ async function armar(compra: CompraEnTienda): Promise<CompraArmada> {
       totalEnvio: envio,
       totalCobrado: total,
       medioPago: medioDeLaCompra(compra),
-      receptor: receptorDe(compra),
-      entrega: entregaDe(compra),
+      receptor: indicaciones ? indicaciones.receptor : receptorDe(compra),
+      entrega: indicaciones ? indicaciones.entrega : entregaDe(compra),
     },
   };
 }
@@ -342,7 +397,9 @@ function procesarSinSesion(compra: CompraEnTienda): Promise<Procesamiento> {
  * CON_PROBLEMA con su motivo. Es idempotente: procesar dos veces la misma compra no repite nada. Una compra descartada
  * no se procesa.
  */
-async function procesar(compra: CompraEnTienda): Promise<Procesamiento> {
+export async function procesar(
+  compra: CompraEnTienda,
+): Promise<Procesamiento> {
   let fila = await em().findOne(
     CompraTiendanube,
     { idExterno: compra.id },
@@ -367,6 +424,13 @@ async function procesar(compra: CompraEnTienda): Promise<Procesamiento> {
     await em().flush();
     return "sin-cambios";
   }
+  if (fila.venta) {
+    // La venta no se modifica: la compra conserva la fecha del cambio. Las registradas antes de existir la huella la toman ahora
+    const huella = huellaDe(compra);
+    if (fila.huella && fila.huella !== huella)
+      fila.fechaCambioEnTienda = compra.fechaActualizacion;
+    fila.huella = huella;
+  }
   // La fila se guarda antes de operar sobre la venta, que se registra en su propia transacción
   await em().flush();
 
@@ -385,6 +449,7 @@ async function procesar(compra: CompraEnTienda): Promise<Procesamiento> {
         );
         fila.venta = venta;
         fila.diferencia = diferencia;
+        fila.huella = huellaDe(compra);
         fila.estado = EstadoCompraTiendanube.PENDIENTE_PAGO;
         registrada = true;
         await em().flush();
@@ -425,6 +490,19 @@ async function procesar(compra: CompraEnTienda): Promise<Procesamiento> {
       : "problema";
   if (registrada) return "registrada";
   return anterior === fila.estado ? "sin-cambios" : "actualizada";
+}
+
+/** Compra tal como está en Tiendanube. */
+export async function leerCompra(idExterno: string): Promise<CompraEnTienda> {
+  const { acceso } = await tiendanubeService.acceso();
+  let compra: CompraEnTienda | null;
+  try {
+    compra = await tiendaOnline.obtenerCompra(acceso, idExterno);
+  } catch (error) {
+    throw errorDeTiendanube(error);
+  }
+  if (!compra) throw new ApiError(ERRORES.COMPRA_INEXISTENTE);
+  return compra;
 }
 
 /** Inicio del día de Argentina (`AAAA-MM-DD`). */
@@ -557,15 +635,7 @@ export const comprasService = {
   /** Lee de nuevo la compra en Tiendanube y la procesa, una vez resuelto su motivo. */
   async reintentar(id: number): Promise<CompraTiendanube> {
     const fila = await this.conProblema(id);
-    const { acceso } = await tiendanubeService.acceso();
-    let compra: CompraEnTienda | null;
-    try {
-      compra = await tiendaOnline.obtenerCompra(acceso, fila.idExterno);
-    } catch (error) {
-      throw errorDeTiendanube(error);
-    }
-    if (!compra) throw new ApiError(ERRORES.COMPRA_INEXISTENTE);
-    await procesarSinSesion(compra);
+    await procesarSinSesion(await leerCompra(fila.idExterno));
     return em().findOneOrFail(
       CompraTiendanube,
       { id },

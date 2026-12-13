@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { CondicionIva } from "../../shared/condicion-iva";
+import { Provincia } from "../../shared/direccion";
+import { TipoDocumento } from "../../shared/tipo-documento";
 import { NombreMedioPago } from "../medios-pago/medio-pago.entity";
 import { EstadoVenta } from "../ventas/venta.entity";
 import {
@@ -239,6 +242,8 @@ export const compraTiendanubeDto = z
     motivo: z.string().nullable(),
     fechaPago: z.iso.datetime().nullable(),
     fechaCancelacion: z.iso.datetime().nullable(),
+    /** Último cambio de la compra en Tiendanube posterior a su venta, que no se modifica; `null` si no cambió. */
+    fechaCambioEnTienda: z.iso.datetime().nullable(),
     /** Nombre de usuario de quien la descartó. */
     descartadaPor: z.string().nullable(),
     /** Fecha y hora en que se importó. */
@@ -248,6 +253,74 @@ export const compraTiendanubeDto = z
   })
   .meta({ id: "CompraTiendanube" });
 export type CompraTiendanubeDto = z.infer<typeof compraTiendanubeDto>;
+
+/** Compra con problema y sin venta, con lo que se propone para completarla. */
+export const compraParaCompletarDto = z
+  .object({
+    id: z.number().int(),
+    numero: z.string(),
+    fechaCompra: z.iso.datetime(),
+    /** Última modificación en Tiendanube; se envía al completarla. */
+    fechaActualizacion: z.iso.datetime(),
+    /** Tiendanube ya informó el pago: al registrarse, la venta queda cobrada y descuenta el stock. */
+    pagada: z.boolean(),
+    motivo: z.string().nullable(),
+    total: z.number(),
+    totalEnvio: z.number(),
+    medioPago: z.enum(NombreMedioPago),
+    medioInformado: z.string().nullable(),
+    entrega: z.enum(EntregaCompraTiendanube),
+    url: z.string().nullable(),
+    lineas: z.array(
+      z.object({
+        /** Nombre y SKU del producto en la tienda. */
+        nombre: z.string(),
+        sku: z.string().nullable(),
+        cantidad: z.number().int(),
+        precioUnitario: z.number(),
+        /** `VINCULADA`: la variante publicada desde el sistema; `POR_SKU`: la que tiene el mismo SKU. */
+        origen: z.enum(["VINCULADA", "POR_SKU"]).nullable(),
+        variante: z
+          .object({
+            varianteId: z.number().int(),
+            producto: z.string(),
+            codigoSku: z.string(),
+            color: z.string().nullable(),
+            material: z.string().nullable(),
+            tamanio: z.string().nullable(),
+            disponible: z.number().int(),
+          })
+          .nullable(),
+      }),
+    ),
+    /** Comprador informado, con su documento en el campo que corresponde si es válido. */
+    receptor: z.object({
+      razonSocial: z.string().nullable(),
+      condicionIva: z.enum(CondicionIva),
+      cuit: z.string().nullable(),
+      tipoDocumento: z.enum(TipoDocumento).nullable(),
+      numeroDocumento: z.string().nullable(),
+      /** Documento tal como lo informa Tiendanube. */
+      documentoInformado: z.string().nullable(),
+    }),
+    /** Dirección informada, aunque esté incompleta; `null` si la compra se retira en el local. */
+    direccion: z
+      .object({
+        nombreDestinatario: z.string().nullable(),
+        telefonoContacto: z.string().nullable(),
+        calle: z.string().nullable(),
+        numero: z.string().nullable(),
+        piso: z.string().nullable(),
+        codigoPostal: z.string().nullable(),
+        localidad: z.string().nullable(),
+        provincia: z.enum(Provincia).nullable(),
+        /** Provincia tal como la informa Tiendanube. */
+        provinciaInformada: z.string().nullable(),
+      })
+      .nullable(),
+  })
+  .meta({ id: "CompraTiendanubeParaCompletar" });
+export type CompraParaCompletarDto = z.infer<typeof compraParaCompletarDto>;
 
 export const resultadoImportacionDto = z
   .object({

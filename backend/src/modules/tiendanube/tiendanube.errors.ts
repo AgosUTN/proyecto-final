@@ -103,4 +103,28 @@ export const ERRORES = {
     code: "TIENDANUBE_COMPRA_INEXISTENTE",
     mensaje: "La compra ya no existe en Tiendanube.",
   },
+  COMPRA_CON_VENTA: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_CON_VENTA",
+    mensaje:
+      "La compra ya está registrada como venta. El problema se resuelve editando la venta y reintentando la compra.",
+  },
+  COMPRA_MODIFICADA: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_MODIFICADA",
+    mensaje:
+      "La compra cambió en Tiendanube después de abrirse este formulario. Debe cargarse de nuevo.",
+  },
+  COMPRA_TOTAL_NO_COINCIDE: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_TOTAL_NO_COINCIDE",
+    mensaje:
+      "El total cobrado por Tiendanube no coincide con los productos y el envío de la compra. La compra debe corregirse en Tiendanube.",
+  },
+  COMPRA_SIN_ENTREGA: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_SIN_ENTREGA",
+    mensaje:
+      "La compra se envía a domicilio: los datos de la entrega son obligatorios.",
+  },
 } as const satisfies Record<string, DefinicionError>;

@@ -1,11 +1,18 @@
 import { env } from "../../config/env";
+import { CondicionIva } from "../../shared/condicion-iva";
+import { cuitSchema } from "../../shared/cuit";
 import { centavosAMonto } from "../../shared/dinero";
+import { TipoDocumento } from "../../shared/tipo-documento";
 import { variantesPublicables } from "./tiendanube.armado";
 import { datosPublicados } from "./tiendanube.publicacion";
 import type { SincronizacionTiendanube } from "./sincronizacion-tiendanube.entity";
 import { numeroDeVenta } from "../ventas/numero-venta";
-import type { CompraTiendanube } from "./compra-tiendanube.entity";
-import type { ConteosCompras } from "./tiendanube.compras";
+import {
+  EntregaCompraTiendanube,
+  type CompraTiendanube,
+} from "./compra-tiendanube.entity";
+import type { CompraParaCompletar } from "./tiendanube.completar";
+import { provinciaDe, type ConteosCompras } from "./tiendanube.compras";
 import type {
   ConteosPublicaciones,
   ResultadoVerificacion,
@@ -17,6 +24,7 @@ import {
   type PublicacionTiendanube,
 } from "./publicacion-tiendanube.entity";
 import type {
+  CompraParaCompletarDto,
   CompraTiendanubeDto,
   ConexionTiendanubeDto,
   PublicacionFilaDto,
@@ -127,10 +135,78 @@ export const TiendanubeMapper = {
     motivo: c.motivo ?? null,
     fechaPago: c.fechaPago?.toISOString() ?? null,
     fechaCancelacion: c.fechaCancelacion?.toISOString() ?? null,
+    fechaCambioEnTienda: c.fechaCambioEnTienda?.toISOString() ?? null,
     descartadaPor: c.descartadaPor ?? null,
     fechaImportacion: c.fechaCreacion.toISOString(),
     url: urlTienda ? `${urlTienda}/admin/orders/${c.idExterno}` : null,
   }),
+
+  /** Las variantes llegan con su producto y su stock. */
+  paraCompletar: (
+    { fila: c, compra, lineas }: CompraParaCompletar,
+    urlTienda: string | null,
+  ): CompraParaCompletarDto => {
+    const { direccion: d, comprador } = compra;
+    const documento = comprador.documento;
+    const cuit =
+      documento?.length === 11 && cuitSchema.safeParse(documento).success
+        ? documento
+        : null;
+    const dni = documento && /^\d{7,8}$/.test(documento) ? documento : null;
+    return {
+      id: c.id,
+      numero: c.numero,
+      fechaCompra: c.fechaCompra.toISOString(),
+      fechaActualizacion: compra.fechaActualizacion.toISOString(),
+      pagada: compra.estadoPago === "PAGADA",
+      motivo: c.motivo ?? null,
+      total: Number(compra.total),
+      totalEnvio: Number(compra.envio),
+      medioPago: c.medioPago,
+      medioInformado: c.medioInformado ?? null,
+      entrega: compra.retiro
+        ? EntregaCompraTiendanube.RETIRO
+        : EntregaCompraTiendanube.ENVIO,
+      url: urlTienda ? `${urlTienda}/admin/orders/${c.idExterno}` : null,
+      lineas: lineas.map(({ linea, origen, variante: v }) => ({
+        nombre: linea.nombre,
+        sku: linea.sku,
+        cantidad: linea.cantidad,
+        precioUnitario: Number(linea.precio),
+        origen,
+        variante: v && {
+          varianteId: v.id,
+          producto: v.producto.nombre,
+          codigoSku: v.codigoSku,
+          color: v.color ?? null,
+          material: v.material ?? null,
+          tamanio: v.tamanio ?? null,
+          disponible: v.stock?.cantidadDisponible ?? 0,
+        },
+      })),
+      receptor: {
+        razonSocial: (comprador.razonSocial ?? comprador.nombre).trim() || null,
+        condicionIva: CondicionIva.CONSUMIDOR_FINAL,
+        cuit,
+        tipoDocumento: dni ? TipoDocumento.DNI : null,
+        numeroDocumento: dni,
+        documentoInformado: documento,
+      },
+      direccion: compra.retiro
+        ? null
+        : {
+            nombreDestinatario: d?.nombre ?? (comprador.nombre || null),
+            telefonoContacto: d?.telefono ?? null,
+            calle: d?.calle ?? null,
+            numero: d?.numero ?? null,
+            piso: d?.piso ?? null,
+            codigoPostal: d?.codigoPostal ?? null,
+            localidad: d?.localidad ?? null,
+            provincia: d?.provincia ? provinciaDe(d.provincia) : null,
+            provinciaInformada: d?.provincia ?? null,
+          },
+    };
+  },
 
   conexion: (
     c: ConexionTiendanube | null,

@@ -100,4 +100,15 @@ export class CompraTiendanube extends BaseEntity {
   /** Última modificación de la orden en Tiendanube que se procesó. */
   @Property({ type: "datetime" })
   fechaActualizacionExterna!: Date;
+
+  /** Resumen de los productos, los importes, el comprador y la entrega de la compra con la que se registró su venta. */
+  @Property({ type: "string", length: 64, nullable: true })
+  huella?: string | null;
+
+  /**
+   * Última modificación de esos datos en Tiendanube posterior al registro de la venta, que no se modifica; vacía si la
+   * compra no cambió.
+   */
+  @Property({ type: "datetime", nullable: true })
+  fechaCambioEnTienda?: Date | null;
 }

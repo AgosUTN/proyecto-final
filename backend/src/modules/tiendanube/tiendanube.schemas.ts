@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { montoPositivoSchema } from "../../shared/dinero";
+import { entregaSchema, receptorSchema } from "../ventas/ventas.schemas";
 import { esquemaPagina } from "../../shared/http/paginacion";
 import {
   EntregaCompraTiendanube,
@@ -135,6 +136,24 @@ export const compraIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 export type CompraIdParamsDto = z.infer<typeof compraIdParamsSchema>;
+
+/** Datos con los que se completa una compra con problema para registrarla como venta. */
+export const compraCompletarSchema = z
+  .object({
+    /** `fechaActualizacion` de la compra que se completa: si cambió en Tiendanube, debe cargarse de nuevo. */
+    fechaActualizacion: z.iso.datetime(),
+    /** Variante del sistema de cada producto de la compra, en el orden en que se informan. */
+    lineas: z
+      .array(z.object({ varianteId: z.number().int().positive() }).strict())
+      .min(1)
+      .max(100),
+    receptor: receptorSchema.nullable().default(null),
+    /** Obligatoria en una compra con envío; no se considera en la que se retira en el local. */
+    entrega: entregaSchema.nullable().default(null),
+  })
+  .strict()
+  .meta({ id: "CompraTiendanubeCompletar" });
+export type CompraCompletarDto = z.infer<typeof compraCompletarSchema>;
 
 export const ventaIdParamsSchema = z.object({
   ventaId: z.coerce.number().int().positive(),

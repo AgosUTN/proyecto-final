@@ -6,6 +6,7 @@ import {
   MovimientoStock,
   TipoMovimientoStock,
 } from "../src/modules/stock/movimiento-stock.entity";
+import { ProductoVariante } from "../src/modules/productos/producto-variante.entity";
 import { Venta } from "../src/modules/ventas/venta.entity";
 import { repartirDescuento } from "../src/modules/ventas/ventas-tienda.service";
 import {
@@ -689,6 +690,180 @@ describe("Compras de la tienda online", () => {
         request(contexto.app).post(`/api/tiendanube/compras/${fila.id}/descartar`),
       ).expect(409);
       expect(segunda.body.code).toBe("TIENDANUBE_COMPRA_SIN_PROBLEMA");
+    });
+  });
+
+  describe("Completar una compra con problema", () => {
+    const preparar = (id: number) =>
+      con(request(contexto.app).get(`/api/tiendanube/compras/${id}/para-completar`));
+    const completar = (id: number, cuerpo: Record<string, unknown>) =>
+      con(request(contexto.app).post(`/api/tiendanube/compras/${id}/completar`)).send(cuerpo);
+
+    /** Compra de un producto que no está vinculado, con un documento inválido, que se envía a una provincia inexistente. */
+    const conProblema = async () => {
+      compra("1", {
+        total: "10200.00",
+        envio: "1200.00",
+        retiro: false,
+        comprador: { nombre: "Nicolás Pereyra", documento: "123", razonSocial: null },
+        direccion: {
+          nombre: "Nicolás Pereyra",
+          telefono: "341 555-0100",
+          calle: "Mendoza",
+          numero: "812",
+          piso: null,
+          codigoPostal: "2000",
+          localidad: "Rosario",
+          provincia: "Atlántida",
+        },
+        lineas: [
+          { varianteId: "V9", nombre: "Copa de vino", sku: "SIN-VINCULO", precio: "4500.00", cantidad: 2 },
+        ],
+      });
+      await importar().expect(200);
+      return filaDe("1");
+    };
+    const ENTREGA = {
+      nombreDestinatario: "Nicolás Pereyra",
+      telefonoContacto: null,
+      direccion: {
+        calle: "Mendoza",
+        numero: "812",
+        piso: null,
+        departamento: null,
+        codigoPostal: "2000",
+        localidad: "Rosario",
+        provincia: "SANTA_FE",
+      },
+    };
+
+    it("propone la variante vinculada o la del mismo SKU y los datos que se reconocen", async () => {
+      const fila = await conProblema();
+      const sinPropuesta = (await preparar(fila.id).expect(200)).body.datos;
+      expect(sinPropuesta).toMatchObject({
+        pagada: false,
+        total: 10200,
+        totalEnvio: 1200,
+        entrega: "ENVIO",
+        lineas: [{ nombre: "Copa de vino", cantidad: 2, precioUnitario: 4500, origen: null, variante: null }],
+        receptor: { razonSocial: "Nicolás Pereyra", cuit: null, numeroDocumento: null, documentoInformado: "123" },
+        direccion: { calle: "Mendoza", provincia: null, provinciaInformada: "Atlántida" },
+      });
+
+      const stock = await con(request(contexto.app).get(`/api/stock?varianteIds=${e.variantes[0]}`)).expect(200);
+      const linea = { nombre: "Copa", precio: "4500.00", cantidad: 1 };
+      registrarCompraSimulada({
+        id: "1",
+        fechaActualizacion: momento(),
+        lineas: [
+          { ...linea, varianteId: null, sku: stock.body.datos[0].codigoSku },
+          { ...linea, varianteId: "V2", sku: null },
+        ],
+      });
+      const { lineas } = (await preparar(fila.id).expect(200)).body.datos;
+      expect(lineas[0]).toMatchObject({ origen: "POR_SKU", variante: { varianteId: e.variantes[0], disponible: 10 } });
+      expect(lineas[1]).toMatchObject({ origen: "VINCULADA", variante: { varianteId: e.variantes[1] } });
+    });
+
+    it("registra la venta con el importe cobrado, los datos corregidos y el pago informado, sin vincular el producto", async () => {
+      const fila = await conProblema();
+      pagar("1");
+      const datos = (await preparar(fila.id).expect(200)).body.datos;
+      expect(datos.pagada).toBe(true);
+      const cuerpo = {
+        fechaActualizacion: datos.fechaActualizacion,
+        lineas: [{ varianteId: e.variantes[0] }],
+        receptor: { razonSocial: "Nicolás Pereyra", condicionIva: "CONSUMIDOR_FINAL", tipoDocumento: "DNI", numeroDocumento: "30111222" },
+      };
+      const falta = await completar(fila.id, cuerpo).expect(409);
+      expect(falta.body.code).toBe("TIENDANUBE_COMPRA_SIN_ENTREGA");
+
+      const { body } = await completar(fila.id, { ...cuerpo, entrega: ENTREGA }).expect(200);
+      expect(body.datos).toMatchObject({ estado: "PAGADA", motivo: null, venta: { estado: "COMPLETADA" } });
+      const venta = (await e.obtener(body.datos.venta.id)).body.datos;
+      expect(venta).toMatchObject({
+        totalNeto: 10200,
+        totalEnvio: 1200,
+        cliente: "Nicolás Pereyra",
+        entrega: { direccion: { provincia: "SANTA_FE" } },
+      });
+      expect(await e.disponible(e.variantes[0]!)).toBe(8);
+      const vinculos = await contexto.orm.em.fork().count(VarianteTiendanube, { idExterno: "V9" });
+      expect(vinculos).toBe(0);
+
+      const otra = await completar(fila.id, { ...cuerpo, entrega: ENTREGA }).expect(409);
+      expect(otra.body.code).toBe("TIENDANUBE_COMPRA_SIN_PROBLEMA");
+    });
+
+    it("rechaza la compra que cambió en Tiendanube, la que ya tiene venta y la variante inactiva", async () => {
+      const fila = await conProblema();
+      const datos = (await preparar(fila.id).expect(200)).body.datos;
+      const cuerpo = {
+        fechaActualizacion: datos.fechaActualizacion,
+        lineas: [{ varianteId: e.variantes[0] }],
+        entrega: ENTREGA,
+      };
+      await contexto.orm.em.fork().nativeUpdate(ProductoVariante, { id: e.variantes[0] }, { activo: false });
+      const inactiva = await completar(fila.id, cuerpo).expect(409);
+      expect(inactiva.body).toMatchObject({
+        code: "VENTA_VARIANTE_INACTIVA",
+        campos: { "lineas.0.varianteId": "VENTA_VARIANTE_INACTIVA" },
+      });
+      await contexto.orm.em.fork().nativeUpdate(ProductoVariante, { id: e.variantes[0] }, { activo: true });
+
+      registrarCompraSimulada({ id: "1", fechaActualizacion: momento() });
+      const cambio = await completar(fila.id, cuerpo).expect(409);
+      expect(cambio.body.code).toBe("TIENDANUBE_COMPRA_MODIFICADA");
+
+      // Pagada sin stock suficiente: tiene venta, que se edita
+      compra("2", { lineas: [{ varianteId: "V1", nombre: "Copa", sku: null, precio: "900.00", cantidad: 10 }] });
+      await importar().expect(200);
+      await con(request(contexto.app).post("/api/ventas")).send({
+        canal: "MOSTRADOR",
+        medioPago: "EFECTIVO",
+        lineas: [{ varianteId: e.variantes[0], cantidad: 1 }],
+      }).expect(201);
+      pagar("2");
+      await importar().expect(200);
+      const segunda = await filaDe("2");
+      expect(segunda.estado).toBe(EstadoCompraTiendanube.CON_PROBLEMA);
+      expect((await preparar(segunda.id).expect(409)).body.code).toBe("TIENDANUBE_COMPRA_CON_VENTA");
+
+      // Se edita la venta y se reintenta la compra: la venta conserva lo que cobró la tienda
+      await con(request(contexto.app).put(`/api/ventas/${segunda.venta!.id}`))
+        .send({ version: 0, motivo: "Se acordó entregar menos unidades.", medioPago: "CREDITO", lineas: [{ varianteId: e.variantes[0], cantidad: 9 }] })
+        .expect(200);
+      const { body } = await con(request(contexto.app).post(`/api/tiendanube/compras/${segunda.id}/reintentar`)).expect(200);
+      expect(body.datos.estado).toBe("PAGADA");
+      const venta = (await e.obtener(segunda.venta!.id)).body.datos;
+      expect(venta).toMatchObject({ estado: "ENTREGADA", totalNeto: 8100, cobrado: 9000, diferenciaDeCobro: -900 });
+      const medio = await con(request(contexto.app).put(`/api/ventas/${venta.id}`))
+        .send({ version: 1, motivo: "Corrección", medioPago: "EFECTIVO", lineas: [{ varianteId: e.variantes[0], cantidad: 9 }] })
+        .expect(409);
+      expect(medio.body.code).toBe("VENTA_MEDIO_DE_PAGO_FIJO");
+    });
+  });
+
+  describe("Compra que cambia en Tiendanube después de registrarse", () => {
+    it("no modifica la venta y conserva la fecha del cambio; el pago no es un cambio", async () => {
+      compra("1");
+      await importar().expect(200);
+      pagar("1");
+      await importar().expect(200);
+      expect((await filaDe("1")).fechaCambioEnTienda).toBeNull();
+
+      const cambiada = registrarCompraSimulada({
+        id: "1",
+        fechaActualizacion: momento(),
+        total: "13500.00",
+        lineas: [{ varianteId: "V1", nombre: "Copa de vino", sku: null, precio: "4500.00", cantidad: 3 }],
+      });
+      await importar().expect(200);
+      const fila = await filaDe("1");
+      expect(fila.fechaCambioEnTienda).toEqual(cambiada.fechaActualizacion);
+      const { body } = await con(request(contexto.app).get(`/api/tiendanube/compras/venta/${fila.venta!.id}`)).expect(200);
+      expect(body.datos.fechaCambioEnTienda).toBe(cambiada.fechaActualizacion.toISOString());
+      expect((await e.obtener(fila.venta!.id)).body.datos).toMatchObject({ totalNeto: 9000, unidades: 2 });
     });
   });
 

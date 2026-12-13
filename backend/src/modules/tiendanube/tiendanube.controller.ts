@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { montoACentavos } from "../../shared/dinero";
 import type {
   AgregarProductosDto,
+  CompraCompletarDto,
   CompraIdParamsDto,
   CompraPaginaDto,
   VentaIdParamsDto,
@@ -15,6 +16,7 @@ import type {
   RetornoQueryDto,
 } from "./tiendanube.schemas";
 import { categoriasTiendaService } from "./tiendanube.categorias";
+import { completarCompraService } from "./tiendanube.completar";
 import { comprasService } from "./tiendanube.compras";
 import { TiendanubeMapper } from "./tiendanube.mapper";
 import { publicacionService } from "./tiendanube.publicacion";
@@ -187,6 +189,21 @@ export const controller = {
   async reintentarCompra(_req: Request, res: Response) {
     const { id }: CompraIdParamsDto = res.locals.validado.params;
     const compra = await comprasService.reintentar(id);
+    res.json({ datos: TiendanubeMapper.compra(compra, await urlTienda()) });
+  },
+
+  async compraParaCompletar(_req: Request, res: Response) {
+    const { id }: CompraIdParamsDto = res.locals.validado.params;
+    const datos = await completarCompraService.preparar(id);
+    res.json({
+      datos: TiendanubeMapper.paraCompletar(datos, await urlTienda()),
+    });
+  },
+
+  async completarCompra(_req: Request, res: Response) {
+    const { id }: CompraIdParamsDto = res.locals.validado.params;
+    const dto: CompraCompletarDto = res.locals.validado.body;
+    const compra = await completarCompraService.completar(id, dto);
     res.json({ datos: TiendanubeMapper.compra(compra, await urlTienda()) });
   },
 

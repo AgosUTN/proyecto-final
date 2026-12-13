@@ -4,8 +4,10 @@ import { requirePermission } from "../../shared/auth/require-permission";
 import { validar } from "../../shared/http/validar";
 import { respuestaDatos, respuestaPagina } from "../../shared/openapi/esquemas";
 import type { DocRuta } from "../../shared/openapi/tipos";
+import { ERRORES as ERRORES_VENTAS } from "../ventas/ventas.errors";
 import { controller } from "./tiendanube.controller";
 import {
+  compraParaCompletarDto,
   compraTiendanubeDto,
   resultadoImportacionDto,
   envioSolicitadoDto,
@@ -20,6 +22,7 @@ import {
 } from "./tiendanube.dto";
 import { ERRORES } from "./tiendanube.errors";
 import {
+  compraCompletarSchema,
   compraIdParamsSchema,
   compraPaginaSchema,
   ventaIdParamsSchema,
@@ -149,7 +152,7 @@ tiendanubeRouter.post(
 );
 tiendanubeRouter.get(
   "/compras/venta/:ventaId",
-  requirePermission("ventas:leer", "ventas:registrar"),
+  requirePermission("ventas:leer", "ventas:registrar", "ventas:editar"),
   validar({ params: ventaIdParamsSchema }),
   controller.compraDeVenta,
 );
@@ -158,6 +161,18 @@ tiendanubeRouter.post(
   requirePermission("parametros:editar"),
   validar({ params: compraIdParamsSchema }),
   controller.reintentarCompra,
+);
+tiendanubeRouter.get(
+  "/compras/:id/para-completar",
+  requirePermission("ventas:editar"),
+  validar({ params: compraIdParamsSchema }),
+  controller.compraParaCompletar,
+);
+tiendanubeRouter.post(
+  "/compras/:id/completar",
+  requirePermission("ventas:editar"),
+  validar({ params: compraIdParamsSchema, body: compraCompletarSchema }),
+  controller.completarCompra,
 );
 tiendanubeRouter.post(
   "/compras/:id/descartar",
@@ -475,7 +490,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     ruta: "/compras/venta/:ventaId",
     resumen: "Obtener la compra de la tienda que registró una venta",
     descripcion: "Responde `datos` nulo si la venta no ingresó desde la tienda online.",
-    permiso: "ventas:leer",
+    permiso: ["ventas:leer", "ventas:registrar", "ventas:editar"],
     params: ventaIdParamsSchema,
     respuesta: {
       status: 200,
@@ -501,6 +516,55 @@ export const tiendanubeOpenApi: DocRuta[] = [
       ...ERRORES_DE_TIENDANUBE,
       ERRORES.COMPRA_SIN_PROBLEMA,
       ERRORES.COMPRA_INEXISTENTE,
+    ],
+  },
+  {
+    metodo: "get",
+    ruta: "/compras/:id/para-completar",
+    resumen: "Obtener una compra con problema para completarla",
+    descripcion:
+      "Lee de nuevo la compra en Tiendanube y propone la variante de cada producto: la vinculada o, si no lo está, la que " +
+      "tiene el mismo SKU. Solo para una compra con problema que no tiene venta.",
+    permiso: "ventas:editar",
+    params: compraIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra con lo que se propone para completarla.",
+      esquema: respuestaDatos(compraParaCompletarDto),
+    },
+    errores: [
+      ...ERRORES_DE_TIENDANUBE,
+      ERRORES.COMPRA_SIN_PROBLEMA,
+      ERRORES.COMPRA_CON_VENTA,
+      ERRORES.COMPRA_INEXISTENTE,
+    ],
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/:id/completar",
+    resumen: "Completar una compra con problema",
+    descripcion:
+      "Registra la compra como venta con las variantes, el comprador y la entrega indicados, y con su pago si Tiendanube " +
+      "ya lo informó. El importe cobrado por la tienda no se modifica y las variantes se eligen solo para esa compra. Si " +
+      "el stock no alcanza para registrar el pago, la venta queda pendiente y la compra sigue con problema.",
+    permiso: "ventas:editar",
+    params: compraIdParamsSchema,
+    body: compraCompletarSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra registrada como venta.",
+      esquema: respuestaDatos(compraTiendanubeDto),
+    },
+    errores: [
+      ...ERRORES_DE_TIENDANUBE,
+      ERRORES.COMPRA_SIN_PROBLEMA,
+      ERRORES.COMPRA_CON_VENTA,
+      ERRORES.COMPRA_INEXISTENTE,
+      ERRORES.COMPRA_MODIFICADA,
+      ERRORES.COMPRA_TOTAL_NO_COINCIDE,
+      ERRORES.COMPRA_SIN_ENTREGA,
+      ERRORES_VENTAS.VARIANTE_INACTIVA,
+      ERRORES_VENTAS.VARIANTE_SERVICIO,
     ],
   },
   {
