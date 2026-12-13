@@ -21,6 +21,7 @@
   <table
     class="tabla tabla--apilable"
     [class.tabla--compacta]="densidad() === 'compacta'"
+    [class.tabla--pares]="enPares()"
     [attr.aria-busy]="cargando() || null"
   >
     <caption class="sr-only">

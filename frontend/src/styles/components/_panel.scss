@@ -189,6 +189,50 @@
   }
 }
 
+// Cada dato en un renglón, con la etiqueta a la izquierda y el valor a la derecha: paneles angostos con varios datos
+.datos--en-linea {
+  gap: var(--esp-2);
+  padding: var(--esp-3) var(--esp-5);
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--esp-4);
+  }
+
+  dt {
+    flex: none;
+    max-width: 55%;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
+
+// --- Pestañas de una página en teléfono (app-secciones-pagina) -------------------------
+.secciones-pagina {
+  display: block;
+  position: sticky;
+  top: var(--alto-barra);
+  z-index: calc(var(--z-barra) - 1);
+  margin-bottom: var(--esp-3);
+  background: var(--lienzo);
+
+  .pestanas {
+    gap: var(--esp-5);
+  }
+}
+
+.secciones-pagina[hidden],
+.seccion-pagina[hidden] {
+  display: none !important;
+}
+
 // --- Detalle (mockup 04): columna principal y columna lateral de paneles de datos -----
 .detalle {
   display: grid;
@@ -196,13 +240,35 @@
   gap: var(--esp-5);
   align-items: start;
 
+  // En tablet, los paneles de la columna lateral pasan debajo en dos columnas, en lugar de uno debajo del otro
   @include m.hasta(md) {
     grid-template-columns: minmax(0, 1fr);
+
+    > .detalle__lateral {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+
+      > :only-child {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  @include m.hasta(sm) {
+    > .detalle__lateral {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 
+// La columna sin ninguna sección a la vista, en teléfono, no deja su separación
+.detalle > :is(.detalle__principal, .detalle__lateral):not(:has(> :not([hidden]))) {
+  display: none;
+}
+
 // Con tablas anchas en la columna principal (cuenta corriente y venta de un cliente mayorista), la columna lateral
-// pasa debajo desde 1280 px y sus paneles se ubican en dos columnas hasta 960 px
+// pasa debajo desde 1280 px, con sus paneles en dos columnas
 .detalle--amplio {
   @include m.hasta(lg) {
     grid-template-columns: minmax(0, 1fr);
@@ -211,10 +277,14 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: start;
+
+      > :only-child {
+        grid-column: 1 / -1;
+      }
     }
   }
 
-  @include m.hasta(md) {
+  @include m.hasta(sm) {
     > .detalle__lateral {
       grid-template-columns: minmax(0, 1fr);
     }
