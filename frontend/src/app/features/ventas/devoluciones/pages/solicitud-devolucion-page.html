@@ -1,0 +1,131 @@
+<app-cabecera titulo="Solicitar devolución" [bajada]="bajada()">
+  @if (estadoVenta(); as e) {
+    <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
+  }
+  <ng-container cabecera-acciones>
+    <a appBoton="terciario" routerLink="/ventas/devoluciones">Cancelar</a>
+    @if (datos()) {
+      <button
+        appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="registrar()"
+      >
+        Registrar solicitud
+      </button>
+    }
+  </ng-container>
+</app-cabecera>
+
+@if (textoPlazo(); as plazo) {
+  <app-alerta
+    class="solicitud__aviso"
+    [tono]="fueraDePlazo() ? 'adv' : 'info'"
+    rol="status"
+    [titulo]="fueraDePlazo() ? 'Plazo de la política vencido.' : 'Dentro del plazo de la política.'"
+  >
+    {{ plazo }}
+  </app-alerta>
+}
+@if (errorAccion(); as mensaje) {
+  <app-alerta class="solicitud__aviso" tono="error" rol="alert">{{ mensaje }}</app-alerta>
+}
+
+<app-tabla
+  etiqueta="Líneas de la venta"
+  densidad="compacta"
+  [columnas]="columnas"
+  [filas]="lineas()"
+  [claveFila]="claveLinea"
+  [cargando]="detalle.isLoading() && !detalle.hasValue()"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <app-selector-referencia
+      class="solicitud__venta"
+      etiqueta="Venta"
+      placeholder="Número de venta o cliente"
+      [formControl]="controlVenta"
+      [fuente]="fuenteVenta"
+      [actual]="datos()"
+      (seleccion)="elegirVenta($event)"
+    />
+  </div>
+
+  <ng-template appCelda="producto" let-l>
+    <span class="celda-principal">{{ nombreDe(l) }}</span>
+    <span class="celda-secundaria num">{{ l.codigoSku }} · {{ l.subtotal | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="cantidad" let-l>
+    <span [class.linea-venta__falta]="!!errorDe(l)">
+      <input
+        class="linea-venta__cantidad"
+        appInput="num"
+        tamanio="sm"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        placeholder="0"
+        [attr.aria-label]="'Unidades a devolver de ' + nombreDe(l)"
+        [attr.aria-invalid]="!!errorDe(l)"
+        [disabled]="l.devolvible === 0"
+        [value]="cargaDe(l).cantidad"
+        (input)="cambiarCantidad(l, $event)"
+      />
+    </span>
+    @if (errorDe(l); as error) {
+      <span class="solicitud__error linea-venta__falta-texto t-peq">{{ error }}</span>
+    } @else if (l.devolvible === 0) {
+      <span class="solicitud__error t-peq t-sec">Sin unidades para devolver</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="motivo" let-l>
+    <select
+      class="solicitud__motivo"
+      appInput
+      tamanio="sm"
+      [attr.aria-label]="'Motivo de la devolución de ' + nombreDe(l)"
+      [disabled]="l.devolvible === 0"
+      [value]="cargaDe(l).motivo"
+      (change)="cambiarMotivo(l, $event)"
+    >
+      <option value="">Seleccionar</option>
+      @for (m of motivos(); track m.valor) {
+        <option
+          [value]="m.valor"
+          [disabled]="!m.admitido"
+          [selected]="cargaDe(l).motivo === m.valor"
+        >
+          {{ m.texto }}
+        </option>
+      }
+    </select>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar la venta"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin venta seleccionada"
+      texto="Buscar la venta por su número o por el cliente. Se ofrecen las ventas entregadas y las que tienen una devolución parcial."
+    />
+  }
+
+  @if (datos()) {
+    <div tabla-pie class="solicitud__pie">
+      <span class="t-sec">{{ resumen() }}</span>
+    </div>
+  }
+</app-tabla>

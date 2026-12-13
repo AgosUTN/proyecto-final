@@ -797,7 +797,7 @@ provincia y se puede cambiar, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura, y el enlace a su pedido con su estado para quien gestiona los pedidos; las devoluciones se incorporan con su módulo) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura, el enlace a su pedido con su estado para quien gestiona los pedidos, «Solicitar devolución» en la venta entregada o con una devolución parcial y «Ver devoluciones» en la que tiene devoluciones procesadas) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
@@ -807,7 +807,14 @@ logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados
 `/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
 un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el acceso al ajuste manual de cada variante antes del despacho, el despacho con el operador, el
 código de seguimiento y el costo del operador, la entrega, que pasa la venta a «Entregada», el registro de un pedido no
-entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío). El resto muestra
+entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío) y `ventas/devoluciones` (listado con búsqueda por
+número de devolución, de venta o producto y filtros por estado, motivo y venta; solicitud en
+`/ventas/devoluciones/nueva?venta=`, con la venta elegida con el selector de referencia y, por línea, la cantidad hasta
+lo que queda por devolver y el motivo, limitado a los imputables al negocio fuera del plazo de la política; detalle en
+`/ventas/devoluciones/:id` con la línea, los importes, lo que cancela de las cuotas pendientes y lo que se reintegra, y
+los paneles de la solicitud, la evaluación, la recepción, el reintegro y la venta; la evaluación, la recepción con la
+aptitud de la mercadería, el rechazo en la recepción y el reintegro con su método y su referencia se registran en
+drawers, cada uno con su permiso, y la nota de crédito anulada se emite nuevamente). El resto muestra
 `PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
@@ -827,7 +834,7 @@ sesión no tiene `productos:editar`.
 | `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas (mockup 04), cancelación | — | `ventas:leer`; el detalle, también `ventas:registrar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
-| `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
+| `ventas/devoluciones` | `/ventas/devoluciones` | Listado, solicitud sobre una venta entregada, detalle con la evaluación, la recepción, el reintegro y la nota de crédito | CUU10.1 a 10.4 | `devoluciones:*`; la solicitud y el reintegro, `devoluciones:registrar`; la evaluación y el rechazo en la recepción, `devoluciones:evaluar`; la recepción, `devoluciones:verificar` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA, el reintento de la autorización pendiente y la anulación del comprobante pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar`; la anulación, `ventas:cancelar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |

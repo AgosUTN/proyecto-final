@@ -1,0 +1,25 @@
+.solicitud__venta {
+  flex: 1 1 320px;
+  max-width: 480px;
+}
+
+.solicitud__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.solicitud__motivo {
+  width: 200px;
+}
+
+.solicitud__error {
+  display: block;
+  margin-top: var(--esp-1);
+}
+
+.solicitud__pie {
+  display: flex;
+  gap: var(--esp-4);
+  justify-content: flex-end;
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--borde);
+}

@@ -1,0 +1,10 @@
+.devolucion__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.devolucion__totales {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--esp-4);
+  border-top: 1px solid var(--borde);
+}

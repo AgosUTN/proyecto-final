@@ -654,10 +654,14 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declaran `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la
-  venta cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`):
-  emite el ticket de la venta completada y la nota de crédito de la venta cancelada. Se ejecutan en el orden de
-  `modules/index.ts`: pedidos va antes, para que su rechazo ocurra antes de emitir la nota.
+- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación de una venta con devoluciones en
+  curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la venta
+  cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
+  ticket de la venta completada y la nota de crédito de la venta cancelada. Se ejecutan en el orden de
+  `modules/index.ts`: devoluciones y pedidos van antes, para que su rechazo ocurra antes de emitir la nota.
+- Devoluciones marca la línea y la venta con devolución parcial o total con `ventasService.registrarDevolucion`, e
+  imputa el reintegro a las cuotas pendientes con `ventasService.imputarACuotas`, después de bloquear la venta y luego
+  la devolución.
 - Pedidos devuelve la venta a ENTREGADA con `ventasService.marcarEntregada` cuando registra la entrega (RNS-ENV-16),
   después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.

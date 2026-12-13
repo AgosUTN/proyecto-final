@@ -543,16 +543,33 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - Mercadería dañada por una causa no imputable a fábrica (CUU10.2, camino 1.a): quien tiene `devoluciones:evaluar`
       pasa la devolución a RECHAZADA_EN_RECEPCION, con observaciones obligatorias. No hay movimiento de stock ni
       reintegro (RNS-DEV-08).
-- Reintegro (CUU10.3): con la devolución RECIBIDA, se reintegran `importe_reembolso` e `importe_envio_reembolsado` por
-  el método elegido.
-    - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos. Con los demás métodos, lo confirma el
-      empleado.
+- Inicio de la solicitud: desde el detalle de una venta ENTREGADA o en DEVOLUCION_PARCIAL, con sus líneas precargadas,
+  o desde el listado de devoluciones, eligiendo la venta.
+- Reintegro (CUU10.3): con la devolución RECIBIDA, quien tiene `devoluciones:registrar` reintegra `importe_reembolso`
+  e `importe_envio_reembolsado` por el método elegido.
+    - Una venta PENDIENTE_FACTURACION no se reintegra: se emite antes su factura, para que la nota de crédito la
+      referencie y no al ticket.
+    - Venta con cuotas pendientes (venta mayorista): el total de la devolución cancela primero el saldo de las cuotas
+      pendientes, desde la última hacia la primera, y solo el sobrante se reintegra en dinero. Cada cuota suma lo
+      imputado a su `importe_cobrado`; la que queda saldada toma la fecha de pago y, como `referencia_pago_externa`,
+      «Devolución D-00012». Atributo nuevo `importe_imputado_cuotas`: lo que la devolución canceló de las cuotas.
+    - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos, y solo se ofrece si la venta se cobró por
+      esa vía. Con los demás métodos, lo confirma el empleado.
+    - Atributo nuevo `referencia_reintegro`, opcional y de hasta 100 caracteres: el número de la transferencia o del
+      comprobante de caja que informa el empleado o, con REINTEGRO_PROCESADOR, la referencia que devuelve el
+      procesador.
+    - Atributo nuevo `fecha_procesamiento`: el momento en que la devolución queda PROCESADA.
     - Reintegro aprobado o confirmado: la devolución pasa a PROCESADA, se emite su nota de crédito (RNS-DEV-10) y la
       venta y la línea actualizan su estado (RNS-VENTA-05, sección `LINEA_VENTA`).
     - Reintegro rechazado por el procesador (CUU10.3, camino 2.a): la devolución sigue RECIBIDA y el sistema lo informa.
       Se reintenta o se elige otro método.
 - Nota de crédito (RNS-DEV-10): una por devolución, por `importe_reembolso` más `importe_envio_reembolsado`. Referencia
   el comprobante original de la venta, que es su factura o, si no la tiene, su TICKET (sección `COMPROBANTE`).
+  Se emite por el total aunque una parte cancele cuotas pendientes. Si la nota, pendiente de autorización de ARCA, se
+  anula, la devolución sigue PROCESADA y quien tiene `devoluciones:registrar` la emite nuevamente desde su detalle.
+- Una venta con devoluciones en curso (ni rechazadas ni procesadas) no se cancela: se rechazan o se procesan antes,
+  para que su importe no se reintegre dos veces. Una venta con devoluciones procesadas ya no admite la cancelación
+  (RNS-VENTA-05).
 - Es un evento de negocio: no se audita (RNS-AUD-05).
 
 **Baja**
