@@ -138,7 +138,7 @@ const TEXTOS: Record<string, string> = {
 
   // Datos fiscales
   DATOS_FISCALES_INCOMPLETOS:
-    'El CUIT y la razón social del negocio están pendientes. Deben informarse en Parámetros, en Datos fiscales, para registrar ventas.',
+    'El CUIT y la razón social del negocio están pendientes. Deben informarse en Parámetros, en Datos fiscales, para registrar ventas y generar documentos.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',

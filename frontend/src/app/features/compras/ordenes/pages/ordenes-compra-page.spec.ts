@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpHeaders, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -10,6 +10,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
+import { Descargas } from '@core/http/descargas';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { DialogoService, ToastService } from '@shared/ui';
 import { of } from 'rxjs';
@@ -45,7 +46,10 @@ const ORDENES = [
   fila({ id: 79, numeroOrden: 'OC-2026-0012', estado: 'COMPLETADA' }),
 ];
 
-async function crear(url = '/compras/ordenes', permisos: Permiso[] = ['compras:gestionar', 'proveedores:gestionar']) {
+async function crear(
+  url = '/compras/ordenes',
+  permisos: Permiso[] = ['compras:gestionar', 'proveedores:gestionar'],
+) {
   const confirmar = vi.fn(() => of(true));
   const abrirDrawer = vi.fn(() => ({ closed: of('El proveedor discontinuó la copa.') }));
   const exito = vi.fn();
@@ -89,7 +93,9 @@ async function crear(url = '/compras/ordenes', permisos: Permiso[] = ['compras:g
   };
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
   const abrirMenu = async (numero: string) => {
-    (raiz.querySelector(`[aria-label="Acciones de la orden ${numero}"]`) as HTMLButtonElement).click();
+    (
+      raiz.querySelector(`[aria-label="Acciones de la orden ${numero}"]`) as HTMLButtonElement
+    ).click();
     await esperar();
     return [...document.querySelectorAll<HTMLButtonElement>('.menu-acciones button')].map((b) =>
       b.textContent?.trim(),
@@ -135,7 +141,9 @@ describe('Listado de órdenes de compra', () => {
     pedido.flush({ datos: ORDENES, total: 3, pagina: 1, tamanio: 25 });
     await f.responderProveedores();
 
-    expect(f.texto()).toContain('3 órdenes de compra emitidas, de la más reciente a la más antigua.');
+    expect(f.texto()).toContain(
+      '3 órdenes de compra emitidas, de la más reciente a la más antigua.',
+    );
     expect(f.texto()).toContain('OC-2026-0014');
     expect(f.texto()).toContain('02/12/2026');
     expect(f.texto()).toContain('Parcialmente recibida');
@@ -180,11 +188,15 @@ describe('Listado de órdenes de compra', () => {
     await f.responder();
     await f.responderProveedores();
 
-    expect(await f.abrirMenu('OC-2026-0014')).toEqual(['Ver', 'Cancelar']);
+    expect(await f.abrirMenu('OC-2026-0014')).toEqual(['Ver', 'Descargar PDF', 'Cancelar']);
     await f.cerrarMenu();
-    expect(await f.abrirMenu('OC-2026-0013')).toEqual(['Ver', 'Cerrar con faltante']);
+    expect(await f.abrirMenu('OC-2026-0013')).toEqual([
+      'Ver',
+      'Descargar PDF',
+      'Cerrar con faltante',
+    ]);
     await f.cerrarMenu();
-    expect(await f.abrirMenu('OC-2026-0012')).toEqual(['Ver']);
+    expect(await f.abrirMenu('OC-2026-0012')).toEqual(['Ver', 'Descargar PDF']);
     document.querySelector<HTMLButtonElement>('.menu-acciones button')!.click();
     await esperar();
     expect(TestBed.inject(Router).url).toBe('/compras/ordenes/79/ver');
@@ -213,10 +225,12 @@ describe('Listado de órdenes de compra', () => {
     await f.responderProveedores();
 
     await f.accion('OC-2026-0014', 'Cancelar');
-    f.backend.expectOne('ordenes-compra/77/cancelar').flush(
-      { status: 409, code: 'ORDEN_COMPRA_CON_DOCUMENTOS', mensaje: '' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    f.backend
+      .expectOne('ordenes-compra/77/cancelar')
+      .flush(
+        { status: 409, code: 'ORDEN_COMPRA_CON_DOCUMENTOS', mensaje: '' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await esperar();
     expect(f.exito).not.toHaveBeenCalled();
     expect(f.texto()).toContain('La acción no se completó.');
@@ -237,5 +251,58 @@ describe('Listado de órdenes de compra', () => {
     await esperar();
     expect(f.exito).toHaveBeenCalledWith('Orden cerrada con faltante.');
     await f.responder();
+  });
+
+  it('descarga el PDF de la fila y deshabilita su acción mientras descarga', async () => {
+    const f = await crear();
+    await f.responder();
+    await f.responderProveedores();
+    const guardar = vi
+      .spyOn(TestBed.inject(Descargas), 'guardar')
+      .mockImplementation(() => undefined);
+
+    await f.accion('OC-2026-0014', 'Descargar PDF');
+    const pedido = f.backend.expectOne('ordenes-compra/77/archivo');
+    await f.abrirMenu('OC-2026-0014');
+    const enCurso = [...document.querySelectorAll<HTMLButtonElement>('.menu-acciones button')].find(
+      (b) => b.textContent?.trim() === 'Descargar PDF',
+    )!;
+    expect(enCurso.getAttribute('aria-disabled')).toBe('true');
+    await f.cerrarMenu();
+
+    const pdf = new Blob(['%PDF'], { type: 'application/pdf' });
+    pedido.flush(pdf, {
+      headers: new HttpHeaders({
+        'Content-Disposition': 'attachment; filename="oc-2026-0014.pdf"',
+      }),
+    });
+    await esperar();
+    expect(guardar).toHaveBeenCalledWith(
+      { contenido: pdf, nombre: 'oc-2026-0014.pdf' },
+      'oc-2026-0014.pdf',
+    );
+    await f.abrirMenu('OC-2026-0014');
+    const terminada = [
+      ...document.querySelectorAll<HTMLButtonElement>('.menu-acciones button'),
+    ].find((b) => b.textContent?.trim() === 'Descargar PDF')!;
+    expect(terminada.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('informa el error de la descarga con el texto del catálogo', async () => {
+    const f = await crear();
+    await f.responder();
+    await f.responderProveedores();
+
+    await f.accion('OC-2026-0013', 'Descargar PDF');
+    const cuerpo = { status: 409, code: 'DATOS_FISCALES_INCOMPLETOS', mensaje: 'Faltan datos.' };
+    f.backend
+      .expectOne('ordenes-compra/78/archivo')
+      .flush(new Blob([JSON.stringify(cuerpo)], { type: 'application/json' }), {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    await esperar();
+    expect(f.texto()).toContain('La acción no se completó.');
+    expect(f.texto()).toContain('El CUIT y la razón social del negocio están pendientes.');
   });
 });

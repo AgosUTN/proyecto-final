@@ -3,6 +3,18 @@
     @if (fichaSello(); as sello) {
       <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
     }
+    @if (orden() && modo() === 'lectura') {
+      <button
+        cabecera-acciones
+        appBoton="secundario"
+        type="button"
+        [cargando]="descargando()"
+        [disabled]="descargando()"
+        (click)="descargarPdf()"
+      >
+        <app-icono nombre="descargar" />Descargar PDF
+      </button>
+    }
     @if (disponibles().cerrarConFaltante) {
       <button cabecera-acciones appBoton="secundario" type="button" (click)="cerrarConFaltante()">
         Cerrar con faltante

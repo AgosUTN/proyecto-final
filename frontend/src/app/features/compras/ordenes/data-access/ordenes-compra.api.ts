@@ -1,6 +1,7 @@
 import { HttpClient, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { ArchivoDescargado, Descargas } from '@core/http/descargas';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { crudApi } from '@shared/data-access/crud-api';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
@@ -24,6 +25,7 @@ const TAMANIO_FILTRO = 100;
 @Injectable({ providedIn: 'root' })
 export class OrdenesCompraApi {
   private readonly http = inject(HttpClient);
+  private readonly descargas = inject(Descargas);
   private readonly crud = crudApi<
     OrdenCompraAltaDto,
     OrdenCompraDetalleDto,
@@ -48,6 +50,11 @@ export class OrdenesCompraApi {
     return this.http
       .post<Respuesta<OrdenCompraDetalleDto>>(`ordenes-compra/${id}/cerrar-con-faltante`, dto)
       .pipe(map((r) => r.datos));
+  }
+
+  /** PDF de la orden, con el nombre que informa la API (`oc-2026-0001.pdf`). Refleja su estado al pedirlo. */
+  archivo(id: number): Observable<ArchivoDescargado> {
+    return this.descargas.obtener(`ordenes-compra/${id}/archivo`);
   }
 
   /**

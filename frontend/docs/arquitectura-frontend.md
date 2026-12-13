@@ -228,7 +228,8 @@ frontend/src/
    │  ├─ auth/                 auth.store.ts · auth.api.ts · auth.guard.ts · permission.guard.ts
    │  │                        permisos.ts · can.directive.ts
    │  ├─ http/                 api-base.interceptor.ts · credentials.interceptor.ts · error.interceptor.ts
-   │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
+   │  │                        api-error.ts · error-catalog.ts · descargas.ts (archivos que genera la API, con el
+   │  │                        nombre de `Content-Disposition`) · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts · fichas.ts
    │  ├─ formatters/           ars.pipe.ts · importe.ts · importe.directive.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
    │  │                        cantidad.ts (cantidad de un movimiento de stock con su signo) · direccion.ts (domicilio
@@ -543,7 +544,7 @@ Ocultar un botón no reemplaza la validación: el backend controla cada permiso.
 |---|---|---|
 | 1 | `apiBaseInterceptor` | Antepone `/api` o `/ds-api` según el prefijo lógico de la URL |
 | 2 | `credentialsInterceptor` | `withCredentials: true` |
-| 3 | `errorInterceptor` | Convierte `HttpErrorResponse` en `ApiError`; resuelve 401 y 403; deja pasar el resto |
+| 3 | `errorInterceptor` | Convierte `HttpErrorResponse` en `ApiError` (también el cuerpo JSON de un error al pedir un archivo, que llega como `Blob`); resuelve 401 y 403; deja pasar el resto |
 
 **Contrato de error.** Lo define el backend (convenciones de la API, sección 5) y su forma llega en el contrato
 generado (`components['schemas']['ApiError']`). El `errorInterceptor` convierte toda respuesta fallida en esta clase:
@@ -756,8 +757,9 @@ de pago precargada con la habitual y una fila editable por línea, con las varia
 disponible, lo pendiente de recibir y el mínimo, el filtro «Solo bajo el stock mínimo» en la lista completa y el costo
 vigente como precio; el cambio de proveedor con líneas cargadas las quita, previa confirmación; ficha en
 `/compras/ordenes/:id/ver`, con quien la emitió, la condición copiada y lo pedido, recibido, facturado y pendiente de
-cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; las sugerencias
-de reposición y el PDF se incorporan en otra etapa), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; «Descargar PDF» en la ficha y en
+el menú de cada fila del listado, con el nombre que informa la API y deshabilitada mientras descarga; las sugerencias de
+reposición se incorporan en otra etapa), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
@@ -803,7 +805,7 @@ sesión no tiene `productos:editar`.
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
 | `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
-| `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación y cierre con faltante; sugerencias y PDF (pendientes) | CUU5.1, 5.2 | `compras:gestionar`; la emisión, también `proveedores:gestionar` |
+| `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante y PDF; sugerencias (pendientes) | CUU5.1, 5.2 | `compras:gestionar`; la emisión, también `proveedores:gestionar` |
 | `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
 | `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |
 | `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |

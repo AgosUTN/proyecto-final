@@ -1,11 +1,12 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpHeaders, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
+import { Descargas } from '@core/http/descargas';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { ToastService } from '@shared/ui';
 import { BehaviorSubject } from 'rxjs';
@@ -770,6 +771,54 @@ describe('Ficha de una orden de compra', () => {
   it('una orden anterior al registro del emisor no informa quién la emitió', async () => {
     const f = await ver(orden({ usuarioEmision: null }));
     expect(valorDe(f.raiz, 'Emitida por')).toBe('—');
+  });
+
+  it('descarga el PDF con el nombre que informa la API y deshabilita la acción mientras descarga', async () => {
+    const f = await ver(orden({ estado: 'CANCELADA' }));
+    const guardar = vi
+      .spyOn(TestBed.inject(Descargas), 'guardar')
+      .mockImplementation(() => undefined);
+
+    await f.pulsar('Descargar PDF');
+    expect(f.boton('Descargar PDF')!.disabled).toBe(true);
+    expect(f.boton('Descargar PDF')!.getAttribute('aria-busy')).toBe('true');
+    const pedido = f.backend.expectOne('ordenes-compra/77/archivo');
+    expect(pedido.request.responseType).toBe('blob');
+    const pdf = new Blob(['%PDF'], { type: 'application/pdf' });
+    pedido.flush(pdf, {
+      headers: new HttpHeaders({
+        'Content-Disposition': 'attachment; filename="oc-2026-0014.pdf"',
+      }),
+    });
+    await esperar();
+
+    expect(guardar).toHaveBeenCalledWith(
+      { contenido: pdf, nombre: 'oc-2026-0014.pdf' },
+      'oc-2026-0014.pdf',
+    );
+    expect(f.boton('Descargar PDF')!.disabled).toBe(false);
+  });
+
+  it('informa con el catálogo de errores que el PDF requiere los datos fiscales del negocio', async () => {
+    const f = await ver(orden());
+    const guardar = vi
+      .spyOn(TestBed.inject(Descargas), 'guardar')
+      .mockImplementation(() => undefined);
+
+    await f.pulsar('Descargar PDF');
+    const cuerpo = { status: 409, code: 'DATOS_FISCALES_INCOMPLETOS', mensaje: 'Faltan datos.' };
+    f.backend
+      .expectOne('ordenes-compra/77/archivo')
+      .flush(new Blob([JSON.stringify(cuerpo)], { type: 'application/json' }), {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    await esperar();
+
+    expect(guardar).not.toHaveBeenCalled();
+    expect(f.texto()).toContain('La acción no se completó.');
+    expect(f.texto()).toContain('El CUIT y la razón social del negocio están pendientes.');
+    expect(f.boton('Descargar PDF')!.disabled).toBe(false);
   });
 
   it('una orden completada no ofrece acciones', async () => {

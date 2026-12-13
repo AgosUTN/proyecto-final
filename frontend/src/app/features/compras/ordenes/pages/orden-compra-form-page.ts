@@ -291,6 +291,8 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
   protected readonly guardando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly errorAccion = signal<string | null>(null);
+  /** Descarga del PDF en curso: el botón queda deshabilitado hasta terminar. */
+  protected readonly descargando = signal(false);
 
   private readonly SECCIONES: SeccionCampos<CampoOrden>[] = [
     { id: 'orden', etiqueta: 'Orden', campos: ['proveedorId', 'condicionPagoId', 'observaciones'] },
@@ -691,6 +693,24 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
   }
 
   // --- Acciones de la ficha ----------------------------------------------------------------
+  /** Descarga el PDF de la orden, que refleja su estado al pedirlo. */
+  protected descargarPdf(): void {
+    const orden = this.orden();
+    if (!orden || this.descargando()) return;
+    this.errorAccion.set(null);
+    this.descargando.set(true);
+    this.acciones
+      .descargarPdf(orden)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.descargando.set(false),
+        error: (error: unknown) => {
+          this.descargando.set(false);
+          this.errorAccion.set(textoDeError(codigoDe(error)));
+        },
+      });
+  }
+
   protected cancelar(): void {
     const orden = this.orden();
     if (!orden) return;

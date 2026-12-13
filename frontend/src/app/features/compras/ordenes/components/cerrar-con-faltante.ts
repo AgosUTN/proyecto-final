@@ -28,9 +28,8 @@ export interface DatosCierre {
         novalidate
       >
         <p class="t-sec cierre__contexto">
-          Orden {{ datos.numeroOrden }}, de {{ proveedor }} Al cerrarla, deja de admitir
-          remitos y facturas, y lo no recibido deja de contar como pendiente. La acción no puede
-          deshacerse.
+          Orden {{ datos.numeroOrden }}, de {{ proveedor }} Al cerrarla, deja de admitir remitos y
+          facturas, y lo no recibido deja de contar como pendiente. La acción no puede deshacerse.
         </p>
         <app-campo
           etiqueta="Motivo"

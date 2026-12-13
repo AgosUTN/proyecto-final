@@ -80,10 +80,45 @@ describe('Interceptors HTTP', () => {
     });
   });
 
+  it('lee el cuerpo del error de una solicitud de archivo y lo convierte en ApiError', async () => {
+    const respuesta = firstValueFrom(
+      http.get('ordenes-compra/7/archivo', { responseType: 'blob' }),
+    );
+    const cuerpo = { status: 409, code: 'DATOS_FISCALES_INCOMPLETOS', mensaje: 'x' };
+    backend
+      .expectOne('/api/ordenes-compra/7/archivo')
+      .flush(new Blob([JSON.stringify(cuerpo)], { type: 'application/json' }), {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    const error = await respuesta.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 409, code: 'DATOS_FISCALES_INCOMPLETOS' });
+  });
+
+  it('informa un error interno si el cuerpo del error de un archivo no es JSON', async () => {
+    const respuesta = firstValueFrom(
+      http.get('ordenes-compra/7/archivo', { responseType: 'blob' }),
+    );
+    backend
+      .expectOne('/api/ordenes-compra/7/archivo')
+      .flush(new Blob(['<html></html>'], { type: 'text/html' }), {
+        status: 502,
+        statusText: 'Bad Gateway',
+      });
+    expect(await respuesta.catch((e: unknown) => e)).toMatchObject({
+      status: 502,
+      code: 'ERROR_INTERNO',
+    });
+  });
+
   it('informa SIN_CONEXION si la solicitud no llega al servidor', async () => {
     const respuesta = firstValueFrom(http.get('categorias'));
     backend.expectOne('/api/categorias').error(new ProgressEvent('error'));
-    expect(await respuesta.catch((e: unknown) => e)).toMatchObject({ status: 0, code: SIN_CONEXION });
+    expect(await respuesta.catch((e: unknown) => e)).toMatchObject({
+      status: 0,
+      code: SIN_CONEXION,
+    });
   });
 
   it('lleva a /sin-permiso ante un 403', async () => {
@@ -91,7 +126,10 @@ describe('Interceptors HTTP', () => {
     const respuesta = firstValueFrom(http.get('categorias'));
     backend
       .expectOne('/api/categorias')
-      .flush({ status: 403, code: 'SIN_PERMISO', mensaje: 'x' }, { status: 403, statusText: 'Forbidden' });
+      .flush(
+        { status: 403, code: 'SIN_PERMISO', mensaje: 'x' },
+        { status: 403, statusText: 'Forbidden' },
+      );
     await respuesta.catch(() => undefined);
     expect(navegar).toHaveBeenCalledWith(['/sin-permiso']);
   });

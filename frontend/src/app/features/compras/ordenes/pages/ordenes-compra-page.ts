@@ -54,7 +54,7 @@ function codigoDe(error: unknown): string {
 /**
  * Órdenes de compra (patrón Listado, mockup 02), de la más reciente a la más antigua. La búsqueda, los filtros, el orden
  * y la página viven en la URL; las fechas de emisión, como días `AAAA-MM-DD`, que la API incluye en el rango. El menú de
- * cada fila ofrece «Ver» y, según el estado, cancelar la orden o cerrarla con faltante.
+ * cada fila ofrece «Ver», «Descargar PDF» y, según el estado, cancelar la orden o cerrarla con faltante.
  */
 @Component({
   selector: 'app-ordenes-compra-page',
@@ -103,6 +103,8 @@ export default class OrdenesCompraPage {
     this.lista.error() ? textoDeError(codigoDe(this.lista.error())) : null,
   );
   protected readonly errorAccion = signal<string | null>(null);
+  /** Órdenes cuyo PDF se está descargando: su acción queda deshabilitada hasta terminar. */
+  protected readonly descargando = signal<ReadonlySet<number>>(new Set());
 
   /** La emisión consulta el detalle del proveedor, que requiere `proveedores:gestionar`. */
   protected readonly puedeEmitir = computed(() => this.auth.puede('proveedores:gestionar'));
@@ -158,7 +160,9 @@ export default class OrdenesCompraPage {
     const cantidad =
       total === 1 ? '1 orden de compra' : `${total.toLocaleString('es-AR')} órdenes de compra`;
     if (this.filtrado()) {
-      return total === 1 ? '1 orden coincide con los filtros.' : `${cantidad} coinciden con los filtros.`;
+      return total === 1
+        ? '1 orden coincide con los filtros.'
+        : `${cantidad} coinciden con los filtros.`;
     }
     if (total === 0) return 'El sistema todavía no registra órdenes de compra.';
     return total === 1
@@ -176,6 +180,11 @@ export default class OrdenesCompraPage {
             {
               etiqueta: 'Ver',
               alHacer: () => void this.router.navigate(['/compras/ordenes', o.id, 'ver']),
+            },
+            {
+              etiqueta: 'Descargar PDF',
+              deshabilitada: this.descargando().has(o.id),
+              alHacer: () => this.descargar(o),
             },
           ];
           if (disponibles.cerrarConFaltante) {
@@ -215,6 +224,31 @@ export default class OrdenesCompraPage {
 
   protected ordenar(orden: OrdenTabla | null): void {
     if (orden) this.query.actualizar({ orden: orden.clave, direccion: orden.direccion });
+  }
+
+  private descargar(orden: OrdenCompraFilaDto): void {
+    if (this.descargando().has(orden.id)) return;
+    this.errorAccion.set(null);
+    this.marcarDescarga(orden.id, true);
+    this.acciones
+      .descargarPdf(orden)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.marcarDescarga(orden.id, false),
+        error: (error: unknown) => {
+          this.marcarDescarga(orden.id, false);
+          this.errorAccion.set(textoDeError(codigoDe(error)));
+        },
+      });
+  }
+
+  private marcarDescarga(id: number, enCurso: boolean): void {
+    this.descargando.update((ids) => {
+      const nuevos = new Set(ids);
+      if (enCurso) nuevos.add(id);
+      else nuevos.delete(id);
+      return nuevos;
+    });
   }
 
   private cancelar(orden: OrdenCompraFilaDto): void {
