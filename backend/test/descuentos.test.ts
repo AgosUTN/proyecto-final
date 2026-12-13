@@ -291,6 +291,67 @@ describe('Descuentos', () => {
     });
   });
 
+  describe('POST /api/descuentos/liquidacion', () => {
+    const liquidacion = (cambios: Record<string, unknown> = {}) => ({
+      nombre: 'Liquidación de cristalería',
+      porcentaje: 30,
+      fechaInicio: hoy(),
+      fechaFin: sumarDias(hoy(), 30),
+      varianteIds: escenario.variantes,
+      ...cambios,
+    });
+    const liquidar = (cambios: Record<string, unknown> = {}) =>
+      request(contexto.app).post(`${RUTA}/liquidacion`).set('Cookie', cookie).send(liquidacion(cambios));
+
+    it('CUU8.2: crea un descuento por porcentaje para cada variante elegida, desde la primera unidad', async () => {
+      const { body } = await liquidar().expect(201);
+      expect(body.datos).toHaveLength(2);
+      expect(body.datos[0]).toMatchObject({
+        nombre: 'Liquidación de cristalería',
+        tipoDescuento: 'PORCENTAJE',
+        valor: 30,
+        aplicableA: 'PRODUCTO_VARIANTE',
+        cantidadMinimaCompra: 1,
+        fechaFin: sumarDias(hoy(), 30),
+        estado: 'VIGENTE',
+      });
+      expect(await vigente(escenario.variantes[1]!, 1)).toEqual({
+        nombre: 'Liquidación de cristalería',
+        porcentaje: 30,
+      });
+    });
+
+    it('no crea ninguno si una variante no existe', async () => {
+      await liquidar({ varianteIds: [escenario.variantes[0], 999_999] }).expect(404);
+      expect(await contexto.orm.em.fork().count(Descuento)).toBe(0);
+    });
+
+    it('rechaza un servicio, un porcentaje fuera de rango, variantes repetidas y una fecha de fin pasada', async () => {
+      await contexto.orm.em
+        .fork()
+        .nativeUpdate(Producto, { id: escenario.productoId }, { tipo: TipoProducto.SERVICIO });
+      const servicio = await liquidar().expect(409);
+      expect(servicio.body.campos).toEqual({ varianteIds: 'DESCUENTO_SERVICIO' });
+
+      const invalida = await liquidar({ porcentaje: 0, varianteIds: [1, 1] }).expect(400);
+      expect(invalida.body.campos).toEqual({ porcentaje: 'FUERA_DE_RANGO', varianteIds: 'FORMATO_INVALIDO' });
+      const excede = await liquidar({ porcentaje: 100.5 }).expect(400);
+      expect(excede.body.campos).toEqual({ porcentaje: 'FUERA_DE_RANGO' });
+
+      const pasada = await liquidar({ fechaInicio: sumarDias(hoy(), -5), fechaFin: sumarDias(hoy(), -1) }).expect(409);
+      expect(pasada.body.code).toBe('DESCUENTO_FECHA_FIN_PASADA');
+      expect(await contexto.orm.em.fork().count(Descuento)).toBe(0);
+    });
+
+    it('exige el permiso de descuentos', async () => {
+      await request(contexto.app)
+        .post(`${RUTA}/liquidacion`)
+        .set('Cookie', escenario.cookie)
+        .send(liquidacion())
+        .expect(403);
+    });
+  });
+
   describe('Uso del alcance', () => {
     it('una categoría que es alcance de un descuento se da de baja de forma lógica', async () => {
       const fork = contexto.orm.em.fork();

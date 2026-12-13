@@ -7,7 +7,7 @@ import { paginar } from '../../shared/http/paginacion';
 import { Categoria } from '../categorias/categoria.entity';
 import { ProductoVariante } from '../productos/producto-variante.entity';
 import { Producto, TipoProducto } from '../productos/producto.entity';
-import { Descuento } from './descuento.entity';
+import { AplicableA, Descuento, TipoDescuento } from './descuento.entity';
 import { ERRORES } from './descuentos.errors';
 import { estadoDeDescuento } from './descuentos.mapper';
 import type {
@@ -15,6 +15,7 @@ import type {
   DescuentoEdicionDto,
   DescuentoPaginaDto,
   EstadoDescuento,
+  LiquidacionAltaDto,
 } from './descuentos.schemas';
 
 /** Relaciones que necesita el mapper: el nombre del alcance. */
@@ -53,7 +54,7 @@ async function alcanceDe(dto: DescuentoAltaDto) {
 }
 
 /** No se programa un descuento que ya terminó: su fecha de fin es hoy o posterior. */
-function validarFechaFin(dto: DescuentoAltaDto, hoy: string): void {
+function validarFechaFin(dto: { fechaFin: string }, hoy: string): void {
   if (dto.fechaFin < hoy) throw new ApiError(ERRORES.FECHA_FIN_PASADA, { campo: 'fechaFin' });
 }
 
@@ -118,5 +119,43 @@ export const descuentosService = {
     descuento.fechaCancelacion = hoy;
     await em().flush();
     return descuento;
+  },
+
+  /**
+   * Promoción de liquidación (CUU8.2; decisiones de implementación, DESCUENTO): un descuento por variante, con el mismo
+   * nombre, porcentaje y vigencia, desde la primera unidad. Se crean todos o ninguno. Una variante inexistente responde
+   * 404 y la de un servicio, 409.
+   */
+  async liquidar(dto: LiquidacionAltaDto) {
+    validarFechaFin(dto, diaEnArgentina());
+    const ids = await em().transactional(async () => {
+      const variantes = await em().find(ProductoVariante, { id: { $in: dto.varianteIds } }, { populate: ['producto'] });
+      const porId = new Map(variantes.map((variante) => [variante.id, variante]));
+      const descuentos: Descuento[] = [];
+      for (const varianteId of dto.varianteIds) {
+        const variante = porId.get(varianteId) ?? (await buscarOFallar(ProductoVariante, varianteId));
+        if (variante.producto.tipo === TipoProducto.SERVICIO) {
+          throw new ApiError(ERRORES.SERVICIO, { campo: 'varianteIds' });
+        }
+        descuentos.push(
+          em().create(Descuento, {
+            nombre: dto.nombre,
+            tipoDescuento: TipoDescuento.PORCENTAJE,
+            valor: dto.porcentaje,
+            aplicableA: AplicableA.PRODUCTO_VARIANTE,
+            categoria: null,
+            producto: null,
+            variante,
+            fechaInicio: dto.fechaInicio,
+            fechaFin: dto.fechaFin,
+            cantidadMinimaCompra: 1,
+            fechaCancelacion: null,
+          }),
+        );
+      }
+      await em().flush();
+      return descuentos.map((descuento) => descuento.id);
+    });
+    return em().find(Descuento, { id: { $in: ids } }, { populate: [...POPULATE], orderBy: { id: 'asc' } });
   },
 };

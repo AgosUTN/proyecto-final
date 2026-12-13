@@ -13171,6 +13171,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/descuentos/liquidacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear una promoción de liquidación
+         * @description Promoción de liquidación del stock sin rotación (CUU8.2): crea un descuento por porcentaje para cada variante de `varianteIds`, con el mismo nombre y vigencia y desde la primera unidad. Se crean todos o ninguno. La fecha de fin es igual o posterior a la de inicio y no anterior a hoy. Una variante de un servicio no admite descuentos.
+         *
+         *     Permiso requerido: `descuentos:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LiquidacionAlta"];
+                };
+            };
+            responses: {
+                /** @description Descuentos creados, uno por variante. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoFila"][];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DESCUENTO_SERVICIO`: Un producto de tipo servicio no se vende y no admite descuentos.
+                 *
+                 *     `DESCUENTO_FECHA_FIN_PASADA`: La fecha de fin no puede ser anterior al día de hoy.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/descuentos/{id}/cancelar": {
         parameters: {
             query?: never;
@@ -13734,6 +13843,15 @@ export interface components {
             fechaFin: string;
             cantidadMinimaCompra: number;
         };
+        LiquidacionAlta: {
+            nombre: string;
+            porcentaje: number;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            varianteIds: number[];
+        };
         ApiError: {
             status: number;
             code: string;
@@ -14044,6 +14162,10 @@ export interface components {
             diasSinVenta: number;
             costoVigente: number | null;
             valorInmovilizado: number;
+            descuentoVigente: {
+                nombre: string;
+                porcentaje: number;
+            } | null;
         };
         ObjetoAuditoriaFila: {
             id: number;
