@@ -1,5 +1,5 @@
 @if (venta(); as v) {
-  <app-cabecera [titulo]="'Venta ' + v.numero" [bajada]="bajada()">
+  <app-cabecera compacta [titulo]="'Venta ' + v.numero" [bajada]="bajada()">
     @if (estado(); as e) {
       <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
     }
@@ -38,6 +38,11 @@
       >
         Emitir nota de crédito
       </button>
+    }
+    @if (puedeEditar()) {
+      <a cabecera-acciones appBoton="secundario" [routerLink]="['/ventas', v.id, 'editar']"
+        >Editar venta</a
+      >
     }
     @if (puedeCancelar()) {
       <button
@@ -88,9 +93,27 @@
     <app-alerta class="venta__aviso" tono="error" rol="alert">{{ mensaje }}</app-alerta>
   }
 
+  @if (cambioEnTienda(); as fecha) {
+    <app-alerta
+      class="venta__aviso"
+      tono="info"
+      rol="status"
+      titulo="La compra cambió en Tiendanube después de editar la venta."
+    >
+      El cambio es del {{ fecha | fecha: 'hora' }} y la venta conserva los datos de la edición.
+      Verificar que se correspondan.
+    </app-alerta>
+  }
+
+  <app-secciones-pagina #paginas etiqueta="Secciones de la venta" [secciones]="secciones()" />
+
   <div class="detalle">
     <div class="detalle__principal">
       <app-tabla
+        [appSeccionPagina]="paginas"
+        seccion="productos"
+        densidad="compacta"
+        enPares
         etiqueta="Líneas de la venta"
         [columnas]="columnas"
         [filas]="lineas()"
@@ -136,8 +159,62 @@
         </div>
       </app-tabla>
 
-      @if (veMovimientos()) {
+      <ng-template #cabeceraHistorial>
+        @if (veMovimientos() && v.ediciones.length > 0) {
+          <app-segmentado
+            etiqueta="Historial de la venta"
+            [opciones]="opcionesHistorial"
+            [valor]="vistaHistorial()"
+            (valorChange)="elegirHistorial($event)"
+          />
+        } @else {
+          <h2 class="panel__titulo">
+            {{ vistaHistorial() === 'cambios' ? 'Historial de cambios' : 'Movimientos de stock' }}
+          </h2>
+        }
+      </ng-template>
+
+      @if (vistaHistorial() === 'cambios') {
         <app-tabla
+          [appSeccionPagina]="paginas"
+          seccion="historial"
+          etiqueta="Historial de cambios de la venta"
+          densidad="compacta"
+          [columnas]="columnasCambios"
+          [filas]="cambios()"
+          [claveFila]="claveCambio"
+          [grupoFila]="edicionDe"
+        >
+          <div tabla-herramientas class="panel__cab">
+            <ng-container [ngTemplateOutlet]="cabeceraHistorial" />
+            <span class="panel__meta">{{ resumenCambios() }}</span>
+          </div>
+
+          <ng-template appCeldaGrupo="dato" let-c>
+            <span class="celda-principal num"
+              >{{ c.edicion.fecha | fecha: 'hora' }}, {{ c.edicion.usuario }}</span
+            >
+            <span class="celda-secundaria">Motivo: {{ c.edicion.motivo }}</span>
+          </ng-template>
+
+          <ng-template appCelda="dato" let-c>
+            {{ c.dato }}
+            @if (c.detalle) {
+              <span class="celda-secundaria">{{ c.detalle }}</span>
+            }
+          </ng-template>
+          <ng-template appCelda="anterior" let-c>
+            <span class="num t-sec">{{ c.anterior ?? 'No informado' }}</span>
+          </ng-template>
+          <ng-template appCelda="nuevo" let-c>
+            <span class="num">{{ c.nuevo ?? 'No informado' }}</span>
+          </ng-template>
+        </app-tabla>
+      } @else if (veMovimientos()) {
+        <app-tabla
+          [appSeccionPagina]="paginas"
+          seccion="historial"
+          enPares
           etiqueta="Movimientos de stock de la venta"
           densidad="compacta"
           [columnas]="columnasMovimientos"
@@ -146,7 +223,7 @@
           [cargando]="movimientos.isLoading() && !movimientos.hasValue()"
         >
           <div tabla-herramientas class="panel__cab">
-            <h2 class="panel__titulo">Movimientos de stock</h2>
+            <ng-container [ngTemplateOutlet]="cabeceraHistorial" />
             @if (resumenMovimientos(); as resumen) {
               <span class="venta__movimientos-cab">
                 <span class="panel__meta">{{ resumen }}</span>
@@ -209,12 +286,12 @@
 
     <div class="detalle__lateral">
       @if (deLaTienda()) {
-        <app-panel titulo="Tienda online" sinRelleno>
+        <app-panel titulo="Tienda online" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
           @if (estadoCompra(); as e) {
             <app-sello panel-acciones [tono]="e.tono">{{ e.texto }}</app-sello>
           }
           @if (compra(); as c) {
-            <dl class="datos">
+            <dl class="datos datos--en-linea">
               <div>
                 <dt>Compra en Tiendanube</dt>
                 <dd class="venta__compra">
@@ -259,7 +336,7 @@
         </app-panel>
       }
 
-      <app-panel titulo="Comprador" sinRelleno>
+      <app-panel titulo="Comprador" sinRelleno [appSeccionPagina]="paginas" seccion="comprador">
         @if (v.clienteMayoristaId !== null && veFichaMayorista()) {
           <a
             panel-acciones
@@ -272,7 +349,7 @@
         @if (sinComprador()) {
           <p class="venta__sin-datos">Consumidor final, sin datos de identificación.</p>
         } @else {
-          <dl class="datos">
+          <dl class="datos datos--en-linea">
             <div>
               <dt>Nombre o razón social</dt>
               <dd>{{ v.receptor.razonSocial ?? v.cliente ?? 'No informado' }}</dd>
@@ -306,8 +383,8 @@
       </app-panel>
 
       @if (v.entrega; as entrega) {
-        <app-panel titulo="Entrega" sinRelleno>
-          <dl class="datos">
+        <app-panel titulo="Entrega" sinRelleno [appSeccionPagina]="paginas" seccion="comprador">
+          <dl class="datos datos--en-linea">
             <div>
               <dt>Destinatario</dt>
               <dd>{{ entrega.nombreDestinatario }}</dd>
@@ -334,7 +411,7 @@
         </app-panel>
       }
 
-      <app-panel titulo="Comprobantes" sinRelleno>
+      <app-panel titulo="Comprobantes" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
         @if (facturacion(); as f) {
           <app-sello panel-acciones [tono]="f.tono">{{ f.texto }}</app-sello>
         }
@@ -399,11 +476,11 @@
         }
       </app-panel>
 
-      <app-panel titulo="Pago" sinRelleno>
+      <app-panel titulo="Pago" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
         @if (estadoPago(); as p) {
           <app-sello panel-acciones [tono]="p.tono">{{ p.texto }}</app-sello>
         }
-        <dl class="datos">
+        <dl class="datos datos--en-linea">
           <div>
             <dt>Medio de pago</dt>
             <dd>{{ medios[v.medioPago] }}</dd>
@@ -415,9 +492,19 @@
             </div>
           }
           <div>
-            <dt>Importe</dt>
+            <dt>{{ diferencia() === 0 ? 'Importe' : 'Total de la venta' }}</dt>
             <dd class="num">{{ v.totalNeto | ars }}</dd>
           </div>
+          @if (diferencia() !== 0) {
+            <div>
+              <dt>Cobrado</dt>
+              <dd class="num">{{ v.cobrado | ars }}</dd>
+            </div>
+            <div class="venta__diferencia">
+              <dt>{{ diferencia() > 0 ? 'A cobrar' : 'A devolver' }}</dt>
+              <dd class="num">{{ (diferencia() > 0 ? diferencia() : -diferencia()) | ars }}</dd>
+            </div>
+          }
           @if (v.cuotas.length === 1) {
             @if (v.cuotas[0].fechaPago; as fechaPago) {
               <div>
@@ -430,10 +517,12 @@
                 <dd class="num">{{ v.cuotas[0].fechaVencimiento | fecha }}</dd>
               </div>
               @if (v.cuotas[0].importeCobrado > 0) {
-                <div>
-                  <dt>Cobrado</dt>
-                  <dd class="num">{{ v.cuotas[0].importeCobrado | ars }}</dd>
-                </div>
+                @if (diferencia() === 0) {
+                  <div>
+                    <dt>Cobrado</dt>
+                    <dd class="num">{{ v.cuotas[0].importeCobrado | ars }}</dd>
+                  </div>
+                }
                 <div>
                   <dt>Saldo</dt>
                   <dd class="num">{{ v.cuotas[0].saldo | ars }}</dd>
@@ -501,7 +590,7 @@
     </div>
   </div>
 } @else if (errorCarga(); as mensaje) {
-  <app-cabecera titulo="Venta" />
+  <app-cabecera compacta titulo="Venta" />
   <app-panel>
     @if (inexistente()) {
       <app-estado-vacio
@@ -519,7 +608,7 @@
     }
   </app-panel>
 } @else {
-  <app-cabecera titulo="Venta" />
+  <app-cabecera compacta titulo="Venta" />
   <div class="detalle">
     <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
     <app-panel><app-skeleton /></app-panel>

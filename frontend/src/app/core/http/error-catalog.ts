@@ -174,6 +174,23 @@ const TEXTOS: Record<string, string> = {
     'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
   VENTA_CUOTA_PAGADA: 'La cuota ya está pagada.',
   VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
+  VENTA_EDICION_FACTURADA: 'La venta está facturada y no admite modificaciones.',
+  VENTA_EDICION_FACTURA_PENDIENTE:
+    'La venta tiene una factura pendiente de autorización. Para editarla, anular antes la factura.',
+  VENTA_EDICION_CANCELADA: 'La venta está cancelada y no admite modificaciones.',
+  VENTA_EDICION_CON_DEVOLUCIONES: 'La venta tiene devoluciones y no admite modificaciones.',
+  VENTA_EDICION_PEDIDO_ENTREGADO:
+    'El pedido de la venta ya se entregó y la venta no admite modificaciones.',
+  VENTA_EDICION_PLAZO_VENCIDO: 'Venció el plazo de 72 horas para editar la venta.',
+  VENTA_EDICION_SIN_CAMBIOS: 'La edición no modifica ningún dato de la venta.',
+  VENTA_MODIFICADA:
+    'La venta se modificó durante la edición. Consultar sus datos actuales y repetir los cambios.',
+  VENTA_MEDIO_DE_PAGO_FIJO:
+    'El medio de pago no se modifica porque el cobro no lo confirmó el negocio.',
+  VENTA_MEDIO_REQUIERE_COBRO:
+    'La venta ya está cobrada y no admite un medio de pago que requiere procesar el cobro.',
+  VENTA_CUOTA_MENOR_A_LO_COBRADO:
+    'El importe de la cuota no puede ser menor que lo cobrado de ella.',
 
   // Comprobantes
   COMPROBANTE_VENTA_NO_FACTURABLE: 'El estado de la venta no admite la emisión de una factura.',
@@ -236,6 +253,14 @@ const TEXTOS: Record<string, string> = {
   TIENDANUBE_COMPRA_SIN_PROBLEMA:
     'La compra no tiene un problema pendiente. Solo se reintenta o se descarta una compra con problema.',
   TIENDANUBE_COMPRA_INEXISTENTE: 'La compra ya no existe en Tiendanube.',
+  TIENDANUBE_COMPRA_CON_VENTA:
+    'La compra ya está registrada como venta. El problema se resuelve editando la venta y reintentando la compra.',
+  TIENDANUBE_COMPRA_MODIFICADA:
+    'La compra cambió en Tiendanube después de abrirse este formulario. Consultar sus datos actuales para registrarla.',
+  TIENDANUBE_COMPRA_TOTAL_NO_COINCIDE:
+    'El total cobrado por Tiendanube no coincide con los productos y el envío de la compra. La compra debe corregirse en Tiendanube.',
+  TIENDANUBE_COMPRA_SIN_ENTREGA:
+    'La compra se envía a domicilio. Los datos de la entrega son obligatorios.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';

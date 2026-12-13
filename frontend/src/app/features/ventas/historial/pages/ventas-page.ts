@@ -80,7 +80,7 @@ export default class VentasPage {
   private readonly api = inject(VentasApi);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly query = pageQueryDesdeUrl({ orden: 'fecha', direccion: 'desc' });
+  protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'fecha', direccion: 'desc' });
 
   protected readonly desde = computed(() => this.query().filtros?.['desde'] ?? '');
   protected readonly hasta = computed(() => this.query().filtros?.['hasta'] ?? '');

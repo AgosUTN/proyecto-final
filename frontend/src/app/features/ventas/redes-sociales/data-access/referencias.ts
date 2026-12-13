@@ -1,5 +1,5 @@
 import { formatearArs } from '@core/formatters/ars.pipe';
-import { atributosDe } from '@core/ventas/ticket';
+import { atributosDe, textoDeStock } from '@core/ventas/ticket';
 import { FuenteReferencia } from '@shared/ui';
 import { VarianteDto } from './models/redes-sociales.dto';
 import { RedesSocialesApi } from './redes-sociales.api';
@@ -21,7 +21,7 @@ export function fuenteVariantes(api: RedesSocialesApi): FuenteReferencia<Variant
     etiqueta: nombreVariante,
     // En las sugerencias, junto al SKU, el precio y el stock disponible para vender sin abrir la lista completa
     codigo: (v) =>
-      `${v.codigoSku} · ${v.precioVigente === null ? 'Sin precio' : formatearArs(v.precioVigente)} · ${v.disponible} ${v.disponible === 1 ? 'disponible' : 'disponibles'}`,
+      `${v.codigoSku} · ${v.precioVigente === null ? 'Sin precio' : formatearArs(v.precioVigente)} · ${textoDeStock(v)}`,
     columnas: [
       { clave: 'producto', encabezado: 'Producto', principal: true, valor: nombreVariante },
       { clave: 'codigoSku', encabezado: 'SKU', valor: (v) => v.codigoSku },

@@ -1,0 +1,154 @@
+<app-cabecera compacta [titulo]="'Completar la compra n.º ' + compra().numero" [bajada]="bajada()">
+  <app-sello cabecera-junto tono="error">Con problema</app-sello>
+  @if (compra().url; as url) {
+    <a cabecera-acciones appBoton="secundario" [href]="url" target="_blank" rel="noopener"
+      >Ver en Tiendanube</a
+    >
+  }
+</app-cabecera>
+
+@if (error(); as mensaje) {
+  <app-alerta class="editar__aviso" tono="error" rol="alert" titulo="La venta no se registró.">
+    {{ mensaje }}
+    @if (desactualizada()) {
+      <button appBoton="terciario" tamanio="sm" type="button" (click)="recargar.emit()">
+        Consultar los datos actuales
+      </button>
+    }
+  </app-alerta>
+} @else {
+  <app-alerta
+    class="editar__aviso"
+    tono="adv"
+    titulo="La compra todavía no está registrada como venta."
+  >
+    @if (sinVincular().length === 0 && compra().motivo) {
+      {{ compra().motivo }}
+    }
+    {{ aviso() }}
+  </app-alerta>
+}
+
+<app-secciones-pagina #paginas etiqueta="Secciones de la compra" [secciones]="secciones()" />
+
+<div class="detalle detalle--amplio editar">
+  <div class="detalle__principal">
+    <app-tabla
+      [appSeccionPagina]="paginas"
+      seccion="productos"
+      etiqueta="Productos de la compra"
+      [columnas]="columnas"
+      [filas]="filas()"
+      [claveFila]="claveFila"
+      densidad="compacta"
+    >
+      <div tabla-herramientas class="panel__cab">
+        <h2 class="panel__titulo">Productos</h2>
+        <span class="panel__meta">{{ resumen() }}</span>
+      </div>
+
+      <ng-template appCelda="producto" let-l>
+        @if (l.origen === 'VINCULADA') {
+          <span class="celda-principal">{{ l.variante.producto }}</span>
+          <span class="celda-secundaria num">{{ descripcionDe(l) }}</span>
+        } @else {
+          <app-selector-referencia
+            class="completar__producto"
+            tamanio="sm"
+            etiquetaOculta
+            [etiqueta]="'Producto del sistema que corresponde a ' + l.nombre"
+            placeholder="Seleccionar el producto"
+            [fuente]="variantes"
+            [formControl]="l.control"
+            [actual]="actualDe(l)"
+            [error]="erroresLinea().get(l.indice) ?? null"
+            (seleccion)="elegir(l, $event)"
+          />
+          <span class="celda-secundaria num"
+            >En Tiendanube: {{ l.nombre }}{{ l.sku ? ' · ' + l.sku : '' }}</span
+          >
+          @if (!elegidas().has(l.indice)) {
+            <app-sello tono="adv">Sin vincular</app-sello>
+          }
+        }
+        @if (l.origen === 'VINCULADA' && erroresLinea().get(l.indice); as mensaje) {
+          <span class="celda-secundaria linea-venta__falta-texto">{{ mensaje }}</span>
+        }
+      </ng-template>
+
+      <ng-template appCelda="precio" let-l>
+        <span class="num">{{ l.precioUnitario | ars }}</span>
+      </ng-template>
+
+      <ng-template appCelda="subtotal" let-l>
+        <span class="num celda-principal">{{ l.precioUnitario * l.cantidad | ars }}</span>
+      </ng-template>
+    </app-tabla>
+
+    <app-datos-comprador
+      [appSeccionPagina]="paginas"
+      seccion="cliente"
+      [inicial]="compra().receptor"
+      [ayuda]="ayudaDocumento()"
+    />
+    @if (direccion(); as inicial) {
+      <app-datos-entrega
+        [appSeccionPagina]="paginas"
+        seccion="cliente"
+        [inicial]="inicial"
+        [totalEnvio]="compra().totalEnvio"
+        [formaFija]="true"
+        [sinCosto]="true"
+        [ayudaProvincia]="ayudaProvincia()"
+      />
+    }
+  </div>
+
+  <div class="detalle__lateral">
+    <app-panel titulo="Venta" [meta]="resumen()" [appSeccionPagina]="paginas" seccion="venta">
+      <div class="editar__cambios">
+        <app-totales [renglones]="renglones()" [total]="compra().total | ars" />
+        <dl class="datos datos--en-linea editar__cobro">
+          <div>
+            <dt>Cobrado por Tiendanube</dt>
+            <dd class="num">{{ (compra().pagada ? compra().total : 0) | ars }}</dd>
+          </div>
+        </dl>
+        <div class="editar__grupo">
+          <span class="editar__etiqueta">Medio de pago</span>
+          <p class="editar__nota">
+            {{ compra().medioInformado ?? nombreMedio[compra().medioPago] }}, informado por
+            Tiendanube.
+          </p>
+        </div>
+        <div class="editar__grupo">
+          <span class="editar__etiqueta">Entrega</span>
+          <p class="editar__nota">
+            {{ compra().entrega === 'RETIRO' ? 'Retiro en el local.' : 'Envío a domicilio.' }}
+          </p>
+        </div>
+        <p class="editar__nota">
+          Las cantidades y los precios son los de la compra.
+          @if (compra().pagada) {
+            Al registrar la venta se descuenta el stock de sus productos.
+          } @else {
+            El stock se descuenta cuando Tiendanube informe el pago.
+          }
+        </p>
+      </div>
+    </app-panel>
+  </div>
+</div>
+
+<app-barra-acciones>
+  <a appBoton="terciario" routerLink="/config/integraciones/tiendanube/compras">Cancelar</a>
+  <button
+    appBoton="primario"
+    type="button"
+    [cargando]="guardando()"
+    [disabled]="guardando()"
+    (click)="registrar()"
+  >
+    Registrar venta
+  </button>
+</app-barra-acciones>

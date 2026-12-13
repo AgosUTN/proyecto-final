@@ -82,6 +82,7 @@ const COMPRA: CompraTiendaDto = {
   fechaCancelacion: null,
   descartadaPor: null,
   fechaImportacion: '2026-12-10T16:45:00.000Z',
+  fechaCambioEnTienda: null,
   url: 'https://bazar.mitiendanube.com/admin/orders/900001',
 };
 
@@ -112,6 +113,7 @@ const COMPRAS: CompraTiendaDto[] = [
 async function crear(
   permisos: Permiso[] = ['parametros:editar', 'ventas:cancelar'],
   sincronizacion: SincronizacionTiendanubeDto = SINCRONIZACION,
+  compras: CompraTiendaDto[] = COMPRAS,
 ) {
   const confirmar = vi.fn(() => of(true));
   const exito = vi.fn();
@@ -147,7 +149,7 @@ async function crear(
   if (conListado)
     backend
       .expectOne((r) => r.url === 'tiendanube/compras')
-      .flush({ datos: COMPRAS, total: COMPRAS.length, pagina: 1, tamanio: 25 });
+      .flush({ datos: compras, total: compras.length, pagina: 1, tamanio: 25 });
   await esperar();
   await harness.fixture.whenStable();
   const raiz = harness.routeNativeElement as HTMLElement;
@@ -277,6 +279,18 @@ describe('Integraciones › Tiendanube › Compras de la tienda', () => {
     f.backend
       .expectOne((r) => r.url === 'tiendanube/compras')
       .flush({ datos: COMPRAS, total: 3, pagina: 1, tamanio: 25 });
+  });
+
+  it('con el permiso de editar ventas, ofrece editar la venta de una compra con problema', async () => {
+    const f = await crear(['parametros:editar', 'ventas:editar']);
+    expect((await f.opciones('1049'))[0]).toBe('Editar venta');
+  });
+
+  it('sin una venta registrada, ofrece completar la compra', async () => {
+    const f = await crear(['parametros:editar', 'ventas:editar'], undefined, [
+      { ...COMPRAS[2], venta: null },
+    ]);
+    expect((await f.opciones('1049'))[0]).toBe('Completar compra');
   });
 
   it('sin el permiso de cancelar ventas no ofrece descartar', async () => {

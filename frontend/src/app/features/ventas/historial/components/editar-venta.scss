@@ -1,0 +1,54 @@
+@use 'mixins' as m;
+
+.editar {
+  @include m.desde(lg) {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.editar__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.editar__cambios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+// Lo cobrado y su diferencia con el total, debajo de los totales
+.editar__cobro {
+  margin: calc(-1 * var(--esp-1)) 0 0;
+  padding: 0;
+
+  .editar__diferencia {
+    font: var(--t-cuerpo-medio);
+    color: var(--carbon-900);
+  }
+}
+
+.editar__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.editar__etiqueta {
+  font: var(--t-etiqueta);
+  color: var(--carbon-900);
+}
+
+.editar__nota {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.editar__autorizar {
+  margin-top: var(--esp-2);
+}
+
+.completar__producto {
+  display: block;
+  max-width: 420px;
+}

@@ -138,3 +138,11 @@
   padding: var(--esp-4) var(--esp-5);
   font: var(--t-peq);
 }
+
+.venta__diferencia {
+  dt,
+  dd {
+    font: var(--t-cuerpo-medio);
+    color: var(--carbon-900);
+  }
+}

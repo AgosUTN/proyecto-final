@@ -15,6 +15,7 @@ import { ESTADO_COMPRA_TIENDA, Estado } from '@core/estados/estados';
 import { NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
+import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
@@ -153,8 +154,9 @@ export default class ComprasPage {
   protected readonly entrega = NOMBRE_ENTREGA;
   protected readonly medio = NOMBRE_MEDIO;
   private readonly puedeDescartar = computed(() => this.auth.puede('ventas:cancelar'));
+  private readonly puedeEditar = computed(() => this.auth.puede('ventas:editar'));
 
-  protected readonly query = pageQueryDesdeUrl({ orden: 'fecha', direccion: 'desc' });
+  protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'fecha', direccion: 'desc' });
 
   protected readonly conexion = httpResource<Respuesta<ConexionTiendanubeDto>>(
     () => this.api.conexionUrl,
@@ -257,12 +259,29 @@ export default class ComprasPage {
   /** Acciones de cada fila, calculadas una vez por página. */
   protected readonly acciones = computed(() => {
     const descartar = this.puedeDescartar();
+    const editar = this.puedeEditar();
     return new Map<number, AccionMenu[]>(
       this.filas().map((c) => {
         const problema = c.estado === 'CON_PROBLEMA';
         return [
           c.id,
           [
+            // Sin una venta, la compra se completa a mano; con su venta pendiente, se corrige en la venta
+            ...(problema && editar
+              ? [
+                  c.venta
+                    ? {
+                        etiqueta: 'Editar venta',
+                        alHacer: () =>
+                          void this.router.navigate(['/ventas', c.venta!.id, 'editar']),
+                      }
+                    : {
+                        etiqueta: 'Completar compra',
+                        alHacer: () =>
+                          void this.router.navigate(['/ventas/compras', c.id, 'completar']),
+                      },
+                ]
+              : []),
             ...(c.venta
               ? [
                   {
@@ -310,6 +329,8 @@ export default class ComprasPage {
 
   /** Detalle del estado: el motivo del problema, quién la descartó o qué espera la venta. */
   protected detalleDe(c: CompraTiendaDto): string | null {
+    if (c.fechaCambioEnTienda && c.estado !== 'CON_PROBLEMA')
+      return `Cambió en Tiendanube el ${new FechaPipe().transform(c.fechaCambioEnTienda, 'hora')}, después de editar la venta.`;
     switch (c.estado) {
       case 'CON_PROBLEMA':
         return c.motivo;

@@ -51,6 +51,11 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
     totalEnvio: 0,
     preciosIncluyenIva: true,
     cobroEnProceso: false,
+    cobrado: 16200,
+    diferenciaDeCobro: 0,
+    version: 0,
+    edicion: { editable: false, motivo: 'PLAZO_VENCIDO', hasta: null },
+    ediciones: [],
     receptor: {
       cuit: null,
       razonSocial: null,
@@ -246,6 +251,48 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
 
 describe('VentaDetallePage', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('RNS-VENTA-07: ofrece editar solo la venta que lo admite, con su permiso', async () => {
+    const editable = venta({ edicion: { editable: true, motivo: null, hasta: null } });
+    const enlace = (raiz: HTMLElement) =>
+      [...raiz.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Editar venta');
+
+    const { raiz } = await crear(editable, [...TODOS, 'ventas:editar']);
+    expect(enlace(raiz)?.getAttribute('href')).toBe('/ventas/412/editar');
+    TestBed.resetTestingModule();
+    expect(enlace((await crear(editable)).raiz)).toBeUndefined();
+    TestBed.resetTestingModule();
+    expect(enlace((await crear(venta(), [...TODOS, 'ventas:editar'])).raiz)).toBeUndefined();
+  });
+
+  it('muestra el historial de cambios y la diferencia de dinero de una venta editada', async () => {
+    const { texto, raiz } = await crear(
+      venta({
+        totalNeto: 10800,
+        diferenciaDeCobro: -5400,
+        version: 1,
+        ediciones: [
+          {
+            id: 1,
+            fecha: '2026-11-14T15:10:00.000Z',
+            usuario: 'rsosa',
+            motivo: 'Se cobró una copa de más.',
+            totalAnterior: 16200,
+            totalNuevo: 10800,
+            cambios: [{ dato: 'Cantidad', detalle: 'Copa de vino', anterior: '3', nuevo: '2' }],
+          },
+        ],
+      }),
+    );
+
+    const historial = raiz.querySelector(
+      'app-tabla[etiqueta="Historial de cambios de la venta"]',
+    ) as HTMLElement;
+    expect(historial.textContent).toContain('rsosa');
+    expect(historial.textContent).toContain('Motivo: Se cobró una copa de más.');
+    expect(historial.textContent).toContain('Cantidad');
+    expect(texto()).toMatch(/A devolver\s*\$5\.400/);
+  });
 
   it('muestra las líneas, los totales, el comprobante y el pago de la venta', async () => {
     const { texto, panel, raiz } = await crear();
@@ -831,6 +878,7 @@ describe('VentaDetallePage', () => {
       fechaCancelacion: null,
       descartadaPor: null,
       fechaImportacion: '2026-12-06T14:07:00.000Z',
+      fechaCambioEnTienda: null,
       url: 'https://bazar.mitiendanube.com/admin/orders/900001',
     };
     const deLaTienda = (cambios: Partial<VentaDetalleDto> = {}) =>

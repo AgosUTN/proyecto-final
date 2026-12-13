@@ -41,6 +41,12 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
     etiqueta: 'Cancelar ventas',
     descripcion: 'Cancelación de ventas ya registradas.',
   },
+  'ventas:editar': {
+    grupo: 'Ventas',
+    etiqueta: 'Editar ventas',
+    descripcion:
+      'Modificación de ventas no facturadas y registro de las compras de la tienda online que tienen un problema.',
+  },
   'mayoristas:administrar': {
     grupo: 'Ventas',
     etiqueta: 'Administrar clientes mayoristas',

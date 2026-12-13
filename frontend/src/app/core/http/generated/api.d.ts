@@ -5002,7 +5002,7 @@ export interface paths {
          * Listar el stock por variante
          * @description Una fila por variante de un bien, activas e inactivas salvo que se filtre por `activo`; los servicios no tienen stock y no figuran. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
          *
-         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `mayoristas:administrar`.
+         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `ventas:editar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -5015,6 +5015,7 @@ export interface paths {
                     categoriaId?: number;
                     nivel?: "BAJO" | "SIN_STOCK";
                     activo?: string;
+                    varianteIds?: string;
                 };
                 header?: never;
                 path?: never;
@@ -5477,7 +5478,7 @@ export interface paths {
                     orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
+                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "CUOTA" | "LINEA_VENTA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO" | "VENTA";
                     idEntidad?: number;
                     usuarioId?: number;
                     accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -5561,7 +5562,7 @@ export interface paths {
          * Listar los canales de venta
          * @description Catálogo fijo: una fila por canal, creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `ventas:editar`.
          */
         get: {
             parameters: {
@@ -5828,7 +5829,7 @@ export interface paths {
          * Listar los medios de pago
          * @description Catálogo fijo: una fila por medio de pago (RNS-MPG-01), creada al arrancar. No tiene alta ni baja.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `mayoristas:administrar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `ventas:editar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -6254,7 +6255,7 @@ export interface paths {
          * Obtener los datos fiscales del negocio
          * @description Registro único, creado al arrancar. El CUIT y la razón social se crean vacíos; `completos` indica si ya están informados. Lo consulta también el registro de ventas.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `mayoristas:administrar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:registrar`, `ventas:editar`, `mayoristas:administrar`.
          */
         get: {
             parameters: {
@@ -7329,7 +7330,7 @@ export interface paths {
          * Consultar el descuento vigente de una línea
          * @description Promoción que rige para una variante y una cantidad: la que aplica la venta si la línea no indica otro descuento. Sin `precioUnitario`, se considera el precio vigente del producto. Responde `descuento: null` si ninguna promoción alcanza a la línea.
          *
-         *     Permiso requerido: `ventas:registrar`.
+         *     Permiso requerido: uno de `ventas:registrar`, `ventas:editar`.
          */
         get: {
             parameters: {
@@ -7412,7 +7413,7 @@ export interface paths {
          * Obtener una venta
          * @description Venta con sus líneas y sus cuotas. También la consulta quien registra ventas (`ventas:registrar`).
          *
-         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`.
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`, `ventas:editar`.
          */
         get: {
             parameters: {
@@ -7483,7 +7484,159 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /**
+         * Editar una venta
+         * @description Corrige una venta sin facturar: la pendiente, sin límite de tiempo; la cobrada, dentro de las 72 horas desde que se completó. Recibe el formulario completo, la `version` del detalle con el que se cargó y el motivo. Recalcula los importes, registra los movimientos de stock de la diferencia, corrige el ticket y audita los cambios. La cuota toma el nuevo total y conserva lo cobrado: `diferenciaDeCobro` informa lo que resta cobrar o devolver. La edición de una venta mayorista requiere además `mayoristas:administrar`.
+         *
+         *     Permiso requerido: `ventas:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VentaEdicion"];
+                };
+            };
+            responses: {
+                /** @description Venta editada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_EDICION_FACTURADA`: La venta está facturada y no admite modificaciones.
+                 *
+                 *     `VENTA_EDICION_FACTURA_PENDIENTE`: La venta tiene una factura pendiente de autorización. Debe anularse la factura antes de editar la venta.
+                 *
+                 *     `VENTA_EDICION_CANCELADA`: La venta está cancelada y no admite modificaciones.
+                 *
+                 *     `VENTA_EDICION_CON_DEVOLUCIONES`: La venta tiene devoluciones y no admite modificaciones.
+                 *
+                 *     `VENTA_EDICION_PEDIDO_ENTREGADO`: El pedido de la venta ya se entregó y la venta no admite modificaciones.
+                 *
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
+                 *
+                 *     `VENTA_EDICION_PLAZO_VENCIDO`: Venció el plazo de 72 horas para editar la venta.
+                 *
+                 *     `VENTA_MODIFICADA`: La venta se modificó durante la edición. Deben consultarse sus datos actuales antes de editarla.
+                 *
+                 *     `VENTA_EDICION_SIN_CAMBIOS`: La edición no modifica ningún dato de la venta.
+                 *
+                 *     `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas.
+                 *
+                 *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_VARIANTE_SERVICIO`: La variante corresponde a un servicio, que solo se usa en compras y no puede venderse.
+                 *
+                 *     `VENTA_PRODUCTO_SIN_PRECIO`: El producto no tiene un precio de venta vigente.
+                 *
+                 *     `VENTA_STOCK_INSUFICIENTE`: El stock disponible de la variante no alcanza para la cantidad indicada.
+                 *
+                 *     `VENTA_TOTAL_INVALIDO`: El total de la venta debe ser mayor que cero.
+                 *
+                 *     `VENTA_ENVIO_NO_CORRESPONDE`: El canal de la venta no admite envíos.
+                 *
+                 *     `VENTA_ENVIO_SIN_ENTREGA`: El cobro de un envío requiere el destinatario y la dirección de entrega.
+                 *
+                 *     `VENTA_RECEPTOR_SIN_IDENTIFICAR`: El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.
+                 *
+                 *     `VENTA_MEDIO_DE_PAGO_FIJO`: El medio de pago no se modifica porque el cobro no lo confirmó el negocio.
+                 *
+                 *     `VENTA_MEDIO_REQUIERE_COBRO`: La venta ya está cobrada y no admite un medio de pago que requiere procesar el cobro.
+                 *
+                 *     `VENTA_MEDIO_DE_PAGO_NO_ADMITIDO`: La venta mayorista no admite un medio de pago que requiere procesamiento.
+                 *
+                 *     `VENTA_CUOTAS_NO_COINCIDEN`: La suma de los importes de las cuotas no coincide con el total de la venta.
+                 *
+                 *     `VENTA_CUOTA_MENOR_A_LO_COBRADO`: El importe de la cuota no puede ser menor que lo cobrado de ella.
+                 *
+                 *     `VENTA_VENCIMIENTO_INVALIDO`: El vencimiento de una cuota no puede ser anterior al día de la venta ni al vencimiento de la cuota anterior.
+                 *
+                 *     `VENTA_CLIENTE_SUSPENDIDO`: El cliente mayorista tiene cuotas vencidas sin pagar y no puede comprar hasta regularizar su situación.
+                 *
+                 *     `VENTA_LIMITE_DE_CREDITO_SUPERADO`: El importe a crédito de la venta supera el crédito disponible del cliente mayorista. Su registro requiere una autorización expresa.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -11155,7 +11308,7 @@ export interface paths {
          * Obtener la compra de la tienda que registró una venta
          * @description Responde `datos` nulo si la venta no ingresó desde la tienda online.
          *
-         *     Permiso requerido: `ventas:leer`.
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`, `ventas:editar`.
          */
         get: {
             parameters: {
@@ -11319,6 +11472,273 @@ export interface paths {
                  *     `TIENDANUBE_COMPRA_INEXISTENTE`: La compra ya no existe en Tiendanube.
                  */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_NO_DISPONIBLE`: Tiendanube no respondió la solicitud. Es posible reintentarla. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/para-completar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una compra con problema para completarla
+         * @description Lee de nuevo la compra en Tiendanube y propone la variante de cada producto: la vinculada o, si no lo está, la que tiene el mismo SKU. Solo para una compra con problema que no tiene venta.
+         *
+         *     Permiso requerido: `ventas:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra con lo que se propone para completarla. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanubeParaCompletar"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
+                 *
+                 *     `TIENDANUBE_COMPRA_SIN_PROBLEMA`: La compra no tiene un problema pendiente: solo se reintenta o se descarta una compra con problema.
+                 *
+                 *     `TIENDANUBE_COMPRA_CON_VENTA`: La compra ya está registrada como venta. El problema se resuelve editando la venta y reintentando la compra.
+                 *
+                 *     `TIENDANUBE_COMPRA_INEXISTENTE`: La compra ya no existe en Tiendanube.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `TIENDANUBE_NO_DISPONIBLE`: Tiendanube no respondió la solicitud. Es posible reintentarla. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/completar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completar una compra con problema
+         * @description Registra la compra como venta con las variantes, el comprador y la entrega indicados, y con su pago si Tiendanube ya lo informó. El importe cobrado por la tienda no se modifica y las variantes se eligen solo para esa compra. Si el stock no alcanza para registrar el pago, la venta queda pendiente y la compra sigue con problema.
+         *
+         *     Permiso requerido: `ventas:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompraTiendanubeCompletar"];
+                };
+            };
+            responses: {
+                /** @description Compra registrada como venta. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_CREDENCIAL_INVALIDA`: Tiendanube no acepta la credencial de la tienda. Es necesario vincularla de nuevo desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_RECHAZO`: Tiendanube rechazó la solicitud.
+                 *
+                 *     `TIENDANUBE_COMPRA_SIN_PROBLEMA`: La compra no tiene un problema pendiente: solo se reintenta o se descarta una compra con problema.
+                 *
+                 *     `TIENDANUBE_COMPRA_CON_VENTA`: La compra ya está registrada como venta. El problema se resuelve editando la venta y reintentando la compra.
+                 *
+                 *     `TIENDANUBE_COMPRA_INEXISTENTE`: La compra ya no existe en Tiendanube.
+                 *
+                 *     `TIENDANUBE_COMPRA_MODIFICADA`: La compra cambió en Tiendanube después de abrirse este formulario. Debe cargarse de nuevo.
+                 *
+                 *     `TIENDANUBE_COMPRA_TOTAL_NO_COINCIDE`: El total cobrado por Tiendanube no coincide con los productos y el envío de la compra. La compra debe corregirse en Tiendanube.
+                 *
+                 *     `TIENDANUBE_COMPRA_SIN_ENTREGA`: La compra se envía a domicilio: los datos de la entrega son obligatorios.
+                 *
+                 *     `VENTA_VARIANTE_INACTIVA`: La variante no existe o está inactiva y no puede venderse.
+                 *
+                 *     `VENTA_VARIANTE_SERVICIO`: La variante corresponde a un servicio, que solo se usa en compras y no puede venderse.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11557,12 +11977,12 @@ export interface components {
         RolAlta: {
             nombre: string;
             descripcion: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "ventas:editar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         RolEdicion: {
             nombre: string;
             descripcion: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "ventas:editar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         UsuarioAlta: {
             nombreUsuario: string;
@@ -11796,6 +12216,44 @@ export interface components {
             telefonoContacto?: string | null;
             direccion: components["schemas"]["DireccionAlta"];
         };
+        VentaEdicion: {
+            version: number;
+            motivo: string;
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            lineas: {
+                varianteId: number;
+                cantidad: number;
+                /** @default null */
+                precioUnitario: number | null;
+                /** @default null */
+                descuentoAplicado: number | null;
+            }[];
+            /** @default 0 */
+            totalEnvio: number;
+            entrega?: components["schemas"]["EntregaAlta"] | null;
+            /** @default null */
+            receptor: {
+                /** @default null */
+                cuit: string | null;
+                /** @default null */
+                razonSocial: string | null;
+                /** @default null */
+                condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+                /** @default null */
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                /** @default null */
+                numeroDocumento: string | null;
+            } | null;
+            /** @default null */
+            cuotas: {
+                importe: number;
+                /** Format: date */
+                fechaVencimiento: string;
+            }[] | null;
+            /** @default false */
+            autorizaExcesoCredito: boolean;
+        };
         VentaCambioMedioPago: {
             /** @enum {string} */
             medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
@@ -11890,6 +12348,27 @@ export interface components {
         PrecioTiendanube: {
             precio: number | null;
         };
+        CompraTiendanubeCompletar: {
+            /** Format: date-time */
+            fechaActualizacion: string;
+            lineas: {
+                varianteId: number;
+            }[];
+            /** @default null */
+            receptor: {
+                /** @default null */
+                cuit: string | null;
+                /** @default null */
+                razonSocial: string | null;
+                /** @default null */
+                condicionIva: ("RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE") | null;
+                /** @default null */
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                /** @default null */
+                numeroDocumento: string | null;
+            } | null;
+            entrega?: components["schemas"]["EntregaAlta"] | null;
+        };
         ApiError: {
             status: number;
             code: string;
@@ -11907,7 +12386,7 @@ export interface components {
             id: number;
             nombre: string;
             rol: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "ventas:editar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         CodigoEnviado: {
             destino: string;
@@ -11959,7 +12438,7 @@ export interface components {
             usuariosActivos: number;
             activo: boolean;
             descripcion: string;
-            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
+            permisos: ("panel:leer" | "ventas:registrar" | "ventas:leer" | "ventas:cancelar" | "ventas:editar" | "mayoristas:administrar" | "devoluciones:registrar" | "devoluciones:verificar" | "devoluciones:evaluar" | "pedidos:gestionar" | "stock:leer" | "stock:ajustar" | "productos:leer" | "productos:editar" | "precios:editar" | "descuentos:editar" | "recepciones:registrar" | "recepciones:resolver" | "compras:gestionar" | "compras:aprobar-tolerancia" | "compras:registrar-sin-orden" | "proveedores:gestionar" | "analisis:leer" | "auditoria:leer" | "usuarios:administrar" | "parametros:editar")[];
         };
         UsuarioFila: {
             id: number;
@@ -12123,6 +12602,7 @@ export interface components {
             disponible: number;
             reservada: number;
             pendiente: number;
+            pendientePago: number;
             totalProducto: number;
             stockMinimoProducto: number;
             nivel: ("BAJO" | "SIN_STOCK") | null;
@@ -12164,6 +12644,7 @@ export interface components {
             disponible: number;
             reservada: number;
             pendiente: number;
+            pendientePago: number;
             totalProducto: number;
             stockMinimoProducto: number;
             nivel: ("BAJO" | "SIN_STOCK") | null;
@@ -12179,7 +12660,7 @@ export interface components {
             usuarioId: number;
             usuario: string;
             /** @enum {string} */
-            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO";
+            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "CUOTA" | "LINEA_VENTA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO" | "VENTA";
             idEntidad: number;
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -12333,6 +12814,11 @@ export interface components {
             lineas: components["schemas"]["LineaVenta"][];
             cuotas: components["schemas"]["Cuota"][];
             comprobantes: components["schemas"]["ComprobanteDeVenta"][];
+            cobrado: number;
+            diferenciaDeCobro: number;
+            version: number;
+            edicion: components["schemas"]["EdicionPosible"];
+            ediciones: components["schemas"]["EdicionVenta"][];
         };
         ReceptorVenta: {
             cuit: string | null;
@@ -12389,6 +12875,26 @@ export interface components {
             codigoAutorizacion: string | null;
             motivoRechazoAutorizacion: string | null;
             comprobanteOriginalId: number | null;
+        };
+        EdicionPosible: {
+            editable: boolean;
+            motivo: ("FACTURADA" | "FACTURA_PENDIENTE" | "CANCELADA" | "CON_DEVOLUCIONES" | "PEDIDO_ENTREGADO" | "COBRO_EN_PROCESO" | "PLAZO_VENCIDO") | null;
+            hasta: string | null;
+        };
+        EdicionVenta: {
+            id: number;
+            /** Format: date-time */
+            fecha: string;
+            usuario: string;
+            motivo: string;
+            totalAnterior: number;
+            totalNuevo: number;
+            cambios: {
+                dato: string;
+                detalle: string | null;
+                anterior: string | null;
+                nuevo: string | null;
+            }[];
         };
         Vendedor: {
             id: number;
@@ -12650,6 +13156,7 @@ export interface components {
             motivo: string | null;
             fechaPago: string | null;
             fechaCancelacion: string | null;
+            fechaCambioEnTienda: string | null;
             descartadaPor: string | null;
             /** Format: date-time */
             fechaImportacion: string;
@@ -12659,6 +13166,60 @@ export interface components {
             registradas: number;
             conProblema: number;
             actualizadas: number;
+        };
+        CompraTiendanubeParaCompletar: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fechaCompra: string;
+            /** Format: date-time */
+            fechaActualizacion: string;
+            pagada: boolean;
+            motivo: string | null;
+            total: number;
+            totalEnvio: number;
+            /** @enum {string} */
+            medioPago: "EFECTIVO" | "DEBITO" | "CREDITO" | "TRANSFERENCIA";
+            medioInformado: string | null;
+            /** @enum {string} */
+            entrega: "ENVIO" | "RETIRO";
+            url: string | null;
+            lineas: {
+                nombre: string;
+                sku: string | null;
+                cantidad: number;
+                precioUnitario: number;
+                origen: ("VINCULADA" | "POR_SKU") | null;
+                variante: {
+                    varianteId: number;
+                    producto: string;
+                    codigoSku: string;
+                    color: string | null;
+                    material: string | null;
+                    tamanio: string | null;
+                    disponible: number;
+                } | null;
+            }[];
+            receptor: {
+                razonSocial: string | null;
+                /** @enum {string} */
+                condicionIva: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA" | "CONSUMIDOR_FINAL" | "EXENTO" | "NO_RESPONSABLE";
+                cuit: string | null;
+                tipoDocumento: ("DNI" | "CUIL" | "CDI" | "PASAPORTE") | null;
+                numeroDocumento: string | null;
+                documentoInformado: string | null;
+            };
+            direccion: {
+                nombreDestinatario: string | null;
+                telefonoContacto: string | null;
+                calle: string | null;
+                numero: string | null;
+                piso: string | null;
+                codigoPostal: string | null;
+                localidad: string | null;
+                provincia: ("BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN") | null;
+                provinciaInformada: string | null;
+            } | null;
         };
     };
     responses: never;

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -41,13 +42,19 @@ import {
   Alerta,
   Boton,
   Cabecera,
+  CeldaGrupo,
   CeldaTabla,
   ColumnaTabla,
   DialogoService,
   EstadoVacio,
   InputCampo,
+  OpcionSegmentado,
   Panel,
   RenglonTotal,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
+  Segmentado,
   Sello,
   Skeleton,
   Tabla,
@@ -77,21 +84,32 @@ const ESTADO_LINEA: Record<Exclude<LineaVentaDto['estado'], 'VIGENTE'>, Estado> 
   DEVOLUCION_TOTAL: { texto: 'Devolución total', tono: 'neutro' },
 };
 
+type EdicionVenta = VentaDetalleDto['ediciones'][number];
+/** Dato que modificó una edición, con la edición a la que pertenece. */
+type CambioDeEdicion = EdicionVenta['cambios'][number] & { clave: string; edicion: EdicionVenta };
+
 const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
 
 /**
  * Detalle de una venta (patrón Detalle, mockup 04): líneas y totales en la columna principal; comprador, comprobantes
- * y pago en la columna lateral. Quien consulta el stock ve, debajo de las líneas, los movimientos que originó la venta. Desde esta pantalla se confirma o se repite el cobro de una venta pendiente, se emite
- * su factura (con los datos del comprador, que se completan en un drawer) y se cancela, según los permisos de la sesión.
+ * y pago en la columna lateral. Debajo de las líneas, el historial: los movimientos que originó la venta, para quien
+ * consulta el stock, y los cambios de cada edición. Desde esta pantalla se confirma o se repite el cobro de una venta
+ * pendiente, se emite su factura (con los datos del comprador, que se completan en un drawer), se edita y se cancela,
+ * según los permisos de la sesión. En teléfono, los paneles se reparten en pestañas.
  */
 @Component({
   selector: 'app-venta-detalle-page',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     Cabecera,
     Panel,
     Tabla,
     CeldaTabla,
+    CeldaGrupo,
+    Segmentado,
+    SeccionesPagina,
+    SeccionDePagina,
     Totales,
     Sello,
     Alerta,
@@ -164,14 +182,19 @@ export default class VentaDetallePage {
   protected readonly bajada = computed(() => {
     const venta = this.venta();
     if (!venta) return null;
-    const fecha = new FechaPipe().transform(venta.fecha, 'hora');
+    const formato = new FechaPipe();
+    const fecha = formato.transform(venta.fecha, 'hora');
+    const ultima = venta.ediciones[0];
+    const edicion = ultima
+      ? ` Editada el ${formato.transform(ultima.fecha, 'hora')} por ${ultima.usuario}.`
+      : '';
     if (venta.canal === 'ECOMMERCE_PROPIO') {
       const compra = this.compra();
       const origen = compra ? `, con la compra n.º ${compra.numero} de Tiendanube` : '';
-      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.`;
+      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.${edicion}`;
     }
     const vendedor = venta.vendedor ? ` por ${venta.vendedor}` : '';
-    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.`;
+    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.${edicion}`;
   });
 
   // --- Líneas y totales ------------------------------------------------------------------------
@@ -262,6 +285,50 @@ export default class VentaDetallePage {
   protected readonly claveMovimiento = (m: MovimientoDeVentaDto) => m.id;
   protected readonly cantidadConSigno = cantidadConSigno;
 
+  // --- Historial de cambios --------------------------------------------------------------------
+  protected readonly opcionesHistorial: OpcionSegmentado[] = [
+    { valor: 'stock', etiqueta: 'Movimientos de stock' },
+    { valor: 'cambios', etiqueta: 'Historial de cambios' },
+  ];
+  private readonly historialElegido = signal<'stock' | 'cambios' | null>(null);
+  /** Una venta editada abre en sus cambios; sin permiso para consultar el stock, es lo único que se muestra. */
+  protected readonly vistaHistorial = computed(() => {
+    const editada = (this.venta()?.ediciones.length ?? 0) > 0;
+    if (!editada) return 'stock';
+    return this.veMovimientos() ? (this.historialElegido() ?? 'cambios') : 'cambios';
+  });
+
+  protected elegirHistorial(vista: string): void {
+    this.historialElegido.set(vista as 'stock' | 'cambios');
+  }
+
+  protected readonly cambios = computed<CambioDeEdicion[]>(() =>
+    (this.venta()?.ediciones ?? []).flatMap((edicion) =>
+      edicion.cambios.map((cambio, i) => ({ ...cambio, clave: `${edicion.id}-${i}`, edicion })),
+    ),
+  );
+  protected readonly columnasCambios: ColumnaTabla<CambioDeEdicion>[] = [
+    { clave: 'dato', encabezado: 'Dato', principal: true },
+    { clave: 'anterior', encabezado: 'Antes' },
+    { clave: 'nuevo', encabezado: 'Después' },
+  ];
+  protected readonly claveCambio = (c: CambioDeEdicion) => c.clave;
+  protected readonly edicionDe = (c: CambioDeEdicion) => c.edicion.id;
+  protected readonly resumenCambios = computed(() => {
+    const ediciones = this.venta()?.ediciones.length ?? 0;
+    return ediciones === 1 ? '1 edición' : `${ediciones} ediciones`;
+  });
+
+  /** Grupos de paneles que en teléfono se muestran como pestañas. */
+  protected readonly secciones = computed<SeccionPagina[]>(() => [
+    { id: 'productos', etiqueta: 'Productos', cuenta: this.lineas().length },
+    { id: 'comprador', etiqueta: this.venta()?.entrega ? 'Comprador y entrega' : 'Comprador' },
+    { id: 'pago', etiqueta: 'Pago' },
+    ...(this.veMovimientos() || this.cambios().length > 0
+      ? [{ id: 'historial', etiqueta: 'Historial' }]
+      : []),
+  ]);
+
   // --- Comprador -------------------------------------------------------------------------------
   protected readonly condiciones = NOMBRE_CONDICION_IVA;
   protected readonly documentos = NOMBRE_TIPO_DOCUMENTO;
@@ -288,6 +355,11 @@ export default class VentaDetallePage {
   }
 
   // --- Pago ------------------------------------------------------------------------------------
+  /** Lo que resta cobrar (positivo) o devolver (negativo) después de editar una venta cobrada. */
+  protected readonly diferencia = computed(() => this.venta()?.diferenciaDeCobro ?? 0);
+  /** La compra cambió en Tiendanube después de editar la venta: no se actualiza sola. */
+  protected readonly cambioEnTienda = computed(() => this.compra()?.fechaCambioEnTienda ?? null);
+
   protected readonly estadoPago = computed<Estado | null>(() => {
     const venta = this.venta();
     if (!venta) return null;
@@ -363,6 +435,15 @@ export default class VentaDetallePage {
       !!venta &&
       (venta.estado === 'COMPLETADA' || venta.estado === 'ENTREGADA') &&
       venta.estadoFacturacion !== 'FACTURADA'
+    );
+  });
+  /** Solo se edita la venta que lo admite (RNS-VENTA-07); la mayorista exige además administrar sus clientes. */
+  protected readonly puedeEditar = computed(() => {
+    const venta = this.venta();
+    return (
+      !!venta?.edicion.editable &&
+      this.auth.puede('ventas:editar') &&
+      (venta.clienteMayoristaId === null || this.auth.puede('mayoristas:administrar'))
     );
   });
   /** La venta sin cobrar la cancela quien la registra; la cobrada exige el permiso de cancelación (RNS-VENTA-16). */

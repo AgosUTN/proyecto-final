@@ -1,3 +1,5 @@
+@use 'mixins' as m;
+
 .ventas__buscar {
   flex: 1 1 220px;
   max-width: 280px;
@@ -10,6 +12,10 @@
 // El filtro de vendedores necesita más ancho para mostrar completa su opción inicial
 .ventas__selector--ancho {
   flex-basis: 200px;
+
+  @include m.hasta(sm) {
+    grid-column: 1 / -1;
+  }
 }
 
 .ventas__fecha {

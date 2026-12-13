@@ -1,0 +1,212 @@
+<app-cabecera compacta [titulo]="'Editar venta ' + venta().numero" [bajada]="bajada()" />
+
+@if (error(); as mensaje) {
+  <app-alerta class="editar__aviso" tono="error" rol="alert" titulo="Los cambios no se guardaron.">
+    {{ mensaje }}
+    @if (desactualizada()) {
+      <button appBoton="terciario" tamanio="sm" type="button" (click)="recargar.emit()">
+        Consultar los datos actuales
+      </button>
+    }
+  </app-alerta>
+}
+@if (datos().cuenta?.suspendido && aumentoDeCredito() > 0) {
+  <app-alerta class="editar__aviso" tono="adv" titulo="El cliente tiene cuotas vencidas.">
+    La venta no admite un aumento de lo que queda a crédito hasta que el cliente regularice su
+    situación.
+  </app-alerta>
+}
+
+<app-secciones-pagina #paginas etiqueta="Secciones de la venta" [secciones]="secciones()" />
+
+<div class="detalle detalle--amplio editar">
+  <div class="detalle__principal">
+    <app-editor-lineas
+      [appSeccionPagina]="paginas"
+      seccion="productos"
+      [(lineas)]="lineas"
+      [registradas]="registradas()"
+      [fuente]="variantes"
+      [subtotales]="subtotales()"
+      [cobrada]="cobrada()"
+      [conPrecioDeLista]="mayorista()"
+      (consultar)="consultarPromocion($event)"
+      (aviso)="error.set($event)"
+    />
+
+    @if (mayorista()) {
+      <app-editor-cuotas
+        [appSeccionPagina]="paginas"
+        seccion="cuotas"
+        [registradas]="venta().cuotas"
+        [impagas]="impagas()"
+        [resto]="resto()"
+        [desde]="diaDeLaVenta()"
+        [vencimientoNueva]="vencimientoNueva()"
+        [modificadas]="cuotasPropias() !== null"
+        [error]="errorCuotas()"
+        (cambio)="cambiarCuotas($event)"
+        (restablecer)="cambiarCuotas(null)"
+      />
+    } @else {
+      <app-datos-comprador
+        [appSeccionPagina]="paginas"
+        seccion="cliente"
+        [inicial]="venta().receptor"
+        [requiereIdentificacion]="requiereIdentificacion()"
+      />
+      @if (conEntrega()) {
+        <app-datos-entrega
+          [appSeccionPagina]="paginas"
+          seccion="cliente"
+          [inicial]="venta().entrega"
+          [totalEnvio]="venta().totalEnvio"
+          [admiteEnvio]="datos().admiteEnvio"
+        />
+      }
+    }
+  </div>
+
+  <div class="detalle__lateral">
+    <app-panel
+      titulo="Cambios de la venta"
+      [meta]="resumen()"
+      [appSeccionPagina]="paginas"
+      seccion="cambios"
+    >
+      <div class="editar__cambios formulario">
+        <app-totales [renglones]="renglones()" [total]="totales().total | ars" />
+
+        <dl class="datos datos--en-linea editar__cobro">
+          @if (totales().total !== venta().totalNeto) {
+            <div>
+              <dt>Total registrado</dt>
+              <dd class="num">{{ venta().totalNeto | ars }}</dd>
+            </div>
+          }
+          @if (cobrada()) {
+            <div>
+              <dt>Cobrado</dt>
+              <dd class="num">{{ venta().cobrado | ars }}</dd>
+            </div>
+          }
+          @if (diferencia() !== 0) {
+            <div>
+              <dt class="editar__diferencia">{{ diferencia() > 0 ? 'A cobrar' : 'A devolver' }}</dt>
+              <dd class="num editar__diferencia">
+                {{ (diferencia() > 0 ? diferencia() : -diferencia()) | ars }}
+              </dd>
+            </div>
+          }
+        </dl>
+
+        @if (mayorista()) {
+          <app-campo
+            etiqueta="Costo de envío"
+            prefijo="$"
+            ayuda="Se informa a mano y no lleva descuentos."
+          >
+            <input
+              name="envio"
+              appInput="num"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              [value]="envioMayorista() | importe"
+              (change)="cambiarEnvio($event)"
+            />
+          </app-campo>
+        }
+
+        <div class="editar__grupo">
+          <span class="editar__etiqueta">Medio de pago</span>
+          @if (medioFijo(); as motivo) {
+            <p class="editar__nota">{{ nombreMedio[venta().medioPago] }}. {{ motivo }}</p>
+          } @else {
+            <app-segmentado
+              etiqueta="Medio de pago"
+              completo
+              [opciones]="opcionesMedio()"
+              [valor]="medioPago()"
+              (valorChange)="elegirMedio($event)"
+            />
+          }
+        </div>
+
+        @if (excedente() > 0) {
+          <app-alerta tono="adv" titulo="La venta supera el crédito disponible del cliente.">
+            <label class="check editar__autorizar">
+              <input
+                type="checkbox"
+                [checked]="autoriza()"
+                (change)="alternarAutorizacion($event)"
+              />
+              <span>Autorizar la venta por encima del límite de crédito</span>
+            </label>
+          </app-alerta>
+        }
+
+        <app-campo
+          etiqueta="Motivo de la edición"
+          obligatorio
+          ayuda="Queda registrado en el historial de la venta."
+          [error]="errorMotivo()"
+        >
+          <textarea
+            id="motivo-edicion"
+            appInput
+            rows="3"
+            maxlength="255"
+            [value]="motivo()"
+            (input)="escribirMotivo($event)"
+          ></textarea>
+        </app-campo>
+      </div>
+    </app-panel>
+
+    @if (datos().cuenta; as cuenta) {
+      <app-panel titulo="Crédito" sinRelleno [appSeccionPagina]="paginas" seccion="cuotas">
+        <dl class="datos datos--en-linea">
+          <div>
+            <dt>Crédito disponible</dt>
+            <dd class="num">
+              {{
+                cuenta.limiteCredito === 0 ? 'No opera a crédito' : (cuenta.creditoDisponible | ars)
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {{ aumentoDeCredito() < 0 ? 'Crédito que se libera' : 'Crédito que se agrega' }}
+            </dt>
+            <dd class="num">
+              {{ (aumentoDeCredito() < 0 ? -aumentoDeCredito() : aumentoDeCredito()) | ars }}
+            </dd>
+          </div>
+          <div>
+            @if (excedente() > 0) {
+              <dt>Excede el límite en</dt>
+              <dd class="num editar__diferencia">{{ excedente() | ars }}</dd>
+            } @else {
+              <dt>Crédito restante</dt>
+              <dd class="num">{{ creditoRestante() | ars }}</dd>
+            }
+          </div>
+        </dl>
+      </app-panel>
+    }
+  </div>
+</div>
+
+<app-barra-acciones>
+  <a appBoton="terciario" [routerLink]="['/ventas', venta().id]">Cancelar</a>
+  <button
+    appBoton="primario"
+    type="button"
+    [cargando]="guardando()"
+    [disabled]="guardando() || (excedente() > 0 && !autoriza())"
+    (click)="guardar()"
+  >
+    Guardar cambios
+  </button>
+</app-barra-acciones>

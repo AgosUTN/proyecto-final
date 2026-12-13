@@ -19,6 +19,8 @@ export interface LineaTicket {
   atributos: string;
   /** Stock disponible al agregar la línea. El control definitivo lo hace la API al registrar la venta. */
   disponible: number;
+  /** Unidades de la variante en ventas pendientes de pago, que todavía no descontaron el stock. */
+  pendientePago: number;
   /** Precio vigente del producto. */
   precioLista: number;
   /** Precio por unidad de esta venta: el de lista o uno puntual (RNS-ROL-01). */
@@ -30,6 +32,15 @@ export interface LineaTicket {
   promocion: Promocion | null;
   /** El descuento lo indicó quien registra la venta: reemplaza a la promoción (decisiones, LINEA_VENTA). */
   descuentoIndicado: boolean;
+  /** En la edición de una venta, lo que la línea tiene registrado. Sin el dato, la línea es nueva. */
+  registrada?: LineaRegistrada;
+}
+
+/** Cantidad, precio y descuento con los que una línea está registrada. */
+export interface LineaRegistrada {
+  cantidad: number;
+  precioUnitario: number;
+  descuento: number;
 }
 
 /** Reglas fiscales que definen los importes de la venta (decisiones de implementación, VENTA). */
@@ -73,7 +84,12 @@ export function agregarVariante(
   if (lineas.some((l) => l.varianteId === variante.varianteId)) {
     return lineas.map((l) =>
       l.varianteId === variante.varianteId
-        ? { ...l, cantidad: l.cantidad + 1, disponible: variante.disponible }
+        ? {
+            ...l,
+            cantidad: l.cantidad + 1,
+            disponible: variante.disponible,
+            pendientePago: variante.pendientePago,
+          }
         : l,
     );
   }
@@ -85,6 +101,7 @@ export function agregarVariante(
       codigoSku: variante.codigoSku,
       atributos: atributosDe(variante),
       disponible: variante.disponible,
+      pendientePago: variante.pendientePago,
       precioLista: precio,
       precioUnitario: precio,
       cantidad: 1,
@@ -94,6 +111,29 @@ export function agregarVariante(
     },
   ];
 }
+
+/** Stock de una variante para su venta: «5 disponibles, 2 pendientes de pago». */
+export function textoDeStock(stock: Pick<LineaTicket, 'disponible' | 'pendientePago'>): string {
+  const disponible = `${stock.disponible} ${stock.disponible === 1 ? 'disponible' : 'disponibles'}`;
+  if (stock.pendientePago === 0) return disponible;
+  return `${disponible}, ${stock.pendientePago} ${stock.pendientePago === 1 ? 'pendiente' : 'pendientes'} de pago`;
+}
+
+/**
+ * La cantidad alcanza con el stock disponible, pero no si se cobran las ventas pendientes de pago. Es un aviso: la venta
+ * pendiente no reserva unidades (decisiones de implementación, STOCK_DISPONIBLE).
+ */
+export function usaPendientes(
+  linea: Pick<LineaTicket, 'cantidad' | 'disponible' | 'pendientePago'>,
+): boolean {
+  return (
+    linea.pendientePago > 0 &&
+    linea.cantidad <= linea.disponible &&
+    linea.cantidad > linea.disponible - linea.pendientePago
+  );
+}
+
+export const AVISO_PENDIENTES = 'La cantidad incluye unidades de ventas pendientes de pago.';
 
 /** Precio que se envía a la API: el puntual o, si la línea conserva el de lista, ninguno. */
 export function precioPuntualDe(linea: LineaTicket): number | null {
@@ -130,7 +170,10 @@ export function aplicarPromocion(
   });
 }
 
-/** Indica el descuento de una línea, que reemplaza a su promoción. Con `null`, vuelve a regir la promoción. */
+/**
+ * Indica el descuento de una línea, que reemplaza a su promoción. Con `null`, vuelve a regir la promoción o, en una
+ * línea ya registrada, el descuento con el que se registró.
+ */
 export function indicarDescuento(
   lineas: readonly LineaTicket[],
   varianteId: number,
@@ -138,6 +181,9 @@ export function indicarDescuento(
 ): LineaTicket[] {
   return lineas.map((linea) => {
     if (linea.varianteId !== varianteId) return linea;
+    if (descuento === null && linea.registrada) {
+      return { ...linea, descuento: linea.registrada.descuento };
+    }
     return descuento === null
       ? { ...linea, descuentoIndicado: false, descuento: linea.promocion?.porcentaje ?? 0 }
       : { ...linea, descuentoIndicado: true, descuento };

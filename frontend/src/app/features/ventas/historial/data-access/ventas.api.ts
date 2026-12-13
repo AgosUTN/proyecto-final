@@ -2,13 +2,19 @@ import { HttpClient, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { MedioPago } from '@core/estados/nombres';
-import { Respuesta } from '@shared/data-access/api.types';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
+import { ConsultaReferencia } from '@shared/ui';
 import {
+  CompraCompletarDto,
+  CompraTiendaDto,
   ComprobanteDto,
   DatosFiscalesDto,
+  DescuentoVigenteDto,
   ReceptorDto,
+  VarianteDto,
   VentaDetalleDto,
+  VentaEdicionDto,
 } from './models/ventas.dto';
 
 /** Mayor tamaño de página que acepta la API: alcanza para los vendedores del filtro y los movimientos de una venta. */
@@ -116,6 +122,86 @@ export class VentasApi {
   emitirNotaDeCancelacion(ventaId: number): Observable<ComprobanteDto> {
     return this.http
       .post<Respuesta<ComprobanteDto>>('comprobantes/nota-cancelacion', { ventaId })
+      .pipe(map((r) => r.datos));
+  }
+
+  // --- Edición de una venta y registro de una compra con problema ------------------------------
+  readonly datosFiscalesUrl = 'datos-fiscales';
+
+  /** Medios de pago del catálogo, para `httpResource<Paginado<MedioPagoDto>>`. */
+  mediosPagoUrl(): HttpResourceRequest {
+    return {
+      url: 'medios-de-pago',
+      params: paramsDeConsulta({ pagina: 1, tamanio: TAMANIO_MAXIMO, orden: 'id' }),
+    };
+  }
+
+  /** Canales de venta del catálogo, para `httpResource<Paginado<CanalVentaDto>>`. */
+  canalesUrl(): HttpResourceRequest {
+    return {
+      url: 'canales-de-venta',
+      params: paramsDeConsulta({ pagina: 1, tamanio: TAMANIO_MAXIMO, orden: 'id' }),
+    };
+  }
+
+  /** Stock y precio vigente de las variantes de una venta, para `httpResource<Paginado<VarianteDto>>`. */
+  stockDeVariantesUrl(varianteIds: readonly number[]): HttpResourceRequest {
+    return {
+      url: 'stock',
+      params: paramsDeConsulta({
+        pagina: 1,
+        tamanio: TAMANIO_MAXIMO,
+        filtros: { varianteIds: varianteIds.join(',') },
+      }),
+    };
+  }
+
+  /** Crédito del cliente de una venta mayorista, para `httpResource<Respuesta<CuentaCorrienteDto>>`. */
+  cuentaCorrienteUrl(clienteId: number): string {
+    return `ventas/mayoristas/${clienteId}/cuenta-corriente`;
+  }
+
+  /** Variantes activas que coinciden con la consulta, con su precio vigente y su stock (selector de referencia). */
+  buscarVariantes(consulta: ConsultaReferencia): Observable<Paginado<VarianteDto>> {
+    const params = paramsDeConsulta({
+      pagina: consulta.pagina,
+      tamanio: consulta.tamanio,
+      orden: 'producto',
+      q: consulta.q,
+      filtros: { activo: 'true' },
+    });
+    return this.http.get<Paginado<VarianteDto>>('stock', { params });
+  }
+
+  /** Promoción vigente para una variante y una cantidad. Sin precio, rige el precio vigente del producto. */
+  descuentoVigente(
+    varianteId: number,
+    cantidad: number,
+    precioUnitario: number | null,
+  ): Observable<DescuentoVigenteDto> {
+    const params: Record<string, number> = { varianteId, cantidad };
+    if (precioUnitario !== null) params['precioUnitario'] = precioUnitario;
+    return this.http
+      .get<Respuesta<DescuentoVigenteDto>>('ventas/descuento-vigente', { params })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Reemplaza los datos de una venta no facturada. */
+  editar(ventaId: number, dto: VentaEdicionDto): Observable<VentaDetalleDto> {
+    return this.http
+      .put<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}`, dto)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Compra de la tienda con un problema, para `httpResource<Respuesta<CompraParaCompletarDto>>`. */
+  compraParaCompletarUrl(compraId: number): string {
+    return `tiendanube/compras/${compraId}/para-completar`;
+  }
+
+  /** Registra como venta una compra de la tienda con un problema. */
+  completarCompra(compraId: number, dto: CompraCompletarDto): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${compraId}/completar`, dto)
       .pipe(map((r) => r.datos));
   }
 

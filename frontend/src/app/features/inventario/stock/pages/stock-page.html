@@ -118,6 +118,9 @@
 
     <ng-template appCelda="disponible" let-f>
       <span class="num">{{ f.disponible }}</span>
+      @if (f.pendientePago > 0) {
+        <span class="celda-secundaria num">{{ f.pendientePago }} en ventas sin cobrar</span>
+      }
     </ng-template>
 
     <ng-template appCelda="minimo" let-f>
@@ -212,6 +215,17 @@
               <dd class="stock__cifra">{{ v.pendiente }}</dd>
             </div>
           </dl>
+          @if (v.pendientePago > 0) {
+            <p class="stock__nota stock__pendiente">
+              {{ v.pendientePago }}
+              {{
+                v.pendientePago === 1
+                  ? 'unidad está en una venta pendiente de cobro y se descuenta'
+                  : 'unidades están en ventas pendientes de cobro y se descuentan'
+              }}
+              al confirmarse el pago.
+            </p>
+          }
           <div class="stock__nivel">
             <app-sello [tono]="selloDeNivel(v.nivel).tono">{{
               selloDeNivel(v.nivel).texto
