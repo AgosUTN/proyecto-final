@@ -92,6 +92,11 @@
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
+
+  // En teléfono, la tabla se apila y sus valores van a la izquierda
+  @include m.hasta(sm) {
+    align-items: flex-start;
+  }
 }
 
 .integracion__estado-celda {

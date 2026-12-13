@@ -209,7 +209,7 @@ export default class TiendanubePage {
       ocultaEnTablet: true,
     },
     { clave: 'precio', encabezado: 'Precio publicado', alinear: 'fin' },
-    { clave: 'stock', encabezado: 'Stock publicado', alinear: 'fin' },
+    { clave: 'stock', encabezado: 'Stock publicado', alinear: 'fin', secundaria: true },
     { clave: 'estado', encabezado: 'Estado en la tienda' },
     {
       clave: 'fechaSincronizacion',

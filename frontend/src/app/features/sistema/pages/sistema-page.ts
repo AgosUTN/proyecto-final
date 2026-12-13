@@ -32,6 +32,9 @@ import {
   ToastService,
   Tecla,
   Totales,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
 } from '@shared/ui';
 import { fuenteEjemplo, registroEjemplo } from '../ejemplos';
 
@@ -82,6 +85,8 @@ interface FilaEjemplo {
     Panel,
     PanelDetalle,
     Pestanas,
+    SeccionDePagina,
+    SeccionesPagina,
     Segmentado,
     SelectorReferencia,
     Sello,
@@ -123,6 +128,10 @@ export default class SistemaPage {
     { id: 'c', etiqueta: 'Tercera' },
   ];
   protected readonly pestana = signal('a');
+  protected readonly secciones: SeccionPagina[] = [
+    { id: 'principal', etiqueta: 'Principal' },
+    { id: 'lateral', etiqueta: 'Lateral' },
+  ];
   protected readonly periodos = [
     { valor: 'semana', etiqueta: 'Semana' },
     { valor: 'mes', etiqueta: 'Mes' },
