@@ -149,6 +149,25 @@ const TEXTOS: Record<string, string> = {
   VALOR_NO_PERMITIDO: 'El valor no está entre las opciones permitidas.',
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
 
+  // Pedidos
+  PEDIDO_NO_PREPARABLE:
+    'El pedido ya fue preparado o cancelado. Actualizar la pantalla para ver su estado.',
+  PEDIDO_SIN_BULTOS: 'El pedido requiere al menos un bulto para quedar preparado.',
+  PEDIDO_BULTOS_NO_EDITABLES:
+    'Los bultos se modifican solo mientras el pedido está pendiente de preparación.',
+  PEDIDO_VALOR_DECLARADO_EXCEDIDO:
+    'La suma de los valores declarados supera el importe de las líneas de la venta.',
+  PEDIDO_NO_DESPACHABLE: 'Solo un pedido preparado admite el despacho.',
+  PEDIDO_NO_ENTREGABLE: 'Solo un pedido despachado registra su entrega o su falta de entrega.',
+  PEDIDO_NO_REINTENTABLE: 'Solo un pedido no entregado admite un nuevo despacho.',
+  PEDIDO_NO_EDITABLE: 'Un pedido entregado o cancelado no admite modificaciones.',
+  PEDIDO_FECHA_ESTIMADA_NO_EDITABLE:
+    'La fecha de entrega estimada se modifica solo hasta el despacho del pedido.',
+  PEDIDO_ENVIO_ANTES_DEL_DESPACHO:
+    'El código de seguimiento y el costo del operador se registran a partir del despacho.',
+  PEDIDO_DESPACHADO:
+    'La venta tiene su pedido despachado o entregado y no admite cancelación. Si la mercadería vuelve sin entregarse, registrar primero el pedido como no entregado.',
+
   // Ventas
   VENTA_VARIANTE_SERVICIO:
     'Una variante de la venta corresponde a un servicio, que solo se usa en compras. Quitarla para continuar.',

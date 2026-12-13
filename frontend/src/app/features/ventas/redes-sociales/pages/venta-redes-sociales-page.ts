@@ -15,6 +15,7 @@ import {
   FormControl,
   NonNullableFormBuilder,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -24,8 +25,10 @@ import {
   MedioPago,
   NOMBRE_CONDICION_IVA,
   NOMBRE_MEDIO,
+  NOMBRE_DOCUMENTO_DESTINATARIO,
   NOMBRE_PROVINCIA,
   Provincia,
+  TipoDocumentoDestinatario,
 } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { ImportePipe, formatearImporte, leerImporte } from '@core/formatters/importe';
@@ -92,6 +95,7 @@ import {
   VentaAltaDto,
   VentaDto,
 } from '../data-access/models/redes-sociales.dto';
+import { proponerEnvio } from '@core/ventas/envio';
 import { RedesSocialesApi } from '../data-access/redes-sociales.api';
 import { fuenteVariantes } from '../data-access/referencias';
 
@@ -103,6 +107,15 @@ type ComprobanteElegido = 'TICKET' | 'FACTURA';
 const FORMATO_TELEFONO = /^[0-9+() -]*$/;
 /** Código postal de 4 dígitos o CPA (letra, 4 dígitos y 3 letras), sin distinguir mayúsculas. */
 const FORMATO_CODIGO_POSTAL = /^(\d{4}|[A-Za-z]\d{4}[A-Za-z]{3})$/;
+
+/** El tipo y el número de documento del destinatario se informan juntos (decisiones de implementación, PEDIDO). */
+function documentoCompleto(grupo: AbstractControl): ValidationErrors | null {
+  const tipo = grupo.get('tipoDocumento')?.value as TipoDocumentoDestinatario | null;
+  const numero = (grupo.get('numeroDocumento')?.value as string).trim();
+  if (tipo && !numero) return { documentoIncompleto: 'numeroDocumento' };
+  if (!tipo && numero) return { documentoIncompleto: 'tipoDocumento' };
+  return null;
+}
 
 /** Forma de nombrar el cobro con cada medio de pago, para informar su rechazo. */
 const COBRO_CON: Record<MedioPago, string> = {
@@ -226,6 +239,10 @@ export default class VentaRedesSocialesPage {
   );
   protected readonly conEnvio = computed(() => this.modalidad() === 'ENVIO');
   protected readonly provincias = Object.entries(NOMBRE_PROVINCIA) as [Provincia, string][];
+  protected readonly tiposDocumento = Object.entries(NOMBRE_DOCUMENTO_DESTINATARIO) as [
+    TipoDocumentoDestinatario,
+    string,
+  ][];
   /** Mismas rutas que el cuerpo de la venta, para ubicar los errores por campo que informa la API. */
   protected readonly envio = this.fb.group({
     totalEnvio: this.fb.control<number | null>(0, [
@@ -234,19 +251,25 @@ export default class VentaRedesSocialesPage {
       Validators.max(PRECIO_MAXIMO),
       maxDecimales(2),
     ]),
-    entrega: this.fb.group({
-      nombreDestinatario: ['', [Validators.required, Validators.maxLength(150)]],
-      telefonoContacto: ['', [Validators.maxLength(30), Validators.pattern(FORMATO_TELEFONO)]],
-      direccion: this.fb.group({
-        calle: ['', [Validators.required, Validators.maxLength(100)]],
-        numero: ['', [Validators.required, Validators.maxLength(10)]],
-        piso: ['', Validators.maxLength(10)],
-        departamento: ['', Validators.maxLength(10)],
-        codigoPostal: ['', [Validators.required, Validators.pattern(FORMATO_CODIGO_POSTAL)]],
-        localidad: ['', [Validators.required, Validators.maxLength(100)]],
-        provincia: this.fb.control<Provincia | null>(null, Validators.required),
-      }),
-    }),
+    entrega: this.fb.group(
+      {
+        nombreDestinatario: ['', [Validators.required, Validators.maxLength(150)]],
+        telefonoContacto: ['', [Validators.maxLength(30), Validators.pattern(FORMATO_TELEFONO)]],
+        emailDestinatario: ['', [Validators.maxLength(254), Validators.email]],
+        tipoDocumento: this.fb.control<TipoDocumentoDestinatario | null>(null),
+        numeroDocumento: ['', Validators.maxLength(20)],
+        direccion: this.fb.group({
+          calle: ['', [Validators.required, Validators.maxLength(100)]],
+          numero: ['', [Validators.required, Validators.maxLength(10)]],
+          piso: ['', Validators.maxLength(10)],
+          departamento: ['', Validators.maxLength(10)],
+          codigoPostal: ['', [Validators.required, Validators.pattern(FORMATO_CODIGO_POSTAL)]],
+          localidad: ['', [Validators.required, Validators.maxLength(100)]],
+          provincia: this.fb.control<Provincia | null>(null, Validators.required),
+        }),
+      },
+      { validators: documentoCompleto },
+    ),
   });
   protected readonly entrega = this.envio.controls.entrega;
   protected readonly direccion = this.entrega.controls.direccion;
@@ -259,6 +282,21 @@ export default class VentaRedesSocialesPage {
     return this.conEnvio() && costo !== null && costo >= 0 && costo <= PRECIO_MAXIMO ? costo : 0;
   });
   private readonly entregaEnviada = signal(false);
+  private readonly provinciaEntrega = toSignal(this.direccion.controls.provincia.valueChanges, {
+    initialValue: this.direccion.controls.provincia.value,
+  });
+  /** Costo que propone la tarifa de la provincia; quien registra la venta puede informar otro (TARIFA_ENVIO). */
+  protected readonly envioPropuesto = proponerEnvio({
+    consulta: computed(() => {
+      const provincia = this.provinciaEntrega();
+      if (!this.conEnvio() || !provincia) return null;
+      return { provincia, totalSinEnvio: calcularTicket(this.lineas(), this.reglas(), 0).total };
+    }),
+    pedir: (consulta) => this.api.propuestaEnvio(consulta),
+    aplicar: (importe) => {
+      if (this.envio.enabled) this.envio.controls.totalEnvio.setValue(importe);
+    },
+  });
 
   // --- Importes --------------------------------------------------------------------------------
   protected readonly totales = computed(() =>
@@ -528,6 +566,17 @@ export default class VentaRedesSocialesPage {
     return textoDeValidacion(control.errors);
   }
 
+  /** Error del tipo o del número de documento del destinatario: se informan los dos o ninguno. */
+  protected errorDocumento(campo: 'tipoDocumento' | 'numeroDocumento'): string | null {
+    const control = this.entrega.controls[campo];
+    const propio = this.errorDe(control);
+    if (propio) return propio;
+    const falta = this.entrega.errors?.['documentoIncompleto'] === campo;
+    return falta && (this.entrega.touched || this.entregaEnviada())
+      ? textoDeValidacion({ required: true })
+      : null;
+  }
+
   // --- Cobro -----------------------------------------------------------------------------------
   protected elegirMedio(medio: string): void {
     this.medioElegido.set(medio as MedioPago);
@@ -631,10 +680,20 @@ export default class VentaRedesSocialesPage {
 
   private datosDeEntrega(): EntregaDto | null {
     if (!this.conEnvio()) return null;
-    const { nombreDestinatario, telefonoContacto, direccion } = this.entrega.getRawValue();
+    const {
+      nombreDestinatario,
+      telefonoContacto,
+      emailDestinatario,
+      tipoDocumento,
+      numeroDocumento,
+      direccion,
+    } = this.entrega.getRawValue();
     return {
       nombreDestinatario: nombreDestinatario.trim(),
       telefonoContacto: telefonoContacto.trim() || null,
+      emailDestinatario: emailDestinatario.trim() || null,
+      tipoDocumento,
+      numeroDocumento: numeroDocumento.trim() || null,
       direccion: {
         ...direccion,
         piso: direccion.piso.trim() || null,
@@ -775,6 +834,7 @@ export default class VentaRedesSocialesPage {
     this.lineas.set([]);
     this.modalidadElegida.set('RETIRO');
     this.envio.reset();
+    this.envioPropuesto.editado.set(false);
     this.entregaEnviada.set(false);
     this.medioElegido.set(null);
     this.comprobante.set('TICKET');

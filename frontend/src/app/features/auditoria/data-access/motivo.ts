@@ -20,6 +20,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   CONDICION_PAGO: 'Condición de pago',
   TOLERANCIA_COMPRA: 'Tolerancias de compra',
   ORDEN_COMPRA: 'Orden de compra',
+  PEDIDO: 'Pedido',
 };
 
 export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {

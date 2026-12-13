@@ -1,4 +1,4 @@
-import { domicilioDe, localidadDe } from './direccion';
+import { domicilioDe, localidadDe, localidadYProvincia } from './direccion';
 
 const DIRECCION = {
   calle: 'San Martín',
@@ -21,5 +21,8 @@ describe('dirección', () => {
 
   it('reúne el código postal, la localidad y la provincia', () => {
     expect(localidadDe(DIRECCION)).toBe('2000 Rosario, Santa Fe');
+    expect(
+      localidadYProvincia('Ciudad Autónoma de Buenos Aires', 'CIUDAD_AUTONOMA_DE_BUENOS_AIRES'),
+    ).toBe('Ciudad Autónoma de Buenos Aires');
   });
 });

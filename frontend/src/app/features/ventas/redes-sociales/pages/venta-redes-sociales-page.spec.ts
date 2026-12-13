@@ -54,6 +54,9 @@ function venta(cambios: Partial<VentaDto> = {}): VentaDto {
 const ENTREGA = {
   nombreDestinatario: 'Lucía Fernández',
   telefonoContacto: '341 555-0101',
+  emailDestinatario: 'lucia@correo.com.ar',
+  tipoDocumento: 'DNI',
+  numeroDocumento: '30111222',
   direccion: {
     calle: 'San Martín',
     numero: '1450',
@@ -192,19 +195,26 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     await esperar();
     await responderPromociones();
   };
+  /** Elige en un select la opción con ese texto. */
+  const elegir = (selector: string, opcion: string) => {
+    const select = raiz.querySelector(selector) as HTMLSelectElement;
+    select.selectedIndex = [...select.options].findIndex((o) => o.text === opcion);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
   /** Completa el destinatario, la dirección y el costo del envío. */
   const completarEnvio = async (costo = '1500') => {
     await pulsar('Envío a domicilio');
     await cambiar('[formcontrolname="nombreDestinatario"]', ENTREGA.nombreDestinatario);
     await cambiar('[formcontrolname="telefonoContacto"]', ENTREGA.telefonoContacto);
+    await cambiar('[formcontrolname="emailDestinatario"]', ENTREGA.emailDestinatario);
+    elegir('[formcontrolname="tipoDocumento"]', 'DNI');
+    await cambiar('[formcontrolname="numeroDocumento"]', ENTREGA.numeroDocumento);
     await cambiar('[formcontrolname="calle"]', ENTREGA.direccion.calle);
     await cambiar('[formcontrolname="numero"]', ENTREGA.direccion.numero);
     await cambiar('[formcontrolname="piso"]', ENTREGA.direccion.piso);
     await cambiar('[formcontrolname="codigoPostal"]', ENTREGA.direccion.codigoPostal);
     await cambiar('[formcontrolname="localidad"]', ENTREGA.direccion.localidad);
-    const provincia = raiz.querySelector('[formcontrolname="provincia"]') as HTMLSelectElement;
-    provincia.selectedIndex = [...provincia.options].findIndex((o) => o.text === 'Santa Fe');
-    provincia.dispatchEvent(new Event('change', { bubbles: true }));
+    elegir('[formcontrolname="provincia"]', 'Santa Fe');
     await cambiar('[formcontrolname="totalEnvio"]', costo);
   };
 
@@ -224,8 +234,43 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
 
 describe('VentaRedesSocialesPage', () => {
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
+    const backend = TestBed.inject(HttpTestingController);
+    // Las propuestas de envío sin responder no cambian lo que se registra
+    backend.match((r) => r.url === 'tarifas-de-envio/propuesta');
+    backend.verify();
     vi.restoreAllMocks();
+  });
+
+  it('TARIFA_ENVIO: propone el costo de la tarifa de la provincia y respeta el que se informa', async () => {
+    const { backend, raiz, texto, pulsar, agregar, cambiar } = await crear();
+    await agregar();
+    await pulsar('Envío a domicilio');
+    expect(texto()).toContain('Seleccionar la provincia para proponer la tarifa.');
+    const provincia = raiz.querySelector('[formcontrolname="provincia"]') as HTMLSelectElement;
+    provincia.selectedIndex = [...provincia.options].findIndex((o) => o.text === 'Santa Fe');
+    provincia.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(350);
+    const propuesta = backend.expectOne((r) => r.url === 'tarifas-de-envio/propuesta');
+    expect(propuesta.request.params.get('provincia')).toBe('SANTA_FE');
+    expect(propuesta.request.params.get('totalSinEnvio')).toBe('4500');
+    propuesta.flush({
+      datos: {
+        provincia: 'SANTA_FE',
+        importe: 2800,
+        envioGratis: false,
+        diasEntrega: 4,
+        fechaEntregaEstimada: '2026-12-17',
+      },
+    });
+    await esperar();
+    const costo = raiz.querySelector('[formcontrolname="totalEnvio"]') as HTMLInputElement;
+    expect(costo.value).toBe('2.800');
+    expect(texto()).toContain('Tarifa de Santa Fe: $2.800.');
+    expect(texto()).toContain('Envío$2.800');
+
+    await cambiar('[formcontrolname="totalEnvio"]', '1000');
+    expect(texto()).toContain('Se informó otro costo.');
+    expect(texto()).toContain('Envío$1.000');
   });
 
   it('CUU12.1: registra una venta con retiro en el local, sin datos de entrega', async () => {
@@ -285,6 +330,21 @@ describe('VentaRedesSocialesPage', () => {
     expect(alta.request.body.totalEnvio).toBe(0);
     expect(alta.request.body.entrega.nombreDestinatario).toBe('Lucía Fernández');
     alta.flush({ datos: venta({ estado: 'COMPLETADA', entrega: ENTREGA as never }) });
+  });
+
+  it('PEDIDO: exige el número de documento del destinatario cuando se elige su tipo', async () => {
+    const { backend, texto, pulsar, agregar, completarEnvio, cambiar } = await crear();
+    await agregar();
+    await completarEnvio();
+    await cambiar('[formcontrolname="numeroDocumento"]', '');
+
+    await pulsar('Registrar venta por $6.000');
+    expect(texto()).toContain('Número de documento');
+    expect(
+      document.querySelector('[formcontrolname="numeroDocumento"]')?.closest('app-campo')
+        ?.textContent,
+    ).toContain('obligatorio');
+    backend.expectNone('ventas');
   });
 
   it('con envío, exige el destinatario y la dirección antes de registrar la venta', async () => {

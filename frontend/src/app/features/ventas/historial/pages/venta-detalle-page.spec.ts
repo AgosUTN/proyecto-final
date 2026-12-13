@@ -775,6 +775,9 @@ describe('VentaDetallePage', () => {
         entrega: {
           nombreDestinatario: 'Lucía Fernández',
           telefonoContacto: '341 555-0101',
+          emailDestinatario: null,
+          tipoDocumento: null,
+          numeroDocumento: null,
           direccion: {
             calle: 'San Martín',
             numero: '1450',
@@ -794,6 +797,48 @@ describe('VentaDetallePage', () => {
     expect(entrega).toContain('San Martín 1450, piso 3, departamento B');
     expect(entrega).toContain('2000 Rosario, Santa Fe');
     expect(entrega).toContain('$1.500');
+  });
+
+  it('RNS-ENV-01: enlaza el pedido de la venta con envío a quien gestiona los pedidos', async () => {
+    const { panel, backend } = await crear(
+      venta({
+        estado: 'COMPLETADA',
+        canal: 'REDES_SOCIALES',
+        totalEnvio: 1500,
+        entrega: {
+          nombreDestinatario: 'Lucía Fernández',
+          telefonoContacto: null,
+          emailDestinatario: null,
+          tipoDocumento: null,
+          numeroDocumento: null,
+          direccion: {
+            calle: 'San Martín',
+            numero: '1450',
+            piso: null,
+            departamento: null,
+            codigoPostal: '2000',
+            localidad: 'Rosario',
+            provincia: 'SANTA_FE',
+          },
+        },
+      }),
+      [...TODOS, 'pedidos:gestionar'],
+    );
+    const solicitud = backend.expectOne((r) => r.url === 'pedidos');
+    expect(solicitud.request.params.get('ventaId')).toBe('412');
+    solicitud.flush({
+      datos: [{ id: 7, estado: 'PREPARADO' }],
+      total: 1,
+      pagina: 1,
+      tamanio: 1,
+    });
+    await esperar();
+
+    const entrega = panel('Entrega');
+    expect(entrega.querySelector('a[href="/ventas/pedidos/7"]')?.textContent?.trim()).toBe(
+      'Ver pedido',
+    );
+    expect(entrega.textContent).toContain('Preparado');
   });
 
   it('una venta sin envío no muestra el panel de entrega', async () => {

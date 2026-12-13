@@ -240,7 +240,8 @@ frontend/src/
    │  └─ ventas/               ticket.ts (líneas, promoción e importes de una venta en curso, con el mismo cálculo que la API;
    │                           lo usan el mostrador, la venta por redes sociales y la venta mayorista) · receptor.ts
    │                           (datos del comprador de una factura y sus controles; lo usan el mostrador, la venta
-   │                           por redes sociales y el detalle de venta)
+   │                           por redes sociales y el detalle de venta) · envio.ts (costo de envío que propone la
+   │                           tarifa de la provincia; lo usan la venta por redes sociales y la venta mayorista)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -747,9 +748,10 @@ Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la
 cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
 dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de compra: `/config/parametros`,
-`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales` y
-`/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos), `auditoria`,
+venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de compra y Tarifas de envío: `/config/parametros`,
+`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales`,
+`/config/parametros/tolerancias-de-compra` y `/config/parametros/tarifas-de-envio`; las tarifas, una por provincia, y el
+monto mínimo del envío gratuito se editan en un drawer), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
 incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
 búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
@@ -770,22 +772,29 @@ stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
-cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
+cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; cada línea propone la promoción vigente
 para su cantidad, que el descuento indicado reemplaza), `ventas/redes-sociales` (venta registrada a mano con la misma
 tabla de líneas y las mismas promociones del mostrador, retiro
-en el local o envío con el destinatario, la dirección y el costo que se informan a mano, cobro con cualquier medio de
+en el local o envío con el destinatario, su correo electrónico y su documento opcionales y la dirección que se informan a mano, y el costo que propone la tarifa de la
+provincia y se puede cambiar, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; las devoluciones y el pedido se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura, y el enlace a su pedido con su estado para quien gestiona los pedidos; las devoluciones se incorporan con su módulo) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
 y facturación en lote de las ventas seleccionadas, que informa las facturas pendientes de autorización y el motivo del
-último rechazo de ARCA de cada venta). El resto muestra `PaginaPendiente` hasta que se implementa.
+último rechazo de ARCA de cada venta) y `ventas/pedidos` (listado con búsqueda y filtros por estado y operador
+logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados marcados; detalle en
+`/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
+un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el acceso al ajuste manual de cada variante antes del despacho, el despacho con el operador, el
+código de seguimiento y el costo del operador, la entrega, que pasa la venta a «Entregada», el registro de un pedido no
+entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los

@@ -252,6 +252,15 @@
 
       @if (v.entrega; as entrega) {
         <app-panel titulo="Entrega" sinRelleno>
+          @if (pedidoDeVenta(); as pedido) {
+            <a
+              panel-acciones
+              appBoton="terciario"
+              tamanio="sm"
+              [routerLink]="['/ventas/pedidos', pedido.id]"
+              >Ver pedido</a
+            >
+          }
           <dl class="datos">
             <div>
               <dt>Destinatario</dt>
@@ -275,6 +284,16 @@
               <dt>Costo de envío</dt>
               <dd class="num">{{ v.totalEnvio | ars }}</dd>
             </div>
+            @if (pedidoDeVenta(); as pedido) {
+              <div>
+                <dt>Pedido</dt>
+                <dd>
+                  <app-sello [tono]="estadoPedido(pedido).tono">{{
+                    estadoPedido(pedido).texto
+                  }}</app-sello>
+                </dd>
+              </div>
+            }
           </dl>
         </app-panel>
       }

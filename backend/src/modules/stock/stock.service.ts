@@ -2,6 +2,7 @@ import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
 import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { em } from '../../shared/db/orm';
 import { ordenesCompraService } from '../ordenes-compra/ordenes-compra.service';
+import { cantidadesReservadas } from '../pedidos/pedidos.reservas';
 import { ApiError } from '../../shared/http/api-error';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { ProductoVariante } from '../productos/producto-variante.entity';
@@ -36,6 +37,8 @@ export interface VarianteConTotal {
   precioVigente: number | null;
   /** Pedido a proveedores y todavía no recibido (RNS-MOV-07). */
   pendiente: number;
+  /** Vendido en ventas completadas cuyo pedido todavía no se despachó (RNS-MOV-07). */
+  reservada: number;
 }
 
 export interface DetalleStock extends VarianteConTotal {
@@ -202,7 +205,9 @@ export const stockService = {
     const productos = [...new Set(pagina.datos.map((v) => v.producto.id))];
     const totales = await totalesPorProducto(productos);
     const precios = await preciosVigentes(productos);
-    const pendientes = await ordenesCompraService.cantidadesPendientes(pagina.datos.map((variante) => variante.id));
+    const ids = pagina.datos.map((variante) => variante.id);
+    const pendientes = await ordenesCompraService.cantidadesPendientes(ids);
+    const reservadas = await cantidadesReservadas(ids);
     return {
       ...pagina,
       datos: pagina.datos.map(
@@ -211,6 +216,7 @@ export const stockService = {
           totalProducto: totales.get(variante.producto.id) ?? 0,
           precioVigente: precios.get(variante.producto.id) ?? null,
           pendiente: pendientes.get(variante.id) ?? 0,
+          reservada: reservadas.get(variante.id) ?? 0,
         }),
       ),
     };
@@ -251,6 +257,7 @@ export const stockService = {
     const totales = await totalesPorProducto([variante.producto.id]);
     const precios = await preciosVigentes([variante.producto.id]);
     const pendientes = await ordenesCompraService.cantidadesPendientes([variante.id]);
+    const reservadas = await cantidadesReservadas([variante.id]);
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
@@ -261,6 +268,7 @@ export const stockService = {
       totalProducto: totales.get(variante.producto.id) ?? 0,
       precioVigente: precios.get(variante.producto.id) ?? null,
       pendiente: pendientes.get(variante.id) ?? 0,
+      reservada: reservadas.get(variante.id) ?? 0,
       ultimosMovimientos,
     };
   },

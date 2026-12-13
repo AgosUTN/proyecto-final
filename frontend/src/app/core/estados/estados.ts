@@ -3,6 +3,7 @@ import { components } from '@core/http/generated/api';
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type OrdenCompra = components['schemas']['OrdenCompraFila'];
+type Pedido = components['schemas']['PedidoFila'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -39,6 +40,19 @@ export const ESTADO_ORDEN_COMPRA: Record<OrdenCompra['estado'], Estado> = {
   COMPLETADA: { texto: 'Completada', tono: 'exito' },
   COMPLETADA_CON_FALTANTE: { texto: 'Completada con faltante', tono: 'adv' },
   CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+};
+
+/**
+ * Estados de un pedido (RNS-ENV-02). Pendiente de preparación y preparado esperan una acción del depósito; despachado
+ * está en viaje; no entregado requiere un nuevo despacho o la cancelación de la venta.
+ */
+export const ESTADO_PEDIDO: Record<Pedido['estado'], Estado> = {
+  PENDIENTE_PREPARACION: { texto: 'Pendiente de preparación', tono: 'adv' },
+  PREPARADO: { texto: 'Preparado', tono: 'info' },
+  DESPACHADO: { texto: 'Despachado', tono: 'info' },
+  ENTREGADO: { texto: 'Entregado', tono: 'exito' },
+  NO_ENTREGADO: { texto: 'No entregado', tono: 'error' },
+  CANCELADO: { texto: 'Cancelado', tono: 'neutro' },
 };
 
 /**

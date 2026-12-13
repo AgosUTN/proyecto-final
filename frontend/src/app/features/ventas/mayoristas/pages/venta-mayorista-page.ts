@@ -25,6 +25,7 @@ import {
   calcularTicket,
   conDosDecimales,
 } from '@core/ventas/ticket';
+import { ayudaDeEnvio, proponerEnvio } from '@core/ventas/envio';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
   AccionesFila,
@@ -56,6 +57,7 @@ import {
   sumaDeCuotas,
   sumarDias,
 } from '../data-access/cuotas';
+import { ClienteMayoristaDetalleDto } from '../data-access/models/cliente-mayorista-detalle.dto';
 import {
   CuentaCorrienteDto,
   DatosFiscalesDto,
@@ -184,8 +186,29 @@ export default class VentaMayoristaPage {
   protected readonly claveFila = (linea: LineaTicket) => linea.varianteId;
   protected readonly descripcionFila = (linea: LineaTicket) => linea.producto;
 
-  /** Costo de envío de la venta, que se informa a mano (RNS-VENTA-15). */
+  /** Costo de envío de la venta (RNS-VENTA-15): lo propone la tarifa de la provincia de entrega y se puede cambiar. */
   protected readonly envio = signal(0);
+  private readonly datosCliente = httpResource<Respuesta<ClienteMayoristaDetalleDto>>(() =>
+    this.api.clienteUrl(Number(this.id())),
+  );
+  private readonly envioPropuesto = proponerEnvio({
+    consulta: computed(() => {
+      const provincia = this.datosCliente.hasValue()
+        ? this.datosCliente.value().datos.direccionEntrega.provincia
+        : null;
+      if (!provincia) return null;
+      return { provincia, totalSinEnvio: calcularTicket(this.lineas(), this.reglas(), 0).total };
+    }),
+    pedir: (consulta) => this.api.propuestaEnvio(consulta),
+    aplicar: (importe) => this.envio.set(importe),
+  });
+  protected readonly ayudaEnvio = computed(() => {
+    const propuesta = this.envioPropuesto.propuesta();
+    const sinDescuentos = 'No lleva descuentos.';
+    return propuesta
+      ? `${ayudaDeEnvio(propuesta, this.envioPropuesto.editado())} ${sinDescuentos}`
+      : `Se informa a mano. ${sinDescuentos}`;
+  });
   protected readonly totales = computed(() =>
     calcularTicket(this.lineas(), this.reglas(), this.envio()),
   );
@@ -362,6 +385,7 @@ export default class VentaMayoristaPage {
       campo.value = formatearImporte(this.envio());
       return;
     }
+    if (envio !== this.envio()) this.envioPropuesto.editado.set(true);
     this.envio.set(envio);
     campo.value = formatearImporte(envio);
   }

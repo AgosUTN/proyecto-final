@@ -9,6 +9,7 @@ import { condicionesPagoService } from './modules/condiciones-pago/condiciones-p
 import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
 import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
 import { toleranciasCompraService } from './modules/tolerancias-compra/tolerancias-compra.service';
+import { tarifasEnvioService } from './modules/tarifas-envio/tarifas-envio.service';
 import { usuariosService } from './modules/usuarios/usuarios.service';
 import { configuracionOrm } from './shared/db/mikro-orm.config';
 import { logger } from './shared/logger';
@@ -33,7 +34,7 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
 
 /**
  * Crea los catálogos de filas fijas que falten: canales de venta, medios de pago, política de devolución, datos
- * fiscales y tolerancias de compra (convenciones, sección 7.5), y la condición de pago «Contado» (decisiones de
+ * fiscales, tolerancias de compra y tarifas de envío (convenciones, sección 7.5), y la condición de pago «Contado» (decisiones de
  * implementación, CONDICION_PAGO). Las filas existentes no se modifican.
  */
 async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
@@ -43,13 +44,25 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
     politica: await politicaDevolucionService.asegurarRegistro(),
     datosFiscales: await datosFiscalesService.asegurarRegistro(),
     tolerancias: await toleranciasCompraService.asegurarRegistro(),
+    envios: await tarifasEnvioService.asegurarCatalogo(),
     contado: await condicionesPagoService.asegurarContado(),
   }));
-  if (creados.canales || creados.medios || creados.politica || creados.datosFiscales || creados.tolerancias) {
+  const { envios } = creados;
+  if (
+    creados.canales ||
+    creados.medios ||
+    creados.politica ||
+    creados.datosFiscales ||
+    creados.tolerancias ||
+    envios.tarifas ||
+    envios.configuracion
+  ) {
     const registros = [
       ...(creados.politica ? ['la política de devolución'] : []),
       ...(creados.datosFiscales ? ['los datos fiscales'] : []),
       ...(creados.tolerancias ? ['las tolerancias de compra'] : []),
+      ...(envios.tarifas ? [`${envios.tarifas} tarifas de envío`] : []),
+      ...(envios.configuracion ? ['la configuración de los envíos'] : []),
     ];
     logger.info(
       `Catálogos fijos creados: ${creados.canales} canales de venta, ${creados.medios} medios de pago` +

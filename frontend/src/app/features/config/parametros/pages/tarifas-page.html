@@ -1,0 +1,82 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="tabla-tarifas"
+  [opciones]="secciones"
+  [seleccion]="'envios'"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  id="tabla-tarifas"
+  etiqueta="Tarifas de envío por provincia"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+>
+  <div tabla-herramientas class="tarifas__herramientas">
+    <p class="t-sec">
+      @if (envioGratis(); as minimo) {
+        Envío gratuito en las ventas desde {{ minimo | ars }}, sin contar el envío.
+      } @else {
+        Sin monto mínimo para el envío gratuito.
+      }
+    </p>
+    <button appBoton="secundario" type="button" (click)="editarEnvioGratis()">
+      Editar envío gratuito
+    </button>
+  </div>
+
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="parametros__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="provincia" let-c>
+    <span class="celda-principal">{{ nombreDe(c) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="importe" let-c>
+    @if (c.importe === null) {
+      <span class="t-sec">Sin importe</span>
+    } @else {
+      <span class="num">{{ c.importe | ars }}</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="diasEntrega" let-c>
+    <span class="num">{{ textoDias(c.diasEntrega) }}</span>
+  </ng-template>
+
+  <ng-template appAccionesFila let-c>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + nombreDe(c)"
+      [acciones]="acciones().get(c.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las tarifas de envío"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Catálogo de tarifas de envío sin inicializar"
+      texto="El sistema crea las tarifas de envío al iniciar el servidor. Reiniciar el servidor para completarlas."
+    />
+  }
+</app-tabla>
