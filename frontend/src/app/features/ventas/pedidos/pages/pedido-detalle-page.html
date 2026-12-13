@@ -123,6 +123,14 @@
             >{{ l.codigoSku }}{{ l.color ? ' · ' + l.color : ''
             }}{{ l.tamanio ? ' · ' + l.tamanio : '' }}</span
           >
+          @if (ajustaStock()) {
+            <a
+              class="pedido__ajuste t-peq"
+              routerLink="/inventario/stock"
+              [queryParams]="{ q: l.codigoSku, variante: l.varianteId }"
+              >Ajustar stock</a
+            >
+          }
         </ng-template>
 
         <ng-template appCelda="subtotal" let-l>

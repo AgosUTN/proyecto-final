@@ -777,7 +777,7 @@ provincia y se puede cambiar, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; las devoluciones y el pedido se incorporan con sus módulos) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura, y el enlace a su pedido con su estado para quien gestiona los pedidos; las devoluciones se incorporan con su módulo) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
@@ -785,7 +785,7 @@ y facturación en lote de las ventas seleccionadas, que informa las facturas pen
 último rechazo de ARCA de cada venta) y `ventas/pedidos` (listado con búsqueda y filtros por estado y operador
 logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados marcados; detalle en
 `/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
-un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el despacho con el operador, el
+un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el acceso al ajuste manual de cada variante antes del despacho, el despacho con el operador, el
 código de seguimiento y el costo del operador, la entrega, que pasa la venta a «Entregada», el registro de un pedido no
 entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío). El resto muestra
 `PaginaPendiente` hasta que se implementa.

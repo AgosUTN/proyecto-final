@@ -143,6 +143,13 @@ export default class PedidoDetallePage {
     const pedido = this.pedido();
     return pedido ? ESTADO_VENTA[pedido.estadoVenta] : null;
   });
+  /**
+   * RNS-ENV-13: antes del despacho, quien ajusta el stock accede desde cada línea al ajuste manual de su variante, para
+   * corregir una diferencia encontrada en la verificación física.
+   */
+  protected readonly ajustaStock = computed(
+    () => this.auth.puede('stock:ajustar') && (this.pendiente() || this.preparado()),
+  );
   /** Quien consulta ventas abre el detalle de la venta del pedido. */
   protected readonly veVenta = computed(
     () => this.auth.puede('ventas:leer') || this.auth.puede('ventas:registrar'),

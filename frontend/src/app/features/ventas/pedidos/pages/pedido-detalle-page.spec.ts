@@ -141,6 +141,21 @@ describe('PedidoDetallePage', () => {
     expect(raiz.querySelector('a[href="/ventas/12"]')).toBeNull();
   });
 
+  it('RNS-ENV-13: antes del despacho, quien ajusta el stock accede al ajuste de cada variante', async () => {
+    const { raiz } = await crear(pedido({ estado: 'PREPARADO' }), [
+      'pedidos:gestionar',
+      'stock:ajustar',
+    ]);
+    const enlace = raiz.querySelector('a[href^="/inventario/stock"]');
+    expect(enlace?.textContent?.trim()).toBe('Ajustar stock');
+    expect(enlace?.getAttribute('href')).toContain('variante=1');
+  });
+
+  it('sin el permiso de ajustar el stock, no ofrece el ajuste', async () => {
+    const { raiz } = await crear(pedido({ estado: 'PREPARADO' }));
+    expect(raiz.querySelector('a[href^="/inventario/stock"]')).toBeNull();
+  });
+
   it('enlaza la venta a quien consulta ventas', async () => {
     const { raiz } = await crear(pedido(), ['pedidos:gestionar', 'ventas:leer']);
     expect(raiz.querySelector('a[href="/ventas/12"]')).not.toBeNull();

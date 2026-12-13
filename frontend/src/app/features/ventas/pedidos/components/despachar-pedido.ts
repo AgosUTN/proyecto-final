@@ -72,6 +72,10 @@ export interface DatosDespacho {
             {{ datos.bultos === 1 ? '1 bulto' : datos.bultos + ' bultos' }}.</span
           >
         </label>
+        <p class="t-peq t-sec">
+          Ante una diferencia con las líneas, cancelar el despacho y registrar el ajuste de stock
+          desde la línea del pedido.
+        </p>
         @if (enviado() && form.controls.verificado.invalid) {
           <p class="t-peq despacho__error" role="alert">
             El despacho requiere confirmar la verificación física de la mercadería.
