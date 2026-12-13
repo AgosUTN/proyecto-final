@@ -16,6 +16,11 @@ import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { compromisosPagoOpenApi, compromisosPagoRouter } from './compromisos-pago/compromisos-pago.routes';
 import { CompromisoPago } from './compromisos-pago/compromiso-pago.entity';
+import { PagoProveedor } from './compromisos-pago/pago-proveedor.entity';
+import {
+  cuentaCorrienteProveedorOpenApi,
+  cuentaCorrienteProveedorRouter,
+} from './cuenta-corriente-proveedor/cuenta-corriente-proveedor.routes';
 import { ConfiguracionVencimientos } from './configuracion-vencimientos/configuracion-vencimientos.entity';
 import {
   configuracionVencimientosOpenApi,
@@ -131,6 +136,7 @@ export const MODULOS: Modulo[] = [
     verificadoresUso: comprobantesProveedorVerificadoresUso,
   },
   { ruta: '/compromisos-pago', router: compromisosPagoRouter, openapi: compromisosPagoOpenApi },
+  { ruta: '/proveedores', router: cuentaCorrienteProveedorRouter, openapi: cuentaCorrienteProveedorOpenApi },
   {
     ruta: '/configuracion-vencimientos',
     router: configuracionVencimientosRouter,
@@ -178,5 +184,6 @@ export const ENTIDADES: EntityClass<object>[] = [
   ComprobanteProveedor,
   LineaComprobanteProveedor,
   CompromisoPago,
+  PagoProveedor,
   ConfiguracionVencimientos,
 ];

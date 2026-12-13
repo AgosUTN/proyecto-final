@@ -6,13 +6,21 @@ import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { paginar, type Pagina } from '../../shared/http/paginacion';
 import type { ComprobanteProveedor } from '../comprobantes-proveedor/comprobante-proveedor.entity';
 import { condicionDeBusqueda } from '../comprobantes-proveedor/comprobantes-proveedor.busqueda';
+import { saldoAFavorDisponible } from '../comprobantes-proveedor/comprobantes-proveedor.saldo';
 import { configuracionVencimientosService } from '../configuracion-vencimientos/configuracion-vencimientos.service';
 import { proveedoresService } from '../proveedores/proveedores.service';
 import { CompromisoPago, EstadoCompromisoPago } from './compromiso-pago.entity';
 import { cuotasDe, diasDeAtraso, interesPorMora } from './compromisos-pago.cuotas';
 import { ERRORES } from './compromisos-pago.errors';
 import { historialDe, type MovimientoDeCompromiso } from './compromisos-pago.historial';
-import { FiltroEstadoCompromiso, type CompromisoPagoPaginaDto, type ReclamoAltaDto } from './compromisos-pago.schemas';
+import { controlarFechaDePago, moraAl, registrarPago, type MoraDeCompromiso } from './compromisos-pago.pago';
+import {
+  FiltroEstadoCompromiso,
+  type CompromisoPagoPaginaDto,
+  type PagoAltaDto,
+  type ReclamoAltaDto,
+} from './compromisos-pago.schemas';
+import { PagoProveedor } from './pago-proveedor.entity';
 
 /** Un compromiso con lo que se calcula al consultarlo. Importes en centavos. */
 export interface CompromisoConSituacion {
@@ -25,6 +33,10 @@ export interface CompromisoConSituacion {
 }
 
 export interface DetalleCompromiso extends CompromisoConSituacion {
+  /** Nulo mientras no está PAGADO. Con quien lo registró. */
+  pago: PagoProveedor | null;
+  /** Saldo a favor disponible del proveedor, en centavos. */
+  saldoAFavor: number;
   historial: MovimientoDeCompromiso[];
 }
 
@@ -40,14 +52,14 @@ export async function limitePorVencer(hoy: string): Promise<string> {
   return sumarDias(hoy, await configuracionVencimientosService.diasAnticipacion());
 }
 
-/** Situación de un compromiso a la fecha: lo que no se guarda. */
-export function situacionDe(compromiso: CompromisoPago, hoy: string, limite: string): CompromisoConSituacion {
+/** Situación de un compromiso a la fecha: lo que no se guarda. El interés de uno pagado es el de su pago. */
+function situacionDe(compromiso: CompromisoPago, hoy: string, limite: string, interesPagado: number): CompromisoConSituacion {
   const sinPago = compromiso.estado !== EstadoCompromisoPago.PAGADO;
   const diasAtraso = sinPago ? diasDeAtraso(compromiso.fechaVencimiento, hoy) : 0;
   return {
     compromiso,
     pendiente: sinPago ? compromiso.montoTotal : 0,
-    interes: sinPago ? interesPorMora(compromiso, hoy) : 0,
+    interes: sinPago ? interesPorMora(compromiso, hoy) : interesPagado,
     vencido: diasAtraso > 0,
     porVencer: sinPago && diasAtraso === 0 && compromiso.fechaVencimiento <= limite,
     diasAtraso,
@@ -58,7 +70,12 @@ export function situacionDe(compromiso: CompromisoPago, hoy: string, limite: str
 export async function conSituacion(compromisos: readonly CompromisoPago[]): Promise<CompromisoConSituacion[]> {
   const hoy = diaEnArgentina();
   const limite = await limitePorVencer(hoy);
-  return compromisos.map((compromiso) => situacionDe(compromiso, hoy, limite));
+  const pagados = compromisos.filter(({ estado }) => estado === EstadoCompromisoPago.PAGADO);
+  const pagos = pagados.length
+    ? await em().find(PagoProveedor, { compromiso: { $in: pagados.map(({ id }) => id) } })
+    : [];
+  const intereses = new Map(pagos.map((pago) => [pago.compromiso.id, pago.montoInteresMora]));
+  return compromisos.map((compromiso) => situacionDe(compromiso, hoy, limite, intereses.get(compromiso.id) ?? 0));
 }
 
 /** Condición del filtro por estado; los inferidos dependen de la fecha y de los días de anticipación. */
@@ -75,7 +92,7 @@ async function condicionDeEstado(estado: FiltroEstadoCompromiso): Promise<Filter
  * Compromiso para cambiar su estado, con su proveedor bloqueado: los documentos y los pagos de un proveedor se registran
  * de a uno (convenciones, sección 7.3).
  */
-export async function bloquearCompromiso(id: number): Promise<CompromisoPago> {
+async function bloquearCompromiso(id: number): Promise<CompromisoPago> {
   const { factura } = await buscarOFallar(CompromisoPago, id, { populate: [...POBLAR] });
   await proveedoresService.bloquear(factura.proveedor.id);
   return (await buscarOFallar(CompromisoPago, id, { populate: [...POBLAR], refresh: true })) as CompromisoPago;
@@ -109,7 +126,32 @@ export const compromisosPagoService = {
       refresh: true,
     })) as CompromisoPago;
     const [situacion] = await conSituacion([compromiso]);
-    return { ...situacion!, historial: await historialDe(id) };
+    return {
+      ...situacion!,
+      pago: (await em().findOne(
+        PagoProveedor,
+        { compromiso: id },
+        { populate: ['usuarioRegistro'] },
+      )) as PagoProveedor | null,
+      saldoAFavor: await saldoAFavorDisponible(compromiso.factura.proveedor.id),
+      historial: await historialDe(id),
+    };
+  },
+
+  /** Interés y total de un compromiso sin pago si se paga ese día, para el formulario del pago. */
+  async mora(id: number, fecha = diaEnArgentina()): Promise<MoraDeCompromiso> {
+    const compromiso = (await buscarOFallar(CompromisoPago, id, { populate: ['factura'] })) as CompromisoPago;
+    if (compromiso.estado === EstadoCompromisoPago.PAGADO) throw new ApiError(ERRORES.YA_PAGADO);
+    controlarFechaDePago(compromiso, fecha, 'fecha');
+    return moraAl(compromiso, fecha);
+  },
+
+  /**
+   * Paga un compromiso PENDIENTE por su total, con el interés hasta la fecha del pago (reemplaza RNS-CPG-02 y RNS-CPG-07).
+   */
+  async pagar(id: number, dto: PagoAltaDto): Promise<DetalleCompromiso> {
+    await em().transactional(async () => registrarPago(await bloquearCompromiso(id), dto), TRANSACCION);
+    return compromisosPagoService.obtener(id);
   },
 
   /** Compromisos de una factura, por cuota. */

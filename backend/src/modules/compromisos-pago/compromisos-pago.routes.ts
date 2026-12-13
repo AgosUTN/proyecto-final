@@ -4,9 +4,22 @@ import { idParamsSchema, validar } from '../../shared/http/validar';
 import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { controller } from './compromisos-pago.controller';
-import { compromisoPagoDetalleDto, compromisoPagoFilaDto } from './compromisos-pago.dto';
+import {
+  compromisoPagoDetalleDto,
+  compromisoPagoFilaDto,
+  contadorVencimientosDto,
+  moraCompromisoDto,
+  vencimientosDto,
+} from './compromisos-pago.dto';
 import { ERRORES } from './compromisos-pago.errors';
-import { compromisoPagoPaginaSchema, reclamoAltaSchema } from './compromisos-pago.schemas';
+import {
+  compromisoPagoPaginaSchema,
+  contadorQuerySchema,
+  moraQuerySchema,
+  pagoAltaSchema,
+  reclamoAltaSchema,
+  vencimientosQuerySchema,
+} from './compromisos-pago.schemas';
 
 export const compromisosPagoRouter = Router();
 
@@ -16,11 +29,36 @@ compromisosPagoRouter.get(
   validar({ query: compromisoPagoPaginaSchema }),
   controller.listar,
 );
+// Antes de `/:id`, para que no se interpreten como un id
+compromisosPagoRouter.get(
+  '/vencimientos',
+  requirePermission('compras:gestionar'),
+  validar({ query: vencimientosQuerySchema }),
+  controller.vencimientos,
+);
+compromisosPagoRouter.get(
+  '/vencimientos/contador',
+  requirePermission('compras:gestionar'),
+  validar({ query: contadorQuerySchema }),
+  controller.contarVencimientos,
+);
 compromisosPagoRouter.get(
   '/:id',
   requirePermission('compras:gestionar'),
   validar({ params: idParamsSchema }),
   controller.obtener,
+);
+compromisosPagoRouter.get(
+  '/:id/mora',
+  requirePermission('compras:gestionar'),
+  validar({ params: idParamsSchema, query: moraQuerySchema }),
+  controller.mora,
+);
+compromisosPagoRouter.post(
+  '/:id/pago',
+  requirePermission('compras:gestionar'),
+  validar({ params: idParamsSchema, body: pagoAltaSchema }),
+  controller.pagar,
 );
 compromisosPagoRouter.post(
   '/:id/reclamo',
@@ -55,9 +93,38 @@ export const compromisosPagoOpenApi: DocRuta[] = [
   },
   {
     metodo: 'get',
+    ruta: '/vencimientos',
+    resumen: 'Consultar la agenda de vencimientos',
+    descripcion:
+      'Compromisos vencidos y por vencer (CUU6.2), agrupados por día de vencimiento con el total de cada día. Los días de ' +
+      'anticipación se configuran en `PUT /api/configuracion-vencimientos`. Incluye los que están en reclamo.',
+    permiso: 'compras:gestionar',
+    query: vencimientosQuerySchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Vencimientos por día.',
+      esquema: respuestaDatos(vencimientosDto),
+    },
+  },
+  {
+    metodo: 'get',
+    ruta: '/vencimientos/contador',
+    resumen: 'Contar los compromisos vencidos y por vencer',
+    descripcion: 'Cantidades para el aviso de la aplicación, sin los compromisos.',
+    permiso: 'compras:gestionar',
+    query: contadorQuerySchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Cantidad de vencidos y por vencer.',
+      esquema: respuestaDatos(contadorVencimientosDto),
+    },
+  },
+  {
+    metodo: 'get',
     ruta: '/:id',
     resumen: 'Obtener un compromiso de pago',
-    descripcion: 'Con su factura de origen, su interés por mora a la fecha y su historial.',
+    descripcion: 'Con su factura de origen, su interés por mora a la fecha, su pago, su historial y lo que necesita el formulario del ' +
+      'pago: los métodos que acepta el proveedor y su saldo a favor.',
     permiso: 'compras:gestionar',
     params: idParamsSchema,
     respuesta: {
@@ -65,6 +132,50 @@ export const compromisosPagoOpenApi: DocRuta[] = [
       descripcion: 'Compromiso con su factura.',
       esquema: respuestaDatos(compromisoPagoDetalleDto),
     },
+  },
+  {
+    metodo: 'get',
+    ruta: '/:id/mora',
+    resumen: 'Calcular la mora de un compromiso a una fecha',
+    descripcion:
+      'Interés por mora y total si se paga ese día (`fecha`, por defecto el de hoy). No guarda nada: lo usa el formulario ' +
+      'del pago.',
+    permiso: 'compras:gestionar',
+    params: idParamsSchema,
+    query: moraQuerySchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Interés y total a esa fecha.',
+      esquema: respuestaDatos(moraCompromisoDto),
+    },
+    errores: [ERRORES.YA_PAGADO, ERRORES.FECHA_FUTURA, ERRORES.FECHA_ANTERIOR],
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/pago',
+    resumen: 'Registrar el pago de un compromiso',
+    descripcion:
+      'Paga un compromiso PENDIENTE por su total más el interés por mora hasta `fechaPago`. `montoSaldoAFavor` descuenta ' +
+      'el saldo a favor del proveedor y el resto se paga con dinero: entonces son obligatorios el método, uno de los que ' +
+      'acepta el proveedor, y el número de comprobante y, en una transferencia, la cuenta bancaria. Si todo se cubre con ' +
+      'saldo a favor, esos datos no se guardan. Un pago no se edita ni se anula.',
+    permiso: 'compras:gestionar',
+    params: idParamsSchema,
+    body: pagoAltaSchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Compromiso pagado.',
+      esquema: respuestaDatos(compromisoPagoDetalleDto),
+    },
+    errores: [
+      ERRORES.YA_PAGADO,
+      ERRORES.EN_RECLAMO,
+      ERRORES.FECHA_FUTURA,
+      ERRORES.FECHA_ANTERIOR,
+      ERRORES.SALDO_EXCEDIDO,
+      ERRORES.SALDO_INSUFICIENTE,
+      ERRORES.METODO_NO_ACEPTADO,
+    ],
   },
   {
     metodo: 'post',

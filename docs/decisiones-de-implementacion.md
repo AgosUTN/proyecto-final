@@ -1059,6 +1059,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Se consulta con el permiso `compras:gestionar`. Informa los saldos, los compromisos agrupados por factura y los
   movimientos: facturas, notas de crédito y pagos no anulados, por fecha. Una factura sin imputar figura con su estado,
   pero no suma deuda: la deuda nace con sus compromisos.
+- `antigedad_deuda_dias` son los días desde la `fecha_emision` de la factura más antigua con cuotas sin pago, y 0 sin
+  deuda. `cantidad_comprobantes_vencidos` son las facturas con alguna cuota vencida sin pago. Ninguno se guarda.
 
 ## CONFIGURACION_VENCIMIENTOS
 

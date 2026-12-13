@@ -13903,6 +13903,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compromisos-pago/vencimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar la agenda de vencimientos
+         * @description Compromisos vencidos y por vencer (CUU6.2), agrupados por día de vencimiento con el total de cada día. Los días de anticipación se configuran en `PUT /api/configuracion-vencimientos`. Incluye los que están en reclamo.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    proveedorId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Vencimientos por día. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VencimientosCompromisos"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago/vencimientos/contador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contar los compromisos vencidos y por vencer
+         * @description Cantidades para el aviso de la aplicación, sin los compromisos.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cantidad de vencidos y por vencer. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ContadorVencimientos"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compromisos-pago/{id}": {
         parameters: {
             query?: never;
@@ -13912,7 +14072,7 @@ export interface paths {
         };
         /**
          * Obtener un compromiso de pago
-         * @description Con su factura de origen, su interés por mora a la fecha y su historial.
+         * @description Con su factura de origen, su interés por mora a la fecha, su pago, su historial y lo que necesita el formulario del pago: los métodos que acepta el proveedor y su saldo a favor.
          *
          *     Permiso requerido: `compras:gestionar`.
          */
@@ -13987,6 +14147,243 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago/{id}/mora": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calcular la mora de un compromiso a una fecha
+         * @description Interés por mora y total si se paga ese día (`fecha`, por defecto el de hoy). No guarda nada: lo usa el formulario del pago.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    fecha?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Interés y total a esa fecha. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["MoraDeCompromiso"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROMISO_PAGO_YA_PAGADO`: El compromiso ya está pagado.
+                 *
+                 *     `COMPROMISO_PAGO_FECHA_FUTURA`: La fecha de pago no puede ser posterior al día de hoy.
+                 *
+                 *     `COMPROMISO_PAGO_FECHA_ANTERIOR`: La fecha de pago no puede ser anterior a la emisión de la factura.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compromisos-pago/{id}/pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar el pago de un compromiso
+         * @description Paga un compromiso PENDIENTE por su total más el interés por mora hasta `fechaPago`. `montoSaldoAFavor` descuenta el saldo a favor del proveedor y el resto se paga con dinero: entonces son obligatorios el método, uno de los que acepta el proveedor, y el número de comprobante y, en una transferencia, la cuenta bancaria. Si todo se cubre con saldo a favor, esos datos no se guardan. Un pago no se edita ni se anula.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PagoProveedorAlta"];
+                };
+            };
+            responses: {
+                /** @description Compromiso pagado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompromisoPagoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `COMPROMISO_PAGO_YA_PAGADO`: El compromiso ya está pagado.
+                 *
+                 *     `COMPROMISO_PAGO_EN_RECLAMO`: El compromiso está en reclamo y no puede pagarse hasta resolverlo.
+                 *
+                 *     `COMPROMISO_PAGO_FECHA_FUTURA`: La fecha de pago no puede ser posterior al día de hoy.
+                 *
+                 *     `COMPROMISO_PAGO_FECHA_ANTERIOR`: La fecha de pago no puede ser anterior a la emisión de la factura.
+                 *
+                 *     `COMPROMISO_PAGO_SALDO_EXCEDIDO`: El saldo a favor aplicado no puede superar el total que se paga.
+                 *
+                 *     `COMPROMISO_PAGO_SALDO_INSUFICIENTE`: El proveedor no tiene ese saldo a favor disponible.
+                 *
+                 *     `COMPROMISO_PAGO_METODO_NO_ACEPTADO`: El método de pago no es uno de los que acepta el proveedor.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -14202,6 +14599,96 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proveedores/{id}/cuenta-corriente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la cuenta corriente de un proveedor
+         * @description Saldo deudor, saldo a favor e interés acumulado a la fecha, las facturas con sus cuotas y los movimientos: facturas, notas de crédito y pagos. Se calcula al consultarla. Una factura sin imputar figura con su estado y no suma deuda.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cuenta corriente del proveedor. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CuentaCorrienteProveedor"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14846,6 +15333,14 @@ export interface components {
             precioUnitario: number;
             importe?: number | null;
             lineaRecepcionId?: number | null;
+        };
+        PagoProveedorAlta: {
+            fechaPago?: string | null;
+            montoSaldoAFavor: number;
+            metodoPago?: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO") | null;
+            numeroComprobante?: string | null;
+            numeroCuentaBancaria?: string | null;
+            observaciones?: string | null;
         };
         ReclamoCompromisoAlta: {
             motivo: string;
@@ -16076,6 +16571,22 @@ export interface components {
             tasaInteresMoraAnual: number;
             condicionPago: components["schemas"]["CondicionPagoFila"] | null;
         };
+        VencimientosCompromisos: {
+            diasAnticipacion: number;
+            dias: components["schemas"]["DiaDeVencimiento"][];
+        };
+        DiaDeVencimiento: {
+            /** Format: date */
+            fecha: string;
+            vencido: boolean;
+            montoPendiente: number;
+            interesMora: number;
+            compromisos: components["schemas"]["CompromisoPagoFila"][];
+        };
+        ContadorVencimientos: {
+            vencidos: number;
+            porVencer: number;
+        };
         CompromisoPagoDetalle: {
             id: number;
             identificador: string;
@@ -16100,6 +16611,9 @@ export interface components {
             plazoPagoDias: number;
             tasaInteresMoraAnual: number;
             motivoReclamo: string | null;
+            metodosPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO")[];
+            saldoAFavor: number;
+            pago: components["schemas"]["PagoProveedor"] | null;
             historial: components["schemas"]["MovimientoDeCompromiso"][];
         };
         FacturaDeCompromiso: {
@@ -16113,6 +16627,21 @@ export interface components {
             estado: "PENDIENTE" | "OBSERVADO" | "IMPUTADO" | "ANULADO";
             importeTotal: number;
         };
+        PagoProveedor: {
+            id: number;
+            /** Format: date */
+            fechaPago: string;
+            montoPagado: number;
+            montoSaldoAFavor: number;
+            montoInteresMora: number;
+            metodoPago: ("TRANSFERENCIA" | "CHEQUE" | "EFECTIVO") | null;
+            numeroComprobante: string | null;
+            numeroCuentaBancaria: string | null;
+            observaciones: string | null;
+            registrador: string;
+            /** Format: date-time */
+            fechaRegistro: string;
+        };
         MovimientoDeCompromiso: {
             /** @enum {string} */
             hecho: "GENERADO" | "RECLAMO_ABIERTO" | "RECLAMO_RESUELTO" | "PAGADO";
@@ -16120,6 +16649,50 @@ export interface components {
             fechaHora: string;
             usuario: string;
             motivo: string | null;
+        };
+        MoraDeCompromiso: {
+            /** Format: date */
+            fecha: string;
+            diasAtraso: number;
+            interesMora: number;
+            total: number;
+        };
+        CuentaCorrienteProveedor: {
+            proveedorId: number;
+            proveedor: string;
+            cuitProveedor: string;
+            saldoDeudor: number;
+            saldoAFavor: number;
+            interesAcumuladoMora: number;
+            antiguedadDeudaDias: number;
+            cantidadComprobantesVencidos: number;
+            facturas: components["schemas"]["FacturaDeCuentaCorriente"][];
+            movimientos: components["schemas"]["MovimientoDeCuentaCorriente"][];
+        };
+        FacturaDeCuentaCorriente: {
+            id: number;
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO";
+            denominacion: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "OBSERVADO" | "IMPUTADO" | "ANULADO";
+            importeTotal: number;
+            montoPendiente: number;
+            compromisos: components["schemas"]["CompromisoPagoFila"][];
+        };
+        MovimientoDeCuentaCorriente: {
+            /** @enum {string} */
+            tipo: "FACTURA" | "NOTA_CREDITO" | "PAGO";
+            /** Format: date */
+            fecha: string;
+            descripcion: string;
+            importe: number;
+            comprobante: components["schemas"]["ComprobanteProveedorReferencia"] | null;
+            compromisoId: number | null;
+            montoSaldoAFavor: number | null;
+            montoInteresMora: number | null;
         };
         ConfiguracionVencimientosDetalle: {
             diasAnticipacionVencimientos: number;

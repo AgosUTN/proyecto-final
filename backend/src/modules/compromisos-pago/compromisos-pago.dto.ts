@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { comprobanteReferenciaDto } from '../comprobantes-proveedor/comprobante-referencia';
+import { MetodoPagoProveedor } from '../proveedores/proveedor.entity';
 import { EstadoCompromisoPago } from './compromiso-pago.entity';
 import { HechoCompromiso } from './compromisos-pago.historial';
 
@@ -44,6 +45,62 @@ export const movimientoDeCompromisoDto = z
   })
   .meta({ id: 'MovimientoDeCompromiso' });
 
+export const pagoProveedorDto = z
+  .object({
+    id: z.number().int(),
+    fechaPago: z.iso.date(),
+    /** Parte pagada con dinero. */
+    montoPagado: z.number(),
+    /** Parte cubierta con saldo a favor. */
+    montoSaldoAFavor: z.number(),
+    montoInteresMora: z.number(),
+    /** Nulos, como la cuenta, si todo se cubrió con saldo a favor. */
+    metodoPago: z.enum(MetodoPagoProveedor).nullable(),
+    numeroComprobante: z.string().nullable(),
+    numeroCuentaBancaria: z.string().nullable(),
+    observaciones: z.string().nullable(),
+    /** Nombre de usuario de quien registró el pago. */
+    registrador: z.string(),
+    fechaRegistro: z.iso.datetime(),
+  })
+  .meta({ id: 'PagoProveedor' });
+
+export const moraCompromisoDto = z
+  .object({
+    /** Día al que se calcula. */
+    fecha: z.iso.date(),
+    diasAtraso: z.number().int(),
+    interesMora: z.number(),
+    /** Importe de la cuota más el interés. */
+    total: z.number(),
+  })
+  .meta({ id: 'MoraDeCompromiso' });
+
+export const vencimientosDto = z
+  .object({
+    /** Días de anticipación que definen qué está por vencer. */
+    diasAnticipacion: z.number().int(),
+    dias: z.array(
+      z
+        .object({
+          fecha: z.iso.date(),
+          /** Si el día ya pasó. */
+          vencido: z.boolean(),
+          /** Suma de las cuotas del día, sin el interés. */
+          montoPendiente: z.number(),
+          /** Suma de los intereses por mora a la fecha. */
+          interesMora: z.number(),
+          compromisos: z.array(compromisoPagoFilaDto),
+        })
+        .meta({ id: 'DiaDeVencimiento' }),
+    ),
+  })
+  .meta({ id: 'VencimientosCompromisos' });
+
+export const contadorVencimientosDto = z
+  .object({ vencidos: z.number().int(), porVencer: z.number().int() })
+  .meta({ id: 'ContadorVencimientos' });
+
 export const compromisoPagoDetalleDto = compromisoPagoFilaDto
   .extend({
     cuitProveedor: z.string(),
@@ -57,7 +114,16 @@ export const compromisoPagoDetalleDto = compromisoPagoFilaDto
     tasaInteresMoraAnual: z.number(),
     /** Solo mientras está EN_RECLAMO. */
     motivoReclamo: z.string().nullable(),
+    /** Métodos de pago que acepta el proveedor. */
+    metodosPago: z.array(z.enum(MetodoPagoProveedor)),
+    /** Saldo a favor disponible del proveedor, que puede usarse en el pago. */
+    saldoAFavor: z.number(),
+    /** Nulo mientras no está PAGADO. */
+    pago: pagoProveedorDto.nullable(),
     historial: z.array(movimientoDeCompromisoDto),
   })
   .meta({ id: 'CompromisoPagoDetalle' });
+export type PagoProveedorDto = z.infer<typeof pagoProveedorDto>;
+export type MoraCompromisoDto = z.infer<typeof moraCompromisoDto>;
+export type VencimientosDto = z.infer<typeof vencimientosDto>;
 export type CompromisoPagoDetalleDto = z.infer<typeof compromisoPagoDetalleDto>;

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { montoSchema } from '../../shared/dinero';
 import { esquemaPagina } from '../../shared/http/paginacion';
+import { MetodoPagoProveedor } from '../proveedores/proveedor.entity';
 
 const MOTIVO_MAXIMO = 500;
 
@@ -37,3 +39,48 @@ export const reclamoAltaSchema = z
   .strict()
   .meta({ id: 'ReclamoCompromisoAlta' });
 export type ReclamoAltaDto = z.infer<typeof reclamoAltaSchema>;
+
+/** Texto opcional; vacío equivale a no informarlo. */
+const textoOpcional = (maximo: number) =>
+  z
+    .string()
+    .trim()
+    .max(maximo)
+    .nullish()
+    .transform((valor) => valor || null);
+
+/**
+ * Pago de un compromiso por su total, con el interés hasta `fechaPago`. Lo que no cubre el saldo a favor se paga con
+ * dinero; el servicio calcula ese importe y exige entonces el método y sus datos.
+ */
+export const pagoAltaSchema = z
+  .object({
+    /** Día del pago; por defecto, el de hoy. */
+    fechaPago: z.iso
+      .date()
+      .nullish()
+      .transform((valor) => valor ?? null),
+    /** De 0 al saldo a favor disponible del proveedor. */
+    montoSaldoAFavor: montoSchema,
+    metodoPago: z
+      .enum(MetodoPagoProveedor)
+      .nullish()
+      .transform((valor) => valor ?? null),
+    numeroComprobante: textoOpcional(50),
+    /** Solo se guarda en las transferencias. */
+    numeroCuentaBancaria: textoOpcional(50),
+    observaciones: textoOpcional(1000),
+  })
+  .strict()
+  .meta({ id: 'PagoProveedorAlta' });
+export type PagoAltaDto = z.infer<typeof pagoAltaSchema>;
+
+/** Día al que se calcula la mora; por defecto, el de hoy. */
+export const moraQuerySchema = z.object({ fecha: dia });
+export type MoraQueryDto = z.infer<typeof moraQuerySchema>;
+
+export const vencimientosQuerySchema = z.object({ proveedorId: z.coerce.number().int().positive().optional() });
+export type VencimientosQueryDto = z.infer<typeof vencimientosQuerySchema>;
+
+/** El contador no recibe parámetros. */
+export const contadorQuerySchema = z.object({}).strict();
