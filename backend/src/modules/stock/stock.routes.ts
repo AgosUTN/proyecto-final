@@ -14,7 +14,13 @@ export const stockRouter = Router();
 // La venta en mostrador busca las variantes con su precio y su stock (CUU1.1)
 stockRouter.get(
   '/',
-  requirePermission('stock:leer', 'ventas:registrar', 'ventas:editar', 'mayoristas:administrar'),
+  requirePermission(
+    'stock:leer',
+    'ventas:registrar',
+    'ventas:editar',
+    'mayoristas:administrar',
+    'descuentos:editar',
+  ),
   validar({ query: stockPaginaSchema }),
   controller.listar,
 );
@@ -42,9 +48,9 @@ export const stockOpenApi: DocRuta[] = [
       'Una fila por variante de un bien, activas e inactivas salvo que se filtre por `activo`; los servicios no tienen ' +
       'stock y no figuran. Búsqueda (`q`) por nombre o ' +
       'código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con ' +
-      'unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos ' +
-      'y órdenes de compra (RNS-MOV-07).',
-    permiso: ['stock:leer', 'ventas:registrar', 'ventas:editar', 'mayoristas:administrar'],
+      'unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente se calculan con los pedidos y las ' +
+      'órdenes de compra (RNS-MOV-07).',
+    permiso: ['stock:leer', 'ventas:registrar', 'ventas:editar', 'mayoristas:administrar', 'descuentos:editar'],
     query: stockPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de stock por variante.', esquema: respuestaPagina(stockFilaDto) },
   },

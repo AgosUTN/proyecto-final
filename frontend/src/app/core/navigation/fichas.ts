@@ -1,6 +1,6 @@
 import { Provider, inject } from '@angular/core';
 import { AuthStore } from '@core/auth/auth.store';
-import { Permiso } from '@core/auth/permisos';
+import { Permiso, cumplePermiso } from '@core/auth/permisos';
 import { FichaRegistrada, REGISTRO_FICHAS } from '@shared/ui';
 import { FEATURES, FeatureDef } from './feature.types';
 
@@ -23,7 +23,7 @@ export function registroDeFichas(
         entidad: ficha.entidad,
         ubicacion: ficha.ubicacion ?? ubicacionMenu,
         componente: ficha.componente,
-        permitida: () => (permiso ? puede(permiso) : true),
+        permitida: () => (permiso ? cumplePermiso(permiso, puede) : true),
       });
     }
   }

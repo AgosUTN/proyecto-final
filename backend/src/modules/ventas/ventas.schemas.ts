@@ -5,7 +5,7 @@ import { montoPositivoSchema, montoSchema } from '../../shared/dinero';
 import { direccionSchema } from '../../shared/direccion';
 import { esquemaPagina } from '../../shared/http/paginacion';
 import { porcentajeSchema } from '../../shared/porcentaje';
-import { TipoDocumento } from '../../shared/tipo-documento';
+import { TipoDocumento, TipoDocumentoDestinatario } from '../../shared/tipo-documento';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
 import { EstadoFacturacion, EstadoVenta } from './venta.entity';
@@ -114,8 +114,32 @@ export const entregaSchema = z
       .nullish()
       .transform((valor) => valor || null),
     direccion: direccionSchema,
+    /** Opcionales: los copia el pedido. El tipo y el número del documento se informan juntos (RNS-ENV-06). */
+    emailDestinatario: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(254)
+      .pipe(z.union([z.literal(''), z.email()]))
+      .nullish()
+      .transform((valor) => valor || null),
+    tipoDocumento: z
+      .enum(TipoDocumentoDestinatario)
+      .nullish()
+      .transform((valor) => valor ?? null),
+    numeroDocumento: z
+      .string()
+      .trim()
+      .max(20)
+      .nullish()
+      .transform((valor) => valor || null),
   })
   .strict()
+  .superRefine((entrega, ctx) => {
+    if ((entrega.tipoDocumento === null) === (entrega.numeroDocumento === null)) return;
+    const campo = entrega.tipoDocumento === null ? 'tipoDocumento' : 'numeroDocumento';
+    ctx.addIssue({ code: 'invalid_type', expected: 'string', path: [campo], input: undefined });
+  })
   .meta({ id: 'EntregaAlta' });
 export type EntregaDto = z.infer<typeof entregaSchema>;
 

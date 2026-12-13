@@ -233,6 +233,33 @@ describe('VentaEditarPage', () => {
     expect(raiz.querySelector('app-datos-entrega')).toBeNull();
   });
 
+  it('conserva el correo electrónico y el documento del destinatario', async () => {
+    const entrega = {
+      nombreDestinatario: 'Ana Duarte',
+      telefonoContacto: null,
+      emailDestinatario: 'ana@ejemplo.com',
+      tipoDocumento: 'DNI' as const,
+      numeroDocumento: '30111222',
+      direccion: {
+        calle: 'San Martín',
+        numero: '100',
+        piso: null,
+        departamento: null,
+        codigoPostal: '2000',
+        localidad: 'Rosario',
+        provincia: 'SANTA_FE' as const,
+      },
+    };
+    const f = await crear(venta({ canal: 'REDES_SOCIALES', estado: 'COMPLETADA', entrega }));
+    await f.cambiar('.linea-venta__cantidad', '2');
+    await f.escribirMotivo('Se llevó dos copas.');
+    await f.pulsar('Guardar cambios');
+    const solicitud = f.backend.expectOne((r) => r.method === 'PUT' && r.url === 'ventas/430');
+    expect(solicitud.request.body.entrega).toEqual(entrega);
+    solicitud.flush({ datos: venta() });
+    await esperar();
+  });
+
   it('informa la diferencia de dinero y guarda los datos completos con su versión', async () => {
     const f = await crear();
     await f.cambiar('.linea-venta__cantidad', '2');

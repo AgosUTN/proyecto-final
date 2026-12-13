@@ -1,14 +1,15 @@
-import { CondicionPagoFilaDto } from './models/condicion-pago.dto';
-
-/** Límites de las decisiones de implementación (CONDICION_PAGO), los mismos que valida el backend. */
-export const CUOTAS_MAXIMAS = 36;
-export const DIAS_MAXIMOS = 365;
-export const NOMBRE_MAXIMO = 100;
-
 /** Con más cuotas, los vencimientos se resumen en un rango para que el texto entre en la tabla. */
 const CUOTAS_ENUMERADAS = 6;
 
-type Plan = Pick<CondicionPagoFilaDto, 'cantidadCuotas' | 'diasPrimeraCuota' | 'diasEntreCuotas'>;
+/**
+ * Plan de cuotas de una condición de pago, o el que copió una orden de compra o una factura al emitirse. Estructural,
+ * para que `shared` no dependa de una feature.
+ */
+export interface PlanCuotas {
+  cantidadCuotas: number;
+  diasPrimeraCuota: number;
+  diasEntreCuotas: number;
+}
 
 const numero = (valor: number) => valor.toLocaleString('es-AR');
 
@@ -32,7 +33,7 @@ export function textoDeVencimientos({
   cantidadCuotas,
   diasPrimeraCuota,
   diasEntreCuotas,
-}: Plan): string {
+}: PlanCuotas): string {
   const dias = Array.from(
     { length: cantidadCuotas },
     (_, i) => diasPrimeraCuota + i * diasEntreCuotas,

@@ -273,6 +273,14 @@ describe('Edición de ventas', () => {
       expect(sin).toMatchObject({ estado: 'ENTREGADA', totalEnvio: 0, entrega: null });
     });
 
+    it('modifica el correo electrónico y el documento del destinatario, y los informa en el historial', async () => {
+      const { id } = await registrar({ canal: 'REDES_SOCIALES', entrega: ENTREGA });
+      const entrega = { ...ENTREGA, emailDestinatario: 'lucia@ejemplo.test', tipoDocumento: 'DNI', numeroDocumento: '30111222' };
+      const { body } = await editar(id, { entrega }).expect(200);
+      expect(body.datos.entrega).toMatchObject(entrega);
+      expect(JSON.stringify(body.datos.ediciones)).toContain('DNI 30111222');
+    });
+
     it('conserva el IVA y los precios registrados aunque cambien el producto o los datos fiscales', async () => {
       const venta = await registrar();
       await cambiarFiscales(contexto, { alicuotaIvaGeneral: 10.5, preciosIncluyenIva: false });

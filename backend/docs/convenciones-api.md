@@ -341,6 +341,8 @@ Todas las respuestas de error tienen la forma que espera el frontend (`ApiError`
   (por ejemplo, `{ "nombre": "CATEGORIA_NOMBRE_DUPLICADO" }`). Si no hay campos, la propiedad se omite.
 - `detalle` solo aparece cuando un servicio externo informó algo sobre el error, como el motivo de un rechazo de
   ARCA (sección 7.11). Es el texto del servicio, sin modificar.
+- `excesos` solo aparece cuando un documento de compra supera una tolerancia: cada valor con su `campo`
+  (`lineas.2.cantidadRemito`), el `maximo` admitido y el `exceso`.
 
 ### 5.2 Manejador central
 
@@ -530,7 +532,9 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   lo usan: ventas, compras o movimientos de stock se conectan con productos sin crear dependencias circulares.
 - Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
   agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor), `stock` (variante con
-  movimientos) y `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas).
+  movimientos), `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas), `ordenes-compra`
+  (proveedor con órdenes, variante y producto con líneas de orden), `recepciones` (proveedor con recepciones, variante
+  y producto recibidos) y `descuentos` (categoría, producto y variante que son el alcance de un descuento).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -539,6 +543,9 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - Toda operación que escribe más de una entidad se ejecuta dentro de `em().transactional(...)`. Dentro del callback,
   `em()` devuelve el EntityManager de la transacción, de modo que los servicios de otros módulos que se llamen ahí
   participan de ella.
+- Las operaciones que leen un dato derivado después de esperar un bloqueo usan el nivel READ COMMITTED: con el nivel por
+  defecto de MySQL, la transacción seguiría viendo lo confirmado antes de esperar. Así lo hacen las recepciones, que
+  bloquean las órdenes de compra con `ordenesCompraService.paraRecibir` y calculan lo que les queda por consumir.
 - Las operaciones sobre stock bloquean la fila (`LockMode.PESSIMISTIC_WRITE`) para evitar ventas simultáneas de
   la misma unidad. Lo hace `stockService.registrarMovimiento`, dentro de su propia transacción o de la de quien lo
   llama; el ajuste manual convierte la cantidad contada en diferencia con la fila ya bloqueada.
@@ -563,7 +570,8 @@ servicio no escribe la auditoría a mano.
   sus valores, como `hashContrasena`), `ignorar` (propiedades que no se auditan, como `ultimoAcceso`) y `cuando` (la
   entidad se audita solo si la condición se cumple). `Venta`, `LineaVenta` y `Cuota` se auditan únicamente durante la
   edición de una venta, con `contextoEdicion` (`modules/ventas/edicion.contexto.ts`). Hoy se auditan siempre
-  `Categoria`, `ClienteMayorista`, `CondicionPago`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
+  `Categoria`, `ClienteMayorista`, `CondicionPago`, `Descuento`, `OrdenCompra`, `Pedido`, `Producto`,
+  `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
   marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
@@ -590,18 +598,20 @@ servicio no escribe la auditoría a mano.
   registro del arranque informa la base en uso. Los tests usan siempre la base de prueba del servicio local (`PRUEBAS_DB_NAME`, `PRUEBAS_DB_USER` y
   `PRUEBAS_DB_PASSWORD`), porque vacían sus tablas.
 - Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
-  «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
-  `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
+  «Administrador» con todos los permisos del catálogo, los roles de referencia de RNS-ROL-01 (Gerente, Vendedor,
+  Operario de depósito y Administrativo, `ROLES_DE_REFERENCIA`) cuyo nombre no exista y el usuario definido por
+  `ADMIN_USUARIO`, `ADMIN_EMAIL` y `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
-  política de devolución, los datos fiscales y las tolerancias de compra que falten, con valores iniciales que el administrador ajusta desde
+  política de devolución, los datos fiscales, las tolerancias de compra, las tarifas de envío (una por provincia) y
+  la configuración de los envíos que falten, con valores iniciales que el administrador ajusta desde
   Parámetros. Las filas existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se
   consultan y se editan. Crea además la condición de pago «Contado» si no existe; las condiciones de pago son un
   maestro con alta y edición.
 
 ### 7.6 Archivos
 
-Los archivos que guardan los módulos (por ahora, las fotos de productos) pasan por `archivosService`
+Los archivos que guardan los módulos (las fotos de productos y los remitos de las recepciones) pasan por `archivosService`
 (`modules/archivos`), que expone una interfaz única: `guardar`, `obtener` y `eliminar`. Dónde quedan los bytes lo
 decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 
@@ -614,8 +624,14 @@ decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 - Quien guarda un archivo conserva su clave. Si el almacenamiento no publica una dirección, el módulo sirve el archivo
   a través de su propia ruta, con su permiso (por ejemplo, `GET /api/productos/fotos/:fotoId/archivo`).
 - `modules/archivos` no tiene rutas ni DTOs: solo registra su entidad en `ENTIDADES`.
-- Los PDF de los comprobantes se arman con `pdfmake` (`comprobantes.pdf.ts`), con las fuentes estándar de PDF y sin
-  recursos externos. Se generan la primera vez que se piden (`GET /api/comprobantes/:id/archivo`) y quedan guardados.
+- Los PDF se arman con `pdfmake`, con las fuentes estándar de PDF y sin recursos externos. La configuración de
+  `pdfmake` y los formatos de importe, fecha y porcentaje están en `shared/pdf.ts`, junto con `generarBuffer`; cada
+  módulo arma su documento (`comprobantes.pdf.ts`, `ordenes-compra.pdf.ts`).
+- Los PDF de los comprobantes se generan la primera vez que se piden (`GET /api/comprobantes/:id/archivo`) y quedan
+  guardados.
+- Los PDF de las órdenes de compra (`GET /api/ordenes-compra/:id/archivo`) se generan en cada pedido y no se guardan,
+  porque reflejan el estado de la orden: la cancelada y la cerrada con faltante lo informan. Se responden con
+  `Cache-Control: no-store` y se descargan como adjunto (`oc-2026-0001.pdf`).
 - Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
   subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
 
@@ -648,8 +664,16 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declara `comprobantes` (`comprobantes.eventos.ts`): emite el ticket de la venta completada, corrige el
-  de la venta editada y emite la nota de crédito de la venta cancelada. Pedidos registrará la creación del pedido de una venta completada.
+- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación de una venta con devoluciones en
+  curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la venta
+  cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
+  ticket de la venta completada, corrige el de la venta editada y emite la nota de crédito de la venta cancelada. Se ejecutan en el orden de
+  `modules/index.ts`: devoluciones y pedidos van antes, para que su rechazo ocurra antes de emitir la nota.
+- Devoluciones marca la línea y la venta con devolución parcial o total con `ventasService.registrarDevolucion`, e
+  imputa el reintegro a las cuotas pendientes con `ventasService.imputarACuotas`, después de bloquear la venta y luego
+  la devolución.
+- Pedidos devuelve la venta a ENTREGADA con `ventasService.marcarEntregada` cuando registra la entrega (RNS-ENV-16),
+  después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
 ### 7.9 Correo electrónico
@@ -688,6 +712,9 @@ de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verific
   las líneas que no indican un descuento (decisiones de implementación, `LINEA_VENTA`).
 - `GET /api/ventas/descuento-vigente` (`ventas:registrar`) informa el de una línea que se está cargando, para que la
   pantalla lo proponga.
+- Lo declara `descuentos` (`descuentos.proveedor.ts`): rigen los descuentos no cancelados cuya vigencia incluye el día
+  de hoy, cuyo alcance incluye la variante y cuya cantidad mínima cubre la de la línea; entre ellos, el de mayor
+  beneficio (decisiones de implementación, `DESCUENTO`).
 - Los tests registran un proveedor con `registrarProveedorDeDescuentos` y lo quitan al terminar.
 
 ### 7.11 Autorización de comprobantes ante ARCA

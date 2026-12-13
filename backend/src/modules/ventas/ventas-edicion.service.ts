@@ -141,6 +141,9 @@ function aplicarEntrega(venta: Venta, entrega: EntregaDto | null, totalEnvio: nu
 
   venta.nombreDestinatario = entrega?.nombreDestinatario ?? null;
   venta.telefonoContacto = entrega?.telefonoContacto ?? null;
+  venta.emailDestinatario = entrega?.emailDestinatario ?? null;
+  venta.tipoDocumentoDestinatario = entrega?.tipoDocumento ?? null;
+  venta.numeroDocumentoDestinatario = entrega?.numeroDocumento ?? null;
   if (!entrega) venta.direccionDestino = null;
   else if (venta.direccionDestino) Object.assign(venta.direccionDestino, entrega.direccion);
   else venta.direccionDestino = Object.assign(new Direccion(), entrega.direccion);

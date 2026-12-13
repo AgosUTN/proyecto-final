@@ -1,0 +1,173 @@
+<app-cabecera titulo="Órdenes de compra" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="secundario" routerLink="sugerencias">Sugerencias de reposición</a>
+  @if (puedeEmitir()) {
+    <a cabecera-acciones appBoton="primario" routerLink="nueva">
+      <app-icono nombre="mas" />Nueva orden
+    </a>
+  }
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Órdenes de compra"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-orden">Buscar por número de orden, proveedor o CUIT</label>
+    <input
+      id="buscar-orden"
+      class="ordenes__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por número, proveedor o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-estado">Filtrar por estado</label>
+    <select
+      id="filtro-estado"
+      class="ordenes__selector"
+      appInput
+      [value]="filtro('estado')"
+      (change)="filtrar('estado', $event)"
+    >
+      <option value="">Todos los estados</option>
+      @for (opcion of opcionesEstado; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estado') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    @if (filtraProveedor()) {
+      <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+      <select
+        id="filtro-proveedor"
+        class="ordenes__selector ordenes__selector--ancho"
+        appInput
+        [value]="filtro('proveedorId')"
+        (change)="filtrar('proveedorId', $event)"
+      >
+        <option value="">Todos los proveedores</option>
+        @for (p of opcionesProveedor(); track p.id) {
+          <option [value]="p.id" [selected]="filtro('proveedorId') === '' + p.id">
+            {{ p.razonSocial }}
+          </option>
+        }
+      </select>
+    }
+    <label class="ordenes__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="filtro('desde')"
+        [max]="filtro('hasta')"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="ordenes__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="filtro('hasta')"
+        [min]="filtro('desde')"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="ordenes__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="ordenes__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="numero" let-o>
+    <a class="celda-principal num sin-corte" [routerLink]="[o.id, 'ver']">{{ o.numeroOrden }}</a>
+  </ng-template>
+
+  <ng-template appCelda="fecha" let-o>
+    <span class="num sin-corte">{{ o.fechaEmision | fecha }}</span>
+  </ng-template>
+
+  <ng-template appCelda="entrega" let-o>
+    <span class="num sin-corte">{{ o.fechaEntregaEstimada | fecha }}</span>
+  </ng-template>
+
+  <ng-template appCelda="estado" let-o>
+    <app-sello [tono]="estadoDe(o).tono">{{ estadoDe(o).texto }}</app-sello>
+  </ng-template>
+
+  <ng-template appCelda="total" let-o>
+    <span class="num celda-principal">{{ o.montoTotal | ars }}</span>
+  </ng-template>
+
+  <ng-template appAccionesFila let-o>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de la orden ' + o.numeroOrden"
+      [acciones]="menu().get(o.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las órdenes de compra"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna orden coincide con los filtros"
+      texto="Ajustar la búsqueda, el estado, el proveedor o las fechas, o quitar los filtros para ver todas las órdenes."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Emitir la primera orden de compra"
+      texto="Cada orden registra el proveedor, la condición de pago y las variantes pedidas, y queda enviada al emitirse."
+    >
+      @if (puedeEmitir()) {
+        <a vacio-acciones appBoton="secundario" routerLink="nueva">
+          <app-icono nombre="mas" />Nueva orden
+        </a>
+      }
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

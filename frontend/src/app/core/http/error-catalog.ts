@@ -79,6 +79,70 @@ const TEXTOS: Record<string, string> = {
   // Condiciones de pago
   CONDICION_PAGO_NOMBRE_DUPLICADO: 'Ya existe una condición de pago con ese nombre.',
 
+  // Órdenes de compra
+  ORDEN_COMPRA_PROVEEDOR_NO_DISPONIBLE:
+    'El proveedor no existe o está inactivo y no recibe nuevas órdenes de compra.',
+  ORDEN_COMPRA_CONDICION_NO_DISPONIBLE:
+    'La condición de pago no existe o está inactiva. Debe seleccionarse una condición activa.',
+  ORDEN_COMPRA_VARIANTE_REPETIDA:
+    'La variante figura en otra línea de la orden. Cada variante se incluye una sola vez.',
+  ORDEN_COMPRA_VARIANTE_NO_DISPONIBLE:
+    'La variante no existe o está inactiva, o su producto está inactivo.',
+  ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR:
+    'El producto de la variante no tiene al proveedor de la orden entre sus proveedores.',
+  ORDEN_COMPRA_TIPOS_MEZCLADOS: 'Todas las líneas de una orden deben ser bienes o todas servicios.',
+  ORDEN_COMPRA_MONTO_MINIMO:
+    'El total de la orden no alcanza el monto mínimo de compra del proveedor.',
+  ORDEN_COMPRA_MONTO_EXCEDIDO: 'El total de la orden supera el importe máximo admitido.',
+  ORDEN_COMPRA_NO_CANCELABLE: 'Solo se cancela una orden de compra en estado Enviada.',
+  ORDEN_COMPRA_CON_DOCUMENTOS:
+    'La orden de compra tiene remitos o facturas registrados y no puede cancelarse.',
+  ORDEN_COMPRA_NO_CERRABLE:
+    'Solo se cierra con faltante una orden de compra en estado Parcialmente recibida.',
+  // Descuentos
+  DESCUENTO_SERVICIO: 'Un producto de tipo servicio no se vende y no admite descuentos.',
+  DESCUENTO_FECHA_FIN_PASADA: 'La fecha de fin no puede ser anterior al día de hoy.',
+  DESCUENTO_CANCELADO: 'El descuento está cancelado y no admite modificaciones.',
+  DESCUENTO_FINALIZADO: 'El descuento finalizó y no admite modificaciones.',
+
+  // Recepciones de mercadería
+  RECEPCION_PROVEEDOR_NO_DISPONIBLE:
+    'El proveedor no existe o está inactivo. Debe seleccionarse un proveedor activo.',
+  RECEPCION_REMITO_DUPLICADO: 'Ya existe una recepción con ese número de remito para el proveedor.',
+  RECEPCION_FECHA_FUTURA: 'La fecha de recepción no puede ser posterior al día de hoy.',
+  RECEPCION_SIN_ORDEN_NO_PERMITIDA:
+    'La recepción debe asociarse al menos con una orden de compra. El registro sin orden requiere un permiso específico.',
+  RECEPCION_ORDEN_NO_DISPONIBLE:
+    'Una de las órdenes de compra ya no admite remitos o no corresponde al proveedor. Quitarla y seleccionarla nuevamente.',
+  RECEPCION_ORDEN_SIN_LINEAS: 'Cada orden de compra debe tener al menos una línea en la recepción.',
+  RECEPCION_LINEA_ORDEN_INVALIDA:
+    'La línea no corresponde a una línea de las órdenes de compra seleccionadas.',
+  RECEPCION_VARIANTE_NO_DISPONIBLE:
+    'La variante no existe, está inactiva, corresponde a un servicio o su producto no es del proveedor.',
+  RECEPCION_VARIANTE_EN_ORDEN:
+    'La variante figura en una de las órdenes de compra seleccionadas. Quitar la línea y agregar la variante nuevamente.',
+  RECEPCION_LINEA_REPETIDA:
+    'La variante ya tiene una línea en ese estado. Se admite una línea por estado.',
+  RECEPCION_LINEA_SIN_CANTIDAD: 'La línea debe informar una cantidad mayor que 0.',
+  RECEPCION_REMITO_EN_OTRA_LINEA:
+    'La cantidad del remito se informa en la línea conforme de la variante o, si no la tiene, en la primera no conforme.',
+  RECEPCION_SOBRANTE_NO_ADMITIDO:
+    'La cantidad recibida supera la del remito y lo que admite la orden de compra.',
+  RECEPCION_TOLERANCIA_SUPERADA:
+    'Supera la tolerancia de cantidad. La recepción solo se registra con el permiso para aprobar tolerancias y un motivo.',
+  RECEPCION_MOTIVO_APROBACION_REQUERIDO:
+    'La recepción supera la tolerancia de cantidad. El motivo de la aprobación es obligatorio.',
+  RECEPCION_REMITO_FORMATO: 'El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.',
+  RECEPCION_REMITO_YA_ADJUNTO: 'La recepción ya tiene el archivo del remito, que no se reemplaza.',
+  RECEPCION_LINEA_SIN_INCIDENCIA: 'La línea no tiene una incidencia para resolver.',
+  RECEPCION_LINEA_RESUELTA: 'La incidencia ya tiene una resolución, que no se modifica.',
+  RECEPCION_RESOLUCION_NO_PERMITIDA:
+    'La resolución seleccionada no corresponde a la incidencia de la línea.',
+  RECEPCION_FECHA_COMPROMETIDA_ANTERIOR:
+    'La fecha de entrega comprometida no puede ser anterior al día de hoy.',
+  RECEPCION_ORDEN_CERRADA:
+    'La orden de compra ya no admite remitos y la reposición no puede esperarse. Seleccionar otra resolución.',
+
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:
     'La categoría superior tiene productos asignados y no admite subcategorías.',
@@ -117,7 +181,7 @@ const TEXTOS: Record<string, string> = {
 
   // Datos fiscales
   DATOS_FISCALES_INCOMPLETOS:
-    'El CUIT y la razón social del negocio están pendientes. Deben informarse en Parámetros, en Datos fiscales, para registrar ventas.',
+    'El CUIT y la razón social del negocio están pendientes. Deben informarse en Parámetros, en Datos fiscales, para registrar ventas y generar documentos.',
 
   // Campos (validación del servidor, convenciones de la API, sección 4)
   REQUERIDO: 'Campo obligatorio.',
@@ -127,6 +191,48 @@ const TEXTOS: Record<string, string> = {
   FUERA_DE_RANGO: 'El valor está fuera del rango permitido.',
   VALOR_NO_PERMITIDO: 'El valor no está entre las opciones permitidas.',
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
+
+  // Devoluciones
+  DEVOLUCION_VENTA_NO_ENTREGADA:
+    'Solo una venta entregada o con una devolución parcial admite una solicitud de devolución.',
+  DEVOLUCION_LINEA_AJENA: 'La línea indicada no pertenece a la venta.',
+  DEVOLUCION_CANTIDAD_EXCEDIDA:
+    'La cantidad supera lo vendido menos lo ya solicitado en otras devoluciones de la línea.',
+  DEVOLUCION_FUERA_DE_PLAZO:
+    'El plazo de la política de devolución venció: solo se admiten los motivos imputables al negocio.',
+  DEVOLUCION_NO_EVALUABLE:
+    'La devolución ya fue evaluada. Actualizar la pantalla para ver su estado.',
+  DEVOLUCION_NO_RECIBIBLE: 'Solo una devolución aprobada registra la recepción de la mercadería.',
+  DEVOLUCION_NO_PROCESABLE: 'Solo una devolución recibida admite el reintegro.',
+  DEVOLUCION_METODO_NO_DISPONIBLE:
+    'El reintegro al medio de pago requiere que la venta se haya cobrado con el procesador de pagos.',
+  DEVOLUCION_VENTA_PENDIENTE_FACTURACION:
+    'La venta está pendiente de facturación. Emitir la factura antes de procesar el reintegro.',
+  DEVOLUCION_REINTEGRO_RECHAZADO:
+    'El procesador de pagos rechazó el reintegro. Reintentar o seleccionar otro método.',
+  DEVOLUCION_SIN_NOTA_PENDIENTE:
+    'Solo una devolución procesada cuya nota de crédito se anuló admite una nueva emisión.',
+  DEVOLUCION_EN_CURSO:
+    'La venta tiene devoluciones en curso. Para cancelarla, deben rechazarse o procesarse antes.',
+
+  // Pedidos
+  PEDIDO_NO_PREPARABLE:
+    'El pedido ya fue preparado o cancelado. Actualizar la pantalla para ver su estado.',
+  PEDIDO_SIN_BULTOS: 'El pedido requiere al menos un bulto para quedar preparado.',
+  PEDIDO_BULTOS_NO_EDITABLES:
+    'Los bultos se modifican solo mientras el pedido está pendiente de preparación.',
+  PEDIDO_VALOR_DECLARADO_EXCEDIDO:
+    'La suma de los valores declarados supera el importe de las líneas de la venta.',
+  PEDIDO_NO_DESPACHABLE: 'Solo un pedido preparado admite el despacho.',
+  PEDIDO_NO_ENTREGABLE: 'Solo un pedido despachado registra su entrega o su falta de entrega.',
+  PEDIDO_NO_REINTENTABLE: 'Solo un pedido no entregado admite un nuevo despacho.',
+  PEDIDO_NO_EDITABLE: 'Un pedido entregado o cancelado no admite modificaciones.',
+  PEDIDO_FECHA_ESTIMADA_NO_EDITABLE:
+    'La fecha de entrega estimada se modifica solo hasta el despacho del pedido.',
+  PEDIDO_ENVIO_ANTES_DEL_DESPACHO:
+    'El código de seguimiento y el costo del operador se registran a partir del despacho.',
+  PEDIDO_DESPACHADO:
+    'La venta tiene su pedido despachado o entregado y no admite cancelación. Si la mercadería vuelve sin entregarse, registrar primero el pedido como no entregado.',
 
   // Ventas
   VENTA_VARIANTE_SERVICIO:

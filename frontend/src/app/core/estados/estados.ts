@@ -4,6 +4,10 @@ type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type Publicacion = components['schemas']['PublicacionTiendanube'];
 type CompraTienda = components['schemas']['CompraTiendanube'];
+type OrdenCompra = components['schemas']['OrdenCompraFila'];
+type LineaRecepcion = components['schemas']['LineaRecepcion'];
+type Pedido = components['schemas']['PedidoFila'];
+type Devolucion = components['schemas']['DevolucionFila'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -28,6 +32,52 @@ export const ESTADO_FACTURACION: Record<Venta['estadoFacturacion'], Estado> = {
   FACTURADA: { texto: 'Facturada', tono: 'exito' },
   PENDIENTE_FACTURACION: { texto: 'Pendiente de facturación', tono: 'adv' },
   SIN_FACTURAR: { texto: 'Sin facturar', tono: 'neutro' },
+};
+
+/**
+ * Estados de una orden de compra (decisiones de implementación, ORDEN_COMPRA). Enviada y parcialmente recibida esperan
+ * remitos y facturas; la completada con faltante se cerró sin recibir todo lo pedido (RNS-OC-07).
+ */
+export const ESTADO_ORDEN_COMPRA: Record<OrdenCompra['estado'], Estado> = {
+  ENVIADA: { texto: 'Enviada', tono: 'info' },
+  PARCIALMENTE_RECIBIDA: { texto: 'Parcialmente recibida', tono: 'info' },
+  COMPLETADA: { texto: 'Completada', tono: 'exito' },
+  COMPLETADA_CON_FALTANTE: { texto: 'Completada con faltante', tono: 'adv' },
+  CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+};
+
+/** Estado de los productos de una línea de recepción (RNS-REC-05): solo los conformes entran al stock al registrarla. */
+export const ESTADO_PRODUCTO: Record<LineaRecepcion['estadoProducto'], Estado> = {
+  CONFORME: { texto: 'Conforme', tono: 'exito' },
+  DANADO: { texto: 'Dañado', tono: 'error' },
+  INCORRECTO: { texto: 'Incorrecto', tono: 'error' },
+};
+
+/**
+ * Estados de un pedido (RNS-ENV-02). Pendiente de preparación y preparado esperan una acción del depósito; despachado
+ * está en viaje; no entregado requiere un nuevo despacho o la cancelación de la venta.
+ */
+export const ESTADO_PEDIDO: Record<Pedido['estado'], Estado> = {
+  PENDIENTE_PREPARACION: { texto: 'Pendiente de preparación', tono: 'adv' },
+  PREPARADO: { texto: 'Preparado', tono: 'info' },
+  DESPACHADO: { texto: 'Despachado', tono: 'info' },
+  ENTREGADO: { texto: 'Entregado', tono: 'exito' },
+  NO_ENTREGADO: { texto: 'No entregado', tono: 'error' },
+  CANCELADO: { texto: 'Cancelado', tono: 'neutro' },
+};
+
+/**
+ * Estados de una devolución (decisiones de implementación, DEVOLUCIÓN). Pendiente de aprobación espera la evaluación;
+ * aprobada, la mercadería; recibida, el reintegro. Las rechazadas y la procesada no requieren acción.
+ */
+export const ESTADO_DEVOLUCION: Record<Devolucion['estado'], Estado> = {
+  SOLICITADA: { texto: 'Solicitada', tono: 'adv' },
+  PENDIENTE_APROBACION: { texto: 'Pendiente de aprobación', tono: 'adv' },
+  APROBADA: { texto: 'Aprobada', tono: 'info' },
+  RECHAZADA: { texto: 'Rechazada', tono: 'error' },
+  RECIBIDA: { texto: 'Recibida', tono: 'info' },
+  RECHAZADA_EN_RECEPCION: { texto: 'Rechazada en la recepción', tono: 'error' },
+  PROCESADA: { texto: 'Procesada', tono: 'exito' },
 };
 
 /**

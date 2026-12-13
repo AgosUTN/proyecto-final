@@ -1139,9 +1139,9 @@ export interface paths {
         };
         /**
          * Listar categorías
-         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría; con `stock:leer`, para filtrar el stock.
+         * @description Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles una categoría; con `stock:leer`, para filtrar el stock; con `analisis:leer`, para filtrar el stock sin rotación.
          *
-         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`, `stock:leer`.
+         *     Permiso requerido: uno de `parametros:editar`, `productos:leer`, `stock:leer`, `descuentos:editar`, `analisis:leer`.
          */
         get: {
             parameters: {
@@ -2935,9 +2935,9 @@ export interface paths {
         };
         /**
          * Listar proveedores
-         * @description Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
+         * @description Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores; con `recepciones:registrar`, para elegir el proveedor de una recepción.
          *
-         *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`.
+         *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`, `recepciones:registrar`.
          */
         get: {
             parameters: {
@@ -4082,7 +4082,7 @@ export interface paths {
          * Listar productos
          * @description Búsqueda por nombre, código interno o SKU de una variante (`q`) y filtros por categoría, proveedor, estado y nivel de stock. Los productos inactivos se omiten salvo con `incluirInactivos=true`. El precio es el vigente y el stock, la suma de sus variantes.
          *
-         *     Permiso requerido: `productos:leer`.
+         *     Permiso requerido: uno de `productos:leer`, `descuentos:editar`.
          */
         get: {
             parameters: {
@@ -5000,9 +5000,9 @@ export interface paths {
         };
         /**
          * Listar el stock por variante
-         * @description Una fila por variante de un bien, activas e inactivas salvo que se filtre por `activo`; los servicios no tienen stock y no figuran. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente valen 0 hasta que existan pedidos y órdenes de compra (RNS-MOV-07).
+         * @description Una fila por variante de un bien, activas e inactivas salvo que se filtre por `activo`; los servicios no tienen stock y no figuran. Búsqueda (`q`) por nombre o código interno del producto y por SKU. `nivel=SIN_STOCK`: variantes sin unidades; `nivel=BAJO`: variantes con unidades cuyo producto suma menos que su stock mínimo. Reservada y pendiente se calculan con los pedidos y las órdenes de compra (RNS-MOV-07).
          *
-         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `ventas:editar`, `mayoristas:administrar`.
+         *     Permiso requerido: uno de `stock:leer`, `ventas:registrar`, `ventas:editar`, `mayoristas:administrar`, `descuentos:editar`.
          */
         get: {
             parameters: {
@@ -5457,6 +5457,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sin-rotacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detectar el stock sin rotación
+         * @description CUU8.1: variantes activas de bienes activos con stock disponible y sin ventas no canceladas en los últimos `periodo` días (30, 60 o 90). Una variante que nunca se vendió cuenta los días desde su alta. El valor inmovilizado es el disponible por el costo vigente del producto; la respuesta suma el de todas las variantes detectadas. Búsqueda (`q`) por nombre o código interno del producto y por SKU; filtro por categoría.
+         *
+         *     Permiso requerido: `analisis:leer`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "diasSinVenta" | "valorInmovilizado" | "producto";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    periodo?: number;
+                    categoriaId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de variantes sin rotación. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SinRotacionPagina"];
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auditoria": {
         parameters: {
             query?: never;
@@ -5478,7 +5563,7 @@ export interface paths {
                     orden?: "fechaHora" | "id";
                     direccion?: "asc" | "desc";
                     q?: string;
-                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "CUOTA" | "LINEA_VENTA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO" | "VENTA";
+                    entidad?: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "CUOTA" | "DESCUENTO" | "LINEA_VENTA" | "ORDEN_COMPRA" | "PEDIDO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO" | "VENTA";
                     idEntidad?: number;
                     usuarioId?: number;
                     accion?: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -6369,6 +6454,503 @@ export interface paths {
                 };
                 /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas-de-envio/configuracion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la configuración de los envíos
+         * @description Registro único, creado vacío al arrancar: el monto mínimo para el envío gratuito (RNS-VENTA-15).
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Configuración vigente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ConfiguracionEnvio"];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar la configuración de los envíos
+         * @description Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfiguracionEnvioEdicion"];
+                };
+            };
+            responses: {
+                /** @description Configuración actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ConfiguracionEnvio"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas-de-envio/propuesta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proponer el envío de una venta
+         * @description Importe del envío a una provincia según su tarifa, o 0 si el total sin el envío alcanza el mínimo para el envío gratuito, y la entrega estimada. Lo usan la venta por redes sociales y la venta mayorista, que lo pueden cambiar.
+         *
+         *     Permiso requerido: uno de `ventas:registrar`, `mayoristas:administrar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+                    totalSinEnvio: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Envío propuesto. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PropuestaEnvio"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas-de-envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las tarifas de envío
+         * @description Catálogo fijo: una tarifa por provincia, creada al arrancar. No tiene alta ni baja.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "provincia" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de tarifas. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["TarifaEnvioFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas-de-envio/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una tarifa de envío
+         * @description Permiso requerido: `parametros:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la tarifa. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["TarifaEnvioDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar una tarifa de envío
+         * @description Edita el importe y los días de entrega. La provincia es fija y no se edita.
+         *
+         *     Permiso requerido: `parametros:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TarifaEnvioEdicion"];
+                };
+            };
+            responses: {
+                /** @description Tarifa actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["TarifaEnvioDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8332,6 +8914,2055 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devoluciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las devoluciones
+         * @description Búsqueda por número de devolución (`D-12`), número de venta (`V-412`), SKU o nombre del producto (`q`). Filtros por estado, motivo y venta. Por defecto, de la más reciente a la más antigua.
+         *
+         *     Permiso requerido: uno de `devoluciones:registrar`, `devoluciones:verificar`, `devoluciones:evaluar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fechaDevolucion" | "id" | "estado";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "SOLICITADA" | "PENDIENTE_APROBACION" | "APROBADA" | "RECHAZADA" | "RECIBIDA" | "RECHAZADA_EN_RECEPCION" | "PROCESADA";
+                    motivo?: "DEFECTO_FABRICACION" | "PRODUCTO_EQUIVOCADO" | "DANADO_EN_ENVIO" | "CAMBIO_OPINION" | "OTRO";
+                    ventaId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de devoluciones. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Solicitar una devolución
+         * @description CUU10.1: una devolución por línea, en estado PENDIENTE_APROBACION. La venta debe estar ENTREGADA o con devolución parcial (RNS-DEV-11) y la cantidad no supera la vendida menos la ya solicitada (RNS-DEV-03). Fuera del plazo de la política solo se admiten los motivos imputables al negocio (RNS-DEV-07). El importe a reintegrar es lo pagado por las unidades devueltas, con su descuento e IVA (RNS-DEV-05).
+         *
+         *     Permiso requerido: `devoluciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SolicitudDevolucion"];
+                };
+            };
+            responses: {
+                /** @description Devoluciones creadas. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionFila"][];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DEVOLUCION_VENTA_NO_ENTREGADA`: Solo se solicita la devolución de una venta entregada o con una devolución parcial.
+                 *
+                 *     `DEVOLUCION_LINEA_AJENA`: La línea indicada no pertenece a la venta.
+                 *
+                 *     `DEVOLUCION_CANTIDAD_EXCEDIDA`: La cantidad supera lo que queda por devolver de la línea.
+                 *
+                 *     `DEVOLUCION_FUERA_DE_PLAZO`: El plazo para devolver por este motivo venció según la política de devolución.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/ventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las ventas que admiten una devolución
+         * @description Ventas ENTREGADA o DEVOLUCION_PARCIAL (RNS-DEV-11). Búsqueda por número de venta, cliente mayorista, receptor de la factura o destinatario (`q`).
+         *
+         *     Permiso requerido: `devoluciones:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fechaVenta" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de ventas. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDevolvible"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/ventas/{ventaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una venta para solicitar una devolución
+         * @description Líneas de la venta con la cantidad ya solicitada en devoluciones no rechazadas y la que queda por devolver, el día de la entrega y el plazo de la política de devolución.
+         *
+         *     Permiso requerido: `devoluciones:registrar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ventaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Venta con sus líneas. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaParaDevolver"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEVOLUCION_VENTA_NO_ENTREGADA`: Solo se solicita la devolución de una venta entregada o con una devolución parcial. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una devolución
+         * @description Venta, variante, importes, evaluación, recepción, reintegro y nota de crédito.
+         *
+         *     Permiso requerido: uno de `devoluciones:registrar`, `devoluciones:verificar`, `devoluciones:evaluar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la devolución. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}/evaluar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluar una devolución
+         * @description CUU10.4: PENDIENTE_APROBACION → APROBADA o RECHAZADA, con quien evalúa (RNS-EVAL-04). El rechazo exige observaciones (RNS-EVAL-03). El envío se reembolsa si el motivo es imputable al negocio, salvo que la evaluación indique otra cosa (RNS-DEV-09), y una sola vez por venta.
+         *
+         *     Permiso requerido: `devoluciones:evaluar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EvaluacionDevolucion"];
+                };
+            };
+            responses: {
+                /** @description Devolución evaluada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEVOLUCION_NO_EVALUABLE`: Solo se evalúa una devolución pendiente de aprobación. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}/recibir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar la recepción de una devolución
+         * @description CUU10.2: APROBADA → RECIBIDA. La mercadería ingresa al stock con un movimiento DEVOLUCION (RNS-VMO-02); si no es apta para reingresar, sale con un movimiento PERDIDA con las observaciones.
+         *
+         *     Permiso requerido: `devoluciones:verificar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecepcionDevolucion"];
+                };
+            };
+            responses: {
+                /** @description Devolución recibida. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEVOLUCION_NO_RECIBIBLE`: Solo se recibe una devolución aprobada. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}/rechazar-recepcion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rechazar una devolución en la recepción
+         * @description APROBADA → RECHAZADA_EN_RECEPCION, cuando la mercadería recibida no corresponde a lo aprobado. No hay movimiento de stock ni reintegro.
+         *
+         *     Permiso requerido: `devoluciones:evaluar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RechazoRecepcionDevolucion"];
+                };
+            };
+            responses: {
+                /** @description Devolución rechazada en la recepción. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEVOLUCION_NO_RECIBIBLE`: Solo se recibe una devolución aprobada. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}/procesar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Procesar el reintegro de una devolución
+         * @description CUU10.3: RECIBIDA → PROCESADA. La venta no puede estar pendiente de facturación. El importe cancela primero las cuotas pendientes de la venta, desde la última, y el resto se reintegra con el método elegido; con REINTEGRO_PROCESADOR, a través del procesador de pagos. Emite la nota de crédito por el total (RNS-VMO-02) y marca la línea y la venta con devolución parcial o total.
+         *
+         *     Permiso requerido: `devoluciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReintegroDevolucion"];
+                };
+            };
+            responses: {
+                /** @description Devolución procesada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DEVOLUCION_NO_PROCESABLE`: Solo se reintegra una devolución recibida.
+                 *
+                 *     `DEVOLUCION_VENTA_PENDIENTE_FACTURACION`: La venta está pendiente de facturación. Se requiere emitir su factura antes del reintegro.
+                 *
+                 *     `DEVOLUCION_METODO_NO_DISPONIBLE`: El método de reintegro no está disponible para esta venta.
+                 *
+                 *     `DEVOLUCION_REINTEGRO_RECHAZADO`: El procesador de pagos rechazó el reintegro. Se puede reintentar o elegir otro método.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}/nota-credito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir nuevamente la nota de crédito de una devolución
+         * @description Para una devolución procesada cuya nota de crédito pendiente de autorización se anuló.
+         *
+         *     Permiso requerido: `devoluciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Nota de crédito emitida. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DEVOLUCION_SIN_NOTA_PENDIENTE`: Solo se emite de nuevo la nota de crédito de una devolución procesada cuya nota se anuló. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los pedidos
+         * @description Búsqueda por destinatario, localidad, código de seguimiento o número de venta (`q`). Filtros por estado y operador logístico. Cada pedido informa si está demorado: su fecha estimada pasó y no se entregó ni se canceló.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fechaEntregaEstimada" | "venta" | "destinatario" | "estado";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "PENDIENTE_PREPARACION" | "PREPARADO" | "DESPACHADO" | "ENTREGADO" | "NO_ENTREGADO" | "CANCELADO";
+                    operadorLogistico?: "PROPIO" | "ANDREANI";
+                    ventaId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de pedidos. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un pedido
+         * @description Destinatario, destino, fechas, líneas de la venta y bultos.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle del pedido. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Modificar un pedido
+         * @description La fecha de entrega estimada se modifica hasta el despacho; el código de seguimiento y el costo del operador, desde el despacho (RNS-ENV-12). Un pedido entregado o cancelado no se modifica.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PedidoEdicion"];
+                };
+            };
+            responses: {
+                /** @description Pedido modificado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `PEDIDO_NO_EDITABLE`: Un pedido entregado o cancelado no se modifica.
+                 *
+                 *     `PEDIDO_FECHA_ESTIMADA_NO_EDITABLE`: La fecha de entrega estimada se modifica solo hasta el despacho.
+                 *
+                 *     `PEDIDO_ENVIO_ANTES_DEL_DESPACHO`: El código de seguimiento y el costo del operador se registran desde el despacho.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/bulto-propuesto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proponer el bulto del pedido
+         * @description RNS-ENV-15: peso estimado (peso unitario por cantidad), la mayor de cada medida entre las variantes de la venta y, como valor declarado, la suma de los subtotales de las líneas. Un dato sin valor en el catálogo queda vacío.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bulto propuesto. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["BultoPropuesto"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/bultos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplazar los bultos de un pedido
+         * @description Solo con el pedido PENDIENTE_PREPARACION. Hasta 20 bultos, con peso y medidas mayores que 0. La suma de los valores declarados no supera la de los subtotales de las líneas (RNS-ENV-09).
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BultosPedido"];
+                };
+            };
+            responses: {
+                /** @description Bultos registrados. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `PEDIDO_BULTOS_NO_EDITABLES`: Los bultos se modifican solo mientras el pedido está pendiente de preparación.
+                 *
+                 *     `PEDIDO_VALOR_DECLARADO_EXCEDIDO`: La suma de los valores declarados supera el importe de las líneas de la venta.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/preparar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar la preparación de un pedido
+         * @description PENDIENTE_PREPARACION → PREPARADO, con al menos un bulto (RNS-ENV-08). Registra la fecha y a quien la confirma (RNS-ENV-07).
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pedido preparado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `PEDIDO_NO_PREPARABLE`: Solo un pedido pendiente de preparación se prepara.
+                 *
+                 *     `PEDIDO_SIN_BULTOS`: El pedido requiere al menos un bulto para quedar preparado.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/despachar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Despachar un pedido
+         * @description PREPARADO → DESPACHADO, después de la verificación física de la mercadería (RNS-ENV-13). Registra la fecha, el operador logístico y, si ya se conocen, el código de seguimiento y el costo del operador.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DespachoPedido"];
+                };
+            };
+            responses: {
+                /** @description Pedido despachado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PEDIDO_NO_DESPACHABLE`: Solo un pedido preparado se despacha. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/entregar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar la entrega de un pedido
+         * @description DESPACHADO → ENTREGADO, con la fecha de entrega. La venta pasa a ENTREGADA en el mismo acto (RNS-ENV-16).
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pedido entregado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PEDIDO_NO_ENTREGABLE`: Solo un pedido despachado registra su entrega o su falta de entrega. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/no-entregado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar que un pedido no se entregó
+         * @description DESPACHADO → NO_ENTREGADO. Se despacha nuevamente con `reintentar` o, si la mercadería volvió al negocio, se cancela su venta.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pedido no entregado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PEDIDO_NO_ENTREGABLE`: Solo un pedido despachado registra su entrega o su falta de entrega. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/reintentar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Despachar nuevamente un pedido no entregado
+         * @description NO_ENTREGADO → DESPACHADO, con la nueva fecha de despacho.
+         *
+         *     Permiso requerido: `pedidos:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pedido despachado nuevamente. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["PedidoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PEDIDO_NO_REINTENTABLE`: Solo un pedido no entregado se despacha nuevamente. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comprobantes": {
         parameters: {
             query?: never;
@@ -10247,6 +12878,2347 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las órdenes de compra
+         * @description Búsqueda por número, razón social o CUIT del proveedor (`q`). Filtros por estado, proveedor y rango de días de emisión (`desde` y `hasta`, inclusive). Lo más reciente primero, salvo otra dirección.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "numero" | "proveedor" | "total" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+                    proveedorId?: number;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de órdenes de compra. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Guardar una orden de compra
+         * @description La orden queda emitida, en estado ENVIADA, con el número siguiente del año (`OC-AAAA-NNNN`), la fecha de emisión, la de entrega estimada (emisión más el plazo de entrega del proveedor) y las copias de la condición de pago y de la tasa de mora del proveedor. De 1 a 100 líneas, cada variante una sola vez y todas del mismo tipo. El monto total no es menor que el monto mínimo de compra del proveedor (RNS-OC-09). Los errores de una línea apuntan a `lineas.N.varianteId`.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrdenCompraAlta"];
+                };
+            };
+            responses: {
+                /** @description Orden guardada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `ORDEN_COMPRA_PROVEEDOR_NO_DISPONIBLE`: El proveedor no existe o está inactivo y no recibe nuevas órdenes de compra.
+                 *
+                 *     `ORDEN_COMPRA_CONDICION_NO_DISPONIBLE`: La condición de pago no existe o está inactiva.
+                 *
+                 *     `ORDEN_COMPRA_VARIANTE_REPETIDA`: La variante figura en otra línea de la orden. Cada variante se incluye una sola vez.
+                 *
+                 *     `ORDEN_COMPRA_VARIANTE_NO_DISPONIBLE`: La variante no existe o está inactiva, o su producto está inactivo.
+                 *
+                 *     `ORDEN_COMPRA_VARIANTE_DE_OTRO_PROVEEDOR`: El producto de la variante no tiene al proveedor de la orden entre sus proveedores.
+                 *
+                 *     `ORDEN_COMPRA_TIPOS_MEZCLADOS`: Todas las líneas de una orden deben ser bienes o todas servicios.
+                 *
+                 *     `ORDEN_COMPRA_MONTO_MINIMO`: El monto total de la orden es menor que el monto mínimo de compra del proveedor.
+                 *
+                 *     `ORDEN_COMPRA_MONTO_EXCEDIDO`: El monto total de la orden supera el importe máximo admitido.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/variantes-elegibles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar las variantes que pueden agregarse a una orden
+         * @description Variantes activas de productos activos que tienen al proveedor entre sus proveedores (RNS-OC-10) y, con `tipo`, del tipo de las demás líneas. Búsqueda por SKU, nombre o código interno del producto (`q`). Cada una con el costo vigente de su producto, que precarga el precio de la línea.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "producto" | "sku";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId: number;
+                    tipo?: "BIEN" | "SERVICIO";
+                    soloBajoMinimo?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de variantes elegibles. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VarianteElegibleOrdenCompra"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/sugerencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sugerir la reposición de un proveedor
+         * @description Sugerencia de reposición por reglas (CUU5.1): variantes de bienes activas, de productos activos del proveedor, cuyo stock disponible más lo pendiente de recibir es menor que el stock mínimo del producto. Cantidad sugerida: stock mínimo + ⌈demanda diaria × (plazo de entrega del proveedor + 30)⌉ − (disponible + pendiente), con un mínimo de 1; la demanda diaria son las unidades vendidas en los últimos 90 días en ventas no canceladas, divididas por 90. Sin ventas en ese período, la sugerencia es de baja confianza y solo repone el stock mínimo. No se guarda; un proveedor inactivo no tiene sugerencias. Ordenadas por producto y SKU.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    proveedorId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Variantes que se sugiere pedir al proveedor. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["SugerenciaReposicion"][];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/sugerencias/proveedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los proveedores con sugerencias de reposición
+         * @description Proveedores activos con al menos una variante sugerida, con la cantidad de variantes, ordenados por razón social. Una variante cuenta para cada proveedor activo de su producto.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Proveedores con sugerencias de reposición. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ProveedorConSugerencias"][];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una orden de compra
+         * @description Cabecera, condición de pago copiada y líneas con sus cantidades recibida, consumida, facturada y pendiente.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la orden. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar una orden de compra
+         * @description Solo una orden ENVIADA sin recepciones ni facturas no anuladas.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Orden cancelada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `ORDEN_COMPRA_NO_CANCELABLE`: Solo se cancela una orden de compra en estado Enviada.
+                 *
+                 *     `ORDEN_COMPRA_CON_DOCUMENTOS`: La orden de compra tiene recepciones o facturas registradas y no puede cancelarse.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}/cerrar-con-faltante": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cerrar una orden de compra con faltante
+         * @description Solo una orden PARCIALMENTE_RECIBIDA, con un motivo de hasta 500 caracteres (RNS-OC-07). Pasa a COMPLETADA_CON_FALTANTE, deja de admitir remitos y facturas, y lo no recibido deja de contar como pendiente.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrdenCompraCierreConFaltante"];
+                };
+            };
+            responses: {
+                /** @description Orden cerrada con faltante. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenCompraDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ORDEN_COMPRA_NO_CERRABLE`: Solo se cierra con faltante una orden de compra en estado Parcialmente recibida. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/{id}/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el PDF de una orden de compra
+         * @description Orden en hoja A4 para descargar: los datos fiscales del negocio, el proveedor, la condición de pago y el interés copiados en la orden, las líneas con su total, las observaciones y quien la emitió. La orden cancelada lleva la leyenda «Orden cancelada»; la cerrada con faltante, «Cerrada con faltante» y su motivo. Se genera en cada pedido y no se guarda, porque refleja el estado de la orden. Requiere el CUIT y la razón social del negocio.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PDF de la orden de compra. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `DATOS_FISCALES_INCOMPLETOS`: El CUIT y la razón social del negocio son necesarios para registrar ventas. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las recepciones de mercadería
+         * @description Búsqueda por número de remito o razón social del proveedor (`q`). Filtros por proveedor, rango de días de recepción (`desde` y `hasta`, inclusive) y `conIncidencias` (líneas no conformes o con faltante sin resolver). Lo más reciente primero, salvo otra dirección.
+         *
+         *     Permiso requerido: uno de `recepciones:registrar`, `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "remito" | "proveedor" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId?: number;
+                    desde?: string;
+                    hasta?: string;
+                    conIncidencias?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de recepciones. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Registrar una recepción
+         * @description Registra el remito en una sola operación, contra una o más órdenes del proveedor o, con `compras:registrar-sin-orden`, sin orden. Cada ítem (línea de orden o variante) tiene una línea por estado; la cantidad del remito va en la conforme o, si no la hay, en la primera no conforme (RNS-REC-08). Las unidades conformes entran al stock y suman lo recibido en la orden, que pasa a PARCIALMENTE_RECIBIDA o a COMPLETADA. Si un ítem supera la tolerancia de cantidad, el error informa cada línea con su máximo y su exceso (`excesos`); se registra con `compras:aprobar-tolerancia` y `motivoAprobacion`. Los errores de una línea apuntan a `lineas.N.<campo>`.
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecepcionAlta"];
+                };
+            };
+            responses: {
+                /** @description Recepción registrada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECEPCION_PROVEEDOR_NO_DISPONIBLE`: El proveedor no existe o está inactivo.
+                 *
+                 *     `RECEPCION_REMITO_DUPLICADO`: Ya existe una recepción con ese número de remito para el proveedor.
+                 *
+                 *     `RECEPCION_FECHA_FUTURA`: La fecha de recepción no puede ser posterior al día de hoy.
+                 *
+                 *     `RECEPCION_SIN_ORDEN_NO_PERMITIDA`: La recepción debe asociarse con al menos una orden de compra.
+                 *
+                 *     `RECEPCION_ORDEN_NO_DISPONIBLE`: La orden de compra no es del proveedor, no es de bienes o no tiene cantidades por recibir.
+                 *
+                 *     `RECEPCION_ORDEN_SIN_LINEAS`: Cada orden de compra asociada debe tener al menos una línea en la recepción.
+                 *
+                 *     `RECEPCION_LINEA_ORDEN_INVALIDA`: La línea no corresponde a una línea de las órdenes asociadas con esa variante.
+                 *
+                 *     `RECEPCION_VARIANTE_NO_DISPONIBLE`: La variante no existe, está inactiva, no es de un bien o su producto no es del proveedor.
+                 *
+                 *     `RECEPCION_VARIANTE_EN_ORDEN`: La variante figura en una orden asociada: la línea debe indicar su línea de orden.
+                 *
+                 *     `RECEPCION_LINEA_REPETIDA`: El ítem ya tiene una línea en ese estado. Cada ítem admite una línea por estado.
+                 *
+                 *     `RECEPCION_LINEA_SIN_CANTIDAD`: La línea debe informar una cantidad del remito o una cantidad recibida mayor que 0.
+                 *
+                 *     `RECEPCION_REMITO_EN_OTRA_LINEA`: La cantidad del remito se informa en la línea conforme del ítem o, si no la tiene, en la primera no conforme.
+                 *
+                 *     `RECEPCION_SOBRANTE_NO_ADMITIDO`: La cantidad recibida supera la del remito y lo que admite la tolerancia de cantidad de la orden de compra.
+                 *
+                 *     `RECEPCION_TOLERANCIA_SUPERADA`: La recepción supera la tolerancia de cantidad. Solo se registra con el permiso para aprobar tolerancias y un motivo.
+                 *
+                 *     `RECEPCION_MOTIVO_APROBACION_REQUERIDO`: La recepción supera la tolerancia de cantidad: el motivo de la aprobación es obligatorio.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/ordenes-por-recibir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar las órdenes de un proveedor que pueden recibir un remito
+         * @description Órdenes de bienes del proveedor, ENVIADA o PARCIALMENTE_RECIBIDA, con alguna línea con cantidad por consumir. Búsqueda por número (`q`). Cada una con todas sus líneas: lo pendiente sin tolerancia, que precarga la recepción, y el máximo que admite la tolerancia de cantidad (0 en una línea ya consumida).
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de órdenes por recibir. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenPorRecibir"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/variantes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar las variantes del proveedor para agregar a una recepción
+         * @description Variantes activas de bienes activos que tienen al proveedor entre sus proveedores, para agregar una que no figura en las órdenes (RNS-REC-04). Búsqueda por SKU, nombre o código interno del producto (`q`).
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "producto" | "sku";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de variantes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VarianteElegibleOrdenCompra"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/incidencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las incidencias sin resolver
+         * @description Líneas no conformes y líneas con faltante según el remito que todavía no tienen resolución (CUU4.4), con su recepción, su proveedor, su orden y su variante. Filtros por proveedor y recepción. Lo más reciente primero.
+         *
+         *     Permiso requerido: `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId?: number;
+                    recepcionId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de incidencias. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["IncidenciaRecepcion"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una recepción
+         * @description Cabecera, órdenes asociadas, líneas con su estado, su faltante y su resolución, y los movimientos de stock que generó.
+         *
+         *     Permiso requerido: uno de `recepciones:registrar`, `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la recepción. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/{id}/remito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjuntar el archivo del remito
+         * @description Recibe el remito escaneado como cuerpo binario, PDF, JPG, PNG o WebP, de hasta 10 MB. Se adjunta una sola vez, después de registrar la recepción, y no se reemplaza.
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description Recepción con el remito adjunto. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECEPCION_REMITO_FORMATO`: El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.
+                 *
+                 *     `RECEPCION_REMITO_YA_ADJUNTO`: La recepción ya tiene el archivo del remito adjunto.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/{id}/remito/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el archivo del remito
+         * @description Devuelve el remito tal como se adjuntó, para descargar. Responde 404 si la recepción no lo tiene.
+         *
+         *     Permiso requerido: uno de `recepciones:registrar`, `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo del remito. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/lineas/{lineaId}/resolucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolver la incidencia de una línea
+         * @description Una sola vez, sin edición posterior (RNS-REC-06). Línea DAÑADO o INCORRECTO: ACEPTADO, NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR o ESPERAR_REPOSICION. Línea conforme con faltante: ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR o ACEPTADO. ACEPTADO en una no conforme ingresa sus unidades al stock y las suma a lo recibido en la orden; ESPERAR_REPOSICION exige `fechaEntregaComprometida`, no anterior al día de hoy, y libera lo no recibido para que otro remito lo consuma.
+         *
+         *     Permiso requerido: `recepciones:resolver`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResolucionIncidencia"];
+                };
+            };
+            responses: {
+                /** @description Recepción con la resolución. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECEPCION_LINEA_SIN_INCIDENCIA`: La línea es conforme y no tiene faltante: no hay incidencia para resolver.
+                 *
+                 *     `RECEPCION_LINEA_RESUELTA`: La incidencia de la línea ya tiene una resolución, que no se modifica.
+                 *
+                 *     `RECEPCION_RESOLUCION_NO_PERMITIDA`: La resolución no corresponde a la incidencia de la línea.
+                 *
+                 *     `RECEPCION_FECHA_COMPROMETIDA_ANTERIOR`: La fecha de entrega comprometida no puede ser anterior al día de hoy.
+                 *
+                 *     `RECEPCION_ORDEN_CERRADA`: La orden de compra de la línea ya no admite remitos: la reposición no puede esperarse.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/descuentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los descuentos
+         * @description Búsqueda por nombre (`q`) y filtros por estado y alcance. El estado se deriva de las fechas con el día de hoy en Argentina.
+         *
+         *     Permiso requerido: `descuentos:editar`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fechaInicio" | "nombre" | "fechaFin" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    estado?: "PROGRAMADO" | "VIGENTE" | "FINALIZADO" | "CANCELADO";
+                    aplicableA?: "TODA_TIENDA" | "CATEGORIA" | "PRODUCTO" | "PRODUCTO_VARIANTE";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de descuentos. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Crear un descuento
+         * @description El porcentaje va de 0,01 a 100; el importe fijo se descuenta de cada unidad. `aplicableA` exige solo su relación (`categoriaId`, `productoId` o `varianteId`; ninguna en TODA_TIENDA): si falta responde `REQUERIDO` y si sobra, `VALOR_NO_PERMITIDO`. Una categoría alcanza a sus subcategorías. La fecha de fin es igual o posterior a la de inicio y no anterior a hoy. Un producto de tipo servicio no admite descuentos.
+         *
+         *     Permiso requerido: `descuentos:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DescuentoAlta"];
+                };
+            };
+            responses: {
+                /** @description Descuento creado. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DESCUENTO_SERVICIO`: Un producto de tipo servicio no se vende y no admite descuentos.
+                 *
+                 *     `DESCUENTO_FECHA_FIN_PASADA`: La fecha de fin no puede ser anterior al día de hoy.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/descuentos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un descuento
+         * @description Permiso requerido: `descuentos:editar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle del descuento. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Editar un descuento
+         * @description Recibe el formulario completo. El porcentaje va de 0,01 a 100; el importe fijo se descuenta de cada unidad. `aplicableA` exige solo su relación (`categoriaId`, `productoId` o `varianteId`; ninguna en TODA_TIENDA): si falta responde `REQUERIDO` y si sobra, `VALOR_NO_PERMITIDO`. Una categoría alcanza a sus subcategorías. La fecha de fin es igual o posterior a la de inicio y no anterior a hoy. Un producto de tipo servicio no admite descuentos. Un descuento cancelado o finalizado no se edita.
+         *
+         *     Permiso requerido: `descuentos:editar`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DescuentoEdicion"];
+                };
+            };
+            responses: {
+                /** @description Descuento actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DESCUENTO_SERVICIO`: Un producto de tipo servicio no se vende y no admite descuentos.
+                 *
+                 *     `DESCUENTO_FECHA_FIN_PASADA`: La fecha de fin no puede ser anterior al día de hoy.
+                 *
+                 *     `DESCUENTO_CANCELADO`: El descuento está cancelado y no admite modificaciones.
+                 *
+                 *     `DESCUENTO_FINALIZADO`: El descuento finalizó y no admite modificaciones.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/descuentos/liquidacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear una promoción de liquidación
+         * @description Promoción de liquidación del stock sin rotación (CUU8.2): crea un descuento por porcentaje para cada variante de `varianteIds`, con el mismo nombre y vigencia y desde la primera unidad. Se crean todos o ninguno. La fecha de fin es igual o posterior a la de inicio y no anterior a hoy. Una variante de un servicio no admite descuentos.
+         *
+         *     Permiso requerido: `descuentos:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LiquidacionAlta"];
+                };
+            };
+            responses: {
+                /** @description Descuentos creados, uno por variante. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoFila"][];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DESCUENTO_SERVICIO`: Un producto de tipo servicio no se vende y no admite descuentos.
+                 *
+                 *     `DESCUENTO_FECHA_FIN_PASADA`: La fecha de fin no puede ser anterior al día de hoy.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/descuentos/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar un descuento
+         * @description Registra la fecha de cancelación: el descuento deja de regir en el acto. No se revierte. Las ventas ya registradas conservan el descuento que aplicaron.
+         *
+         *     Permiso requerido: `descuentos:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Descuento cancelado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DescuentoDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DESCUENTO_CANCELADO`: El descuento está cancelado y no admite modificaciones.
+                 *
+                 *     `DESCUENTO_FINALIZADO`: El descuento finalizó y no admite modificaciones.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -12797,6 +17769,13 @@ export interface components {
             montoMaximoTicket: number | null;
             montoIdentificacionConsumidorFinal: number;
         };
+        ConfiguracionEnvioEdicion: {
+            montoMinimoEnvioGratis: number | null;
+        };
+        TarifaEnvioEdicion: {
+            importe: number | null;
+            diasEntrega: number;
+        };
         ClienteMayoristaAlta: {
             razonSocial: string;
             cuit: string;
@@ -12871,6 +17850,9 @@ export interface components {
             nombreDestinatario: string;
             telefonoContacto?: string | null;
             direccion: components["schemas"]["DireccionAlta"];
+            emailDestinatario?: string | null;
+            tipoDocumento?: ("DNI" | "CUIT") | null;
+            numeroDocumento?: string | null;
         };
         VentaEdicion: {
             version: number;
@@ -12948,6 +17930,56 @@ export interface components {
             /** @default null */
             referencia: string | null;
         };
+        SolicitudDevolucion: {
+            ventaId: number;
+            lineas: {
+                lineaVentaId: number;
+                cantidad: number;
+                /** @enum {string} */
+                motivo: "DEFECTO_FABRICACION" | "PRODUCTO_EQUIVOCADO" | "DANADO_EN_ENVIO" | "CAMBIO_OPINION" | "OTRO";
+            }[];
+        };
+        EvaluacionDevolucion: {
+            devolucionAprobada: boolean;
+            reembolsaEnvio?: boolean;
+            observaciones?: string | null;
+        };
+        RecepcionDevolucion: {
+            aptoReingreso: boolean;
+            observaciones?: string | null;
+        };
+        RechazoRecepcionDevolucion: {
+            observaciones: string;
+        };
+        ReintegroDevolucion: {
+            /** @enum {string} */
+            metodoDevolucion: "DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR";
+            referencia?: string | null;
+        };
+        PedidoEdicion: {
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            observaciones?: string | null;
+            codigoSeguimiento?: string | null;
+            costoEnvioOperador: number | null;
+        };
+        BultosPedido: {
+            bultos: components["schemas"]["BultoAlta"][];
+        };
+        BultoAlta: {
+            pesoKg: number;
+            largoCm: number;
+            anchoCm: number;
+            altoCm: number;
+            valorDeclarado: number;
+        };
+        DespachoPedido: {
+            /** @enum {string} */
+            operadorLogistico: "PROPIO" | "ANDREANI";
+            codigoSeguimiento?: string | null;
+            /** @default null */
+            costoEnvioOperador: number | null;
+        };
         FacturaAlta: {
             ventaId: number;
             receptor?: {
@@ -13021,6 +18053,86 @@ export interface components {
             toleranciaCantidadPorcentaje: number;
             toleranciaTotalPorcentaje: number;
         };
+        OrdenCompraAlta: {
+            proveedorId: number;
+            condicionPagoId: number;
+            observaciones?: string | null;
+            lineas: components["schemas"]["LineaOrdenCompraAlta"][];
+        };
+        LineaOrdenCompraAlta: {
+            varianteId: number;
+            cantidadSolicitada: number;
+            precioUnitario: number;
+        };
+        OrdenCompraCierreConFaltante: {
+            motivo: string;
+        };
+        RecepcionAlta: {
+            proveedorId: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            observaciones?: string | null;
+            ordenIds: number[];
+            lineas: components["schemas"]["LineaRecepcionAlta"][];
+            motivoAprobacion?: string | null;
+        };
+        LineaRecepcionAlta: {
+            lineaOrdenId: number | null;
+            varianteId: number;
+            cantidadRemito: number;
+            cantidadRecibida: number;
+            /** @enum {string} */
+            estadoProducto: "CONFORME" | "DANADO" | "INCORRECTO";
+            observacion?: string | null;
+        };
+        ResolucionIncidencia: {
+            /** @enum {string} */
+            resolucion: "ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION";
+            fechaEntregaComprometida?: string | null;
+            observacion?: string | null;
+        };
+        DescuentoAlta: {
+            nombre: string;
+            /** @enum {string} */
+            tipoDescuento: "PORCENTAJE" | "FIJO_MONTO";
+            valor: number;
+            /** @enum {string} */
+            aplicableA: "TODA_TIENDA" | "CATEGORIA" | "PRODUCTO" | "PRODUCTO_VARIANTE";
+            categoriaId: number | null;
+            productoId: number | null;
+            varianteId: number | null;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            cantidadMinimaCompra: number;
+        };
+        DescuentoEdicion: {
+            nombre: string;
+            /** @enum {string} */
+            tipoDescuento: "PORCENTAJE" | "FIJO_MONTO";
+            valor: number;
+            /** @enum {string} */
+            aplicableA: "TODA_TIENDA" | "CATEGORIA" | "PRODUCTO" | "PRODUCTO_VARIANTE";
+            categoriaId: number | null;
+            productoId: number | null;
+            varianteId: number | null;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            cantidadMinimaCompra: number;
+        };
+        LiquidacionAlta: {
+            nombre: string;
+            porcentaje: number;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            varianteIds: number[];
+        };
         AplicacionTiendanube: {
             appId: string;
             nombre: string;
@@ -13075,6 +18187,12 @@ export interface components {
                 [key: string]: string;
             };
             detalle?: string;
+            excesos?: components["schemas"]["ExcesoTolerancia"][];
+        };
+        ExcesoTolerancia: {
+            campo: string;
+            maximo: number;
+            exceso: number;
         };
         InicioSesion: {
             usuario: components["schemas"]["UsuarioSesion"] | null;
@@ -13351,6 +18469,33 @@ export interface components {
             precioVigente: number | null;
             ultimosMovimientos: components["schemas"]["MovimientoStockFila"][];
         };
+        SinRotacionPagina: {
+            datos: components["schemas"]["SinRotacionFila"][];
+            total: number;
+            pagina: number;
+            tamanio: number;
+            valorInmovilizado: number;
+            productos: number;
+        };
+        SinRotacionFila: {
+            varianteId: number;
+            productoId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            categoria: string;
+            disponible: number;
+            ultimaVenta: string | null;
+            diasSinVenta: number;
+            costoVigente: number | null;
+            valorInmovilizado: number;
+            descuentoVigente: {
+                nombre: string;
+                porcentaje: number;
+            } | null;
+        };
         ObjetoAuditoriaFila: {
             id: number;
             /** Format: date-time */
@@ -13358,7 +18503,7 @@ export interface components {
             usuarioId: number;
             usuario: string;
             /** @enum {string} */
-            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "CUOTA" | "LINEA_VENTA" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO" | "VENTA";
+            entidad: "CATEGORIA" | "CLIENTE_MAYORISTA" | "CONDICION_PAGO" | "CUOTA" | "DESCUENTO" | "LINEA_VENTA" | "ORDEN_COMPRA" | "PEDIDO" | "PRODUCTO" | "PRODUCTO_VARIANTE" | "PROVEEDOR" | "ROL" | "TOLERANCIA_COMPRA" | "USUARIO" | "VENTA";
             idEntidad: number;
             /** @enum {string} */
             accion: "ALTA" | "MODIFICACION" | "BAJA_LOGICA" | "BAJA_FISICA";
@@ -13418,6 +18563,36 @@ export interface components {
             montoMaximoTicket: number | null;
             montoIdentificacionConsumidorFinal: number;
             completos: boolean;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        ConfiguracionEnvio: {
+            montoMinimoEnvioGratis: number | null;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        PropuestaEnvio: {
+            /** @enum {string} */
+            provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+            importe: number | null;
+            envioGratis: boolean;
+            diasEntrega: number;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+        };
+        TarifaEnvioFila: {
+            id: number;
+            /** @enum {string} */
+            provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+            importe: number | null;
+            diasEntrega: number;
+        };
+        TarifaEnvioDetalle: {
+            id: number;
+            /** @enum {string} */
+            provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+            importe: number | null;
+            diasEntrega: number;
             /** Format: date-time */
             fechaUltimaModificacion: string;
         };
@@ -13536,6 +18711,9 @@ export interface components {
             nombreDestinatario: string;
             telefonoContacto: string | null;
             direccion: components["schemas"]["Direccion"];
+            emailDestinatario: string | null;
+            tipoDocumento: ("DNI" | "CUIT") | null;
+            numeroDocumento: string | null;
         };
         Arrepentimiento: {
             dias: number;
@@ -13718,6 +18896,211 @@ export interface components {
             usuario: string;
             fechaAnulacion: string | null;
         };
+        DevolucionFila: {
+            id: number;
+            numero: string;
+            ventaId: number;
+            venta: string;
+            varianteId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidadDevuelta: number;
+            /** @enum {string} */
+            motivo: "DEFECTO_FABRICACION" | "PRODUCTO_EQUIVOCADO" | "DANADO_EN_ENVIO" | "CAMBIO_OPINION" | "OTRO";
+            /** @enum {string} */
+            estado: "SOLICITADA" | "PENDIENTE_APROBACION" | "APROBADA" | "RECHAZADA" | "RECIBIDA" | "RECHAZADA_EN_RECEPCION" | "PROCESADA";
+            /** Format: date-time */
+            fechaDevolucion: string;
+            importeReembolso: number;
+            importeEnvioReembolsado: number;
+        };
+        VentaDevolvible: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fechaVenta: string;
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            cliente: string | null;
+            totalNeto: number;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+        };
+        VentaParaDevolver: {
+            id: number;
+            numero: string;
+            /** Format: date-time */
+            fechaVenta: string;
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            cliente: string | null;
+            totalNeto: number;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** Format: date */
+            entrega: string;
+            diasDesdeEntrega: number;
+            diasSinMotivo: number;
+            /** @enum {string} */
+            metodoInicial: "DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR";
+            lineas: {
+                lineaVentaId: number;
+                varianteId: number;
+                producto: string;
+                codigoSku: string;
+                color: string | null;
+                material: string | null;
+                tamanio: string | null;
+                cantidad: number;
+                subtotal: number;
+                solicitada: number;
+                devolvible: number;
+            }[];
+        };
+        DevolucionDetalle: {
+            id: number;
+            numero: string;
+            ventaId: number;
+            venta: string;
+            varianteId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidadDevuelta: number;
+            /** @enum {string} */
+            motivo: "DEFECTO_FABRICACION" | "PRODUCTO_EQUIVOCADO" | "DANADO_EN_ENVIO" | "CAMBIO_OPINION" | "OTRO";
+            /** @enum {string} */
+            estado: "SOLICITADA" | "PENDIENTE_APROBACION" | "APROBADA" | "RECHAZADA" | "RECIBIDA" | "RECHAZADA_EN_RECEPCION" | "PROCESADA";
+            /** Format: date-time */
+            fechaDevolucion: string;
+            importeReembolso: number;
+            importeEnvioReembolsado: number;
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** @enum {string} */
+            estadoVenta: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            /** @enum {string} */
+            estadoFacturacion: "FACTURADA" | "PENDIENTE_FACTURACION" | "SIN_FACTURAR";
+            /** Format: date-time */
+            fechaVenta: string;
+            clienteMayorista: string | null;
+            cantidadVendida: number;
+            precioUnitarioReembolso: number;
+            /** @enum {string} */
+            metodoDevolucion: "DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR";
+            metodosDisponibles: ("DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR")[];
+            importeImputadoCuotas: number;
+            evaluacion: {
+                devolucionAprobada: boolean;
+                reembolsaEnvio: boolean;
+                observaciones: string | null;
+                /** Format: date-time */
+                fechaEvaluacion: string;
+                evaluador: string;
+            } | null;
+            reembolsaEnvioPropuesto: boolean;
+            totalEnvioVenta: number;
+            aptoReingreso: boolean | null;
+            observacionesRecepcion: string | null;
+            referenciaReintegro: string | null;
+            fechaProcesamiento: string | null;
+            notaCredito: {
+                id: number;
+                denominacion: string;
+            } | null;
+        };
+        PedidoFila: {
+            id: number;
+            ventaId: number;
+            venta: string;
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** Format: date-time */
+            fechaVenta: string;
+            nombreDestinatario: string;
+            localidad: string;
+            /** @enum {string} */
+            provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+            /** @enum {string} */
+            estado: "PENDIENTE_PREPARACION" | "PREPARADO" | "DESPACHADO" | "ENTREGADO" | "NO_ENTREGADO" | "CANCELADO";
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            demorado: boolean;
+            operadorLogistico: ("PROPIO" | "ANDREANI") | null;
+            bultos: number;
+            unidades: number;
+        };
+        PedidoDetalle: {
+            id: number;
+            ventaId: number;
+            venta: string;
+            /** @enum {string} */
+            canal: "MOSTRADOR" | "MERCADO_LIBRE" | "ECOMMERCE_PROPIO" | "REDES_SOCIALES" | "VENTA_MANUAL_MAYORISTA";
+            /** Format: date-time */
+            fechaVenta: string;
+            nombreDestinatario: string;
+            localidad: string;
+            /** @enum {string} */
+            provincia: "BUENOS_AIRES" | "CIUDAD_AUTONOMA_DE_BUENOS_AIRES" | "CATAMARCA" | "CHACO" | "CHUBUT" | "CORDOBA" | "CORRIENTES" | "ENTRE_RIOS" | "FORMOSA" | "JUJUY" | "LA_PAMPA" | "LA_RIOJA" | "MENDOZA" | "MISIONES" | "NEUQUEN" | "RIO_NEGRO" | "SALTA" | "SAN_JUAN" | "SAN_LUIS" | "SANTA_CRUZ" | "SANTA_FE" | "SANTIAGO_DEL_ESTERO" | "TIERRA_DEL_FUEGO" | "TUCUMAN";
+            /** @enum {string} */
+            estado: "PENDIENTE_PREPARACION" | "PREPARADO" | "DESPACHADO" | "ENTREGADO" | "NO_ENTREGADO" | "CANCELADO";
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            demorado: boolean;
+            operadorLogistico: ("PROPIO" | "ANDREANI") | null;
+            bultos: number;
+            unidades: number;
+            /** @enum {string} */
+            estadoVenta: "PENDIENTE" | "COMPLETADA" | "ENTREGADA" | "CANCELADA" | "DEVOLUCION_PARCIAL" | "DEVOLUCION_TOTAL";
+            direccionDestino: components["schemas"]["Direccion"];
+            telefonoContacto: string | null;
+            emailDestinatario: string | null;
+            tipoDocumento: ("DNI" | "CUIT") | null;
+            numeroDocumento: string | null;
+            observaciones: string | null;
+            codigoSeguimiento: string | null;
+            costoEnvioOperador: number | null;
+            totalEnvio: number;
+            fechaFinPreparacion: string | null;
+            fechaDespacho: string | null;
+            fechaEntrega: string | null;
+            preparadoPor: string | null;
+            valorLineas: number;
+            lineas: components["schemas"]["LineaPedido"][];
+            detalleBultos: components["schemas"]["Bulto"][];
+        };
+        LineaPedido: {
+            varianteId: number;
+            producto: string;
+            codigoSku: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidad: number;
+            subtotal: number;
+        };
+        Bulto: {
+            id: number;
+            pesoKg: number;
+            largoCm: number;
+            anchoCm: number;
+            altoCm: number;
+            valorDeclarado: number;
+            codigoSeguimiento: string | null;
+            etiquetaUrl: string | null;
+        };
+        BultoPropuesto: {
+            pesoKg: number | null;
+            largoCm: number | null;
+            anchoCm: number | null;
+            altoCm: number | null;
+            valorDeclarado: number;
+        };
         ComprobanteFila: {
             id: number;
             /** @enum {string} */
@@ -13828,6 +19211,290 @@ export interface components {
             toleranciaPrecioPorcentaje: number;
             toleranciaCantidadPorcentaje: number;
             toleranciaTotalPorcentaje: number;
+            /** Format: date-time */
+            fechaUltimaModificacion: string;
+        };
+        OrdenCompraFila: {
+            id: number;
+            numeroOrden: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            proveedorId: number;
+            proveedor: string;
+            montoTotal: number;
+        };
+        OrdenCompraDetalle: {
+            id: number;
+            numeroOrden: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            proveedorId: number;
+            proveedor: string;
+            montoTotal: number;
+            cuitProveedor: string;
+            condicionPagoId: number;
+            condicionPago: string;
+            cantidadCuotas: number;
+            diasPrimeraCuota: number;
+            diasEntreCuotas: number;
+            tasaInteresMoraAnual: number;
+            observaciones: string | null;
+            usuarioEmision: string | null;
+            motivoCierre: string | null;
+            fechaCierre: string | null;
+            lineas: components["schemas"]["LineaOrdenCompra"][];
+        };
+        LineaOrdenCompra: {
+            id: number;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidadSolicitada: number;
+            precioUnitario: number;
+            subtotal: number;
+            cantidadRecibida: number;
+            cantidadConsumida: number;
+            cantidadFacturada: number;
+            cantidadPendiente: number;
+        };
+        VarianteElegibleOrdenCompra: {
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            /** @enum {string} */
+            tipo: "BIEN" | "SERVICIO";
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            costoVigente: number | null;
+            disponible: number | null;
+            pendiente: number | null;
+            stockMinimo: number | null;
+        };
+        SugerenciaReposicion: {
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            disponible: number;
+            pendiente: number;
+            stockMinimo: number;
+            vendidas: number;
+            cantidadSugerida: number;
+            costoVigente: number | null;
+            bajaConfianza: boolean;
+        };
+        ProveedorConSugerencias: {
+            proveedorId: number;
+            razonSocial: string;
+            cuit: string;
+            plazoEntregaDias: number;
+            variantes: number;
+        };
+        RecepcionFila: {
+            id: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            proveedorId: number;
+            proveedor: string;
+            ordenes: string[];
+            unidadesRecibidas: number;
+            incidenciasPendientes: number;
+            receptor: string;
+        };
+        RecepcionDetalle: {
+            id: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            proveedorId: number;
+            proveedor: string;
+            unidadesRecibidas: number;
+            incidenciasPendientes: number;
+            receptor: string;
+            cuitProveedor: string;
+            observaciones: string | null;
+            /** Format: date-time */
+            fechaRegistro: string;
+            aprobador: string | null;
+            fechaAprobacion: string | null;
+            motivoAprobacion: string | null;
+            tieneRemito: boolean;
+            ordenes: components["schemas"]["OrdenDeRecepcion"][];
+            lineas: components["schemas"]["LineaRecepcion"][];
+            movimientos: components["schemas"]["MovimientoDeRecepcion"][];
+        };
+        OrdenDeRecepcion: {
+            id: number;
+            numeroOrden: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            cerrable: boolean;
+        };
+        LineaRecepcion: {
+            id: number;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            lineaOrdenId: number | null;
+            ordenId: number | null;
+            numeroOrden: string | null;
+            cantidadSolicitada: number;
+            cantidadRemito: number;
+            cantidadRecibida: number;
+            diferencia: number;
+            /** @enum {string} */
+            estadoProducto: "CONFORME" | "DANADO" | "INCORRECTO";
+            observacion: string | null;
+            faltante: number;
+            incidencia: boolean;
+            resolucionesPermitidas: ("ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION")[];
+            resolucion: ("ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION") | null;
+            fechaEntregaComprometida: string | null;
+            fechaResolucion: string | null;
+            observacionResolucion: string | null;
+            usuarioResolucion: string | null;
+        };
+        MovimientoDeRecepcion: {
+            id: number;
+            /** @enum {string} */
+            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+            /** Format: date-time */
+            fecha: string;
+            lineaRecepcionId: number;
+            varianteId: number;
+            codigoSku: string;
+            producto: string;
+            cantidad: number;
+            usuario: string | null;
+        };
+        OrdenPorRecibir: {
+            id: number;
+            numeroOrden: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            lineas: components["schemas"]["LineaPorRecibir"][];
+        };
+        LineaPorRecibir: {
+            lineaOrdenId: number;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidadSolicitada: number;
+            cantidadRecibida: number;
+            cantidadConsumida: number;
+            pendiente: number;
+            maximo: number;
+            toleranciaPorcentaje: number;
+        };
+        IncidenciaRecepcion: {
+            lineaId: number;
+            recepcionId: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            proveedorId: number;
+            proveedor: string;
+            orden: components["schemas"]["OrdenDeRecepcion"] | null;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            /** @enum {string} */
+            estadoProducto: "CONFORME" | "DANADO" | "INCORRECTO";
+            cantidadRemito: number;
+            cantidadRecibida: number;
+            noConformes: number;
+            faltante: number;
+            observacion: string | null;
+            resolucionesPermitidas: ("ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION")[];
+        };
+        DescuentoFila: {
+            id: number;
+            nombre: string;
+            /** @enum {string} */
+            tipoDescuento: "PORCENTAJE" | "FIJO_MONTO";
+            valor: number;
+            /** @enum {string} */
+            aplicableA: "TODA_TIENDA" | "CATEGORIA" | "PRODUCTO" | "PRODUCTO_VARIANTE";
+            alcance: string | null;
+            cantidadMinimaCompra: number;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            fechaCancelacion: string | null;
+            /** @enum {string} */
+            estado: "PROGRAMADO" | "VIGENTE" | "FINALIZADO" | "CANCELADO";
+        };
+        DescuentoDetalle: {
+            id: number;
+            nombre: string;
+            /** @enum {string} */
+            tipoDescuento: "PORCENTAJE" | "FIJO_MONTO";
+            valor: number;
+            /** @enum {string} */
+            aplicableA: "TODA_TIENDA" | "CATEGORIA" | "PRODUCTO" | "PRODUCTO_VARIANTE";
+            alcance: string | null;
+            cantidadMinimaCompra: number;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            fechaCancelacion: string | null;
+            /** @enum {string} */
+            estado: "PROGRAMADO" | "VIGENTE" | "FINALIZADO" | "CANCELADO";
+            categoria: {
+                id: number;
+                nombre: string;
+            } | null;
+            producto: {
+                id: number;
+                nombre: string;
+            } | null;
+            variante: {
+                id: number;
+                nombre: string;
+                codigoSku: string;
+            } | null;
             /** Format: date-time */
             fechaUltimaModificacion: string;
         };

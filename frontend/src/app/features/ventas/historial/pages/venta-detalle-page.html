@@ -44,6 +44,24 @@
         >Editar venta</a
       >
     }
+    @if (veDevoluciones()) {
+      <a
+        cabecera-acciones
+        appBoton="terciario"
+        routerLink="/ventas/devoluciones"
+        [queryParams]="{ ventaId: v.id }"
+        >Ver devoluciones</a
+      >
+    }
+    @if (puedeSolicitarDevolucion()) {
+      <a
+        cabecera-acciones
+        appBoton="secundario"
+        routerLink="/ventas/devoluciones/nueva"
+        [queryParams]="{ venta: v.id }"
+        >Solicitar devolución</a
+      >
+    }
     @if (puedeCancelar()) {
       <button
         cabecera-acciones
@@ -390,6 +408,15 @@
 
       @if (v.entrega; as entrega) {
         <app-panel titulo="Entrega" sinRelleno [appSeccionPagina]="paginas" seccion="comprador">
+          @if (pedidoDeVenta(); as pedido) {
+            <a
+              panel-acciones
+              appBoton="terciario"
+              tamanio="sm"
+              [routerLink]="['/ventas/pedidos', pedido.id]"
+              >Ver pedido</a
+            >
+          }
           <dl class="datos datos--en-linea">
             <div>
               <dt>Destinatario</dt>
@@ -413,6 +440,16 @@
               <dt>Costo de envío</dt>
               <dd class="num">{{ v.totalEnvio | ars }}</dd>
             </div>
+            @if (pedidoDeVenta(); as pedido) {
+              <div>
+                <dt>Pedido</dt>
+                <dd>
+                  <app-sello [tono]="estadoPedido(pedido).tono">{{
+                    estadoPedido(pedido).texto
+                  }}</app-sello>
+                </dd>
+              </div>
+            }
             @if (plazoArrepentimiento(); as plazo) {
               <div>
                 <dt>Plazo de arrepentimiento</dt>

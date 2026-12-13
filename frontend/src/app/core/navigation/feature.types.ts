@@ -1,6 +1,6 @@
 import { InjectionToken, Type } from '@angular/core';
 import { Routes } from '@angular/router';
-import { Permiso } from '@core/auth/permisos';
+import { PermisoExigido } from '@core/auth/permisos';
 import { FichaIncrustable } from '@shared/ui';
 
 /** Grupos del menú lateral, en el orden en que se muestran. */
@@ -16,7 +16,8 @@ export interface NavItem {
   etiqueta: string;
   /** Sin grupo: ítem suelto al comienzo del menú (Panel). */
   grupo?: GrupoNav;
-  permiso: Permiso;
+  /** Con varios, alcanza con tener uno (una pantalla con pestañas de distinto permiso). */
+  permiso: PermisoExigido;
   orden: number;
 }
 
@@ -29,8 +30,11 @@ export interface FichaDef {
   clave: string;
   /** Entidad en singular, sobre el título del modal: «Proveedor». */
   entidad: string;
-  /** Permiso para ver la entidad. Sin permiso, cualquier sesión la ve (solo la guía `/sistema`). */
-  permiso?: Permiso;
+  /**
+   * Permiso para ver la entidad; con varios, alcanza con tener uno. Sin permiso, cualquier sesión la ve (solo la guía
+   * `/sistema`).
+   */
+  permiso?: PermisoExigido;
   componente: () => Promise<Type<FichaIncrustable>>;
   /** Pantalla donde se modifica. Por defecto, el grupo y la etiqueta del primer ítem de menú: «Compras › Proveedores». */
   ubicacion?: string;

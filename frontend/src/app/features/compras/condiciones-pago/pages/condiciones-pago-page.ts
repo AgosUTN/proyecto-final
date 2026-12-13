@@ -38,7 +38,7 @@ import {
   CondicionPagoEdicionDto,
   CondicionPagoFilaDto,
 } from '../data-access/models/condicion-pago.dto';
-import { textoDeDias, textoDeVencimientos } from '../data-access/vencimientos';
+import { textoDeDias, textoDeVencimientos } from '@shared/data-access/vencimientos';
 
 const ESPERA_BUSQUEDA_MS = 300;
 

@@ -2,10 +2,18 @@ import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interface
 import { toDataURL } from 'qrcode';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { cuitConGuiones } from '../../shared/cuit';
-import { centavosAMonto, ivaContenidoEnCentavos } from '../../shared/dinero';
+import { ivaContenidoEnCentavos } from '../../shared/dinero';
 import { direccionEnUnaLinea } from '../../shared/direccion';
 import { diaEnArgentina } from '../../shared/fecha';
-import { pdfmake } from '../../shared/pdf';
+import {
+  diaCorto,
+  fechaCorta,
+  generarBuffer,
+  horaCorta,
+  importe,
+  porcentaje,
+  TEXTO_CONDICION_IVA as CONDICION,
+} from '../../shared/pdf';
 import { codigoDeComprobante, documentoDelReceptor } from '../arca/codigos';
 import { direccionDelQr } from '../arca/qr';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
@@ -18,8 +26,12 @@ import { type Comprobante, LetraComprobante, TipoAutorizacion, TipoComprobante }
 import { alicuotaDeEnvio, alicuotasDe, preciosIncluyenIva as preciosDeVentaIncluyenIva } from './comprobantes.alicuotas';
 import { denominacionDeComprobante, numeroDeComprobante } from './numero-comprobante';
 import { ClaseNotaCredito, MotivoNotaCredito, type NotaCredito } from './nota-credito.entity';
-import { CONDICION, DOCUMENTO, MEDIO, MOTIVO_NOTA } from './textos';
+import { DOCUMENTO, MEDIO, MOTIVO_NOTA } from './textos';
 
+/**
+ * Archivo PDF de un comprobante (convenciones, sección 7.6). La configuración de pdfmake y los formatos son los de
+ * `shared/pdf.ts`: fuentes estándar de PDF y ningún recurso externo.
+ */
 
 /** Datos del negocio que figuran en el comprobante. El CUIT es el del comprobante (`cuit_emisor`). */
 export interface EmisorDeComprobante {
@@ -33,16 +45,6 @@ export interface EmisorDeComprobante {
   /** Los códigos de autorización son de prueba y no tienen validez fiscal: simulador u homologación de ARCA. */
   autorizacionDePrueba?: boolean;
 }
-
-const ZONA = 'America/Argentina/Buenos_Aires';
-const moneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
-const fechaCorta = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, day: '2-digit', month: '2-digit', year: 'numeric' });
-const horaCorta = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false });
-
-const importe = (centavos: number) => moneda.format(centavosAMonto(centavos));
-const porcentaje = (valor: number) => `${String(valor).replace('.', ',')} %`;
-/** `2026-12-31` → `31/12/2026`. */
-const diaCorto = (dia: string) => dia.split('-').reverse().join('/');
 
 const TITULO: Record<TipoComprobante, string> = {
   [TipoComprobante.FACTURA]: 'Factura',
@@ -598,5 +600,5 @@ export async function generarPdf(
     comprobante.tipo === TipoComprobante.TICKET || enTira
       ? tiraDe(comprobante, emisor, codigoQr)
       : hojaDe(comprobante, emisor, codigoQr);
-  return pdfmake.createPdf(definicion).getBuffer();
+  return generarBuffer(definicion);
 }

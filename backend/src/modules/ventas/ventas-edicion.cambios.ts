@@ -1,7 +1,8 @@
 import { cuitConGuiones } from '../../shared/cuit';
 import { centavosAMonto } from '../../shared/dinero';
 import { NOMBRE_PROVINCIA } from '../../shared/direccion';
-import { CONDICION, DOCUMENTO, MEDIO } from '../comprobantes/textos';
+import { TEXTO_CONDICION_IVA as CONDICION } from '../../shared/pdf';
+import { DOCUMENTO, MEDIO } from '../comprobantes/textos';
 import type { CambioDeVenta } from './edicion-venta.entity';
 import { lineasDe, type Venta } from './venta.entity';
 
@@ -62,6 +63,13 @@ export function fotografiar(venta: Venta): Foto {
       ['Envío', importe(venta.totalEnvio)],
       ['Destinatario', venta.nombreDestinatario ?? null],
       ['Teléfono de contacto', venta.telefonoContacto ?? null],
+      ['Correo electrónico del destinatario', venta.emailDestinatario ?? null],
+      [
+        'Documento del destinatario',
+        venta.tipoDocumentoDestinatario && venta.numeroDocumentoDestinatario
+          ? `${venta.tipoDocumentoDestinatario} ${venta.numeroDocumentoDestinatario}`
+          : null,
+      ],
       ['Dirección de entrega', direccionDe(venta)],
       ['Comprador', venta.razonSocialReceptor ?? null],
       ['Documento del comprador', identificacionDe(venta)],

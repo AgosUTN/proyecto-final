@@ -13,7 +13,9 @@
 @if (valorLectura(); as valor) {
   <div class="campo__control">
     <span
-      class="input input--lectura input--num"
+      class="input input--lectura"
+      [class.input--num]="!lecturaTexto()"
+      [class.input--lectura-texto]="lecturaTexto()"
       role="textbox"
       aria-readonly="true"
       [attr.aria-labelledby]="idEtiqueta"

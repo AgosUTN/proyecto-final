@@ -225,7 +225,8 @@ export const usuariosService = {
 
   /**
    * Administrador inicial (convenciones, sección 7.5): si la tabla de usuarios está vacía, crea el rol
-   * «Administrador» con todos los permisos y el usuario indicado. Si ya hay usuarios, no modifica nada.
+   * «Administrador» con todos los permisos, los roles de referencia de RNS-ROL-01 y el usuario indicado. Si ya hay
+   * usuarios, no modifica nada.
    */
   async asegurarAdministradorInicial(datos: DatosAdministradorInicial | null): Promise<ResultadoAdministradorInicial> {
     if ((await em().count(Usuario, {})) > 0) return 'existente';
@@ -234,6 +235,7 @@ export const usuariosService = {
     const hashContrasena = await bcrypt.hash(datos.contrasena, COSTO_BCRYPT);
     await em().transactional(async () => {
       const rol = rolesService.crearAdministrador();
+      await rolesService.crearRolesDeReferencia();
       em().create(Usuario, {
         nombreUsuario: datos.nombreUsuario,
         email: datos.email.toLowerCase(),

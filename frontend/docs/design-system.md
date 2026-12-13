@@ -79,7 +79,8 @@ src/styles/
   _base.scss        reset, tipografía base, foco, reduced-motion
   _utilities.scss   .t-*, .num, .sin-corte, .sr-only, .filete
   components/       estilos globales de los componentes compartidos (_reference.scss: selector de referencia,
-                    lista completa y ficha en un modal; el modo lectura, en _form.scss)
+                    lista completa y ficha en un modal; el modo lectura, en _form.scss; las líneas de un
+                    documento, en _lines.scss)
 ```
 
 Excepción acordada a la regla de estilos encapsulados de la arquitectura: los componentes de
@@ -92,9 +93,9 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | Componente                                                     | Uso                                                                                                                           |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `[appBoton]`                                                   | `primario` · `secundario` · `terciario` · `peligro` · `neutro`; `tamanio`, `soloIcono`, `cargando`. Un solo primario por vista |
-| `app-campo` + `[appInput]`                                     | Etiqueta, control, ayuda, error. El input toma id y aria del campo. `etiquetaOculta` deja la etiqueta solo para lectores de pantalla cuando el título del bloque ya nombra el campo (proveedores del producto). Lo marcado con `campo-accion` va junto a la etiqueta, a la derecha («Ver»). `valorLectura` reemplaza el control por la cifra formateada en solo lectura (`$150.000`, `36 %`). Un `textarea` no se redimensiona: su alto (`rows`) es proporcional al largo de la columna (3 filas para 255 caracteres) |
+| `app-campo` + `[appInput]`                                     | Etiqueta, control, ayuda, error. El input toma id y aria del campo. `etiquetaOculta` deja la etiqueta solo para lectores de pantalla cuando el título del bloque ya nombra el campo (proveedores del producto). Lo marcado con `campo-accion` va junto a la etiqueta, a la derecha («Ver»). `valorLectura` reemplaza el control por la cifra formateada en solo lectura (`$150.000`, `36 %`); con `lecturaTexto`, el valor es un texto y se alinea a la izquierda (tipo de la orden de compra). Un `textarea` no se redimensiona: su alto (`rows`) es proporcional al largo de la columna (3 filas para 255 caracteres) |
 | `app-autocompletar`                                            | Combobox con lista; el filtrado lo hace quien lo usa (`busqueda`). Compatible con formularios reactivos                       |
-| `app-selector-referencia`                                      | Campo que elige un registro de otra entidad (mockups 29, 31, 34 y 38; sección «Referencias a otros registros»). Lleva su etiqueta. `FuenteReferencia`: nombre de la entidad, búsqueda, columnas, `noElegible`, `paginada` y clave de la `ficha`. Variantes `tamanio="sm"`, `etiquetaOculta`, `soloLectura` y `multiple` (chips, `maximo`). Valor: la clave del registro; `actual` informa el registro para mostrar su nombre. Filtros de la lista con `ng-template appFiltrosReferencia` |
+| `app-selector-referencia`                                      | Campo que elige un registro de otra entidad (mockups 29, 31, 34 y 38; sección «Referencias a otros registros»). Lleva su etiqueta. `FuenteReferencia`: nombre de la entidad, búsqueda, columnas, `noElegible`, `paginada` y clave de la `ficha`. Variantes `tamanio="sm"`, `etiquetaOculta`, `soloLectura` y `multiple` (chips, `maximo`). Valor: la clave del registro; `actual` informa el registro para mostrar su nombre. Filtros de la lista con `ng-template appFiltrosReferencia`, informados en `filtros` de la fuente; al cambiar un filtro, la lista vuelve a la primera página |
 | `ListaReferencia`                                              | Lista completa del selector, en un modal (mockups 30, 31 y 38). La abre la lupa o «Abrir la lista completa»; no se usa sola |
 | `FichasReferencia` + `app-ficha-modal`                         | Ficha de un registro en solo lectura en un modal (mockups 31 y 39): el formulario de la entidad en modo `ficha`. Las fichas las registra cada feature (arquitectura, sección 5.4) |
 | `app-tabla`                                                    | Tabla única: columnas, orden, selección, fila activa (`activable`, `[(activa)]`), cargando, vacío, slots. `densidad="compacta"` para listados densos (filas de 36 px y menos relleno lateral). Con `grupoFila`, las filas consecutivas del mismo grupo van bajo una fila de grupo con sus templates `appCeldaGrupo` (producto y variantes). Las columnas `secundaria` no se muestran en teléfono, y las `ocultaEnTablet`, en tablet (de 640 a 959 px), para que la tabla entre en el ancho. En móvil se apila; con `enPares`, cada fila apilada ubica sus datos en dos columnas. Los filtros van en `.tabla-herramientas`; con `--pares`, de a dos por renglón en teléfono |
@@ -105,6 +106,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `.detalle` + `.datos`                                         | Detalle de un registro: `.detalle__principal` y `.detalle__lateral`, con un `app-panel sinRelleno` por grupo de datos y sus pares en `dl.datos` (un `div` por par). El estado del grupo va como `app-sello` en `panel-acciones`. Debajo de 960 px la columna lateral pasa debajo. Con `.detalle--amplio`, para tablas anchas en la columna principal, pasa debajo desde 1280 px y sus paneles se ubican en dos columnas hasta 640 px. `.datos--en-linea` ubica la etiqueta y el valor en el mismo renglón |
 | `app-cifras`                                                   | Indicadores tipográficos en una fila, no tarjetas                                                                             |
 | `app-totales`                                                  | Totales de una operación: renglones (subtotal, descuentos, envío) y el total destacado, con una nota opcional. Los importes llegan formateados |
+| `.lineas`                                                      | Líneas de un documento (mockups 34 a 37): `.lineas__tabla` con `.lineas__encabezado` y una `.lineas__fila` por línea, con las columnas en `--lineas-columnas`. Celdas `__numero`, `__cifra` (subtotal), `__quitar` y `__celda--ancha`; `__aviso` debajo de la línea; pie con `__agregar` y `__totales`. `.lineas__grupo` (`__grupo-titulo`, `__grupo-meta`) encabeza las líneas de otro registro, y `.lineas__fila--adv` marca la que requiere atención, con su aviso (recepción, mockup 41). Las etiquetas de los controles quedan para lectores de pantalla y, cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles (orden de compra, recepción) |
 | `.linea-venta__*`                                              | Campos de una fila editable dentro de `app-tabla` compacta: `__cantidad`, `__precio`, `__descuento` y `__fecha` fijan su ancho; `__falta` y `__falta-texto` marcan una cantidad mayor que el stock disponible (mostrador, venta mayorista) |
 | `app-atajos`, `app-tecla`                                      | Atajos de teclado de una pantalla operativa: `app-tecla` junto al control que acciona y `app-atajos` como leyenda. Los atiende la pantalla |
 | `app-sello`                                                    | Estado con una de las cinco familias                                                                                          |
@@ -145,7 +147,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 La columna lateral del detalle se arma con `.detalle`, `app-panel` y `dl.datos` (detalle de venta); las demás
 pantallas de detalle reutilizan esas piezas. Las pestañas del formulario son `app-secciones-formulario` y la barra de
 acciones, `app-barra-acciones`. El selector de referencia, la lista completa, la ficha en un modal y el modo lectura
-están en `shared/ui`; la fila editable de líneas se incorpora con la primera feature que la use.
+están en `shared/ui`; la fila editable de líneas es `.lineas` (`styles/components/_lines.scss`).
 
 ## Desplazamiento
 
@@ -228,6 +230,10 @@ Mockups `34` a `37` y `40` a `45`.
   aprobación», y la acción principal pasa a «Registrar con aprobación». Sin el permiso, el aviso lo explica y el
   documento no se registra.
 - En teléfono, una pestaña por sección (`pestanas="telefono"`).
+- Implementación: `.lineas` para la fila editable y las tarjetas, `app-selector-referencia` chico con la etiqueta
+  oculta en cada fila y `app-totales` en el pie (orden de compra, `compras/ordenes`). La recepción
+  (`inventario/recepciones`) agrega `.lineas__grupo` por orden, el menú de la línea («Dividir por estado», «Quitar
+  línea») y, en lugar de totales en dinero, lo que entra al stock, lo que queda para resolver y lo pendiente.
 
 ## Formatos
 

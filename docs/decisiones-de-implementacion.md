@@ -299,6 +299,56 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - Un servicio no tiene precios de venta, solo costos. Registrar un precio de un servicio se rechaza
   (`PRODUCTO_SERVICIO_SIN_PRECIO`).
 
+## DESCUENTO
+
+**Reglas**
+
+- Promociones con alta, edición y cancelación (`descuentos:editar`). Se audita (sección `OBJETO_AUDITORIA`).
+- `nombre`: de 1 a 100 caracteres. Puede repetirse, porque una promoción puede volver en otro período.
+- `tipo_descuento`: PORCENTAJE o FIJO_MONTO (observación abierta 2). POR_VOLUMEN no se usa: el volumen se expresa con
+  `cantidad_minima_compra` en cualquiera de los dos tipos.
+- `valor`: con PORCENTAJE, de 0,01 a 100; con FIJO_MONTO, importe mayor que 0 que se descuenta de cada unidad. Ambos
+  con hasta dos decimales.
+- `aplicable_a` define la relación que lleva el descuento: ninguna con TODA_TIENDA, y solo `CATEGORÍA`, `PRODUCTO` o
+  `PRODUCTO_VARIANTE` con CATEGORIA, PRODUCTO o PRODUCTO_VARIANTE.
+- Un descuento de una categoría alcanza a los productos de esa categoría y de todas sus subcategorías.
+- Un producto de tipo servicio, o una de sus variantes, no admite descuentos: un servicio no se vende (sección
+  `LINEA_VENTA`).
+- `fecha_inicio` y `fecha_fin` son días calendario de Argentina, inclusive. `fecha_fin` es igual o posterior a
+  `fecha_inicio` y no es anterior al día del alta o de la edición.
+- `fechaCancelacion` es opcional, aunque el modelo de dominio la indica obligatoria: queda vacía hasta que el descuento
+  se cancela y, desde ese momento, el descuento no rige. La cancelación no se revierte.
+- `cantidad_minima_compra`: desde 1. El descuento rige para la línea cuya cantidad es igual o mayor.
+- Estado, derivado y no guardado: CANCELADO con fecha de cancelación; si no, PROGRAMADO antes de `fecha_inicio`,
+  FINALIZADO después de `fecha_fin` y VIGENTE entre ambas.
+- Un descuento cancelado o finalizado no se edita ni se cancela: queda como registro histórico. Las ventas ya
+  registradas conservan el porcentaje que aplicaron (sección `LINEA_VENTA`).
+- Superposición (inconsistencia 10.3 de la arquitectura del frontend): se descarta RN13 y los descuentos pueden
+  superponerse. Si varios alcanzan a una línea, rige el de mayor beneficio
+  (RNS-DESC-07), sin sumarse; así se arman las escalas por cantidad (por ejemplo, 5 % desde 1 unidad y 10 % desde 3).
+  Con el mismo beneficio rige el de alcance más específico (variante, producto, categoría y toda la tienda, en ese
+  orden) y, entre iguales, el creado más recientemente.
+- El beneficio se compara como porcentaje de la línea: un importe fijo se expresa como porcentaje del precio por unidad,
+  redondeado a dos decimales y hasta 100 (sección `LINEA_VENTA`).
+- El alcance no admite condiciones de cliente, canal, medio de pago ni cupón. Rige en los canales donde la venta aplica
+  descuentos vigentes (sección `LINEA_VENTA`).
+- Promoción de liquidación (CUU8.2): desde el listado de stock sin rotación (sección `STOCK_DISPONIBLE`) se eligen
+  variantes y se define un porcentaje, un nombre y una vigencia. Se crea un descuento por variante, con alcance
+  PRODUCTO_VARIANTE, tipo PORCENTAJE y cantidad mínima 1, sin cambios en el modelo:
+    - El nombre propuesto es «Liquidación» con el día del alta, y la vigencia propuesta va de hoy a 30 días después.
+      Ambos se pueden cambiar, con las mismas reglas que el alta de un descuento.
+    - Se crean todos los descuentos o ninguno, hasta 100 variantes por operación (una página del listado).
+    - Exige `descuentos:editar`, además de `analisis:leer` para ver el listado.
+    - El listado informa la promoción que ya rige para cada variante desde la primera unidad, al precio vigente, para
+      no liquidar dos veces. Si se superponen, rige la de mayor beneficio.
+    - Cada descuento creado se consulta y se cancela desde Configuración › Descuentos. La liquidación rige en los
+      mismos canales que los demás descuentos; Mercado Libre se incorpora con su integración.
+
+**Baja**
+
+- No se elimina: se cancela. La categoría, el producto o la variante que son el alcance de un descuento quedan
+  utilizados, y su baja es lógica.
+
 ## STOCK_DISPONIBLE
 
 **Reglas**
@@ -309,8 +359,10 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - `cantidad_disponible` nunca es negativa (RNS-MOV-02) y es igual a la suma de los movimientos de la variante
   (RNS-MOV-05). Solo la modifica un movimiento de stock (RNS-MOV-01).
 - `/cantidad_reservada` (vendido en ventas completadas cuyo pedido no se despachó) y `/cantidad_pendiente` (pedido a
-  proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07). Hasta que esas
-  entidades se implementen, valen 0.
+  proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07).
+- `/cantidad_pendiente` es la suma, por variante, de la cantidad pendiente de sus líneas de órdenes de compra ENVIADA o
+  PARCIALMENTE_RECIBIDA: la solicitada menos la recibida (sección `ORDEN_COMPRA`). Las órdenes canceladas, completadas
+  o cerradas con faltante no suman.
 - Unidades pendientes de pago: la suma de las cantidades de la variante en ventas PENDIENTE, que todavía no descontaron el
   stock. Es un dato informativo, que se calcula al consultarlo y acompaña al disponible en la consulta de stock y al
   cargar una venta. No reserva las unidades ni impide venderlas.
@@ -318,6 +370,15 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   de su producto es menor que `PRODUCTO.stock_minimo`.
 - No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
   ni en el modelo de dominio.
+- Stock sin rotación (CUU8.1, RN10): una variante está sin rotación cuando no tiene ventas en los últimos 30, 60 o
+  90 días (30 por defecto). Se analiza por variante, agrupada bajo su producto:
+    - Solo cuentan como movimiento las ventas que no están canceladas, en cualquier canal. Las entradas, los ajustes y
+      las devoluciones no cuentan.
+    - Los días se cuentan en días calendario de Argentina desde la última venta o, si la variante nunca se vendió,
+      desde su alta.
+    - Solo se analizan las variantes activas de bienes activos con `cantidad_disponible` mayor que 0.
+    - `valor_inmovilizado` es `cantidad_disponible` por el costo vigente del producto (RNS-STK-18); sin costo vigente,
+      vale 0. El total suma el de todas las variantes detectadas.
 
 ## MOVIMIENTO_STOCK
 
@@ -777,6 +838,116 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `monto_identificacion_consumidor_final`: importe desde el cual ARCA exige identificar al consumidor final. Valor
   inicial: 10.000.000.
 
+## DEVOLUCIÓN
+
+**Reglas**
+
+- Cada devolución corresponde a una sola línea de venta (RNS-DEV-02). Una solicitud que abarca varias líneas se
+  registra en una misma operación, con una devolución por línea, y cada una sigue su propio circuito: evaluación,
+  recepción, reintegro y nota de crédito.
+- La registra un empleado con `devoluciones:registrar` (CUU10.1). La solicitud iniciada por el propio cliente queda
+  fuera del alcance.
+- Solo se solicita sobre una venta ENTREGADA o en DEVOLUCION_PARCIAL (RNS-DEV-11).
+- `cantidad_devuelta`: de 1 en adelante. La suma de las cantidades de las devoluciones de la línea, sin contar las
+  RECHAZADA ni las RECHAZADA_EN_RECEPCION, no supera la cantidad vendida (RNS-DEV-01 y RNS-DEV-03).
+- `fecha_devolucion`: la fecha en que se registra la solicitud.
+- El número de la devolución es su identificador, sin atributo propio, y es el código de gestión del trámite
+  (CUU10.1). Se muestra con el prefijo «D-» y al menos cinco dígitos: «D-00012».
+- `motivo`, sin valores en el modelo de dominio (observación abierta 2; RNS-DEV-06): DEFECTO_FABRICACION,
+  PRODUCTO_EQUIVOCADO, DANADO_EN_ENVIO, CAMBIO_OPINION y OTRO. Los tres primeros son imputables al negocio
+  (RNS-DEV-09, sección `EVALUACION`).
+- Plazo (RNS-DEV-07): DEFECTO_FABRICACION, PRODUCTO_EQUIVOCADO y DANADO_EN_ENVIO no tienen límite. CAMBIO_OPINION y
+  OTRO se solicitan hasta `dias_hasta_sin_motivo` días corridos desde la entrega (sección `POLITICA_DEVOLUCION`). La
+  entrega es la `fecha_entrega` del pedido o, en una venta sin pedido, el día de la venta, en la zona horaria de
+  Argentina.
+- `estado`, sin valores en el modelo de dominio: los de RNS-DEV-06, con las transiciones de RNS-DEV-08.
+    - La solicitud se registra SOLICITADA y pasa a PENDIENTE_APROBACION en el mismo acto, porque toda solicitud se deriva
+      a evaluación (CUU10.4).
+    - PENDIENTE_APROBACION pasa a APROBADA o RECHAZADA con la evaluación (sección `EVALUACION`).
+    - APROBADA pasa a RECIBIDA o a RECHAZADA_EN_RECEPCION al recibir la mercadería.
+    - RECIBIDA pasa a PROCESADA con el reintegro.
+    - RECHAZADA, RECHAZADA_EN_RECEPCION y PROCESADA son finales. No hay anulación de una solicitud: se rechaza.
+- Importe (RNS-DEV-05): el reembolso es exactamente lo que pagó el cliente por las unidades devueltas.
+    - Atributo nuevo `importe_reembolso`: la proporción del subtotal de la línea que corresponde a la cantidad devuelta,
+      redondeada al centavo, más su IVA cuando los precios no lo incluyen (sección `VENTA`). La devolución que completa
+      la cantidad de la línea lleva el resto, de modo que las devoluciones de una línea suman exactamente lo cobrado.
+    - `precio_unitario_reembolso`: `importe_reembolso` dividido por la cantidad devuelta, redondeado al centavo. Es
+      informativo. No hay penalidades: el importe no difiere de lo pagado.
+    - Atributo nuevo `importe_envio_reembolsado`: lo que la devolución reintegra del envío (sección `EVALUACION`). Es 0
+      cuando no se reembolsa.
+- `metodo_devolucion`, sin valores en el modelo de dominio: los de RNS-DEV-04 (DINERO_EFECTIVO, CREDITO_TIENDA,
+  TRANSFERENCIA_BANCARIA, CUPON y MERCADO_LIBRE_REVERSAL) más REINTEGRO_PROCESADOR, el reintegro por el procesador de
+  pagos al medio de pago original (CUU10.3).
+    - Se ofrecen DINERO_EFECTIVO, TRANSFERENCIA_BANCARIA y REINTEGRO_PROCESADOR. MERCADO_LIBRE_REVERSAL se ofrece en las
+      ventas del canal MERCADO_LIBRE, desde su integración.
+    - CREDITO_TIENDA y CUPON se conservan como valores, pero no se ofrecen: el sistema no registra saldos a favor de los
+      clientes y la tienda online queda fuera del alcance.
+    - Valor inicial: REINTEGRO_PROCESADOR si la venta se cobró por el procesador de pagos y DINERO_EFECTIVO en los demás
+      casos. Se cambia hasta que la devolución queda PROCESADA.
+- Recepción (CUU10.2): quien tiene `devoluciones:verificar` registra la llegada de la mercadería de una devolución
+  APROBADA, con los atributos nuevos `apto_reingreso` (si la mercadería vuelve a la venta) y `observaciones_recepcion`
+  (opcional, hasta 500 caracteres; obligatorio si no es apta).
+    - La devolución pasa a RECIBIDA y se registra un movimiento DEVOLUCIÓN por la cantidad devuelta (RNS-VMO-02). Si la
+      mercadería no es apta, se registra además una PÉRDIDA por la misma cantidad, con el motivo.
+    - El movimiento se asocia con la variante y no con la línea, que admite a lo sumo dos movimientos (RNS-VMO-04). Su
+      `motivo` nombra la devolución: «Devolución D-00012».
+    - Mercadería dañada por una causa no imputable a fábrica (CUU10.2, camino 1.a): quien tiene `devoluciones:evaluar`
+      pasa la devolución a RECHAZADA_EN_RECEPCION, con observaciones obligatorias. No hay movimiento de stock ni
+      reintegro (RNS-DEV-08).
+- Inicio de la solicitud: desde el detalle de una venta ENTREGADA o en DEVOLUCION_PARCIAL, con sus líneas precargadas,
+  o desde el listado de devoluciones, eligiendo la venta.
+- Reintegro (CUU10.3): con la devolución RECIBIDA, quien tiene `devoluciones:registrar` reintegra `importe_reembolso`
+  e `importe_envio_reembolsado` por el método elegido.
+    - Una venta PENDIENTE_FACTURACION no se reintegra: se emite antes su factura, para que la nota de crédito la
+      referencie y no al ticket.
+    - Venta con cuotas pendientes (venta mayorista): el total de la devolución cancela primero el saldo de las cuotas
+      pendientes, desde la última hacia la primera, y solo el sobrante se reintegra en dinero. Cada cuota suma lo
+      imputado a su `importe_cobrado`; la que queda saldada toma la fecha de pago y, como `referencia_pago_externa`,
+      «Devolución D-00012». Atributo nuevo `importe_imputado_cuotas`: lo que la devolución canceló de las cuotas.
+    - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos, y solo se ofrece si la venta se cobró por
+      esa vía. Con los demás métodos, lo confirma el empleado.
+    - Atributo nuevo `referencia_reintegro`, opcional y de hasta 100 caracteres: el número de la transferencia o del
+      comprobante de caja que informa el empleado o, con REINTEGRO_PROCESADOR, la referencia que devuelve el
+      procesador.
+    - Atributo nuevo `fecha_procesamiento`: el momento en que la devolución queda PROCESADA.
+    - Reintegro aprobado o confirmado: la devolución pasa a PROCESADA, se emite su nota de crédito (RNS-DEV-10) y la
+      venta y la línea actualizan su estado (RNS-VENTA-05, sección `LINEA_VENTA`).
+    - Reintegro rechazado por el procesador (CUU10.3, camino 2.a): la devolución sigue RECIBIDA y el sistema lo informa.
+      Se reintenta o se elige otro método.
+- Nota de crédito (RNS-DEV-10): una por devolución, por `importe_reembolso` más `importe_envio_reembolsado`. Referencia
+  el comprobante original de la venta, que es su factura o, si no la tiene, su TICKET (sección `COMPROBANTE`).
+  Se emite por el total aunque una parte cancele cuotas pendientes. Si la nota, pendiente de autorización de ARCA, se
+  anula, la devolución sigue PROCESADA y quien tiene `devoluciones:registrar` la emite nuevamente desde su detalle.
+- Una venta con devoluciones en curso (ni rechazadas ni procesadas) no se cancela: se rechazan o se procesan antes,
+  para que su importe no se reintegre dos veces. Una venta con devoluciones procesadas ya no admite la cancelación
+  (RNS-VENTA-05).
+- Es un evento de negocio: no se audita (RNS-AUD-05).
+
+**Baja**
+
+- No se elimina. Una solicitud que no procede se rechaza en la evaluación o en la recepción.
+
+## EVALUACION
+
+**Reglas**
+
+- Una por devolución (RNS-EVAL-01). La registra quien tiene `devoluciones:evaluar` sobre una devolución
+  PENDIENTE_APROBACION, y queda como su evaluador (RNS-EVAL-04).
+- `devolucion_aprobada` decide el paso a APROBADA o RECHAZADA (RNS-EVAL-02).
+- `observaciones`: hasta 500 caracteres; obligatorias si la devolución se rechaza (RNS-EVAL-03).
+- `fecha_evaluacion`: el momento en que se registra.
+- `reembolsa_envio` (RNS-DEV-09): se propone verdadero si la devolución se aprueba por un motivo imputable al negocio
+  (sección `DEVOLUCIÓN`) y falso en los demás casos; quien evalúa puede cambiarlo. Es falso si la devolución se rechaza
+  o si la venta no tiene envío.
+- Envío reembolsado: la devolución que reembolsa el envío reintegra todo lo que queda sin reembolsar del `total_envio`
+  de la venta, de modo que entre todas sus devoluciones no lo superan (RNS-DEV-09). Si no queda saldo, reintegra 0.
+- Sin una evaluación aprobada no hay movimiento de stock ni reintegro (RNS-EVAL-05).
+- Es un evento de negocio: no se audita (RNS-AUD-05).
+
+**Baja**
+
+- No se elimina ni se modifica.
+
 ## POLITICA_DEVOLUCION
 
 **Reglas**
@@ -785,6 +956,92 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `dias_hasta_sin_motivo`: plazo de las ventas en el local, de 0 a 365. Con 0, toda devolución requiere un motivo.
 - Atributo nuevo `dias_hasta_sin_motivo_distancia`: plazo de arrepentimiento de las ventas a distancia, de 10 a 365. El
   mínimo es el de la Ley 24.240 (artículo 34). Valor inicial: 10.
+- `dias_hasta_sin_motivo` es el plazo de los motivos CAMBIO_OPINION y OTRO (sección `DEVOLUCIÓN`). Reemplaza RNS-DEV-07
+  en el máximo: el plazo lo define el negocio dentro del rango de 0 a 365 días, en lugar de un máximo de 30.
+
+## PEDIDO
+
+**Reglas**
+
+- Se crea al completarse una venta que lleva pedido (RNS-ENV-01; sección `VENTA`, regla «Venta con envío»), con el
+  evento COMPLETADA de la venta. Nace PENDIENTE_PREPARACION.
+- Atributos duplicados del diagrama (observación abierta 3): `nombre_destinatario` es uno solo, de hasta 150
+  caracteres; queda `telefono_contacto`, de hasta 30 caracteres, y no se usa `telefono_destinatario`, porque se
+  superponen; `observaciones` es texto opcional de hasta 500 caracteres.
+- Destinatario y destino (RNS-ENV-04 a RNS-ENV-06): el pedido los copia de los datos de entrega de la venta al crearse
+  y no cambian si cambian los datos del cliente. `direccion_destino` es obligatoria, con calle, número, código postal,
+  localidad y provincia; piso y departamento son opcionales.
+- La venta con envío suma a sus datos de entrega los atributos nuevos y opcionales `email_destinatario`,
+  `tipo_documento` y `numero_documento`, con los nombres de `PEDIDO`, que los copia. `tipo_documento`, que el modelo de
+  dominio no completa (observación abierta 2): DNI o CUIT. Se informan los dos o ninguno (RNS-ENV-06), y el número
+  tiene hasta 20 caracteres.
+- `fecha_entrega_estimada`: el día de la venta, en la zona horaria de Argentina, más los `dias_entrega` de la tarifa
+  de la provincia de destino (sección `TARIFA_ENVIO`). Se modifica hasta el despacho.
+- Transiciones (RNS-ENV-02), con `pedidos:gestionar`:
+    - PENDIENTE_PREPARACION → PREPARADO, con al menos un bulto (RNS-ENV-08). Registra `fecha_fin_preparacion` y, como
+      «Empleado_Despacho», al usuario que confirma la preparación (RNS-ENV-07).
+    - PREPARADO → DESPACHADO, después de la verificación física de la mercadería (RNS-ENV-13, sección
+      `MOVIMIENTO_STOCK`). Registra `fecha_despacho` y `operador_logistico`.
+    - DESPACHADO → ENTREGADO, con `fecha_entrega`. La venta pasa a ENTREGADA en el mismo acto (RNS-ENV-16).
+    - DESPACHADO → NO_ENTREGADO, cuando la entrega no se logra. NO_ENTREGADO → DESPACHADO, en cada reintento.
+- Reemplaza RNS-ENV-14 en el operador: `operador_logistico` es PROPIO (reparto propio del negocio) o ANDREANI. Se asigna
+  al despachar y queda vacío en PENDIENTE_PREPARACION y PREPARADO. Hasta la integración con Andreani, el seguimiento es
+  manual: `codigo_seguimiento` se registra cuando el operador lo informa.
+- `costo_envio_operador` (RNS-ENV-12): se registra desde el despacho, cuando se conoce. Es informativo y no modifica
+  los totales de la venta.
+- Cancelación (RNS-ENV-03 y RNS-ENV-17): la cancelación de la venta con el pedido PENDIENTE_PREPARACION o PREPARADO lo
+  deja CANCELADO. Si estaba PREPARADO, el sistema avisa dentro de la aplicación a quien gestiona los pedidos para que
+  deshaga los bultos. Los bultos y los datos del pedido cancelado se conservan.
+- Reemplaza RNS-ENV-03 y RNS-VENTA-16 con el pedido NO_ENTREGADO: cuando la mercadería vuelve al negocio sin
+  entregarse, la venta se cancela con `ventas:cancelar` y el pedido pasa a CANCELADO. Desde DESPACHADO o ENTREGADO, la
+  venta sigue sin cancelarse.
+- `cantidad_reservada` de `STOCK_DISPONIBLE` cuenta las líneas de las ventas COMPLETADAS cuyo pedido está
+  PENDIENTE_PREPARACION o PREPARADO (RNS-MOV-07).
+- Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
+
+**Baja**
+
+- No se elimina: se cancela con su venta.
+
+## BULTO
+
+**Reglas**
+
+- Precarga (RNS-ENV-15): al preparar el pedido, el sistema propone un bulto con el peso estimado (suma de
+  `peso_unitario` × cantidad de las líneas), la mayor de cada medida entre las variantes de la venta y, como valor
+  declarado, la suma de los subtotales de las líneas. Un dato sin valor en el catálogo queda vacío. Quien prepara el
+  pedido corrige los datos, divide la mercadería en más bultos o los quita.
+- `peso_kg`, `largo_cm`, `ancho_cm` y `alto_cm`: mayores que 0, con hasta dos decimales.
+- `valor_declarado` (RNS-ENV-09): el subtotal de las líneas que contiene el bulto. La suma de los valores declarados del
+  pedido no supera la suma de los subtotales de las líneas de la venta.
+- Se agregan, modifican y quitan mientras el pedido está PENDIENTE_PREPARACION.
+- `codigo_seguimiento` y `etiqueta_url` los informa el operador logístico; hasta la integración con Andreani quedan
+  vacíos.
+
+**Baja**
+
+- Se elimina mientras el pedido está PENDIENTE_PREPARACION. Después se conserva con el pedido.
+
+## TARIFA_ENVIO
+
+**Reglas**
+
+- Lista fija: una fila por provincia, que se crea al arrancar y solo se edita desde Parámetros (`parametros:editar`).
+  No tiene alta ni baja por la API.
+- `importe`: opcional y vacío al crearse. `dias_entrega`: de 0 a 60, con valor inicial 5.
+- Reemplaza RNS-ENV-10 hasta la integración con Andreani: el envío no se cotiza por peso, medidas y código postal, sino
+  con la tarifa de la provincia de destino.
+- Importe del envío: al registrar una venta con envío por redes sociales, el sistema propone como `total_envio` el
+  `importe` de la tarifa de la provincia de destino, y quien registra la venta lo puede cambiar. Si la tarifa no tiene
+  importe, se informa a mano. Una vez registrada la venta, el importe no cambia (RNS-ENV-11).
+- Envío gratuito (RNS-VENTA-15): atributo `monto_minimo_envio_gratis`, opcional, del registro único
+  `CONFIGURACION_ENVIO`, que no figura en el modelo de dominio (como `DATOS_FISCALES`). Se crea vacío al arrancar y se
+  edita con las tarifas. Sin valor, no hay envío gratuito. Cuando el total de la venta sin el envío lo
+  alcanza, el sistema propone `total_envio` en 0.
+- Venta mayorista: el sistema propone `total_envio` de la misma forma, con la tarifa de la provincia de la
+  `direccion_entrega` del cliente mayorista y el envío gratuito, y quien registra la venta lo puede cambiar, como indica
+  RNS-VENTA-15 (sección `VENTA`). Sin importe en la tarifa, se informa a mano.
+- No se audita: RNS-AUD-02 no la incluye.
 
 ## PROVEEDOR
 
@@ -827,7 +1084,25 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   guardarla queda emitida, en estado ENVIADA.
 - `estado`: ENVIADA, PARCIALMENTE_RECIBIDA, COMPLETADA, COMPLETADA_CON_FALTANTE y CANCELADA. El diagrama incluía
   BORRADOR y CONFIRMADA y no incluía COMPLETADA_CON_FALTANTE.
-- La sugerencia de reposición (CUU5.1) precarga el formulario de una orden nueva; no crea un borrador.
+- Sugerencia de reposición por reglas (CUU5.1). No se guarda: precarga el formulario de una orden nueva, que se puede
+  editar antes de emitirla, y no crea un borrador.
+    - Entran las variantes de bienes activas, de productos activos, que tienen al menos un proveedor activo y cuyo
+      `cantidad_disponible` más su `/cantidad_pendiente` (sección `STOCK_DISPONIBLE`) es menor que el `stock_minimo` de
+      su producto. Los servicios no entran, porque no tienen stock.
+    - Demanda diaria: unidades vendidas de la variante en los últimos 90 días, hasta el momento de la consulta, dividido
+      por 90. Cuentan las líneas de las ventas no canceladas de todos los canales.
+    - Cantidad sugerida: `stock_minimo` + ⌈demanda diaria × (`plazo_entrega_dias` del proveedor + 30)⌉ −
+      (`cantidad_disponible` + `/cantidad_pendiente`), con un mínimo de 1. Cubre 30 días de venta más lo que tarda el
+      proveedor en entregar.
+    - Baja confianza: la variante no tiene ventas en los 90 días. La cantidad solo repone lo que falta para llegar al
+      stock mínimo, y la sugerencia lo informa con el aviso «Sin ventas en los últimos 90 días: la cantidad solo repone
+      el stock mínimo.».
+    - Una variante con varios proveedores activos aparece en la sugerencia de cada uno, con la cantidad calculada con el
+      plazo de entrega de cada proveedor. Un proveedor inactivo no tiene sugerencias (RNS-OC-09).
+    - La sugerencia de un proveedor informa, por variante, su stock disponible, lo pendiente de recibir, el stock mínimo,
+      las unidades vendidas en los 90 días, la cantidad sugerida y el costo vigente del producto, que precarga el precio
+      de la línea. La lista de proveedores con sugerencias informa cuántas variantes sugiere cada uno, para elegir por
+      dónde empezar.
 - Al guardar la orden:
     - Se controlan el monto mínimo de compra y que el proveedor esté activo (RNS-OC-09).
     - Se asigna `numero_orden` con el formato `OC-AAAA-NNNN` (`OC-2026-0001`): el año en que se guarda y un correlativo
@@ -835,23 +1110,49 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - Se asignan `fecha_emision` y `fecha_entrega_estimada`, que es `fecha_emision` más el `plazo_entrega_dias` del
       proveedor. Ninguna de las dos se edita.
     - Se graban la condición de pago y la tasa de mora (regla siguiente).
+    - Se registra en `usuario_emision` el usuario de la sesión, que es quien la emite. Es obligatorio; las órdenes
+      guardadas antes de registrarse este dato no lo informan.
 - Condición de pago: obligatoria y activa. Se precarga con la habitual del proveedor. Al guardarse, la orden graba
   `cantidad_cuotas`, `dias_primera_cuota` y `dias_entre_cuotas` de la condición, y `tasa_interes_mora_anual` del
   proveedor. Desde entonces usa esos valores aunque después cambien la condición o el proveedor.
+- `numero_orden` es único. Dos órdenes guardadas al mismo tiempo no reciben el mismo número.
 - Una orden guardada no se edita. Para cambiarla, se cancela y se crea otra.
 - `observaciones`: opcional, hasta 1000 caracteres.
+- Líneas: de 1 a 100 por orden. Una variante aparece una sola vez por orden. `cantidad_solicitada` es un entero mayor
+  que 0.
+- Variantes elegibles: activas, de productos activos que tengan al proveedor de la orden entre sus proveedores
+  (RNS-OC-10), y del mismo tipo (bien o servicio) que las demás líneas. Con proveedor elegido y líneas cargadas,
+  cambiar el proveedor quita las líneas, previa confirmación, porque sus variantes dependen del proveedor.
+- Al elegir una variante de bien se informan su `cantidad_disponible`, su `/cantidad_pendiente` (sección
+  `STOCK_DISPONIBLE`) y el `stock_minimo` de su producto. Un servicio no tiene stock. El filtro «Solo bajo el stock
+  mínimo» deja las variantes de bienes cuya `cantidad_disponible` más su `/cantidad_pendiente` es menor que el
+  `stock_minimo` del producto. Compara cada variante, a diferencia del nivel «stock bajo» de `STOCK_DISPONIBLE`, que
+  suma las variantes del producto y no cuenta lo pendiente.
+- `precio_unitario`: se precarga con el costo vigente del producto y quien carga la orden lo puede cambiar. Mayor que
+  0, con hasta dos decimales. `subtotal` es `cantidad_solicitada` × `precio_unitario` y `monto_total` es la suma de los
+  `subtotal`.
+- La única fecha de entrega es la de la cabecera (`fecha_entrega_estimada`): las líneas no llevan fecha.
+- Cantidad pendiente de una línea: en una orden ENVIADA o PARCIALMENTE_RECIBIDA, `cantidad_solicitada` menos
+  `cantidad_recibida_total` en un bien, y menos `/cantidad_facturada` en un servicio, nunca menor que 0. En los demás
+  estados es 0. La cantidad pendiente del stock (RNS-MOV-07) suma la de las líneas de bienes.
+- Cierre con faltante (RNS-OC-07): acción «Cerrar con faltante», solo con la orden en PARCIALMENTE_RECIBIDA, con el
+  permiso `compras:gestionar` y un motivo obligatorio de hasta 500 caracteres. La orden pasa a COMPLETADA_CON_FALTANTE
+  y guarda `motivo_cierre` y `fecha_cierre`. Desde entonces no admite remitos ni facturas, y lo no recibido deja de
+  contar como pendiente.
 - Todas las líneas de una orden son del mismo tipo de producto: una orden es de bienes o de servicios. Como cada factura
   corresponde a una sola orden, una factura es toda de bienes o toda de servicios. Una línea de servicio no se recibe ni
   genera stock, y no cuenta como cantidad pendiente (RNS-MOV-07).
 - Consumo de la orden. El primer documento que llega para una línea, el remito o la factura, consume su cantidad. El
   documento que llega después se asocia con el primero y no consume la orden (secciones `RECEPCIÓN_MERCADERÍA` y
   `COMPROBANTE_PROVEEDOR`).
-    - `/cantidad_consumida` es la suma de las cantidades de los remitos y las facturas que consumieron la línea.
+    - `/cantidad_consumida` es la suma de las cantidades de los remitos y las facturas que consumieron la línea. En un
+      remito, cada ítem consume la mayor de su cantidad del remito y su cantidad recibida, menos lo que liberó la
+      resolución ESPERAR_REPOSICION (sección `RECEPCIÓN_MERCADERÍA`).
     - Un documento solo consume lo que le queda a la línea: la cantidad máxima según la tolerancia de cantidad (sección
       `TOLERANCIA_COMPRA`) menos `/cantidad_consumida`. La misma cantidad no se consume dos veces.
     - La orden admite documentos nuevos mientras alguna línea tenga cantidad por consumir.
     - Anular una factura libera la cantidad que había consumido. Una recepción no se anula (sección
-      `RECEPCIÓN_MERCADERÍA`), por lo que no libera lo que consumió.
+      `RECEPCIÓN_MERCADERÍA`): solo libera las unidades no recibidas que resuelve con ESPERAR_REPOSICION.
 - `/cantidad_facturada` es la suma de las líneas de factura asociadas con la línea, menos las de sus notas de crédito.
 - Reemplaza RNS-OC-05 y RNS-OC-08 en la mención a las «Recepciones CONFIRMADAS»: la recepción no tiene confirmación
   (sección `RECEPCIÓN_MERCADERÍA`).
@@ -862,6 +1163,11 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
       cuando se factura todo.
 - Reemplaza RNS-OC-08 en la condición para cancelar: una orden ENVIADA se cancela solo si no tiene recepciones ni
   facturas no anuladas.
+- PDF de la orden: se descarga desde la orden emitida, en cualquier estado, y no se envía por correo electrónico. Se
+  genera en cada pedido y no se guarda, porque refleja el estado de la orden: la cancelada lleva la leyenda «Orden
+  cancelada» y la cerrada con faltante, «Cerrada con faltante» con su motivo. Lleva los datos fiscales del negocio, el
+  proveedor, la condición de pago y el interés copiados en la orden, las líneas con su total, las observaciones y quien
+  la emitió, y la leyenda «Documento no válido como factura.». Requiere el CUIT y la razón social del negocio.
 
 **Baja**
 
@@ -909,6 +1215,72 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Las diferencias entre `cantidad_remito` y `cantidad_recibida` y las no conformidades se resuelven con RNS-REC-06. La
   resolución NOTA_CREDITO_PROVEEDOR se vincula con la línea de la nota de crédito que la cubre.
 - Los productos de tipo servicio no se reciben.
+- Asociaciones en esta fase. La recepción se asocia con órdenes de compra o se registra sin orden. La asociación con
+  facturas (la factura que llegó antes que el remito) se incorpora con los comprobantes de proveedor.
+- Órdenes asociadas: una o más órdenes del mismo proveedor que la recepción, de bienes, en estado ENVIADA o
+  PARCIALMENTE_RECIBIDA y con alguna línea con cantidad por consumir (sección `ORDEN_COMPRA`). Las órdenes de servicios
+  no se reciben. Cada orden asociada tiene al menos una línea en la recepción.
+- Proveedor: activo al registrar la recepción.
+- Largos: `numero_remito_proveedor` de 1 a 50 caracteres, `observaciones_generales` hasta 1000 y
+  `observaciones_linea` hasta 500. Líneas: de 1 a 200 por recepción.
+- Precarga: al elegir una orden, cada línea de orden con cantidad por consumir genera una línea de recepción CONFORME,
+  con `cantidad_remito` y `cantidad_recibida` iguales a lo que le queda por consumir sin contar la tolerancia
+  (`cantidad_solicitada` menos `/cantidad_consumida`). Quien registra corrige lo que no coincide con el remito o con lo
+  recibido. Quitar la orden quita sus líneas.
+- Ítem del remito: las líneas de una misma línea de orden o, sin línea de orden, de una misma variante. Cada línea se
+  identifica por su ítem y su `estado_producto`: la misma combinación no se repite en la recepción, de modo que un ítem
+  tiene como máximo una línea por estado. La línea principal del ítem es la CONFORME o, si no la tiene, la primera no
+  conforme; lleva la `cantidad_remito` del ítem (RNS-REC-08).
+- `cantidad_solicitada` de la línea: copia de la `cantidad_solicitada` de su línea de orden; 0 en una línea sin línea de
+  orden. `diferencia` (`cantidad_recibida` menos `cantidad_solicitada`) se calcula y no se guarda.
+- Cantidades: enteros mayores o iguales a 0. Una línea tiene `cantidad_remito` o `cantidad_recibida` mayor que 0.
+- Faltante y sobrante de un ítem: la diferencia entre su `cantidad_remito` y la suma de las `cantidad_recibida` de sus
+  líneas, en todos los estados.
+    - Faltante (se recibió menos de lo que dice el remito): queda para resolver en la línea principal.
+    - Sobrante (se recibió más): se admite solo en un ítem con línea de orden y si su cantidad recibida no supera lo que
+      le queda por consumir según la tolerancia de cantidad. Si la supera, la recepción no se registra, ni siquiera con
+      el permiso para aprobar tolerancias. En una línea sin línea de orden no se admite.
+- Consumo: cada ítem con línea de orden consume la mayor de su `cantidad_remito` y su cantidad recibida (sección
+  `ORDEN_COMPRA`).
+- Tolerancia superada (sección `TOLERANCIA_COMPRA`):
+    - En un ítem con línea de orden, cuando su `cantidad_remito` supera lo que le queda por consumir: la cantidad máxima
+      según la tolerancia menos `/cantidad_consumida`.
+    - En una línea de una variante que no figura en las órdenes asociadas, siempre. La variante tiene que ser de un bien
+      activo, de un producto activo del proveedor, y no puede figurar en las órdenes asociadas: en ese caso, la línea
+      lleva su línea de orden.
+    - Una recepción sin órdenes no controla la tolerancia de cantidad: alcanza el permiso para registrar sin orden.
+    - Sin el permiso `compras:aprobar-tolerancia`, la recepción no se registra. El error informa cada línea que la
+      supera, con su cantidad máxima y su exceso.
+    - Con el permiso se registra con `motivo_aprobacion`, obligatorio y de hasta 500 caracteres; quedan registrados el
+      usuario de la sesión como aprobador y `fecha_aprobacion`. Si ninguna línea supera la tolerancia, el motivo no se
+      guarda.
+- Registro: la recepción se guarda en una sola operación, con las líneas de orden involucradas bloqueadas para que dos
+  recepciones simultáneas no consuman la misma cantidad. Al guardarse:
+    - cada línea CONFORME con unidades genera su movimiento ENTRADA_COMPRA;
+    - `cantidad_recibida_total` de cada línea de orden suma sus unidades conformes;
+    - cada orden asociada pasa a COMPLETADA si todas sus líneas alcanzan su `cantidad_solicitada`, o a
+      PARCIALMENTE_RECIBIDA si no.
+- Incidencias: una línea DAÑADO o INCORRECTO, y una línea principal con faltante, quedan para resolver. Las resuelve
+  quien tiene el permiso `recepciones:resolver`. Cada línea se resuelve una sola vez y la resolución no se edita; quedan
+  registrados el usuario, la fecha y una observación opcional de hasta 500 caracteres.
+- Resoluciones según la línea:
+    - DAÑADO o INCORRECTO: ACEPTADO, NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR o ESPERAR_REPOSICION. Si además es
+      la línea principal de un ítem con faltante, la misma resolución cubre el faltante.
+    - CONFORME con faltante: ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR o ACEPTADO. ACEPTADO acepta la diferencia y no
+      ingresa nada al stock.
+- ACEPTADO en una línea no conforme ingresa sus unidades al stock con un movimiento ENTRADA_COMPRA, suma esas unidades
+  a la `cantidad_recibida_total` de su línea de orden y actualiza el estado de la orden como el registro de la
+  recepción.
+- ESPERAR_REPOSICION exige `fecha_entrega_comprometida`, no anterior al día de la resolución. Libera de la línea de orden
+  las unidades no recibidas, para que otro remito las consuma: las de la línea no conforme y el faltante del ítem. No
+  cambia el estado de la orden.
+- NOTA_CREDITO_PROVEEDOR y DEVOLUCION_AL_PROVEEDOR solo registran la resolución. Hasta que se incorporen los
+  comprobantes de proveedor, NOTA_CREDITO_PROVEEDOR no se vincula con ninguna nota de crédito.
+- Una orden con unidades que no van a llegar (no conformes devueltas o con nota de crédito, faltantes aceptados) queda
+  PARCIALMENTE_RECIBIDA y se cierra con faltante (sección `ORDEN_COMPRA`). La incidencia informa si su orden puede
+  cerrarse.
+- Archivo del remito: PDF, JPG, PNG o WebP, validado por su contenido, de hasta 10 MB. Se adjunta una sola vez,
+  después de registrar la recepción, y no se reemplaza.
 - Una recepción guardada no se edita ni se anula. Si se cargó por error, un usuario con el permiso
   `compras:registrar-sin-orden` registra el remito correcto sin orden y el stock se corrige con un ajuste manual
   (CUU9.5). Se acepta la pérdida de trazabilidad por tratarse de un caso excepcional.
@@ -1077,7 +1449,7 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   obligatorio.
 - Permisos que se agregan al catálogo: `compras:aprobar-tolerancia` (registrar documentos que superan una tolerancia) y
   `compras:registrar-sin-orden` (registrar remitos o facturas sin orden, según las secciones anteriores). No hay roles
-  fijos (sección `ROL`): el administrador crea el rol de gerente y le asigna estos permisos.
+  fijos (sección `ROL`): el rol de referencia «Gerente» los recibe al crearse, y el administrador los asigna a otros roles.
 
 ## USUARIO
 
@@ -1152,8 +1524,13 @@ usuario para confirmar una operación sobre su cuenta.
 - La autorización de cada endpoint verifica si el usuario tiene el permiso que la ruta exige, nunca el nombre del rol.
 - `nombre` es único, sin distinguir mayúsculas ni tildes.
 - `permisos` tiene al menos un código del catálogo de permisos del sistema.
-- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: son la configuración de referencia de
-  los roles iniciales y cada rol tiene los permisos que le asigna el administrador.
+- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: cada rol tiene los permisos que le
+  asigna el administrador.
+- Roles de referencia: junto con el administrador inicial, es decir, solo en una base sin usuarios, el sistema crea los
+  roles Gerente, Vendedor, Operario de depósito y Administrativo con los permisos de la tabla de referencia
+  (arquitectura del frontend, sección 5.6). El gerente recibe todos los permisos del catálogo, incluidos los de
+  compras. No se crea un rol cuyo nombre ya existe, y uno modificado o dado de baja no se vuelve a crear al reiniciar.
+- Los perfiles de cliente de RNS-ROL-01 no tienen rol de referencia hasta que se defina la sesión de cliente.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**

@@ -1,4 +1,4 @@
-import { Permiso } from '@core/auth/permisos';
+import { Permiso, cumplePermiso } from '@core/auth/permisos';
 import { FeatureDef, GRUPOS_NAV, GrupoNav, NavItem } from './feature.types';
 
 export interface GrupoMenu {
@@ -15,7 +15,7 @@ export function construirMenu(
   features: FeatureDef[],
   puede: (permiso: Permiso) => boolean = () => true,
 ): GrupoMenu[] {
-  const items = features.flatMap((f) => f.nav ?? []).filter((i) => puede(i.permiso));
+  const items = features.flatMap((f) => f.nav ?? []).filter((i) => cumplePermiso(i.permiso, puede));
   const porOrden = (a: NavItem, b: NavItem) => a.orden - b.orden;
 
   const sueltos: GrupoMenu = { grupo: null, items: items.filter((i) => !i.grupo).sort(porOrden) };

@@ -16,6 +16,7 @@ import { AuthStore } from '@core/auth/auth.store';
 import {
   ESTADO_COMPRA_TIENDA,
   ESTADO_FACTURACION,
+  ESTADO_PEDIDO,
   ESTADO_VENTA,
   Estado,
   estadoDeAutorizacion,
@@ -74,6 +75,7 @@ import {
   FormaReintegro,
   LineaVentaDto,
   MovimientoDeVentaDto,
+  PedidoDeVentaDto,
   VentaDetalleDto,
 } from '../data-access/models/ventas.dto';
 import { VentasApi } from '../data-access/ventas.api';
@@ -347,6 +349,20 @@ export default class VentaDetallePage {
     return `Precios con IVA incluido. IVA contenido: ${formatearArs(venta.totalImpuestos)}`;
   });
 
+  // --- Pedido ---------------------------------------------------------------------------------
+  /** El pedido de la venta con envío, para quien gestiona los pedidos (RNS-ENV-01). */
+  protected readonly pedido = httpResource<Paginado<PedidoDeVentaDto>>(() => {
+    // Se vuelve a consultar con cada recarga de la venta: el pedido se crea al completarse
+    const venta = this.venta();
+    return venta?.entrega && this.auth.puede('pedidos:gestionar')
+      ? this.api.pedidoUrl(venta.id)
+      : undefined;
+  });
+  protected readonly pedidoDeVenta = computed(() =>
+    this.pedido.hasValue() ? (this.pedido.value().datos[0] ?? null) : null,
+  );
+  protected readonly estadoPedido = (p: PedidoDeVentaDto) => ESTADO_PEDIDO[p.estado];
+
   // --- Movimientos de stock --------------------------------------------------------------------
   /** Los movimientos que originó la venta se muestran a quien consulta el stock (RNS-MOV-08). */
   protected readonly veMovimientos = computed(() => this.auth.puede('stock:leer'));
@@ -559,6 +575,27 @@ export default class VentaDetallePage {
     return (
       (venta.estado === 'COMPLETADA' || venta.estado === 'ENTREGADA') &&
       this.auth.puede('ventas:cancelar')
+    );
+  });
+
+  /** RNS-DEV-11: la venta entregada o con una devolución parcial admite una solicitud de devolución. */
+  protected readonly puedeSolicitarDevolucion = computed(() => {
+    const venta = this.venta();
+    return (
+      !!venta &&
+      (venta.estado === 'ENTREGADA' || venta.estado === 'DEVOLUCION_PARCIAL') &&
+      this.auth.puede('devoluciones:registrar')
+    );
+  });
+  /** La venta con devoluciones procesadas enlaza a ellas, para quien consulta las devoluciones. */
+  protected readonly veDevoluciones = computed(() => {
+    const venta = this.venta();
+    return (
+      !!venta &&
+      (venta.estado === 'DEVOLUCION_PARCIAL' || venta.estado === 'DEVOLUCION_TOTAL') &&
+      (this.auth.puede('devoluciones:registrar') ||
+        this.auth.puede('devoluciones:verificar') ||
+        this.auth.puede('devoluciones:evaluar'))
     );
   });
 

@@ -13,7 +13,7 @@ export const categoriasRouter = Router();
 
 categoriasRouter.get(
   '/',
-  requirePermission('parametros:editar', 'productos:leer', 'stock:leer'),
+  requirePermission('parametros:editar', 'productos:leer', 'stock:leer', 'descuentos:editar', 'analisis:leer'),
   validar({ query: categoriaPaginaSchema }),
   controller.listar,
 );
@@ -50,8 +50,8 @@ export const categoriasOpenApi: DocRuta[] = [
     descripcion:
       'Búsqueda por nombre (`q`). Las categorías inactivas se omiten salvo con `incluirInactivos=true`. Con ' +
       '`productos:leer` se consulta para filtrar productos y asignarles una categoría; con `stock:leer`, para ' +
-      'filtrar el stock.',
-    permiso: ['parametros:editar', 'productos:leer', 'stock:leer'],
+      'filtrar el stock; con `analisis:leer`, para filtrar el stock sin rotación.',
+    permiso: ['parametros:editar', 'productos:leer', 'stock:leer', 'descuentos:editar', 'analisis:leer'],
     query: categoriaPaginaSchema,
     respuesta: { status: 200, descripcion: 'Página de categorías.', esquema: respuestaPagina(categoriaFilaDto) },
   },

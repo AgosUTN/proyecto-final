@@ -291,6 +291,7 @@
               etiqueta="Costo de envío"
               prefijo="$"
               obligatorio
+              [ayuda]="envioPropuesto.ayuda()"
               [error]="errorDe(envio.controls.totalEnvio)"
             >
               <input
@@ -301,7 +302,33 @@
                 autocomplete="off"
                 name="totalEnvio"
                 [formControl]="envio.controls.totalEnvio"
+                (input)="envioPropuesto.editado.set(true)"
               />
+            </app-campo>
+            <app-campo
+              class="ocupa-2"
+              etiqueta="Correo electrónico"
+              ayuda="Opcional. Se copia en el pedido, junto con el documento."
+              [error]="errorDe(entrega.controls.emailDestinatario)"
+            >
+              <input
+                appInput
+                type="email"
+                formControlName="emailDestinatario"
+                maxlength="254"
+                autocomplete="off"
+              />
+            </app-campo>
+            <app-campo etiqueta="Tipo de documento" [error]="errorDocumento('tipoDocumento')">
+              <select appInput formControlName="tipoDocumento">
+                <option [ngValue]="null">Sin documento</option>
+                @for (opcion of tiposDocumento; track opcion[0]) {
+                  <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
+                }
+              </select>
+            </app-campo>
+            <app-campo etiqueta="Número de documento" [error]="errorDocumento('numeroDocumento')">
+              <input appInput formControlName="numeroDocumento" maxlength="20" autocomplete="off" />
             </app-campo>
 
             <ng-container formGroupName="direccion">

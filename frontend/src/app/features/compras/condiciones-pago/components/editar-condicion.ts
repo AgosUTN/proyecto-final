@@ -22,12 +22,8 @@ import {
   CondicionPagoEdicionDto,
   CondicionPagoFilaDto,
 } from '../data-access/models/condicion-pago.dto';
-import {
-  CUOTAS_MAXIMAS,
-  DIAS_MAXIMOS,
-  NOMBRE_MAXIMO,
-  textoDeVencimientos,
-} from '../data-access/vencimientos';
+import { textoDeVencimientos } from '@shared/data-access/vencimientos';
+import { CUOTAS_MAXIMAS, DIAS_MAXIMOS, NOMBRE_MAXIMO } from '../data-access/limites';
 
 export interface DatosEditarCondicion {
   /** Condición a editar, o `null` para el alta. */

@@ -1,11 +1,10 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { cuitConGuiones } from '../../shared/cuit';
-import { centavosAMonto } from '../../shared/dinero';
 import { direccionEnUnaLinea } from '../../shared/direccion';
 import { importeEnLetras } from '../../shared/importe-en-letras';
-import { pdfmake } from '../../shared/pdf';
-import { CONDICION, MEDIO } from '../comprobantes/textos';
+import { diaCorto, fechaCorta, generarBuffer, importe, TEXTO_CONDICION_IVA as CONDICION } from '../../shared/pdf';
+import { MEDIO } from '../comprobantes/textos';
 import { numeroDeVenta } from '../ventas/numero-venta';
 import { numeroDeRecibo, type Recibo } from './recibo.entity';
 
@@ -20,12 +19,6 @@ export interface EmisorDeRecibo {
   inicioActividades: string | null;
 }
 
-const ZONA = 'America/Argentina/Buenos_Aires';
-const moneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
-const fechaCorta = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, day: '2-digit', month: '2-digit', year: 'numeric' });
-const importe = (centavos: number) => moneda.format(centavosAMonto(centavos));
-/** `2026-12-31` → `31/12/2026`. */
-const diaCorto = (dia: string) => dia.split('-').reverse().join('/');
 const dato = (etiqueta: string, valor: string | null | undefined): Content[] =>
   valor ? [{ text: [{ text: `${etiqueta}: `, bold: true }, valor] }] : [];
 const LINEA_FINA = { hLineWidth: () => 0.5, vLineWidth: () => 0.5 };
@@ -158,5 +151,5 @@ export function generarPdfDeRecibo(r: Recibo, emisor: EmisorDeRecibo): Promise<B
     info: { title: `Recibo ${numero}`, author: emisor.razonSocial },
     content: contenido,
   };
-  return pdfmake.createPdf(definicion).getBuffer();
+  return generarBuffer(definicion);
 }

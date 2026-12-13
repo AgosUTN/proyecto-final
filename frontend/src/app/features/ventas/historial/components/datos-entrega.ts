@@ -31,6 +31,10 @@ type Modalidad = 'RETIRO' | 'ENVIO';
 export interface EntregaInicial {
   nombreDestinatario: string | null;
   telefonoContacto?: string | null;
+  /** Los informa el alta de la venta. La edición los conserva. */
+  emailDestinatario?: EntregaDto['emailDestinatario'];
+  tipoDocumento?: EntregaDto['tipoDocumento'];
+  numeroDocumento?: EntregaDto['numeroDocumento'];
   direccion: {
     calle?: string | null;
     numero?: string | null;
@@ -185,6 +189,9 @@ export class DatosDeEntrega implements OnInit {
     return {
       nombreDestinatario: nombreDestinatario.trim(),
       telefonoContacto: telefonoContacto.trim() || null,
+      emailDestinatario: this.inicial()?.emailDestinatario ?? null,
+      tipoDocumento: this.inicial()?.tipoDocumento ?? null,
+      numeroDocumento: this.inicial()?.numeroDocumento ?? null,
       direccion: {
         ...direccion,
         piso: direccion.piso.trim() || null,

@@ -1,0 +1,51 @@
+// Columnas de las líneas (mockups 34 a 36): número, variante, stock, cantidad, precio unitario, subtotal y quitar
+.orden__lineas {
+  --lineas-columnas: 32px minmax(0, 1fr) 88px 104px 168px 120px 32px;
+}
+
+// Stock de la variante elegida: disponible, mínimo del producto y lo pendiente de recibir, una cifra por renglón
+.orden__stock-cifras {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.orden__stock-nota {
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+// Disponible más pendiente por debajo del mínimo; el texto para lectores de pantalla lo dice
+.orden__bajo {
+  color: var(--adv);
+}
+
+@container lineas (max-width: 640px) {
+  .orden__stock-cifras {
+    align-items: flex-start;
+  }
+}
+
+// El resumen de las líneas va a la derecha del título de la sección
+.orden__resumen {
+  justify-content: flex-end;
+}
+
+.orden__nota {
+  margin-top: var(--esp-3);
+}
+
+.orden__pie {
+  margin-top: var(--esp-4);
+}
+
+.orden__aviso {
+  margin: 0;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+// Cantidad que la orden todavía espera recibir o facturar
+.orden__pendiente {
+  color: var(--adv);
+}

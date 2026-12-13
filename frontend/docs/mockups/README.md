@@ -230,9 +230,11 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 - Los mockups 148 a 161 son la propuesta visual de las compras de la tienda online, aprobada el 12/12/2026.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
-  crédito (44, con el tipo «Nota de crédito»); detalle de una recepción y resolución de sus incidencias (40 en solo
-  lectura y drawer de acción 13); cuenta corriente del proveedor (26, con las cuotas agrupadas por factura) con
-  registrar pago y reclamo en drawers de acción (13 y 14); tolerancias de compra en parámetros (11).
+  crédito (44, con el tipo «Nota de crédito»); órdenes por recibir en la lista completa del selector de una recepción
+  (02); detalle de una recepción (40 en solo lectura) y resolución de sus incidencias (drawer de acción 13); bandeja
+  de incidencias de recepción (02, con las filas de grupo del 41 y el drawer del 13); cuenta corriente del proveedor
+  (26, con las cuotas agrupadas por factura) con registrar pago y reclamo en drawers de acción (13 y 14); tolerancias
+  de compra en parámetros (11).
 - Ante una diferencia entre un mockup y `../design-system.md`, rige el documento.
 - 29 a 40 se armaron sobre la aplicación con datos simulados. El selector de referencia, la lista completa, la ficha
   en un modal y el modo lectura ya son componentes de `src/app/shared/ui` (`../design-system.md`, «Componentes»); la

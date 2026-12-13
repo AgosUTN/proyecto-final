@@ -1,0 +1,314 @@
+@if (devolucion(); as d) {
+  <app-cabecera [titulo]="'Devolución ' + d.numero" [bajada]="bajada()">
+    @if (estado(); as e) {
+      <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
+    }
+    <ng-container cabecera-acciones>
+      @if (puedeEvaluar()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="evaluar()"
+        >
+          Evaluar devolución
+        </button>
+      }
+      @if (puedeRechazarRecepcion()) {
+        <button
+          appBoton="secundario"
+          type="button"
+          [disabled]="enCurso()"
+          (click)="rechazarRecepcion()"
+        >
+          Rechazar en la recepción
+        </button>
+      }
+      @if (puedeRecibir()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="recibir()"
+        >
+          Registrar recepción
+        </button>
+      }
+      @if (puedeProcesar()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso() || faltaFactura()"
+          (click)="procesar()"
+        >
+          Procesar reintegro
+        </button>
+      }
+      @if (puedeEmitirNota()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="emitirNota()"
+        >
+          Emitir nota de crédito
+        </button>
+      }
+    </ng-container>
+  </app-cabecera>
+
+  @if (faltaFactura()) {
+    <app-alerta
+      class="devolucion__aviso"
+      tono="adv"
+      rol="status"
+      titulo="La venta está pendiente de facturación."
+    >
+      Emitir la factura desde el detalle de la venta antes de procesar el reintegro: la nota de
+      crédito se emite sobre ella.
+    </app-alerta>
+  } @else if (siguientePaso(); as paso) {
+    <app-alerta class="devolucion__aviso" tono="info" rol="status">{{ paso }}</app-alerta>
+  }
+  @if (puedeEmitirNota()) {
+    <app-alerta
+      class="devolucion__aviso"
+      tono="adv"
+      rol="status"
+      titulo="Devolución sin nota de crédito."
+    >
+      La nota de crédito de la devolución se anuló antes de su autorización. Emitirla nuevamente.
+    </app-alerta>
+  }
+  @if (errorAccion(); as mensaje) {
+    <app-alerta class="devolucion__aviso" tono="error" rol="alert">{{ mensaje }}</app-alerta>
+  }
+
+  <div class="detalle">
+    <div class="detalle__principal">
+      <app-tabla
+        etiqueta="Línea devuelta"
+        [columnas]="columnas"
+        [filas]="filas()"
+        [claveFila]="claveFila"
+      >
+        <div tabla-herramientas class="panel__cab">
+          <h2 class="panel__titulo">Línea devuelta</h2>
+        </div>
+
+        <ng-template appCelda="producto" let-l>
+          <span class="celda-principal">{{ nombreDe(l) }}</span>
+          <span class="celda-secundaria num">{{ l.codigoSku }}</span>
+        </ng-template>
+
+        <ng-template appCelda="unitario" let-l>
+          <span class="num">{{ l.precioUnitarioReembolso | ars }}</span>
+        </ng-template>
+
+        <ng-template appCelda="importe" let-l>
+          <span class="num celda-principal">{{ l.importeReembolso | ars }}</span>
+        </ng-template>
+
+        <div tabla-pie class="devolucion__totales">
+          <app-totales
+            [renglones]="renglones()"
+            [total]="enDinero() | ars"
+            etiquetaTotal="A reintegrar"
+            [nota]="notaTotales()"
+          />
+        </div>
+      </app-tabla>
+    </div>
+
+    <div class="detalle__lateral">
+      <app-panel titulo="Solicitud" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Fecha</dt>
+            <dd class="num">{{ d.fechaDevolucion | fecha: 'hora' }}</dd>
+          </div>
+          <div>
+            <dt>Motivo</dt>
+            <dd>{{ motivo() }}</dd>
+          </div>
+          <div>
+            <dt>Unidades</dt>
+            <dd class="num">{{ d.cantidadDevuelta }} de {{ d.cantidadVendida }}</dd>
+          </div>
+        </dl>
+      </app-panel>
+
+      <app-panel titulo="Evaluación" sinRelleno>
+        @if (d.evaluacion; as ev) {
+          <dl class="datos">
+            <div>
+              <dt>Resolución</dt>
+              <dd>
+                <app-sello [tono]="ev.devolucionAprobada ? 'exito' : 'error'">{{
+                  ev.devolucionAprobada ? 'Aprobada' : 'Rechazada'
+                }}</app-sello>
+              </dd>
+            </div>
+            <div>
+              <dt>Evaluación</dt>
+              <dd>
+                <span class="num">{{ ev.fechaEvaluacion | fecha: 'hora' }}</span>
+                <span class="t-sec"> · {{ ev.evaluador }}</span>
+              </dd>
+            </div>
+            @if (d.totalEnvioVenta > 0 && ev.devolucionAprobada) {
+              <div>
+                <dt>Envío</dt>
+                <dd>{{ ev.reembolsaEnvio ? 'Se reembolsa' : 'No se reembolsa' }}</dd>
+              </div>
+            }
+            @if (ev.observaciones) {
+              <div>
+                <dt>Observaciones</dt>
+                <dd>{{ ev.observaciones }}</dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <dl class="datos">
+            <div>
+              <dt>Estado</dt>
+              <dd class="t-sec">Pendiente de evaluación</dd>
+            </div>
+          </dl>
+        }
+      </app-panel>
+
+      <app-panel titulo="Recepción" sinRelleno>
+        @if (d.aptoReingreso !== null || d.estado === 'RECHAZADA_EN_RECEPCION') {
+          <dl class="datos">
+            <div>
+              <dt>Mercadería</dt>
+              <dd>
+                @if (d.estado === 'RECHAZADA_EN_RECEPCION') {
+                  No corresponde a lo aprobado
+                } @else {
+                  {{ d.aptoReingreso ? 'Apta para la venta' : 'No apta: registrada como pérdida' }}
+                }
+              </dd>
+            </div>
+            @if (d.observacionesRecepcion) {
+              <div>
+                <dt>Observaciones</dt>
+                <dd>{{ d.observacionesRecepcion }}</dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <dl class="datos">
+            <div>
+              <dt>Estado</dt>
+              <dd class="t-sec">Pendiente de recepción</dd>
+            </div>
+          </dl>
+        }
+      </app-panel>
+
+      <app-panel titulo="Reintegro" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Método</dt>
+            <dd>{{ metodo() }}</dd>
+          </div>
+          @if (d.referenciaReintegro) {
+            <div>
+              <dt>Referencia</dt>
+              <dd class="num">{{ d.referenciaReintegro }}</dd>
+            </div>
+          }
+          @if (d.fechaProcesamiento) {
+            <div>
+              <dt>Procesado</dt>
+              <dd class="num">{{ d.fechaProcesamiento | fecha: 'hora' }}</dd>
+            </div>
+          }
+          @if (d.notaCredito; as nota) {
+            <div>
+              <dt>Nota de crédito</dt>
+              <dd class="num">{{ nota.denominacion }}</dd>
+            </div>
+          }
+        </dl>
+      </app-panel>
+
+      <app-panel titulo="Venta" sinRelleno>
+        @if (veVenta()) {
+          <a panel-acciones appBoton="terciario" tamanio="sm" [routerLink]="['/ventas', d.ventaId]"
+            >Ver venta</a
+          >
+        }
+        <dl class="datos">
+          <div>
+            <dt>Número</dt>
+            <dd class="num">{{ d.venta }} · {{ d.fechaVenta | fecha }}</dd>
+          </div>
+          <div>
+            <dt>Canal</dt>
+            <dd>{{ canal() }}</dd>
+          </div>
+          @if (d.clienteMayorista) {
+            <div>
+              <dt>Cliente mayorista</dt>
+              <dd>{{ d.clienteMayorista }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Estado</dt>
+            <dd>
+              @if (estadoVenta(); as e) {
+                <app-sello [tono]="e.tono">{{ e.texto }}</app-sello>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Facturación</dt>
+            <dd>
+              @if (estadoFacturacion(); as e) {
+                <app-sello [tono]="e.tono">{{ e.texto }}</app-sello>
+              }
+            </dd>
+          </div>
+        </dl>
+      </app-panel>
+    </div>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <app-cabecera titulo="Devolución" />
+  <app-panel>
+    @if (inexistente()) {
+      <app-estado-vacio
+        titulo="La devolución no existe"
+        texto="La devolución consultada no figura entre las registradas."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/ventas/devoluciones"
+          >Volver a las devoluciones</a
+        >
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la devolución"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    }
+  </app-panel>
+} @else {
+  <app-cabecera titulo="Devolución" />
+  <div class="detalle">
+    <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '55%']" /></app-panel>
+    <app-panel><app-skeleton /></app-panel>
+  </div>
+}

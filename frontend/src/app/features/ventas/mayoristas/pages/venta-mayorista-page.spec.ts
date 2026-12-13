@@ -118,6 +118,9 @@ async function crear(datos: CuentaCorrienteDto = cuenta()) {
     await esperar();
   };
   await responderCuenta();
+  backend
+    .expectOne('clientes-mayoristas/5')
+    .flush({ datos: { id: 5, direccionEntrega: { provincia: 'CORDOBA' } } });
   backend.expectOne('datos-fiscales').flush({ datos: FISCALES });
   backend
     .expectOne((r) => r.url === 'medios-de-pago')
@@ -196,7 +199,61 @@ async function crear(datos: CuentaCorrienteDto = cuenta()) {
 
 describe('VentaMayoristaPage', () => {
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
+    const backend = TestBed.inject(HttpTestingController);
+    // Las propuestas de envío sin responder no cambian lo que se registra
+    backend.match((r) => r.url === 'tarifas-de-envio/propuesta');
+    backend.verify();
+  });
+
+  it('TARIFA_ENVIO: propone el costo de envío de la provincia de entrega y respeta el que se informa', async () => {
+    const { backend, texto, agregar, cambiar, pulsar, alta } = await crear();
+    const propuesta = (total: number) =>
+      backend.expectOne(
+        (r) =>
+          r.url === 'tarifas-de-envio/propuesta' &&
+          r.params.get('provincia') === 'CORDOBA' &&
+          r.params.get('totalSinEnvio') === String(total),
+      );
+    await esperar(350);
+    propuesta(0).flush({
+      datos: {
+        provincia: 'CORDOBA',
+        importe: 3200,
+        envioGratis: false,
+        diasEntrega: 5,
+        fechaEntregaEstimada: '2026-12-18',
+      },
+    });
+    await esperar();
+    const envio = document.querySelector<HTMLInputElement>('input[name="envio"]')!;
+    expect(envio.value).toBe('3.200');
+    expect(texto()).toContain('Tarifa de Córdoba: $3.200.');
+
+    await agregar();
+    await esperar(350);
+    backend.match((r) => r.url === 'tarifas-de-envio/propuesta');
+    await cambiar('input[name="envio"]', '1500');
+    expect(texto()).toContain('Se informó otro costo.');
+    await cambiar('.linea-venta__cantidad', '10');
+    await esperar(350);
+    propuesta(45000).flush({
+      datos: {
+        provincia: 'CORDOBA',
+        importe: 0,
+        envioGratis: true,
+        diasEntrega: 5,
+        fechaEntregaEstimada: '2026-12-18',
+      },
+    });
+    await esperar();
+    expect(envio.value).toBe('1.500');
+
+    await pulsar('Efectivo');
+    await pulsar('Registrar venta');
+    const solicitud = alta();
+    expect(solicitud.request.body).toMatchObject({ totalEnvio: 1500 });
+    solicitud.flush({ datos: { id: 12, numero: 'V-00012' } });
+    await esperar();
   });
 
   it('CUU7.4: registra la venta con la cuota que propone el plazo del cliente', async () => {

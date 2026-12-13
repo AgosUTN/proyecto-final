@@ -41,6 +41,11 @@
   color: var(--carbon-900);
 }
 
+// Texto en solo lectura (lecturaTexto): un tipo, una fecha o un plan de cuotas, alineado a la izquierda
+.input.input--lectura-texto {
+  justify-content: flex-start;
+}
+
 // --- Selector de referencia ---------------------------------------------------------------
 .selector-referencia {
   display: flex;

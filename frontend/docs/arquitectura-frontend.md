@@ -234,18 +234,21 @@ frontend/src/
    │  ├─ auth/                 auth.store.ts · auth.api.ts · auth.guard.ts · permission.guard.ts
    │  │                        permisos.ts · can.directive.ts
    │  ├─ http/                 api-base.interceptor.ts · credentials.interceptor.ts · error.interceptor.ts
-   │  │                        api-error.ts · error-catalog.ts · generated/ (tipos del contrato, `npm run contrato`)
+   │  │                        api-error.ts · error-catalog.ts · descargas.ts (archivos que genera la API, con el
+   │  │                        nombre de `Content-Disposition`) · generated/ (tipos del contrato, `npm run contrato`)
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts · fichas.ts
    │  ├─ formatters/           ars.pipe.ts · importe.ts · importe.directive.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
    │  │                        cantidad.ts (cantidad de un movimiento de stock con su signo) · direccion.ts (domicilio
-   │  │                        y localidad de una dirección, cada uno en una línea)
+   │  │                        y localidad de una dirección, cada uno en una línea) · dia.ts (día calendario de hoy y
+   │  │                        suma de días) · texto.ts (cantidades con su unidad y nombre de una variante)
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
    │  │                        canales, medios de pago, condiciones frente al IVA, tipos de comprobante, tipos de
    │  │                        movimiento de stock y provincias)
    │  └─ ventas/               ticket.ts (líneas, promoción e importes de una venta en curso, con el mismo cálculo que la API;
    │                           lo usan el mostrador, la venta por redes sociales y la venta mayorista) · receptor.ts
    │                           (datos del comprador de una factura y sus controles; lo usan el mostrador, la venta
-   │                           por redes sociales y el detalle de venta)
+   │                           por redes sociales y el detalle de venta) · envio.ts (costo de envío que propone la
+   │                           tarifa de la provincia; lo usan la venta por redes sociales y la venta mayorista)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -257,7 +260,8 @@ frontend/src/
    │  │                        menu-acciones · barra-acciones · totales · atajos · referencia (selector de
    │  │                        referencia, lista completa, ficha en un modal)
    │  ├─ data-access/          api.types.ts (Respuesta, Paginado, Baja) · crud-api.ts · page-query.ts
-   │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado)
+   │  │                        rango-fechas.ts (filtros Desde y Hasta de un listado) · vencimientos.ts (texto
+   │  │                        de los vencimientos de un plan de cuotas: condiciones de pago y órdenes de compra)
    │  └─ forms/                server-errors.ts · validators/ (decimales, cuit)
    │
    └─ features/
@@ -360,7 +364,7 @@ export interface FeatureDef {
 export interface FichaDef {
   clave: string;                   // la que usan las fuentes de los selectores: 'proveedor'
   entidad: string;                 // sobre el título del modal: 'Proveedor'
-  permiso?: Permiso;               // para ver la entidad
+  permiso?: PermisoExigido;        // para ver la entidad; con una lista, alcanza uno
   componente: () => Promise<Type<FichaIncrustable>>;   // el formulario de la entidad (sección 5.9)
   ubicacion?: string;              // por defecto, grupo y etiqueta del primer NavItem: 'Compras › Proveedores'
 }
@@ -369,7 +373,7 @@ export interface NavItem {
   ruta: string;
   etiqueta: string;
   grupo?: 'Ventas' | 'Inventario' | 'Compras' | 'Análisis' | 'Configuración'; // sin grupo: ítem suelto (Panel)
-  permiso: Permiso;
+  permiso: PermisoExigido;         // un permiso o una lista, de la que alcanza uno
   orden: number;
 }
 // Sin ícono: el menú lateral es solo texto (design-system.md).
@@ -495,9 +499,10 @@ lista vacía. El catálogo de códigos se define en el backend (`backend/src/sha
 el tipo `Permiso` de `core/auth/permisos.ts` se deriva del contrato generado (sección 5.10): un permiso nuevo llega
 al regenerar los tipos, sin copiarlo a mano.
 
-**Configuración de referencia de los roles iniciales.** La tabla resume los perfiles de RNS-ROL-01 y sirve para
-configurar los primeros roles desde la pantalla de usuarios y roles. No forma parte del código: cada rol tiene los
-permisos que le asigna el administrador.
+**Roles iniciales de referencia.** La tabla resume los perfiles de RNS-ROL-01. El backend crea estos cuatro roles una
+sola vez, junto con el administrador inicial (`ROLES_DE_REFERENCIA`, `modules/roles/roles.service.ts`); después se
+editan o se dan de baja desde la pantalla de usuarios y roles, como cualquier otro rol. El frontend no los conoce: cada
+rol tiene los permisos que le asigna el administrador.
 
 | Permiso | Gerente | Vendedor | Operario de depósito | Administrativo |
 |---|:-:|:-:|:-:|:-:|
@@ -507,22 +512,25 @@ permisos que le asigna el administrador.
 | `ventas:cancelar` | ✔ | | | |
 | `ventas:editar` (venta no facturada y compras de la tienda con un problema) | ✔ | | | |
 | `mayoristas:administrar` (clientes, ventas, cobros) | ✔ | | | |
-| `devoluciones:registrar` / `devoluciones:verificar` | ✔ | ✔ | ✔ | |
-| `devoluciones:evaluar` | ✔ | | | |
+| `devoluciones:registrar` (solicitud y reintegro) / `devoluciones:verificar` (recepción) | ✔ | ✔ | ✔ | |
+| `devoluciones:evaluar` (evaluación y rechazo en la recepción) | ✔ | | | |
 | `pedidos:gestionar` (preparación y despacho) | ✔ | | ✔ | |
 | `stock:leer` | ✔ | ✔ | ✔ | ✔ |
 | `stock:ajustar` | ✔ | | ✔ | |
 | `productos:leer` | ✔ | ✔ | ✔ | ✔ |
-| `productos:editar` / `precios:editar` / `descuentos:editar` | ✔ | | | |
+| `productos:editar` / `precios:editar` | ✔ | | | |
+| `descuentos:editar` (promociones y liquidación) | ✔ | | | |
 | `recepciones:registrar` | ✔ | | ✔ | |
 | `recepciones:resolver` (incidencias) | ✔ | | | ✔ |
 | `compras:gestionar` (órdenes de compra) | ✔ | | | ✔ |
+| `compras:aprobar-tolerancia` / `compras:registrar-sin-orden` | ✔ | | | |
 | `proveedores:gestionar` (proveedores, compromisos, pagos) | ✔ | | | ✔ |
 | `analisis:leer` (pronóstico, sin rotación, reportes) | ✔ | | | ✔ |
 | `auditoria:leer` | ✔ | | | |
 | `usuarios:administrar` / `parametros:editar` | ✔ | | | |
 
-> Configuración propuesta a partir de RNS-ROL-01 y de los actores de los casos de uso.
+> Configuración a partir de RNS-ROL-01 y de los actores de los casos de uso. El gerente recibe todos los permisos del
+> catálogo vigente al crearse.
 
 **Panel.** El panel muestra cada sección según el permiso de sus datos: por ejemplo, las cifras de ventas con
 `ventas:leer` y los vencimientos con `proveedores:gestionar`. Un perfil sin acceso a finanzas ve así un panel reducido,
@@ -549,7 +557,7 @@ Ocultar un botón no reemplaza la validación: el backend controla cada permiso.
 |---|---|---|
 | 1 | `apiBaseInterceptor` | Antepone `/api` o `/ds-api` según el prefijo lógico de la URL |
 | 2 | `credentialsInterceptor` | `withCredentials: true` |
-| 3 | `errorInterceptor` | Convierte `HttpErrorResponse` en `ApiError`; resuelve 401 y 403; deja pasar el resto |
+| 3 | `errorInterceptor` | Convierte `HttpErrorResponse` en `ApiError` (también el cuerpo JSON de un error al pedir un archivo, que llega como `Blob`); resuelve 401 y 403; deja pasar el resto |
 
 **Contrato de error.** Lo define el backend (convenciones de la API, sección 5) y su forma llega en el contrato
 generado (`components['schemas']['ApiError']`). El `errorInterceptor` convierte toda respuesta fallida en esta clase:
@@ -561,6 +569,7 @@ export class ApiError extends Error {
   readonly code: string;                     // 'CATEGORIA_NOMBRE_DUPLICADO', 'VALIDACION'…
   readonly campos?: Record<string, string>;  // errores por campo: { nombre: 'CATEGORIA_NOMBRE_DUPLICADO' }
   readonly detalle?: string;                 // lo que informó un servicio externo: el motivo de un rechazo de ARCA
+  readonly excesos?: CuerpoApiError['excesos'];   // tolerancias superadas: campo, máximo admitido y exceso
   // message: el mensaje técnico del backend; la interfaz usa el catálogo
 }
 ```
@@ -757,9 +766,10 @@ Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la
 cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
 dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago, Política de devolución, Datos fiscales y Tolerancias de compra: `/config/parametros`,
-`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales` y
-`/config/parametros/tolerancias-de-compra`; las tarifas de envío se incorporan con los pedidos; la ruta anterior
+venta, Medios de pago, Política de devolución, Datos fiscales, Tolerancias de compra y Tarifas de envío: `/config/parametros`,
+`/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales`,
+`/config/parametros/tolerancias-de-compra` y `/config/parametros/tarifas-de-envio`; las tarifas, una por provincia, y el
+monto mínimo del envío gratuito se editan en un drawer; la ruta anterior
 `/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (una pestaña por
 integración, hoy Tiendanube: `/config/integraciones/tiendanube`, con el estado de la integración y los productos
 agregados, filtros por estado, envío de los seleccionados o de todos con su avance y precio en la tienda en un drawer;
@@ -768,22 +778,47 @@ entrega, importación en el momento y el reintento o el descarte de las compras 
 `/config/integraciones/tiendanube/configuracion`, con las secciones Aplicación, Tienda y Sincronización, que incluye la
 verificación de la tienda y la importación de las compras), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; los compromisos, los pagos y la cuenta corriente se
-incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+incorporan en otra etapa), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
+búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
+de pago precargada con la habitual y una fila editable por línea, con las variantes elegibles del proveedor, su stock
+disponible, lo pendiente de recibir y el mínimo, el filtro «Solo bajo el stock mínimo» en la lista completa y el costo
+vigente como precio; el cambio de proveedor con líneas cargadas las quita, previa confirmación; ficha en
+`/compras/ordenes/:id/ver`, con quien la emitió, la condición copiada y lo pedido, recibido, facturado y pendiente de
+cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; «Descargar PDF» en la ficha y en
+el menú de cada fila del listado, con el nombre que informa la API y deshabilitada mientras descarga; sugerencias de
+reposición en `/compras/ordenes/sugerencias`, con el patrón Listado: el proveedor se elige con el selector de
+referencia entre los que tienen variantes bajo el stock mínimo y queda en la URL; una fila por variante con su stock,
+lo pendiente, el mínimo, lo vendido en 90 días, el costo vigente, la cantidad sugerida editable y el sello de baja
+confianza, todas seleccionadas; «Crear orden con las seleccionadas» abre el alta precargada con el proveedor, su
+condición habitual y las líneas, por el estado de la navegación y no por la URL (`data-access/sugerencias.ts`)), `config/descuentos` (listado con
+filtro por estado; alta, edición y consulta en un drawer, con alcance en toda la tienda, una categoría, un producto o
+una variante, porcentaje o importe por unidad, cantidad mínima por línea y vigencia; cancelación desde la fila), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos; «Agregar a integración» de un bien desde la cabecera del
 formulario, con su estado en Tiendanube y la opción de quitarlo, y desde el listado, con la columna «Tienda online», la
 acción de la fila y la acción masiva; agregarlo no envía nada: la publicación se opera desde `config/integraciones`), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
-variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
+variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `inventario/sin-rotacion` (variantes con stock y sin ventas en los últimos 30, 60 o 90
+días, con la búsqueda, el filtro por categoría, los días sin venta y el valor inmovilizado al costo vigente, cuyo total
+informa la bajada, y la promoción que ya rige para cada variante; con `descuentos:editar`, las variantes elegidas reciben una promoción de liquidación en un drawer, con un porcentaje, un nombre y una vigencia, que crea un descuento por variante), `inventario/recepciones` (pestañas Recepciones e
+Incidencias, esta última para quien las resuelve: `/inventario/recepciones` y `/inventario/recepciones/incidencias`;
+listado con búsqueda y filtros por proveedor, fechas e incidencias; registro en `/inventario/recepciones/nueva`, con las
+líneas agrupadas por orden y precargadas con lo pendiente, la división de una línea por estado, las variantes que no
+figuran en las órdenes, la aprobación de una tolerancia superada y la recepción sin orden según el permiso; el remito
+escaneado se sube después de guardar y, si la subida falla, se adjunta desde la ficha; ficha en
+`/inventario/recepciones/:id/ver`, con la resolución de cada incidencia y los movimientos de stock; la bandeja agrupa las
+incidencias por recepción, las resuelve en un drawer y enlaza a la orden que puede cerrarse con faltante),
+`ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras, el cobro total o parcial de
-cuotas con su recibo y los cobros registrados, que se anulan desde su fila, en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
+cuotas con su recibo y los cobros registrados, que se anulan desde su fila, en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; cada línea propone la promoción vigente
 para su cantidad, que el descuento indicado reemplaza), `ventas/redes-sociales` (venta registrada a mano con la misma
 tabla de líneas y las mismas promociones del mostrador, retiro
-en el local o envío con el destinatario, la dirección y el costo que se informan a mano, cobro con cualquier medio de
+en el local o envío con el destinatario, su correo electrónico y su documento opcionales y la dirección que se informan a mano, y el costo que propone la tarifa de la
+provincia y se puede cambiar, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
@@ -792,17 +827,32 @@ ni se cancela desde el sistema; nota de crédito parcial, por una devolución de
 `/ventas/:id/nota-de-credito`, con el reintegro al cliente o el descuento de sus cuotas; saldo sin acreditar, reintegros pendientes y plazo de arrepentimiento en el detalle; edición de una venta no facturada en `/ventas/:id/editar`, con sus líneas, su comprador y su
 entrega o, en la mayorista, sus cuotas y su crédito, el medio de pago y el motivo, y con la diferencia a cobrar o a
 devolver; historial de cambios en el detalle, junto a los movimientos de stock; registro como venta de una compra de la
-tienda con un problema en `/ventas/compras/:id/completar`; las devoluciones y el pedido se incorporan con sus módulos) y
+tienda con un problema en `/ventas/compras/:id/completar`; el enlace a su pedido con su estado para quien gestiona los pedidos, «Solicitar devolución» en la venta entregada o con una devolución parcial y «Ver devoluciones» en la que tiene devoluciones procesadas) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
 y facturación en lote de las ventas seleccionadas, con el plazo para facturar cada una, que informa las facturas pendientes de autorización y el motivo del
-último rechazo de ARCA de cada venta). El resto muestra `PaginaPendiente` hasta que se implementa.
+último rechazo de ARCA de cada venta) y `ventas/pedidos` (listado con búsqueda y filtros por estado y operador
+logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados marcados; detalle en
+`/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
+un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el acceso al ajuste manual de cada variante antes del despacho, el despacho con el operador, el
+código de seguimiento y el costo del operador, la entrega, que pasa la venta a «Entregada», el registro de un pedido no
+entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío) y `ventas/devoluciones` (listado con búsqueda por
+número de devolución, de venta o producto y filtros por estado, motivo y venta; solicitud en
+`/ventas/devoluciones/nueva?venta=`, con la venta elegida con el selector de referencia y, por línea, la cantidad hasta
+lo que queda por devolver y el motivo, limitado a los imputables al negocio fuera del plazo de la política; detalle en
+`/ventas/devoluciones/:id` con la línea, los importes, lo que cancela de las cuotas pendientes y lo que se reintegra, y
+los paneles de la solicitud, la evaluación, la recepción, el reintegro y la venta; la evaluación, la recepción con la
+aptitud de la mercadería, el rechazo en la recepción y el reintegro con su método y su referencia se registran en
+drawers, cada uno con su permiso, y la nota de crédito anulada se emite nuevamente). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
 «Ver» de otros formularios con las claves `categoria`, `usuario`, `rol`, `proveedor`, `producto` y `cliente-mayorista`;
-condiciones de pago registra `condicion-pago`. Los productos se muestran en solo lectura también en `:id` cuando la
+condiciones de pago registra `condicion-pago`, y órdenes de compra, `orden-compra` (la orden emitida no se edita: su
+única vista es la ficha), y recepciones, `recepcion`, con el
+mismo criterio. Los productos se muestran en solo lectura también en `:id` cuando la
 sesión no tiene `productos:editar`.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
@@ -814,13 +864,13 @@ sesión no tiene `productos:editar`.
 | `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación, nota de crédito parcial (mockups 175 a 192) y registro de una compra de la tienda con un problema (mockups 162 a 171) | — | `ventas:leer`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`); la nota de crédito, `ventas:cancelar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas con recibo (mockups 208 a 215) | CUU7.1 a 7.5 | `mayoristas:administrar` |
-| `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
+| `ventas/devoluciones` | `/ventas/devoluciones` | Listado, solicitud sobre una venta entregada, detalle con la evaluación, la recepción, el reintegro y la nota de crédito | CUU10.1 a 10.4 | `devoluciones:*`; la solicitud y el reintegro, `devoluciones:registrar`; la evaluación y el rechazo en la recepción, `devoluciones:evaluar`; la recepción, `devoluciones:verificar` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA, el reintento de la autorización pendiente y la anulación del comprobante pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar`; la anulación, `ventas:cancelar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
-| `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
-| `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
-| `compras/ordenes` | `/compras/ordenes` | Sugerencias, borrador, emisión en PDF, seguimiento | CUU5.1, 5.2 | `compras:gestionar` |
+| `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período con el valor inmovilizado; promoción de liquidación de las variantes elegidas | CUU8.1, 8.2 | `analisis:leer`; la liquidación, también `descuentos:editar` |
+| `inventario/recepciones` | `/inventario/recepciones` | Listado, registro del remito contra las órdenes con su archivo adjunto (sin OCR; mockups 41 a 43), ficha con las líneas, sus resoluciones y los movimientos, y bandeja de incidencias en `/inventario/recepciones/incidencias` | CUU4.1 a 4.4 | `recepciones:registrar` o `recepciones:resolver`; el registro, `recepciones:registrar`; las incidencias, `recepciones:resolver`; sin orden, `compras:registrar-sin-orden`; sobre la tolerancia, `compras:aprobar-tolerancia` |
+| `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante, PDF y sugerencias de reposición que precargan el alta | CUU5.1, 5.2 | `compras:gestionar`; la emisión y la orden desde la sugerencia, también `proveedores:gestionar` |
 | `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
 | `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |
 | `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |
@@ -914,7 +964,7 @@ implementar las features afectadas.
 
 | # | Inconsistencia | Fuentes | Afecta a |
 |---|---|---|---|
-| 10.3 | RN13 (una promoción no puede superponerse con otra) contradice RNS-DESC-07 (se aplica la de mayor beneficio) | CURS9 · Etapa 3 | Promociones (futuro) y mostrador |
+| 10.3 | RN13 (una promoción no puede superponerse con otra) contradice RNS-DESC-07 (se aplica la de mayor beneficio). Resuelta en las decisiones de implementación (`DESCUENTO`): los descuentos se superponen y rige el de mayor beneficio, sin sumarse | CURS9 · Etapa 3 | Descuentos y mostrador |
 | 10.4 | CUU9.1 pide «SKU» y «marca» al producto; las reglas definen `codigo_interno` en el producto, SKU por variante, y no existe la entidad Marca. Resuelta en las decisiones de implementación (`PRODUCTO`): código interno en el producto, SKU por variante y sin marca | CUU9.1 · RNS-STK-10/11 | Productos |
 | 10.5 | El flujo de CUU9.5 (ajuste de stock) está copiado de CUU9.3 y describe una promoción. Resuelta en las decisiones de implementación (`MOVIMIENTO_STOCK`): cantidad a sumar o restar y motivo obligatorio | CUU9.5 | Stock |
 | 10.6 | CUU1.1 devuelve «ubicación en depósito», que no figura en las reglas ni en el modelo de stock. Resuelta en las decisiones de implementación (`STOCK_DISPONIBLE`): la ubicación no se registra | CUU1.1 | Stock y mostrador |

@@ -198,6 +198,9 @@ function entregaDe(compra: CompraEnTienda): EntregaDto | null {
     nombreDestinatario: destinatario,
     telefonoContacto: telefono ? telefono.slice(0, 30) : null,
     direccion: leida.data,
+    emailDestinatario: null,
+    tipoDocumento: null,
+    numeroDocumento: null,
   };
 }
 
