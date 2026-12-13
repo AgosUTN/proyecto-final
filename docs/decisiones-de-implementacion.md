@@ -271,6 +271,15 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   la compra queda CON_PROBLEMA, con el producto en el motivo.
 - Reintentar una compra con problema la lee de nuevo en Tiendanube y la procesa. Se reintenta después de resolver su
   motivo.
+- Completar una compra con problema que no tiene venta, con el permiso de editar ventas: se indican las variantes del
+  sistema que corresponden a sus productos, y se corrigen los datos del comprador y los de la entrega. La variante se
+  elige solo para esa compra: no vincula el producto con la tienda. La venta se registra con el importe cobrado por la
+  tienda, que no se modifica, y con su pago si Tiendanube ya lo informó.
+- Una compra con problema cuya venta está PENDIENTE se resuelve editando la venta (sección `VENTA`) y reintentando la
+  compra.
+- Una compra que cambia en Tiendanube después de registrarse como venta (productos, importes, comprador o entrega) no
+  modifica la venta: la compra conserva la fecha de ese cambio y lo informa en su listado y en el detalle de la venta. El
+  pago, la cancelación y la anulación se siguen aplicando.
 - Descartar una compra con problema, con el permiso de cancelar ventas, cancela su venta pendiente y deja de procesar la
   compra. La compra se conserva en Tiendanube, donde se cancela y se reintegra el pago. Es irreversible y registra quién
   la descartó.
@@ -302,6 +311,9 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - `/cantidad_reservada` (vendido en ventas completadas cuyo pedido no se despachó) y `/cantidad_pendiente` (pedido a
   proveedores y todavía no recibido) se calculan con pedidos y órdenes de compra (RNS-MOV-07). Hasta que esas
   entidades se implementen, valen 0.
+- Unidades pendientes de pago: la suma de las cantidades de la variante en ventas PENDIENTE, que todavía no descontaron el
+  stock. Es un dato informativo, que se calcula al consultarlo y acompaña al disponible en la consulta de stock y al
+  cargar una venta. No reserva las unidades ni impide venderlas.
 - Una variante se informa «sin stock» con `cantidad_disponible` en 0, y «stock bajo» cuando la suma de las variantes
   de su producto es menor que `PRODUCTO.stock_minimo`.
 - No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
@@ -321,6 +333,10 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
   negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
   los movimientos de una venta cancelada.
+- Edición de una venta cobrada (sección `VENTA`): registra un movimiento por la diferencia de cada variante. Las unidades
+  que se agregan llevan el tipo del canal de la venta y las que se quitan, REVERSION_VENTA, con el motivo «Edición de la
+  venta» y su número. Los movimientos anteriores no se modifican, de modo que una línea puede tener más de dos. La
+  edición se rechaza si el stock no alcanza para lo que se agrega (RNS-VMO-03).
 - `motivo` es obligatorio en AJUSTE_INVENTARIO y PÉRDIDA (RNS-MOV-03).
 - El ajuste manual (CUU9.5) registra un AJUSTE_INVENTARIO o una PÉRDIDA. La cantidad se ingresa como diferencia o como
   cantidad contada; en ese caso, el sistema calcula la diferencia con el stock registrado.
@@ -436,7 +452,38 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   el CUIT que informó el comprador en la tienda.
 - Los precios de sus líneas son los que cobró la tienda. Si los precios del negocio no incluyen el IVA
   (`DATOS_FISCALES`), se registran sin él.
-- Es un evento de negocio: no se audita (RNS-AUD-05).
+- Es un evento de negocio: no se audita (RNS-AUD-05), salvo su edición (sección `OBJETO_AUDITORIA`).
+
+**Edición**
+
+- Reemplaza RNS-VENTA-07, RNS-VENTA-10 y RNS-VENTA-11 en la inmutabilidad de los importes: una venta registrada se
+  edita para corregir lo que se cargó, mientras no esté facturada. Fuera de una edición, sus precios, subtotales y
+  totales siguen congelados.
+- Requiere el permiso `ventas:editar` y un motivo, obligatorio, de hasta 255 caracteres. La edición de una venta
+  mayorista requiere además el permiso de administrar a los clientes mayoristas.
+- Una venta se edita si no está FACTURADA, no está CANCELADA, no tiene devoluciones y su pedido no se entregó ni se
+  despachó. Con una factura pendiente de autorización, antes se anula la factura (sección `COMPROBANTE`).
+- Plazo: una venta PENDIENTE se edita sin límite de tiempo, salvo que tenga un cobro en proceso. Una venta cobrada se
+  edita dentro de las 72 horas desde que se completó, con cualquier medio de pago y en todos los canales. El atributo
+  nuevo `fecha_completada` registra ese momento; en una venta anterior a ese atributo se considera la fecha de su pago
+  o, sin ella, la de la venta.
+- Se modifican los productos, sus cantidades, precios y descuentos, los datos del comprador y los de la entrega. El
+  número, la fecha, el canal, el vendedor y el cliente mayorista no cambian.
+- Medio de pago: se corrige salvo que el cobro lo haya hecho el procesador de pagos o la tienda online. Una venta ya
+  cobrada no pasa a un medio que requiere procesamiento.
+- Los importes se calculan como al registrar la venta. Cada línea que se conserva mantiene su `alicuota_iva`, y la
+  venta, la forma en que se calculó su IVA. Un producto que se inactivó después de la venta se conserva, sin superar la
+  cantidad registrada.
+- Una venta que se edita queda PENDIENTE_FACTURACION si el nuevo total supera `monto_maximo_ticket` o si se informa el
+  CUIT del comprador; en los demás casos conserva su `estado_facturacion`.
+- Al agregar los datos de entrega, la venta cobrada pasa a COMPLETADA y lleva pedido; al quitarlos, pasa a ENTREGADA.
+- Diferencia con lo cobrado: el sistema informa el importe a devolver o a cobrar en el detalle de esa venta y al
+  editarla. No condiciona ninguna operación, no se muestra en otras pantallas y no se registra cómo se resolvió.
+- Dos ediciones simultáneas no se pisan: la que se guarda en segundo lugar se rechaza (`VENTA_MODIFICADA`).
+- Venta de la tienda online: se edita con las mismas reglas. La edición no se informa a Tiendanube y una importación
+  posterior no la modifica (sección `COMPRA_TIENDANUBE`).
+- Historial: la tabla técnica `edicion_venta` guarda de cada edición la venta, el usuario, la fecha, el motivo, el total
+  anterior y el nuevo, y los datos modificados con sus valores. Se consulta en el detalle de la venta.
 
 **Baja**
 
@@ -445,8 +492,8 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   requiere el permiso de cancelar ventas.
 - Una venta ENTREGADA que lleva pedido (regla «Venta con envío») no se cancela y solo se revierte por devolución.
 - Al cancelarse, todas sus líneas pasan a CANCELADA y sus cuotas se conservan.
-- Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
-  la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
+- Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por lo
+  efectivamente cobrado, aunque una edición haya modificado el importe de la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
   de un cobro, la venta no se cancela. La referencia del reintegro no se guarda: la conserva el procesador.
 - La venta de la tienda online no se cancela desde el sistema. Se cancela cuando su compra se cancela o se anula en
   Tiendanube, o cuando se descarta la compra (sección `COMPRA_TIENDANUBE`). La cancelación revierte el stock
@@ -472,6 +519,10 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   ese módulo no exista, ninguna línea tiene un descuento vigente.
 - Una línea de un servicio se rechaza con `VENTA_VARIANTE_SERVICIO` en el campo `lineas.<i>.varianteId`, en todos los
   canales: un servicio solo se usa en compras (sección `PRODUCTO`). Por lo mismo, no tiene descuento vigente.
+- Edición de la venta (sección `VENTA`): la línea que se conserva cambia su cantidad, su precio o su descuento. La que se
+  quita de una venta PENDIENTE se elimina. La que se quita de una venta cobrada pasa a CANCELADA, con el atributo nuevo
+  `quitada` en verdadero: conserva sus movimientos de stock y no forma parte de los importes, del detalle ni de los
+  comprobantes. Una variante figura en una sola línea que no esté quitada.
 - La línea no guarda qué promoción originó su descuento: `LINEA_VENTA` no tiene una relación con `DESCUENTO` en el
   modelo de dominio.
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
@@ -509,7 +560,8 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 
 - Atributo nuevo `importe_cobrado`: lo cobrado de la cuota, de 0 a `importe`. Resuelve el cobro parcial de CUU7.5
   (camino 1.a): un cobro por menos del saldo se acumula y la cuota sigue sin `fecha_pago`; cuando lo cobrado alcanza
-  el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`.
+  el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`,
+  salvo que la venta se haya editado.
 - Saldo de una cuota: `importe` − `importe_cobrado`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
   (RNS-CLI-07) es la suma de los saldos de sus cuotas impagas, de modo que un cobro parcial la reduce.
 - De los cobros parciales se guarda el acumulado, no la fecha ni el importe de cada uno.
@@ -523,6 +575,14 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   registrar la venta (anticipo o pago de contado): queda con `fecha_pago` y no consume crédito.
 - Sin cuotas pactadas, la venta mayorista lleva una sola por el total, con vencimiento a `plazo_pago_default` días de
   la venta (RNS-CLI-04). Con el plazo en 0, la venta es de contado y su cuota queda pagada al registrarla (RNS-CUO-06).
+- Edición de una venta de contado (sección `VENTA`): `importe` toma el nuevo total (RNS-CUO-02) e `importe_cobrado`
+  conserva lo que se cobró. La cuota pagada sigue pagada.
+- Edición de una venta mayorista: las cuotas pagadas no cambian y las impagas se pactan de nuevo, de modo que la suma de
+  todas sea el nuevo total. Una cuota con un cobro parcial no baja de lo cobrado.
+    - Si lo que queda a crédito aumenta, rigen el límite de crédito y la suspensión por mora, con la autorización expresa
+      que admite el registro (RNS-CLI-03 y RNS-CLI-05).
+    - Si el nuevo total es menor que lo cobrado, no quedan cuotas impagas: el total se asigna a las cuotas cobradas, en
+      orden, y la diferencia se informa como importe a devolver.
 
 ## COMPROBANTE
 
@@ -600,6 +660,10 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
   comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
   `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).
+- Edición de una venta con TICKET (sección `VENTA`): el TICKET conserva su número y su `fecha_emision`, toma los importes
+  y el receptor nuevos y registra la corrección en el atributo nuevo y opcional `fecha_correccion`. Su archivo se genera
+  de nuevo con la leyenda «Corregido el» y esa fecha. No se emite una nota de crédito: es un comprobante interno que no
+  se informa a ARCA.
 - Cancelación de una venta que solo tiene TICKET: se emite una NOTA_CREDITO que referencia el TICKET, con letra NO
   APLICA. Es un comprobante interno y no se informa a ARCA. Si la venta tiene factura, la nota referencia la factura.
 - Cada nota referencia exactamente un comprobante original de la misma venta y lleva su letra; un comprobante
@@ -1076,4 +1140,6 @@ usuario para confirmar una operación sobre su cuenta.
   `CLIENTE_MAYORISTA`, `PEDIDO`, `ORDEN_COMPRA` y `COMPROMISO_PAGO`), más `ROL` y `USUARIO`, que registran quién otorga
   qué permisos a quién, y `TOLERANCIA_COMPRA`, que define qué documentos de compra requieren aprobación. Los eventos de
   negocio no se auditan (RNS-AUD-05).
+- Reemplaza RNS-AUD-05 en la edición de una venta: los cambios que una edición hace en `VENTA`, `LINEA_VENTA` y `CUOTA` se
+  auditan, uno por campo. El registro de la venta, su cobro, su facturación y su cancelación siguen sin auditarse.
 - `id_entidad` no es una clave foránea: el registro se conserva aunque el auditado se elimine (baja física).
