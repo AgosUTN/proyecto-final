@@ -14,8 +14,8 @@ import type { ContextoDePrueba } from './contexto';
 import { crearUsuario, iniciarSesion } from './datos';
 
 /**
- * Permisos del usuario `prueba` del escenario: registra, consulta y cancela ventas, administra a los mayoristas y prepara
- * productos y stock.
+ * Permisos del usuario `prueba` del escenario: registra, consulta y cancela ventas, administra a los mayoristas, prepara
+ * productos y stock y gestiona los pedidos.
  */
 const PERMISOS: Permiso[] = [
   'ventas:registrar',
@@ -25,6 +25,7 @@ const PERMISOS: Permiso[] = [
   'stock:ajustar',
   'productos:editar',
   'precios:editar',
+  'pedidos:gestionar',
 ];
 
 export interface EscenarioDeVentas {

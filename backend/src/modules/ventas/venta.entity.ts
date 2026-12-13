@@ -4,7 +4,7 @@ import { CondicionIva } from '../../shared/condicion-iva';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
 import { Direccion } from '../../shared/direccion';
-import { TipoDocumento } from '../../shared/tipo-documento';
+import { TipoDocumento, TipoDocumentoDestinatario } from '../../shared/tipo-documento';
 import { CanalVenta } from '../canales-venta/canal-venta.entity';
 import { ClienteMayorista } from '../clientes-mayoristas/cliente-mayorista.entity';
 import { Comprobante } from '../comprobantes/comprobante.entity';
@@ -103,6 +103,16 @@ export class Venta extends BaseEntity {
 
   @Embedded(() => Direccion, { nullable: true })
   direccionDestino?: Direccion | null;
+
+  /** Opcionales: `email_destinatario`, `tipo_documento` y `numero_documento` de `PEDIDO`, que los copia. */
+  @Property({ type: 'string', length: 254, nullable: true })
+  emailDestinatario?: string | null;
+
+  @Enum({ items: () => TipoDocumentoDestinatario, nullable: true })
+  tipoDocumentoDestinatario?: TipoDocumentoDestinatario | null;
+
+  @Property({ type: 'string', length: 20, nullable: true })
+  numeroDocumentoDestinatario?: string | null;
 
   /** RNS-VENTA-02: exactamente un canal. */
   @ManyToOne(() => CanalVenta)

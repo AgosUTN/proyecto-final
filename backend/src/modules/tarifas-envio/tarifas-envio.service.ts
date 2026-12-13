@@ -55,6 +55,15 @@ export const tarifasEnvioService = {
     return em().findOneOrFail(TarifaEnvio, { provincia });
   },
 
+  /**
+   * Días de entrega de la tarifa de una provincia, para la fecha de entrega estimada del pedido (decisiones de
+   * implementación, PEDIDO). Sin tarifa registrada, rigen los días iniciales del catálogo.
+   */
+  async diasEntrega(provincia: Provincia): Promise<number> {
+    const tarifa = await em().findOne(TarifaEnvio, { provincia });
+    return tarifa?.diasEntrega ?? DIAS_ENTREGA_INICIALES;
+  },
+
   /** La configuración vigente. Si no existe, el manejador central responde 404 `NO_ENCONTRADO`. */
   configuracion(): Promise<ConfiguracionEnvio> {
     return em().findOneOrFail(ConfiguracionEnvio, { id: { $gt: 0 } }, { orderBy: { id: 'asc' } });

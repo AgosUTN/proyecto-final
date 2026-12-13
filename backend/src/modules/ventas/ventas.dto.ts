@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { direccionDto } from '../../shared/direccion';
-import { TipoDocumento } from '../../shared/tipo-documento';
+import { TipoDocumento, TipoDocumentoDestinatario } from '../../shared/tipo-documento';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { LetraComprobante, TipoAutorizacion, TipoComprobante } from '../comprobantes/comprobante.entity';
 import { NombreMedioPago } from '../medios-pago/medio-pago.entity';
@@ -138,6 +138,9 @@ export const entregaDto = z
     nombreDestinatario: z.string(),
     telefonoContacto: z.string().nullable(),
     direccion: direccionDto,
+    emailDestinatario: z.string().nullable(),
+    tipoDocumento: z.enum(TipoDocumentoDestinatario).nullable(),
+    numeroDocumento: z.string().nullable(),
   })
   .meta({ id: 'EntregaDeVenta' });
 

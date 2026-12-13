@@ -37,6 +37,10 @@ import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.en
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
 import { Direccion } from '../shared/direccion';
 import { Rol } from './roles/rol.entity';
+import { Bulto } from './pedidos/bulto.entity';
+import { Pedido } from './pedidos/pedido.entity';
+import { pedidosManejadoresVenta } from './pedidos/pedidos.eventos';
+import { pedidosOpenApi, pedidosRouter } from './pedidos/pedidos.routes';
 import { ConfiguracionEnvio } from './tarifas-envio/configuracion-envio.entity';
 import { TarifaEnvio } from './tarifas-envio/tarifa-envio.entity';
 import { tarifasEnvioOpenApi, tarifasEnvioRouter } from './tarifas-envio/tarifas-envio.routes';
@@ -78,6 +82,13 @@ export const MODULOS: Modulo[] = [
   { ruta: '/tarifas-de-envio', router: tarifasEnvioRouter, openapi: tarifasEnvioOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
   { ruta: '/ventas', router: ventasRouter, openapi: ventasOpenApi, verificadoresUso: ventasVerificadoresUso },
+  // Antes que comprobantes: un pedido despachado impide la cancelación antes de emitir la nota de crédito
+  {
+    ruta: '/pedidos',
+    router: pedidosRouter,
+    openapi: pedidosOpenApi,
+    manejadoresVenta: pedidosManejadoresVenta,
+  },
   {
     ruta: '/comprobantes',
     router: comprobantesRouter,
@@ -116,6 +127,8 @@ export const ENTIDADES: EntityClass<object>[] = [
   PoliticaDevolucion,
   DatosFiscales,
   TarifaEnvio,
+  Pedido,
+  Bulto,
   ConfiguracionEnvio,
   Direccion,
   ClienteMayorista,
