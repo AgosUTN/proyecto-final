@@ -49,6 +49,10 @@ import { productosVerificadoresUso } from './productos/productos.uso';
 import { VarianteFoto } from './productos/variante-foto.entity';
 import { Proveedor } from './proveedores/proveedor.entity';
 import { proveedoresOpenApi, proveedoresRouter } from './proveedores/proveedores.routes';
+import { Descuento } from './descuentos/descuento.entity';
+import { descuentosProveedor } from './descuentos/descuentos.proveedor';
+import { descuentosOpenApi, descuentosRouter } from './descuentos/descuentos.routes';
+import { descuentosVerificadoresUso } from './descuentos/descuentos.uso';
 import { DatosFiscales } from './datos-fiscales/datos-fiscales.entity';
 import { datosFiscalesOpenApi, datosFiscalesRouter } from './datos-fiscales/datos-fiscales.routes';
 import { MedioPago } from './medios-pago/medio-pago.entity';
@@ -57,6 +61,10 @@ import { PoliticaDevolucion } from './politica-devolucion/politica-devolucion.en
 import { politicaDevolucionOpenApi, politicaDevolucionRouter } from './politica-devolucion/politica-devolucion.routes';
 import { Direccion } from '../shared/direccion';
 import { Rol } from './roles/rol.entity';
+import { Devolucion } from './devoluciones/devolucion.entity';
+import { devolucionesManejadoresVenta } from './devoluciones/devoluciones.eventos';
+import { devolucionesOpenApi, devolucionesRouter } from './devoluciones/devoluciones.routes';
+import { Evaluacion } from './devoluciones/evaluacion.entity';
 import { Bulto } from './pedidos/bulto.entity';
 import { Pedido } from './pedidos/pedido.entity';
 import { pedidosManejadoresVenta } from './pedidos/pedidos.eventos';
@@ -67,6 +75,7 @@ import { tarifasEnvioOpenApi, tarifasEnvioRouter } from './tarifas-envio/tarifas
 import { ToleranciaCompra } from './tolerancias-compra/tolerancia-compra.entity';
 import { toleranciasCompraOpenApi, toleranciasCompraRouter } from './tolerancias-compra/tolerancias-compra.routes';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
+import { sinRotacionOpenApi, sinRotacionRouter } from './sin-rotacion/sin-rotacion.routes';
 import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
 import { stockOpenApi, stockRouter } from './stock/stock.routes';
@@ -94,6 +103,7 @@ export const MODULOS: Modulo[] = [
     verificadoresUso: productosVerificadoresUso,
   },
   { ruta: '/stock', router: stockRouter, openapi: stockOpenApi, verificadoresUso: stockVerificadoresUso },
+  { ruta: '/sin-rotacion', router: sinRotacionRouter, openapi: sinRotacionOpenApi },
   { ruta: '/auditoria', router: auditoriaRouter, openapi: auditoriaOpenApi },
   { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },
@@ -102,7 +112,14 @@ export const MODULOS: Modulo[] = [
   { ruta: '/tarifas-de-envio', router: tarifasEnvioRouter, openapi: tarifasEnvioOpenApi },
   { ruta: '/clientes-mayoristas', router: clientesMayoristasRouter, openapi: clientesMayoristasOpenApi },
   { ruta: '/ventas', router: ventasRouter, openapi: ventasOpenApi, verificadoresUso: ventasVerificadoresUso },
-  // Antes que comprobantes: un pedido despachado impide la cancelación antes de emitir la nota de crédito
+  // Antes que comprobantes: una devolución en curso o un pedido despachado impiden la cancelación antes de
+  // emitir la nota de crédito
+  {
+    ruta: '/devoluciones',
+    router: devolucionesRouter,
+    openapi: devolucionesOpenApi,
+    manejadoresVenta: devolucionesManejadoresVenta,
+  },
   {
     ruta: '/pedidos',
     router: pedidosRouter,
@@ -141,6 +158,13 @@ export const MODULOS: Modulo[] = [
     ruta: '/configuracion-vencimientos',
     router: configuracionVencimientosRouter,
     openapi: configuracionVencimientosOpenApi,
+  },
+  {
+    ruta: '/descuentos',
+    router: descuentosRouter,
+    openapi: descuentosOpenApi,
+    verificadoresUso: descuentosVerificadoresUso,
+    proveedorDescuentos: descuentosProveedor,
   },
 ];
 
@@ -186,4 +210,7 @@ export const ENTIDADES: EntityClass<object>[] = [
   CompromisoPago,
   PagoProveedor,
   ConfiguracionVencimientos,
+  Descuento,
+  Devolucion,
+  Evaluacion,
 ];

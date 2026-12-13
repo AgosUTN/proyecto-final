@@ -1,17 +1,28 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core/auth/permission.guard';
 
-// Pantalla provisoria hasta implementar la feature: reemplazar loadComponent por './pages/<pagina>'.
 export default [
   {
     path: '',
-    canActivate: [permissionGuard('devoluciones:registrar')],
-    title: 'Devoluciones',
-    data: {
-      breadcrumb: 'Devoluciones',
-      titulo: 'Devoluciones',
-      descripcion: 'Solicitudes de devolución, evaluación, verificación y nota de crédito.',
-    },
-    loadComponent: () => import('@shared/ui/pagina-pendiente/pagina-pendiente'),
+    canActivate: [
+      permissionGuard('devoluciones:registrar', 'devoluciones:verificar', 'devoluciones:evaluar'),
+    ],
+    data: { breadcrumb: 'Devoluciones' },
+    children: [
+      { path: '', title: 'Devoluciones', loadComponent: () => import('./pages/devoluciones-page') },
+      {
+        path: 'nueva',
+        title: 'Solicitar devolución',
+        canActivate: [permissionGuard('devoluciones:registrar')],
+        data: { breadcrumb: 'Solicitud' },
+        loadComponent: () => import('./pages/solicitud-devolucion-page'),
+      },
+      {
+        path: ':id',
+        title: 'Devolución',
+        data: { breadcrumb: 'Devolución' },
+        loadComponent: () => import('./pages/devolucion-detalle-page'),
+      },
+    ],
   },
 ] satisfies Routes;

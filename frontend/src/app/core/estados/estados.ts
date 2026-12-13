@@ -8,6 +8,7 @@ type Pedido = components['schemas']['PedidoFila'];
 type ComprobanteProveedor = components['schemas']['ComprobanteProveedorReferencia'];
 type ImputacionLinea = components['schemas']['ImputacionLineaComprobante'];
 type Compromiso = components['schemas']['CompromisoPagoFila'];
+type Devolucion = components['schemas']['DevolucionFila'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -102,6 +103,20 @@ export const ESTADO_PEDIDO: Record<Pedido['estado'], Estado> = {
   ENTREGADO: { texto: 'Entregado', tono: 'exito' },
   NO_ENTREGADO: { texto: 'No entregado', tono: 'error' },
   CANCELADO: { texto: 'Cancelado', tono: 'neutro' },
+};
+
+/**
+ * Estados de una devolución (decisiones de implementación, DEVOLUCIÓN). Pendiente de aprobación espera la evaluación;
+ * aprobada, la mercadería; recibida, el reintegro. Las rechazadas y la procesada no requieren acción.
+ */
+export const ESTADO_DEVOLUCION: Record<Devolucion['estado'], Estado> = {
+  SOLICITADA: { texto: 'Solicitada', tono: 'adv' },
+  PENDIENTE_APROBACION: { texto: 'Pendiente de aprobación', tono: 'adv' },
+  APROBADA: { texto: 'Aprobada', tono: 'info' },
+  RECHAZADA: { texto: 'Rechazada', tono: 'error' },
+  RECIBIDA: { texto: 'Recibida', tono: 'info' },
+  RECHAZADA_EN_RECEPCION: { texto: 'Rechazada en la recepción', tono: 'error' },
+  PROCESADA: { texto: 'Procesada', tono: 'exito' },
 };
 
 /**

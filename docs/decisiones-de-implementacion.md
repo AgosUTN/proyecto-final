@@ -112,6 +112,56 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Un servicio no tiene precios de venta, solo costos. Registrar un precio de un servicio se rechaza
   (`PRODUCTO_SERVICIO_SIN_PRECIO`).
 
+## DESCUENTO
+
+**Reglas**
+
+- Promociones con alta, edición y cancelación (`descuentos:editar`). Se audita (sección `OBJETO_AUDITORIA`).
+- `nombre`: de 1 a 100 caracteres. Puede repetirse, porque una promoción puede volver en otro período.
+- `tipo_descuento`: PORCENTAJE o FIJO_MONTO (observación abierta 2). POR_VOLUMEN no se usa: el volumen se expresa con
+  `cantidad_minima_compra` en cualquiera de los dos tipos.
+- `valor`: con PORCENTAJE, de 0,01 a 100; con FIJO_MONTO, importe mayor que 0 que se descuenta de cada unidad. Ambos
+  con hasta dos decimales.
+- `aplicable_a` define la relación que lleva el descuento: ninguna con TODA_TIENDA, y solo `CATEGORÍA`, `PRODUCTO` o
+  `PRODUCTO_VARIANTE` con CATEGORIA, PRODUCTO o PRODUCTO_VARIANTE.
+- Un descuento de una categoría alcanza a los productos de esa categoría y de todas sus subcategorías.
+- Un producto de tipo servicio, o una de sus variantes, no admite descuentos: un servicio no se vende (sección
+  `LINEA_VENTA`).
+- `fecha_inicio` y `fecha_fin` son días calendario de Argentina, inclusive. `fecha_fin` es igual o posterior a
+  `fecha_inicio` y no es anterior al día del alta o de la edición.
+- `fechaCancelacion` es opcional, aunque el modelo de dominio la indica obligatoria: queda vacía hasta que el descuento
+  se cancela y, desde ese momento, el descuento no rige. La cancelación no se revierte.
+- `cantidad_minima_compra`: desde 1. El descuento rige para la línea cuya cantidad es igual o mayor.
+- Estado, derivado y no guardado: CANCELADO con fecha de cancelación; si no, PROGRAMADO antes de `fecha_inicio`,
+  FINALIZADO después de `fecha_fin` y VIGENTE entre ambas.
+- Un descuento cancelado o finalizado no se edita ni se cancela: queda como registro histórico. Las ventas ya
+  registradas conservan el porcentaje que aplicaron (sección `LINEA_VENTA`).
+- Superposición (inconsistencia 10.3 de la arquitectura del frontend): se descarta RN13 y los descuentos pueden
+  superponerse. Si varios alcanzan a una línea, rige el de mayor beneficio
+  (RNS-DESC-07), sin sumarse; así se arman las escalas por cantidad (por ejemplo, 5 % desde 1 unidad y 10 % desde 3).
+  Con el mismo beneficio rige el de alcance más específico (variante, producto, categoría y toda la tienda, en ese
+  orden) y, entre iguales, el creado más recientemente.
+- El beneficio se compara como porcentaje de la línea: un importe fijo se expresa como porcentaje del precio por unidad,
+  redondeado a dos decimales y hasta 100 (sección `LINEA_VENTA`).
+- El alcance no admite condiciones de cliente, canal, medio de pago ni cupón. Rige en los canales donde la venta aplica
+  descuentos vigentes (sección `LINEA_VENTA`).
+- Promoción de liquidación (CUU8.2): desde el listado de stock sin rotación (sección `STOCK_DISPONIBLE`) se eligen
+  variantes y se define un porcentaje, un nombre y una vigencia. Se crea un descuento por variante, con alcance
+  PRODUCTO_VARIANTE, tipo PORCENTAJE y cantidad mínima 1, sin cambios en el modelo:
+    - El nombre propuesto es «Liquidación» con el día del alta, y la vigencia propuesta va de hoy a 30 días después.
+      Ambos se pueden cambiar, con las mismas reglas que el alta de un descuento.
+    - Se crean todos los descuentos o ninguno, hasta 100 variantes por operación (una página del listado).
+    - Exige `descuentos:editar`, además de `analisis:leer` para ver el listado.
+    - El listado informa la promoción que ya rige para cada variante desde la primera unidad, al precio vigente, para
+      no liquidar dos veces. Si se superponen, rige la de mayor beneficio.
+    - Cada descuento creado se consulta y se cancela desde Configuración › Descuentos. La liquidación rige en los
+      mismos canales que los demás descuentos; Mercado Libre se incorpora con su integración.
+
+**Baja**
+
+- No se elimina: se cancela. La categoría, el producto o la variante que son el alcance de un descuento quedan
+  utilizados, y su baja es lógica.
+
 ## STOCK_DISPONIBLE
 
 **Reglas**
@@ -130,6 +180,15 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   de su producto es menor que `PRODUCTO.stock_minimo`.
 - No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
   ni en el modelo de dominio.
+- Stock sin rotación (CUU8.1, RN10): una variante está sin rotación cuando no tiene ventas en los últimos 30, 60 o
+  90 días (30 por defecto). Se analiza por variante, agrupada bajo su producto:
+    - Solo cuentan como movimiento las ventas que no están canceladas, en cualquier canal. Las entradas, los ajustes y
+      las devoluciones no cuentan.
+    - Los días se cuentan en días calendario de Argentina desde la última venta o, si la variante nunca se vendió,
+      desde su alta.
+    - Solo se analizan las variantes activas de bienes activos con `cantidad_disponible` mayor que 0.
+    - `valor_inmovilizado` es `cantidad_disponible` por el costo vigente del producto (RNS-STK-18); sin costo vigente,
+      vale 0. El total suma el de todas las variantes detectadas.
 
 ## MOVIMIENTO_STOCK
 
@@ -484,16 +543,33 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - Mercadería dañada por una causa no imputable a fábrica (CUU10.2, camino 1.a): quien tiene `devoluciones:evaluar`
       pasa la devolución a RECHAZADA_EN_RECEPCION, con observaciones obligatorias. No hay movimiento de stock ni
       reintegro (RNS-DEV-08).
-- Reintegro (CUU10.3): con la devolución RECIBIDA, se reintegran `importe_reembolso` e `importe_envio_reembolsado` por
-  el método elegido.
-    - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos. Con los demás métodos, lo confirma el
-      empleado.
+- Inicio de la solicitud: desde el detalle de una venta ENTREGADA o en DEVOLUCION_PARCIAL, con sus líneas precargadas,
+  o desde el listado de devoluciones, eligiendo la venta.
+- Reintegro (CUU10.3): con la devolución RECIBIDA, quien tiene `devoluciones:registrar` reintegra `importe_reembolso`
+  e `importe_envio_reembolsado` por el método elegido.
+    - Una venta PENDIENTE_FACTURACION no se reintegra: se emite antes su factura, para que la nota de crédito la
+      referencie y no al ticket.
+    - Venta con cuotas pendientes (venta mayorista): el total de la devolución cancela primero el saldo de las cuotas
+      pendientes, desde la última hacia la primera, y solo el sobrante se reintegra en dinero. Cada cuota suma lo
+      imputado a su `importe_cobrado`; la que queda saldada toma la fecha de pago y, como `referencia_pago_externa`,
+      «Devolución D-00012». Atributo nuevo `importe_imputado_cuotas`: lo que la devolución canceló de las cuotas.
+    - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos, y solo se ofrece si la venta se cobró por
+      esa vía. Con los demás métodos, lo confirma el empleado.
+    - Atributo nuevo `referencia_reintegro`, opcional y de hasta 100 caracteres: el número de la transferencia o del
+      comprobante de caja que informa el empleado o, con REINTEGRO_PROCESADOR, la referencia que devuelve el
+      procesador.
+    - Atributo nuevo `fecha_procesamiento`: el momento en que la devolución queda PROCESADA.
     - Reintegro aprobado o confirmado: la devolución pasa a PROCESADA, se emite su nota de crédito (RNS-DEV-10) y la
       venta y la línea actualizan su estado (RNS-VENTA-05, sección `LINEA_VENTA`).
     - Reintegro rechazado por el procesador (CUU10.3, camino 2.a): la devolución sigue RECIBIDA y el sistema lo informa.
       Se reintenta o se elige otro método.
 - Nota de crédito (RNS-DEV-10): una por devolución, por `importe_reembolso` más `importe_envio_reembolsado`. Referencia
   el comprobante original de la venta, que es su factura o, si no la tiene, su TICKET (sección `COMPROBANTE`).
+  Se emite por el total aunque una parte cancele cuotas pendientes. Si la nota, pendiente de autorización de ARCA, se
+  anula, la devolución sigue PROCESADA y quien tiene `devoluciones:registrar` la emite nuevamente desde su detalle.
+- Una venta con devoluciones en curso (ni rechazadas ni procesadas) no se cancela: se rechazan o se procesan antes,
+  para que su importe no se reintegre dos veces. Una venta con devoluciones procesadas ya no admite la cancelación
+  (RNS-VENTA-05).
 - Es un evento de negocio: no se audita (RNS-AUD-05).
 
 **Baja**
@@ -1115,7 +1191,7 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   obligatorio.
 - Permisos que se agregan al catálogo: `compras:aprobar-tolerancia` (registrar documentos que superan una tolerancia) y
   `compras:registrar-sin-orden` (registrar remitos o facturas sin orden, según las secciones anteriores). No hay roles
-  fijos (sección `ROL`): el administrador crea el rol de gerente y le asigna estos permisos.
+  fijos (sección `ROL`): el rol de referencia «Gerente» los recibe al crearse, y el administrador los asigna a otros roles.
 
 ## USUARIO
 
@@ -1190,8 +1266,13 @@ usuario para confirmar una operación sobre su cuenta.
 - La autorización de cada endpoint verifica si el usuario tiene el permiso que la ruta exige, nunca el nombre del rol.
 - `nombre` es único, sin distinguir mayúsculas ni tildes.
 - `permisos` tiene al menos un código del catálogo de permisos del sistema.
-- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: son la configuración de referencia de
-  los roles iniciales y cada rol tiene los permisos que le asigna el administrador.
+- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: cada rol tiene los permisos que le
+  asigna el administrador.
+- Roles de referencia: junto con el administrador inicial, es decir, solo en una base sin usuarios, el sistema crea los
+  roles Gerente, Vendedor, Operario de depósito y Administrativo con los permisos de la tabla de referencia
+  (arquitectura del frontend, sección 5.6). El gerente recibe todos los permisos del catálogo, incluidos los de
+  compras. No se crea un rol cuyo nombre ya existe, y uno modificado o dado de baja no se vuelve a crear al reiniciar.
+- Los perfiles de cliente de RNS-ROL-01 no tienen rol de referencia hasta que se defina la sesión de cliente.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**

@@ -99,6 +99,11 @@ const TEXTOS: Record<string, string> = {
     'La orden de compra tiene remitos o facturas registrados y no puede cancelarse.',
   ORDEN_COMPRA_NO_CERRABLE:
     'Solo se cierra con faltante una orden de compra en estado Parcialmente recibida.',
+  // Descuentos
+  DESCUENTO_SERVICIO: 'Un producto de tipo servicio no se vende y no admite descuentos.',
+  DESCUENTO_FECHA_FIN_PASADA: 'La fecha de fin no puede ser anterior al día de hoy.',
+  DESCUENTO_CANCELADO: 'El descuento está cancelado y no admite modificaciones.',
+  DESCUENTO_FINALIZADO: 'El descuento finalizó y no admite modificaciones.',
 
   // Recepciones de mercadería
   RECEPCION_PROVEEDOR_NO_DISPONIBLE:
@@ -275,6 +280,29 @@ const TEXTOS: Record<string, string> = {
   FUERA_DE_RANGO: 'El valor está fuera del rango permitido.',
   VALOR_NO_PERMITIDO: 'El valor no está entre las opciones permitidas.',
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
+
+  // Devoluciones
+  DEVOLUCION_VENTA_NO_ENTREGADA:
+    'Solo una venta entregada o con una devolución parcial admite una solicitud de devolución.',
+  DEVOLUCION_LINEA_AJENA: 'La línea indicada no pertenece a la venta.',
+  DEVOLUCION_CANTIDAD_EXCEDIDA:
+    'La cantidad supera lo vendido menos lo ya solicitado en otras devoluciones de la línea.',
+  DEVOLUCION_FUERA_DE_PLAZO:
+    'El plazo de la política de devolución venció: solo se admiten los motivos imputables al negocio.',
+  DEVOLUCION_NO_EVALUABLE:
+    'La devolución ya fue evaluada. Actualizar la pantalla para ver su estado.',
+  DEVOLUCION_NO_RECIBIBLE: 'Solo una devolución aprobada registra la recepción de la mercadería.',
+  DEVOLUCION_NO_PROCESABLE: 'Solo una devolución recibida admite el reintegro.',
+  DEVOLUCION_METODO_NO_DISPONIBLE:
+    'El reintegro al medio de pago requiere que la venta se haya cobrado con el procesador de pagos.',
+  DEVOLUCION_VENTA_PENDIENTE_FACTURACION:
+    'La venta está pendiente de facturación. Emitir la factura antes de procesar el reintegro.',
+  DEVOLUCION_REINTEGRO_RECHAZADO:
+    'El procesador de pagos rechazó el reintegro. Reintentar o seleccionar otro método.',
+  DEVOLUCION_SIN_NOTA_PENDIENTE:
+    'Solo una devolución procesada cuya nota de crédito se anuló admite una nueva emisión.',
+  DEVOLUCION_EN_CURSO:
+    'La venta tiene devoluciones en curso. Para cancelarla, deben rechazarse o procesarse antes.',
 
   // Pedidos
   PEDIDO_NO_PREPARABLE:

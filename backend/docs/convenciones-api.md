@@ -534,7 +534,8 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
   agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor), `stock` (variante con
   movimientos), `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas), `ordenes-compra`
   (proveedor con órdenes, variante y producto con líneas de orden), `recepciones` (proveedor con recepciones, variante
-  y producto recibidos) y `comprobantes-proveedor` (proveedor con comprobantes, variante y producto facturados).
+  y producto recibidos), `comprobantes-proveedor` (proveedor con comprobantes, variante y producto facturados) y
+  `descuentos` (categoría, producto y variante que son el alcance de un descuento).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -571,8 +572,8 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `ClienteMayorista`, `CompromisoPago`, `CondicionPago`, `OrdenCompra`, `Pedido`, `Producto`,
-  `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se marca desde su creación.
+  `Categoria`, `ClienteMayorista`, `CompromisoPago`, `CondicionPago`, `Descuento`, `OrdenCompra`, `Pedido`,
+  `Producto`, `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
   una modificación, solo los campos que cambiaron; en la baja física, cada campo con su último valor; y el paso de
@@ -592,8 +593,9 @@ servicio no escribe la auditoría a mano.
   borra. Para sumar una entidad alcanza con registrarla en `ENTIDADES` (sección 2.3).
 - Por ahora no se usan migraciones ni seeders.
 - Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
-  «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
-  `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
+  «Administrador» con todos los permisos del catálogo, los roles de referencia de RNS-ROL-01 (Gerente, Vendedor,
+  Operario de depósito y Administrativo, `ROLES_DE_REFERENCIA`) cuyo nombre no exista y el usuario definido por
+  `ADMIN_USUARIO`, `ADMIN_EMAIL` y `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
   política de devolución, los datos fiscales, las tolerancias de compra, la configuración de los vencimientos, las
@@ -658,10 +660,14 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declaran `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la
-  venta cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`):
-  emite el ticket de la venta completada y la nota de crédito de la venta cancelada. Se ejecutan en el orden de
-  `modules/index.ts`: pedidos va antes, para que su rechazo ocurra antes de emitir la nota.
+- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación de una venta con devoluciones en
+  curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la venta
+  cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
+  ticket de la venta completada y la nota de crédito de la venta cancelada. Se ejecutan en el orden de
+  `modules/index.ts`: devoluciones y pedidos van antes, para que su rechazo ocurra antes de emitir la nota.
+- Devoluciones marca la línea y la venta con devolución parcial o total con `ventasService.registrarDevolucion`, e
+  imputa el reintegro a las cuotas pendientes con `ventasService.imputarACuotas`, después de bloquear la venta y luego
+  la devolución.
 - Pedidos devuelve la venta a ENTREGADA con `ventasService.marcarEntregada` cuando registra la entrega (RNS-ENV-16),
   después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
@@ -702,6 +708,9 @@ de ventas lo conozca (`shared/db/descuentos.ts`). Funciona igual que los verific
   las líneas que no indican un descuento (decisiones de implementación, `LINEA_VENTA`).
 - `GET /api/ventas/descuento-vigente` (`ventas:registrar`) informa el de una línea que se está cargando, para que la
   pantalla lo proponga.
+- Lo declara `descuentos` (`descuentos.proveedor.ts`): rigen los descuentos no cancelados cuya vigencia incluye el día
+  de hoy, cuyo alcance incluye la variante y cuya cantidad mínima cubre la de la línea; entre ellos, el de mayor
+  beneficio (decisiones de implementación, `DESCUENTO`).
 - Los tests registran un proveedor con `registrarProveedorDeDescuentos` y lo quitan al terminar.
 
 ### 7.11 Autorización de comprobantes ante ARCA
