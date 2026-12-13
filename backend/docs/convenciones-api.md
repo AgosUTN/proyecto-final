@@ -568,8 +568,8 @@ servicio no escribe la auditoría a mano.
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
   sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `ClienteMayorista`, `CondicionPago`, `OrdenCompra`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol`,
-  `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
+  `Categoria`, `ClienteMayorista`, `CondicionPago`, `OrdenCompra`, `Pedido`, `Producto`, `ProductoVariante`, `Proveedor`,
+  `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
   marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
@@ -594,7 +594,8 @@ servicio no escribe la auditoría a mano.
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
-  política de devolución, los datos fiscales y las tolerancias de compra que falten, con valores iniciales que el administrador ajusta desde
+  política de devolución, los datos fiscales, las tolerancias de compra, las tarifas de envío (una por provincia) y
+  la configuración de los envíos que falten, con valores iniciales que el administrador ajusta desde
   Parámetros. Las filas existentes no se modifican. Estos catálogos no tienen alta ni baja por la API: solo se
   consultan y se editan. Crea además la condición de pago «Contado» si no existe; las condiciones de pago son un
   maestro con alta y edición.
@@ -653,8 +654,12 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declara `comprobantes` (`comprobantes.eventos.ts`): emite el ticket de la venta completada y la nota de
-  crédito de la venta cancelada. Pedidos registrará la creación del pedido de una venta completada.
+- Hoy los declaran `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la
+  venta cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`):
+  emite el ticket de la venta completada y la nota de crédito de la venta cancelada. Se ejecutan en el orden de
+  `modules/index.ts`: pedidos va antes, para que su rechazo ocurra antes de emitir la nota.
+- Pedidos devuelve la venta a ENTREGADA con `ventasService.marcarEntregada` cuando registra la entrega (RNS-ENV-16),
+  después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
 ### 7.9 Correo electrónico

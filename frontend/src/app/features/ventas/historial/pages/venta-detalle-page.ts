@@ -14,6 +14,7 @@ import { Observable, catchError, filter, map, of, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import {
   ESTADO_FACTURACION,
+  ESTADO_PEDIDO,
   ESTADO_VENTA,
   Estado,
   estadoDeAutorizacion,
@@ -60,6 +61,7 @@ import {
   CuotaDto,
   LineaVentaDto,
   MovimientoDeVentaDto,
+  PedidoDeVentaDto,
   VentaDetalleDto,
 } from '../data-access/models/ventas.dto';
 import { VentasApi } from '../data-access/ventas.api';
@@ -203,6 +205,20 @@ export default class VentaDetallePage {
     if (!venta?.preciosIncluyenIva) return null;
     return `Precios con IVA incluido. IVA contenido: ${formatearArs(venta.totalImpuestos)}`;
   });
+
+  // --- Pedido ---------------------------------------------------------------------------------
+  /** El pedido de la venta con envío, para quien gestiona los pedidos (RNS-ENV-01). */
+  protected readonly pedido = httpResource<Paginado<PedidoDeVentaDto>>(() => {
+    // Se vuelve a consultar con cada recarga de la venta: el pedido se crea al completarse
+    const venta = this.venta();
+    return venta?.entrega && this.auth.puede('pedidos:gestionar')
+      ? this.api.pedidoUrl(venta.id)
+      : undefined;
+  });
+  protected readonly pedidoDeVenta = computed(() =>
+    this.pedido.hasValue() ? (this.pedido.value().datos[0] ?? null) : null,
+  );
+  protected readonly estadoPedido = (p: PedidoDeVentaDto) => ESTADO_PEDIDO[p.estado];
 
   // --- Movimientos de stock --------------------------------------------------------------------
   /** Los movimientos que originó la venta se muestran a quien consulta el stock (RNS-MOV-08). */

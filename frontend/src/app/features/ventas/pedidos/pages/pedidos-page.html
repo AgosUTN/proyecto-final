@@ -1,0 +1,125 @@
+<app-cabecera titulo="Pedidos" [bajada]="bajada()" />
+
+<app-tabla
+  etiqueta="Pedidos registrados"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-pedido"
+      >Buscar por número de venta, destinatario, localidad o código de seguimiento</label
+    >
+    <input
+      id="buscar-pedido"
+      class="pedidos__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por venta, destinatario o seguimiento"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-estado">Filtrar por estado</label>
+    <select
+      id="filtro-estado"
+      class="pedidos__selector"
+      appInput
+      [value]="filtro('estado')"
+      (change)="filtrar('estado', $event)"
+    >
+      <option value="">Todos los estados</option>
+      @for (opcion of opcionesEstado; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estado') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-operador">Filtrar por operador logístico</label>
+    <select
+      id="filtro-operador"
+      class="pedidos__selector"
+      appInput
+      [value]="filtro('operadorLogistico')"
+      (change)="filtrar('operadorLogistico', $event)"
+    >
+      <option value="">Todos los operadores</option>
+      @for (opcion of opcionesOperador; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('operadorLogistico') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+  </div>
+
+  <ng-template appCelda="venta" let-p>
+    <a class="celda-principal num sin-corte" [routerLink]="[p.id]">{{ p.venta }}</a>
+    <span class="celda-secundaria num sin-corte">{{ p.fechaVenta | fecha }}</span>
+  </ng-template>
+
+  <ng-template appCelda="destinatario" let-p>
+    <span class="celda-principal">{{ p.nombreDestinatario }}</span>
+    <span class="celda-secundaria">{{ lugarDe(p) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="fechaEntregaEstimada" let-p>
+    <span class="num sin-corte">{{ p.fechaEntregaEstimada | fecha }}</span>
+    @if (p.demorado) {
+      <app-sello class="pedidos__demorado" tono="adv">Demorado</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appCelda="operador" let-p>
+    @if (operadorDe(p); as operador) {
+      {{ operador }}
+    } @else {
+      <span class="t-sec">Sin despachar</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-p>
+    <app-sello [tono]="estadoDe(p).tono">{{ estadoDe(p).texto }}</app-sello>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los pedidos"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún pedido coincide con los filtros"
+      texto="Ajustar la búsqueda, el estado o el operador, o quitar los filtros para ver todos los pedidos."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin pedidos registrados"
+      texto="Cada venta con envío genera su pedido al completarse. Desde esta pantalla se prepara, se despacha y se registra su entrega."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

@@ -146,6 +146,9 @@ export const VentaMapper = {
               nombreDestinatario: v.nombreDestinatario,
               telefonoContacto: v.telefonoContacto ?? null,
               direccion: mapearDireccion(v.direccionDestino),
+              emailDestinatario: v.emailDestinatario ?? null,
+              tipoDocumento: v.tipoDocumentoDestinatario ?? null,
+              numeroDocumento: v.numeroDocumentoDestinatario ?? null,
             }
           : null,
       clienteMayoristaId: v.clienteMayorista?.id ?? null,

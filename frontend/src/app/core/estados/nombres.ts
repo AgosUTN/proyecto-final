@@ -6,6 +6,7 @@ type Receptor = NonNullable<components['schemas']['VentaAlta']['receptor']>;
 type Movimiento = components['schemas']['MovimientoStockFila'];
 type Direccion = components['schemas']['DireccionAlta'];
 type Resolucion = components['schemas']['ResolucionIncidencia']['resolucion'];
+type Pedido = components['schemas']['PedidoDetalle'];
 
 export type CanalVenta = Venta['canal'];
 export type MedioPago = Venta['medioPago'];
@@ -13,6 +14,8 @@ export type CondicionIva = NonNullable<Receptor['condicionIva']>;
 export type TipoDocumento = NonNullable<Receptor['tipoDocumento']>;
 export type TipoMovimiento = Movimiento['tipo'];
 export type Provincia = Direccion['provincia'];
+export type OperadorLogistico = NonNullable<Pedido['operadorLogistico']>;
+export type TipoDocumentoDestinatario = NonNullable<Pedido['tipoDocumento']>;
 
 /** Texto de interfaz de cada canal de venta (el contrato envía el valor del enum). */
 export const NOMBRE_CANAL: Record<CanalVenta, string> = {
@@ -104,4 +107,16 @@ export const NOMBRE_PROVINCIA: Record<Provincia, string> = {
   SANTIAGO_DEL_ESTERO: 'Santiago del Estero',
   TIERRA_DEL_FUEGO: 'Tierra del Fuego, Antártida e Islas del Atlántico Sur',
   TUCUMAN: 'Tucumán',
+};
+
+/** Operador que transporta un pedido (decisiones de implementación, PEDIDO). */
+export const NOMBRE_OPERADOR: Record<OperadorLogistico, string> = {
+  PROPIO: 'Reparto propio',
+  ANDREANI: 'Andreani',
+};
+
+/** Documento del destinatario de un envío (decisiones de implementación, PEDIDO). */
+export const NOMBRE_DOCUMENTO_DESTINATARIO: Record<TipoDocumentoDestinatario, string> = {
+  DNI: 'DNI',
+  CUIT: 'CUIT',
 };

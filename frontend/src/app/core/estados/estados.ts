@@ -4,6 +4,7 @@ type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type OrdenCompra = components['schemas']['OrdenCompraFila'];
 type LineaRecepcion = components['schemas']['LineaRecepcion'];
+type Pedido = components['schemas']['PedidoFila'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -47,6 +48,19 @@ export const ESTADO_PRODUCTO: Record<LineaRecepcion['estadoProducto'], Estado> =
   CONFORME: { texto: 'Conforme', tono: 'exito' },
   DANADO: { texto: 'Dañado', tono: 'error' },
   INCORRECTO: { texto: 'Incorrecto', tono: 'error' },
+};
+
+/**
+ * Estados de un pedido (RNS-ENV-02). Pendiente de preparación y preparado esperan una acción del depósito; despachado
+ * está en viaje; no entregado requiere un nuevo despacho o la cancelación de la venta.
+ */
+export const ESTADO_PEDIDO: Record<Pedido['estado'], Estado> = {
+  PENDIENTE_PREPARACION: { texto: 'Pendiente de preparación', tono: 'adv' },
+  PREPARADO: { texto: 'Preparado', tono: 'info' },
+  DESPACHADO: { texto: 'Despachado', tono: 'info' },
+  ENTREGADO: { texto: 'Entregado', tono: 'exito' },
+  NO_ENTREGADO: { texto: 'No entregado', tono: 'error' },
+  CANCELADO: { texto: 'Cancelado', tono: 'neutro' },
 };
 
 /**

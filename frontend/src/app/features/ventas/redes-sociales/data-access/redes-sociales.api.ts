@@ -2,6 +2,7 @@ import { HttpClient, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { MedioPago } from '@core/estados/nombres';
+import { ConsultaEnvio, PropuestaEnvio } from '@core/ventas/envio';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
 import { ConsultaReferencia } from '@shared/ui';
@@ -96,5 +97,13 @@ export class RedesSocialesApi {
   /** Dirección del PDF de un comprobante, para abrirlo en otra pestaña. */
   urlDeComprobante(comprobanteId: number): string {
     return `/api/comprobantes/${comprobanteId}/archivo`;
+  }
+
+  /** Costo de envío que propone la tarifa de la provincia de destino (decisiones de implementación, TARIFA_ENVIO). */
+  propuestaEnvio(consulta: ConsultaEnvio): Observable<PropuestaEnvio> {
+    const params = { provincia: consulta.provincia, totalSinEnvio: consulta.totalSinEnvio };
+    return this.http
+      .get<Respuesta<PropuestaEnvio>>('tarifas-de-envio/propuesta', { params })
+      .pipe(map((r) => r.datos));
   }
 }

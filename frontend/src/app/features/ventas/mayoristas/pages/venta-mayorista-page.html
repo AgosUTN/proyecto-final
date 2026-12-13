@@ -306,7 +306,7 @@
               [nota]="notaTotales()"
             />
 
-            <app-campo etiqueta="Costo de envío" ayuda="Se informa a mano y no lleva descuentos.">
+            <app-campo etiqueta="Costo de envío" [ayuda]="ayudaEnvio()">
               <span class="campo__control campo__control--prefijo">
                 <span class="campo__prefijo" aria-hidden="true">$</span>
                 <input

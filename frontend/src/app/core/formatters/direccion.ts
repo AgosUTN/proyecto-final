@@ -19,7 +19,18 @@ export function domicilioDe(direccion: DatosDireccion): string {
   return partes.join(', ');
 }
 
+/**
+ * Localidad y provincia: «Rosario, Santa Fe». La provincia se omite cuando la localidad ya la nombra («Ciudad
+ * Autónoma de Buenos Aires»).
+ */
+export function localidadYProvincia(localidad: string, provincia: Provincia): string {
+  const nombre = NOMBRE_PROVINCIA[provincia];
+  return localidad.trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es')
+    ? localidad
+    : `${localidad}, ${nombre}`;
+}
+
 /** Código postal, localidad y provincia en una línea: «2000 Rosario, Santa Fe». */
 export function localidadDe(direccion: DatosDireccion): string {
-  return `${direccion.codigoPostal} ${direccion.localidad}, ${NOMBRE_PROVINCIA[direccion.provincia]}`;
+  return `${direccion.codigoPostal} ${localidadYProvincia(direccion.localidad, direccion.provincia)}`;
 }

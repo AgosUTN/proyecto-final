@@ -308,6 +308,9 @@ export function crearVenta(datos: DatosDeVenta): Venta {
     nombreDestinatario: entrega?.nombreDestinatario ?? null,
     telefonoContacto: entrega?.telefonoContacto ?? null,
     direccionDestino: entrega ? Object.assign(new Direccion(), entrega.direccion) : null,
+    emailDestinatario: entrega?.emailDestinatario ?? null,
+    tipoDocumentoDestinatario: entrega?.tipoDocumento ?? null,
+    numeroDocumentoDestinatario: entrega?.numeroDocumento ?? null,
     canal: datos.canal,
     medioPago: datos.medioPago,
     vendedor: em().getReference(Usuario, vendedorId),
@@ -505,6 +508,18 @@ export const ventasService = {
     venta.condicionIvaReceptor = receptor.condicionIva;
     venta.tipoDocumentoReceptor = receptor.tipoDocumento;
     venta.numeroDocumentoReceptor = receptor.numeroDocumento;
+    await em().flush();
+  },
+
+  /**
+   * Deja ENTREGADA una venta COMPLETADA (RNS-VENTA-05). Lo usa pedidos al registrar la entrega de su pedido
+   * (RNS-ENV-16), en la misma transacción.
+   */
+  async marcarEntregada(venta: Venta): Promise<void> {
+    if (venta.estado !== EstadoVenta.COMPLETADA) {
+      throw new Error(`La venta ${venta.id} no está completada y no puede entregarse (RNS-VENTA-05).`);
+    }
+    venta.estado = EstadoVenta.ENTREGADA;
     await em().flush();
   },
 

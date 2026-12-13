@@ -36,6 +36,14 @@ export class VentasApi {
    * Movimientos de stock que originó una venta, del más antiguo al más reciente: su salida y, si se canceló, su
    * reversión (RNS-MOV-08). Para `httpResource<Paginado<MovimientoDeVentaDto>>`; exige el permiso de consultar stock.
    */
+  /** Pedido de la venta con envío (`Paginado<PedidoDeVentaDto>`), para enlazarlo desde el detalle. */
+  pedidoUrl(ventaId: number): HttpResourceRequest {
+    return {
+      url: 'pedidos',
+      params: paramsDeConsulta({ pagina: 1, tamanio: 1, filtros: { ventaId: String(ventaId) } }),
+    };
+  }
+
   movimientosUrl(ventaId: number): HttpResourceRequest {
     return {
       url: 'stock/movimientos',
