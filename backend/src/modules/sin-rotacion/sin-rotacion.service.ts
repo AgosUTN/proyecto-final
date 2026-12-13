@@ -1,7 +1,9 @@
+import { descuentosVigentes, type DescuentoVigente } from '../../shared/db/descuentos';
 import { em } from '../../shared/db/orm';
 import { MontoType } from '../../shared/dinero';
 import { diaEnArgentina, sumarDias } from '../../shared/fecha';
 import { escaparLike, type Pagina } from '../../shared/http/paginacion';
+import { preciosVigentes } from '../productos/productos.precios';
 import { TipoProducto } from '../productos/producto.entity';
 import { EstadoVenta } from '../ventas/venta.entity';
 import type { SinRotacionPaginaDto } from './sin-rotacion.schemas';
@@ -29,6 +31,8 @@ export interface VarianteSinRotacion {
   diasSinVenta: number;
   costoVigente: number | null;
   valorInmovilizado: number;
+  /** Promoción que rige hoy desde la primera unidad, para no liquidar dos veces; `null` sin precio vigente. */
+  descuentoVigente: DescuentoVigente | null;
 }
 
 export interface PaginaSinRotacion extends Pagina<VarianteSinRotacion> {
@@ -51,6 +55,12 @@ interface FilaSql {
   referencia: Date | string;
   costo: string | null;
   valor: string;
+}
+
+interface ConsultaConPrecio {
+  varianteId: number;
+  cantidad: number;
+  precioUnitario: number;
 }
 
 const centavos = (valor: string | number | null): number | null =>
@@ -126,6 +136,18 @@ export const sinRotacionService = {
       [...parametros, query.tamanio, (query.pagina - 1) * query.tamanio],
     );
 
+    // Descuento de una unidad al precio vigente: el mismo que propone la venta (descuento-vigente)
+    const precios = await preciosVigentes([...new Set(filas.map((fila) => Number(fila.productoId)))], ahora);
+    const consultas = filas.map((fila) => ({
+      varianteId: Number(fila.varianteId),
+      cantidad: 1,
+      precioUnitario: precios.get(Number(fila.productoId)),
+    }));
+    const conPrecio = consultas.filter((c): c is ConsultaConPrecio => c.precioUnitario !== undefined);
+    const vigentes = new Map(
+      (await descuentosVigentes(conPrecio)).map((vigente, indice) => [conPrecio[indice]!.varianteId, vigente]),
+    );
+
     return {
       datos: filas.map((fila) => ({
         varianteId: Number(fila.varianteId),
@@ -141,6 +163,7 @@ export const sinRotacionService = {
         diasSinVenta: diasEntre(new Date(fila.referencia), ahora),
         costoVigente: centavos(fila.costo),
         valorInmovilizado: centavos(fila.valor)!,
+        descuentoVigente: vigentes.get(Number(fila.varianteId)) ?? null,
       })),
       total: Number(resumen?.total ?? 0),
       pagina: query.pagina,

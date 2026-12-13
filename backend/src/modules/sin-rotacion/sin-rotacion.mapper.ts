@@ -17,5 +17,6 @@ export const SinRotacionMapper = {
     diasSinVenta: v.diasSinVenta,
     costoVigente: v.costoVigente === null ? null : centavosAMonto(v.costoVigente),
     valorInmovilizado: centavosAMonto(v.valorInmovilizado),
+    descuentoVigente: v.descuentoVigente,
   }),
 };

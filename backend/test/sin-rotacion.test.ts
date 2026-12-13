@@ -1,8 +1,10 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { AplicableA, Descuento, TipoDescuento } from '../src/modules/descuentos/descuento.entity';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
 import { Producto } from '../src/modules/productos/producto.entity';
 import { Venta } from '../src/modules/ventas/venta.entity';
+import { diaEnArgentina, sumarDias } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
 import { prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
@@ -88,6 +90,28 @@ describe('Sin rotación', () => {
 
     const { body: buscado } = await listar({ q: 'TRA' }).expect(200);
     expect(skus(buscado)).toEqual([e.variantes[1]]);
+  });
+
+  it('informa la promoción que ya rige para cada variante', async () => {
+    const em = contexto.orm.em.fork();
+    em.create(Descuento, {
+      nombre: 'Liquidación de copas',
+      tipoDescuento: TipoDescuento.PORCENTAJE,
+      valor: 25,
+      aplicableA: AplicableA.PRODUCTO_VARIANTE,
+      variante: e.variantes[0]!,
+      fechaInicio: diaEnArgentina(),
+      fechaFin: sumarDias(diaEnArgentina(), 10),
+      cantidadMinimaCompra: 1,
+      fechaCancelacion: null,
+    });
+    await em.flush();
+    const { body } = await listar().expect(200);
+    const porVariante = new Map(body.datos.map((fila: { varianteId: number }) => [fila.varianteId, fila]));
+    expect(porVariante.get(e.variantes[0])).toMatchObject({
+      descuentoVigente: { nombre: 'Liquidación de copas', porcentaje: 25 },
+    });
+    expect(porVariante.get(e.variantes[1])).toMatchObject({ descuentoVigente: null });
   });
 
   it('rechaza un período distinto de 30, 60 o 90 días', async () => {

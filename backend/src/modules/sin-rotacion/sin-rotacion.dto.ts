@@ -19,6 +19,11 @@ export const sinRotacionFilaDto = z
     costoVigente: z.number().nullable(),
     /** Disponible por el costo vigente; 0 sin costo vigente. */
     valorInmovilizado: z.number(),
+    /**
+     * Promoción que rige hoy para una unidad al precio vigente, expresada como porcentaje; `null` si no rige ninguna o
+     * si la variante no tiene precio vigente.
+     */
+    descuentoVigente: z.object({ nombre: z.string(), porcentaje: z.number() }).nullable(),
   })
   .meta({ id: 'SinRotacionFila' });
 export type SinRotacionFilaDto = z.infer<typeof sinRotacionFilaDto>;
