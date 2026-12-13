@@ -12,6 +12,7 @@ import type { ComprobanteProveedor } from '../comprobantes-proveedor/comprobante
 import { facturasPorCubrir, type FacturaPorCubrir } from '../comprobantes-proveedor/comprobantes-proveedor.asociaciones';
 import { denominacionDe } from '../comprobantes-proveedor/comprobantes-proveedor.denominacion';
 import { claveDeLineaFactura } from '../comprobantes-proveedor/comprobantes-proveedor.grupos';
+import { imputacionService } from '../comprobantes-proveedor/comprobantes-proveedor.imputacion';
 import type { LineaComprobanteProveedor } from '../comprobantes-proveedor/linea-comprobante-proveedor.entity';
 import type { LineaOrdenCompra } from '../ordenes-compra/linea-orden-compra.entity';
 import { capacidadesDeLineas, ESTADOS_CON_PENDIENTE } from '../ordenes-compra/ordenes-compra.cantidades';
@@ -422,6 +423,7 @@ async function registrar(dto: RecepcionAltaDto, permisos: readonly Permiso[]): P
     recibidas,
   );
   await em().flush();
+  if (facturas.length > 0) await imputacionService.recalcular({ recepciones: [recepcion.id] });
   return recepcion.id;
 }
 
@@ -615,6 +617,8 @@ export const recepcionesService = {
       linea.observacionResolucion = dto.observacion;
       linea.usuarioResolucion = em().getReference(Usuario, usuarioId);
       await em().flush();
+      // Lo liberado no se factura de nuevo: cambia lo que los remitos de la línea tienen por facturar
+      if (esperar && linea.lineaOrden) await imputacionService.recalcularLineaDeOrden(linea.lineaOrden.id);
       return recepcion.id;
     }, TRANSACCION);
     return recepcionesService.obtener(recepcionId);

@@ -14,6 +14,7 @@ import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar, paginarLista, type Pagina } from '../../shared/http/paginacion';
 import { ComprobanteProveedor } from '../comprobantes-proveedor/comprobante-proveedor.entity';
 import { ordenTieneFacturas } from '../comprobantes-proveedor/comprobantes-proveedor.cantidades';
+import { imputacionService } from '../comprobantes-proveedor/comprobantes-proveedor.imputacion';
 import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import { ProductoVariante } from '../productos/producto-variante.entity';
@@ -339,7 +340,8 @@ export const ordenesCompraService = {
 
   /**
    * Cierra con faltante una orden PARCIALMENTE_RECIBIDA (RNS-OC-07): pasa a COMPLETADA_CON_FALTANTE con su motivo y su
-   * fecha, deja de admitir remitos y facturas, y lo no recibido deja de contar como pendiente.
+   * fecha, deja de admitir remitos y facturas, y lo no recibido deja de contar como pendiente. Una factura que esperaba
+   * esa mercadería queda OBSERVADA.
    */
   async cerrarConFaltante(id: number, dto: CierreConFaltanteDto): Promise<DetalleOrden> {
     const { proveedor } = await buscarOFallar(OrdenCompra, id);
@@ -352,7 +354,7 @@ export const ordenesCompraService = {
         orden.estado = EstadoOrdenCompra.COMPLETADA_CON_FALTANTE;
         orden.motivoCierre = dto.motivo;
         orden.fechaCierre = new Date();
-        await em().flush();
+        await imputacionService.recalcularOrden(id);
       },
       { isolationLevel: IsolationLevel.READ_COMMITTED },
     );

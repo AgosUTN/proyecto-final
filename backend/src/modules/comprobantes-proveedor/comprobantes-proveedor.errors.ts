@@ -142,6 +142,26 @@ export const ERRORES = {
     code: 'COMPROBANTE_PROVEEDOR_CANTIDAD_INCIDENCIA_SUPERADA',
     mensaje: 'La cantidad supera las unidades de la incidencia.',
   },
+  YA_ANULADO: {
+    status: 409,
+    code: 'COMPROBANTE_PROVEEDOR_YA_ANULADO',
+    mensaje: 'El comprobante ya está anulado.',
+  },
+  CON_NOTAS: {
+    status: 409,
+    code: 'COMPROBANTE_PROVEEDOR_CON_NOTAS',
+    mensaje: 'La factura tiene notas de crédito vigentes, que deben anularse antes que ella.',
+  },
+  CON_REMITOS: {
+    status: 409,
+    code: 'COMPROBANTE_PROVEEDOR_CON_REMITOS',
+    mensaje: 'La factura tiene remitos registrados contra ella y solo se corrige con notas de crédito.',
+  },
+  SALDO_UTILIZADO: {
+    status: 409,
+    code: 'COMPROBANTE_PROVEEDOR_SALDO_UTILIZADO',
+    mensaje: 'El saldo a favor disponible del proveedor es menor que el importe de la nota de crédito.',
+  },
   ARCHIVO_FORMATO: {
     status: 409,
     code: 'COMPROBANTE_PROVEEDOR_ARCHIVO_FORMATO',

@@ -12,6 +12,7 @@ import {
 import { ERRORES } from './comprobantes-proveedor.errors';
 import { datosFiscales, subtotalDe } from './comprobantes-proveedor.fiscales';
 import { acreditaciones } from './comprobantes-proveedor.grupos';
+import { imputacionService } from './comprobantes-proveedor.imputacion';
 import { incidenciasPorAcreditar } from './comprobantes-proveedor.incidencias';
 import type { NotaCreditoAltaDto } from './comprobantes-proveedor.schemas';
 import { LineaComprobanteProveedor } from './linea-comprobante-proveedor.entity';
@@ -31,9 +32,9 @@ export async function importeAcreditable(factura: ComprobanteProveedor): Promise
 /**
  * Registro de una nota de crédito dentro de su transacción (decisiones de implementación, COMPROBANTE_PROVEEDOR, «Notas
  * de crédito»). Lleva el proveedor y la letra de su factura, que puede ser de un proveedor inactivo. No consume la
- * orden, no tiene compromisos y queda IMPUTADA. Devuelve el id de la nota y el de su factura.
+ * orden, no tiene compromisos y queda IMPUTADA. Recalcula la imputación del grupo de su factura. Devuelve su id.
  */
-export async function registrarNota(dto: NotaCreditoAltaDto): Promise<{ id: number; facturaId: number }> {
+export async function registrarNota(dto: NotaCreditoAltaDto): Promise<number> {
   const usuarioId = contextoSesion.usuarioId();
   if (usuarioId === null) throw new Error('El registro de una nota de crédito requiere una sesión.');
 
@@ -116,6 +117,7 @@ export async function registrarNota(dto: NotaCreditoAltaDto): Promise<{ id: numb
     usuarioAprobacion: null,
   });
   for (const linea of lineas) em().create(LineaComprobanteProveedor, { comprobante: nota, ...linea });
-  await em().flush();
-  return { id: nota.id, facturaId: factura.id };
+  // Lo acreditado puede cubrir a una factura OBSERVADA o PENDIENTE del grupo
+  await imputacionService.recalcular({ facturas: [factura.id] });
+  return nota.id;
 }

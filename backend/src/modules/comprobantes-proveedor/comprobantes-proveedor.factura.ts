@@ -25,6 +25,7 @@ import {
 import { remitosPorFacturar } from './comprobantes-proveedor.asociaciones';
 import { ERRORES } from './comprobantes-proveedor.errors';
 import { datosFiscales, subtotalDe } from './comprobantes-proveedor.fiscales';
+import { imputacionService } from './comprobantes-proveedor.imputacion';
 import type { FacturaAltaDto } from './comprobantes-proveedor.schemas';
 import { LineaComprobanteProveedor } from './linea-comprobante-proveedor.entity';
 
@@ -229,7 +230,7 @@ async function planDePago(dto: FacturaAltaDto, proveedor: Proveedor, orden: Orde
   };
 }
 
-/** Un alta dentro de su transacción. Devuelve el id de la factura guardada. */
+/** Un alta dentro de su transacción, con la imputación de su grupo. Devuelve el id de la factura guardada. */
 export async function registrarFactura(dto: FacturaAltaDto, permisos: readonly Permiso[]): Promise<number> {
   const usuarioId = contextoSesion.usuarioId();
   if (usuarioId === null) throw new Error('El registro de una factura requiere una sesión.');
@@ -293,6 +294,6 @@ export async function registrarFactura(dto: FacturaAltaDto, permisos: readonly P
   }
   await em().flush();
   if (consume) await ordenesCompraService.actualizarServicios(dto.ordenId!);
-  await em().flush();
+  await imputacionService.recalcular({ facturas: [factura.id] });
   return factura.id;
 }

@@ -19,14 +19,14 @@ const item = (recepcionId: number, declarado: number) => ({ recepcionId, clave: 
 describe('Reparto de los remitos entre las facturas de un grupo', () => {
   it('una factura igual al remito queda cubierta', () => {
     const { lineas, sinFactura } = repartir([factura(1, 10)], [item(1, 10)]);
-    expect(lineas.get(10)).toEqual({ remito: 10, sinRemito: 0, sinFactura: 0 });
+    expect(lineas.get(10)).toEqual({ remito: 10, sinRemito: 0, sinFactura: 0, esperaFactura: false });
     expect(sinFactura.size).toBe(0);
   });
 
   it('informa lo que espera un remito y lo que espera una factura', () => {
-    expect(repartir([factura(1, 10)], [item(1, 6)]).lineas.get(10)).toEqual({ remito: 6, sinRemito: 4, sinFactura: 0 });
+    expect(repartir([factura(1, 10)], [item(1, 6)]).lineas.get(10)).toEqual({ remito: 6, sinRemito: 4, sinFactura: 0, esperaFactura: false });
     const { lineas, sinFactura } = repartir([factura(1, 6)], [item(1, 10)]);
-    expect(lineas.get(10)).toEqual({ remito: 10, sinRemito: 0, sinFactura: 4 });
+    expect(lineas.get(10)).toEqual({ remito: 10, sinRemito: 0, sinFactura: 4, esperaFactura: true });
     expect(sinFactura.get(`1|${CLAVE}`)).toBe(4);
   });
 
@@ -34,7 +34,7 @@ describe('Reparto de los remitos entre las facturas de un grupo', () => {
     const { lineas } = repartir([factura(1, 5), factura(2, 5, true), factura(3, 5)], [item(1, 10)]);
     expect(lineas.get(20)!.sinRemito).toBe(0);
     expect(lineas.get(10)!.sinRemito).toBe(0);
-    expect(lineas.get(30)).toEqual({ remito: 0, sinRemito: 5, sinFactura: 0 });
+    expect(lineas.get(30)).toEqual({ remito: 0, sinRemito: 5, sinFactura: 0, esperaFactura: false });
   });
 
   it('lo que falta facturar queda en los últimos remitos', () => {

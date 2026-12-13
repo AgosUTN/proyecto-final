@@ -2,7 +2,7 @@ import { centavosAMonto } from '../../shared/dinero';
 import type { OrdenCompra } from '../ordenes-compra/orden-compra.entity';
 import { resumenDeVariante } from '../productos/variante-resumen';
 import { referenciaDeRecepcion } from '../recepciones/recepcion-referencia';
-import type { ComprobanteProveedor } from './comprobante-proveedor.entity';
+import { EstadoComprobanteProveedor, type ComprobanteProveedor } from './comprobante-proveedor.entity';
 import { referenciaDeComprobante } from './comprobante-referencia';
 import type {
   ComprobanteProveedorDetalleDto,
@@ -132,6 +132,8 @@ export const ComprobanteProveedorMapper = {
       })),
       importeAcreditable: centavosAMonto(acreditable),
       lineas: c.lineas.getItems().map((l) => linea(l, detalle)),
+      anulable: c.estado !== EstadoComprobanteProveedor.ANULADO && detalle.impedimento === null,
+      impedimentoAnulacion: detalle.impedimento,
       incidenciasPorAcreditar: incidencias.map(incidencia),
     };
   },

@@ -103,6 +103,28 @@ export function circuito(contexto: ContextoDePrueba, compras: Compras, gerente: 
   return {
     registrarFactura: (body: object, cookie = gerente) => publicar(RUTA_COMPROBANTES, body, cookie),
     registrarNota: (body: object, cookie = gerente) => publicar(`${RUTA_COMPROBANTES}/notas-credito`, body, cookie),
+    anular: (id: number, cookie = gerente) => publicar(`${RUTA_COMPROBANTES}/${id}/anular`, undefined, cookie),
+    /** Registra la factura de una línea de orden contra esa orden o, con `recepcionIds`, contra esos remitos. */
+    facturarLinea: async (orden: OrdenDePrueba, cantidad: number, cambios: CambiosDeFactura = {}) =>
+      (
+        await publicar(
+          RUTA_COMPROBANTES,
+          factura(compras.proveedorId, [facturar(orden.lineas[0]!, cantidad)], {
+            ordenId: cambios.recepcionIds ? null : orden.id,
+            ...cambios,
+          }),
+          gerente,
+        ).expect(201)
+      ).body.datos,
+    /** Acredita unidades de la única línea de una factura. */
+    acreditar: async (original: { id: number; lineas: { id: number }[] }, cantidad: number) =>
+      (
+        await publicar(
+          `${RUTA_COMPROBANTES}/notas-credito`,
+          nota(original.id, [{ lineaFacturaId: original.lineas[0]!.id, cantidad }]),
+          gerente,
+        ).expect(201)
+      ).body.datos,
     consultar: (ruta = '', query: object = {}, cookie = gerente) =>
       request(contexto.app).get(`${RUTA_COMPROBANTES}${ruta}`).set('Cookie', cookie).query(query),
     obtener: async (id: number) =>

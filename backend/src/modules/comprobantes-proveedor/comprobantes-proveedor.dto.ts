@@ -5,7 +5,12 @@ import { TipoProducto } from '../productos/producto.entity';
 import { varianteResumen } from '../productos/variante-resumen';
 import { EstadoProducto } from '../recepciones/linea-recepcion.entity';
 import { recepcionReferenciaDto } from '../recepciones/recepcion-referencia';
-import { EstadoComprobanteProveedor, LetraComprobanteProveedor, TipoComprobanteProveedor } from './comprobante-proveedor.entity';
+import {
+  EstadoComprobanteProveedor,
+  ImpedimentoAnulacion,
+  LetraComprobanteProveedor,
+  TipoComprobanteProveedor,
+} from './comprobante-proveedor.entity';
 import { comprobanteReferenciaDto } from './comprobante-referencia';
 import { CoberturaLineaFactura } from './comprobantes-proveedor.grupos';
 
@@ -140,6 +145,9 @@ export const comprobanteProveedorDetalleDto = comprobanteProveedorFilaDto
     /** Importe que todavía admite notas de crédito; 0 en una nota o en una factura anulada. */
     importeAcreditable: z.number(),
     lineas: z.array(lineaComprobanteProveedorDto),
+    /** Si puede anularse; `impedimentoAnulacion` informa por qué no, salvo que ya esté anulado. */
+    anulable: z.boolean(),
+    impedimentoAnulacion: z.enum(ImpedimentoAnulacion).nullable(),
     /** Incidencias de sus remitos que esperan una nota de crédito. */
     incidenciasPorAcreditar: z.array(incidenciaPorAcreditarDto),
   })

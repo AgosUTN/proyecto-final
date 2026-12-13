@@ -51,6 +51,11 @@ export const controller = {
     res.status(201).json({ datos: ComprobanteProveedorMapper.detalle(await service.crearNota(dto)) });
   },
 
+  async anular(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: ComprobanteProveedorMapper.detalle(await service.anular(id)) });
+  },
+
   async adjuntarArchivo(req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     res.status(201).json({ datos: ComprobanteProveedorMapper.detalle(await service.adjuntarArchivo(id, req.body)) });

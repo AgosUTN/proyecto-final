@@ -22,9 +22,11 @@ import { toleranciasCompraService } from '../tolerancias-compra/tolerancias-comp
 import {
   ComprobanteProveedor,
   EstadoComprobanteProveedor,
+  type ImpedimentoAnulacion,
   LetraComprobanteProveedor,
   TipoComprobanteProveedor,
 } from './comprobante-proveedor.entity';
+import { anularComprobante, impedimentoDeAnulacion } from './comprobantes-proveedor.anulacion';
 import { remitosPorFacturar } from './comprobantes-proveedor.asociaciones';
 import { denominacionDe } from './comprobantes-proveedor.denominacion';
 import { ERRORES } from './comprobantes-proveedor.errors';
@@ -64,6 +66,8 @@ export interface DetalleComprobante {
   /** Por línea; vacío en una nota de crédito y en una factura anulada. */
   imputaciones: Map<number, ImputacionDeLinea>;
   incidencias: IncidenciaPorAcreditar[];
+  /** Por qué no puede anularse; nulo si puede o si ya está anulado. */
+  impedimento: ImpedimentoAnulacion | null;
 }
 
 /** Línea que precarga una factura. Importes en centavos. */
@@ -138,7 +142,12 @@ async function imputacionesDe(factura: ComprobanteProveedor): Promise<Map<number
     factura.lineas.getItems().map((linea): [number, ImputacionDeLinea] => {
       const facturado = linea.cantidad - (grupo?.acreditadas.get(linea.id) ?? 0);
       if (esDeServicio(linea)) return [linea.id, { facturado, remitos: null, cobertura: CoberturaLineaFactura.CUBIERTA }];
-      const propia = grupo?.reparto.lineas.get(linea.id) ?? { remito: 0, sinRemito: facturado, sinFactura: 0 };
+      const propia = grupo?.reparto.lineas.get(linea.id) ?? {
+        remito: 0,
+        sinRemito: facturado,
+        sinFactura: 0,
+        esperaFactura: false,
+      };
       // Una factura imputada no cambia: lo que declaran de más los remitos espera otra factura
       return imputada
         ? [linea.id, { facturado, remitos: propia.remito - propia.sinFactura, cobertura: CoberturaLineaFactura.CUBIERTA }]
@@ -193,11 +202,15 @@ export const comprobantesProveedorService = {
       { facturaOriginal: id },
       { orderBy: { id: 'asc' }, refresh: true },
     );
-    const vigente =
-      comprobante.tipo === TipoComprobanteProveedor.FACTURA &&
-      comprobante.estado !== EstadoComprobanteProveedor.ANULADO;
-    const base = { comprobante, notas, acreditable: 0, acreditadas: new Map<number, number>() };
-    if (!vigente) return { ...base, imputaciones: new Map(), incidencias: [] };
+    const anulado = comprobante.estado === EstadoComprobanteProveedor.ANULADO;
+    const base = {
+      comprobante,
+      notas,
+      acreditable: 0,
+      acreditadas: new Map<number, number>(),
+      impedimento: anulado ? null : await impedimentoDeAnulacion(comprobante),
+    };
+    if (anulado || comprobante.tipo !== TipoComprobanteProveedor.FACTURA) return { ...base, imputaciones: new Map(), incidencias: [] };
     return {
       ...base,
       acreditable: await importeAcreditable(comprobante),
@@ -219,7 +232,16 @@ export const comprobantesProveedorService = {
 
   /** Registra una nota de crédito que referencia una factura no anulada. */
   async crearNota(dto: NotaCreditoAltaDto): Promise<DetalleComprobante> {
-    const { id } = await em().transactional(() => registrarNota(dto), TRANSACCION);
+    const id = await em().transactional(() => registrarNota(dto), TRANSACCION);
+    return comprobantesProveedorService.obtener(id);
+  },
+
+  /**
+   * Anula un comprobante que no tiene ningún impedimento (`impedimentoDeAnulacion`). Una factura libera lo que consumió de
+   * su orden; en ambos casos se recalcula la imputación del grupo.
+   */
+  async anular(id: number): Promise<DetalleComprobante> {
+    await em().transactional(() => anularComprobante(id), TRANSACCION);
     return comprobantesProveedorService.obtener(id);
   },
 

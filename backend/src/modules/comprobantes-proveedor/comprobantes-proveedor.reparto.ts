@@ -37,6 +37,8 @@ export interface CoberturaDeLinea {
   sinRemito: number;
   /** Unidades declaradas por los remitos que ninguna factura del grupo incluye. Se informan en la última factura. */
   sinFactura: number;
+  /** Si el ítem tiene unidades sin factura: ninguna de sus facturas está cubierta hasta que llegue la que falta. */
+  esperaFactura: boolean;
 }
 
 export interface Reparto {
@@ -70,12 +72,21 @@ export function repartir(
     const lineas = ordenadas.flatMap((factura) => factura.lineas.filter((linea) => linea.clave === clave));
 
     let cubierto = 0;
-    lineas.forEach((linea, indice) => {
+    const propias = lineas.map((linea) => {
       const propia = Math.min(linea.neta, Math.max(maximo - cubierto, 0));
       cubierto += propia;
-      const ultima = indice === lineas.length - 1;
-      const sinFactura = ultima ? Math.max(minimo - cubierto, 0) : 0;
-      reparto.lineas.set(linea.id, { remito: propia + sinFactura, sinRemito: linea.neta - propia, sinFactura });
+      return propia;
+    });
+    const faltaFacturar = Math.max(minimo - cubierto, 0);
+    lineas.forEach((linea, indice) => {
+      const propia = propias[indice]!;
+      const sinFactura = indice === lineas.length - 1 ? faltaFacturar : 0;
+      reparto.lineas.set(linea.id, {
+        remito: propia + sinFactura,
+        sinRemito: linea.neta - propia,
+        sinFactura,
+        esperaFactura: faltaFacturar > 0,
+      });
     });
 
     // Con lo cubierto dentro del rango, lo que resta es reposición y no espera una factura

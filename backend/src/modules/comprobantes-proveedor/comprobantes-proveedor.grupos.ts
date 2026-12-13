@@ -81,14 +81,14 @@ function estaCerrada(linea: LineaComprobanteProveedor): boolean {
 export function coberturaDe(
   factura: ComprobanteProveedor,
   linea: LineaComprobanteProveedor,
-  { sinRemito, sinFactura }: Pick<CoberturaDeLinea, 'sinRemito' | 'sinFactura'>,
+  { sinRemito, esperaFactura }: Pick<CoberturaDeLinea, 'sinRemito' | 'esperaFactura'>,
 ): CoberturaLineaFactura {
   if (sinRemito > 0) {
     return llegoPrimero(factura) && !estaCerrada(linea)
       ? CoberturaLineaFactura.ESPERA_REMITO
       : CoberturaLineaFactura.EXCEDE;
   }
-  return sinFactura > 0 ? CoberturaLineaFactura.ESPERA_FACTURA : CoberturaLineaFactura.CUBIERTA;
+  return esperaFactura ? CoberturaLineaFactura.ESPERA_FACTURA : CoberturaLineaFactura.CUBIERTA;
 }
 
 /** Unidades acreditadas de una línea de factura por sus notas no anuladas. */

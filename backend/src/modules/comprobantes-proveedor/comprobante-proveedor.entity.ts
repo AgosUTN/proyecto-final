@@ -37,6 +37,16 @@ export enum EstadoComprobanteProveedor {
   ANULADO = 'ANULADO',
 }
 
+/** Por qué un comprobante no puede anularse (decisiones de implementación, COMPROBANTE_PROVEEDOR). */
+export enum ImpedimentoAnulacion {
+  /** Tiene notas de crédito vigentes: primero se anulan las notas. */
+  CON_NOTAS = 'CON_NOTAS',
+  /** Tiene remitos registrados contra ella, que quedarían sin consumir la orden: se corrige con notas de crédito. */
+  CON_REMITOS = 'CON_REMITOS',
+  /** El saldo a favor que generó la nota ya se usó. */
+  SALDO_UTILIZADO = 'SALDO_UTILIZADO',
+}
+
 /**
  * Factura o nota de crédito que emite un proveedor (modelo de dominio, COMPROBANTE_PROVEEDOR). Es el todo de sus
  * líneas. No se edita: solo cambia de estado. Como documento de compra, no se audita (RNS-AUD-02).
