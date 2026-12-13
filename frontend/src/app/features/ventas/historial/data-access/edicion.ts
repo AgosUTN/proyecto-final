@@ -11,7 +11,7 @@ type MotivoNoEditable = NonNullable<VentaDetalleDto['edicion']['motivo']>;
 
 /** Por qué la venta no se edita, en el detalle de la venta y en la pantalla de edición. */
 export const TEXTO_NO_EDITABLE: Record<MotivoNoEditable, string> = {
-  FACTURADA: 'La venta está facturada y no admite modificaciones.',
+  FACTURADA: 'La venta está facturada y se corrige con una nota de crédito.',
   FACTURA_PENDIENTE:
     'La venta tiene una factura pendiente de autorización. Para editarla, anular antes la factura.',
   CANCELADA: 'La venta está cancelada y no admite modificaciones.',

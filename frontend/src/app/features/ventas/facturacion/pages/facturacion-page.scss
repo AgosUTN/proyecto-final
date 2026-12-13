@@ -40,6 +40,10 @@
 }
 
 @include m.hasta(sm) {
+  .facturacion__sello {
+    margin-left: 0;
+  }
+
   .facturacion__plazo {
     display: block;
     grid-column: 1 / -1;

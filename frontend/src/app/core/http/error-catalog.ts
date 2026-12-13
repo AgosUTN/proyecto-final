@@ -174,7 +174,7 @@ const TEXTOS: Record<string, string> = {
     'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
   VENTA_CUOTA_PAGADA: 'La cuota ya está pagada.',
   VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
-  VENTA_EDICION_FACTURADA: 'La venta está facturada y no admite modificaciones.',
+  VENTA_EDICION_FACTURADA: 'La venta está facturada y se corrige con una nota de crédito.',
   VENTA_EDICION_FACTURA_PENDIENTE:
     'La venta tiene una factura pendiente de autorización. Para editarla, anular antes la factura.',
   VENTA_EDICION_CANCELADA: 'La venta está cancelada y no admite modificaciones.',

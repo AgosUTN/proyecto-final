@@ -270,7 +270,7 @@ describe('VentaEditarPage', () => {
       venta({ edicion: { editable: false, motivo: 'FACTURADA', hasta: null } }),
     );
     expect(f.texto()).toContain('La venta no admite modificaciones');
-    expect(f.texto()).toContain('La venta está facturada y no admite modificaciones.');
+    expect(f.texto()).toContain('La venta está facturada y se corrige con una nota de crédito.');
     expect(f.boton('Guardar cambios')).toBeUndefined();
   });
 
