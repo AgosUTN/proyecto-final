@@ -454,6 +454,24 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   (`DATOS_FISCALES`), se registran sin él.
 - Es un evento de negocio: no se audita (RNS-AUD-05), salvo su edición (sección `OBJETO_AUDITORIA`).
 
+**Arrepentimiento**
+
+- Las ventas de redes sociales, de la tienda online y de Mercado Libre son ventas a distancia: el comprador las revoca sin
+  indicar un motivo dentro del plazo de `POLITICA_DEVOLUCION`, contado en días corridos desde la entrega (Ley 24.240,
+  artículo 34). Las ventas mayoristas no son relaciones de consumo.
+- Atributo nuevo `dias_arrepentimiento`: el plazo vigente al registrar la venta. Un cambio posterior de la política no
+  lo modifica.
+- El plazo corre desde el cobro de la venta que se retira en el local. El de una venta con pedido corre desde su entrega,
+  que registra el módulo de pedidos; mientras no se conozca, se considera vigente.
+- La nota de crédito por arrepentimiento acredita también el envío, porque la revocación no tiene costo para el
+  comprador.
+
+**Datos del comprador**
+
+- Atributo nuevo `domicilio_receptor`, de hasta 200 caracteres: domicilio comercial del comprador. Es obligatorio si su
+  condición frente al IVA no es CONSUMIDOR_FINAL, porque la factura debe informarlo (RG 1415). La venta mayorista toma el
+  domicilio fiscal del cliente.
+
 **Edición**
 
 - Reemplaza RNS-VENTA-07, RNS-VENTA-10 y RNS-VENTA-11 en la inmutabilidad de los importes: una venta registrada se
@@ -562,10 +580,14 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   (camino 1.a): un cobro por menos del saldo se acumula y la cuota sigue sin `fecha_pago`; cuando lo cobrado alcanza
   el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`,
   salvo que la venta se haya editado.
-- Saldo de una cuota: `importe` − `importe_cobrado`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
+- Saldo de una cuota: lo que resta cobrar de su `importe`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
   (RNS-CLI-07) es la suma de los saldos de sus cuotas impagas, de modo que un cobro parcial la reduce.
-- De los cobros parciales se guarda el acumulado, no la fecha ni el importe de cada uno.
+- La cuota guarda el acumulado de lo cobrado. La fecha, el importe y el medio de cada cobro figuran en su recibo
+  (sección `RECIBO`).
 - Un cobro no supera el saldo de la cuota.
+- Atributo nuevo `importe_acreditado`: lo que una nota de crédito parcial descontó de una cuota sin cobrar de una venta
+  mayorista (sección `COMPROBANTE`). El saldo de la cuota es `importe` − `importe_cobrado` − `importe_acreditado`; cuando
+  llega a 0, la cuota queda pagada. Reduce la deuda y libera crédito como un cobro, pero no es un cobro.
 - Una cuota con un cobro parcial sigue vencida si pasó su vencimiento (RNS-CUO-04), y el cliente, suspendido
   (RNS-CLI-05).
 - Solo se registran cobros sobre cuotas de ventas mayoristas no canceladas. Las cuotas de las demás ventas se pagan al
@@ -651,11 +673,37 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   validez fiscal, y el archivo del comprobante lo indica.
 - Reglas provisorias del simulador, para probar los demás resultados: rechaza los comprobantes cuyo importe termina
   en ,97 y no responde la primera solicitud de los que terminan en ,98, que el reintento autoriza.
-- Nota de crédito parcial (devolución): sus importes neto, exento e IVA son proporcionales a los del comprobante
-  original. La nota por el saldo lleva lo que resta de cada uno, de modo que las notas suman exactamente el original.
+- Nota de crédito parcial: la emite quien cancela ventas (`ventas:cancelar`) para los casos que se resuelven en el acto.
+  Las devoluciones que requieren una solicitud y su evaluación se registran en el módulo de devoluciones, que emite la
+  nota con el mismo servicio.
+    - La admite una venta COMPLETADA, ENTREGADA o con una devolución anterior, mientras quede saldo sin acreditar. Se
+      emite sobre la factura autorizada. Sobre el TICKET, solo si la venta no debe facturarse (SIN_FACTURAR): una venta
+      PENDIENTE_FACTURACION se factura antes.
+    - Acredita una devolución de productos (unidades de cada línea y, si corresponde, el envío) o un ajuste (descuento,
+      bonificación, diferencia de precio u otro concepto, con su importe y su detalle). Toda nota indica su motivo.
+    - Las unidades devueltas de una línea no superan las vendidas (RNS-DEV-01 y RNS-DEV-03). El importe de n unidades es
+      lo que se pagó por la línea por n dividido su cantidad, y la última devolución toma el resto.
+    - El total de las notas no supera el del comprobante original. El IVA de una devolución es el de sus líneas; el de un
+      ajuste, proporcional al del original. La nota por el saldo lleva lo que resta de cada importe, de modo que las notas
+      suman exactamente el original.
+    - De las unidades devueltas se indica cuántas vuelven al stock, con un movimiento DEVOLUCION. Se propone 0 si el
+      motivo es un defecto de fabricación o un daño en el envío.
+    - La línea y la venta pasan a DEVOLUCION_PARCIAL o DEVOLUCION_TOTAL según las unidades devueltas. Un ajuste no
+      cambia el estado.
+    - Reintegro (RNS-DEV-04): en efectivo, por transferencia, por el procesador de pagos si la venta se cobró con él, o en
+      la tienda online, que cobró sus compras. En una venta mayorista, la nota descuenta primero las cuotas sin cobrar,
+      por vencimiento, y solo se devuelve lo que excede.
+    - El procesador de pagos reintegra cuando la nota está autorizada. Si no lo concreta, la nota se conserva y su
+      reintegro queda pendiente, hasta que se repite o se registra la devolución por otro medio. Una nota cuyo importe ya
+      reintegró el procesador no se anula.
+    - Una venta con una nota de crédito no se edita y, si la nota es sobre su TICKET, tampoco se factura. Su
+      cancelación acredita el saldo restante.
+    - Su detalle (motivo, unidades, forma y fecha de reintegro) se guarda en una tabla técnica, fuera del modelo de
+      dominio.
 - `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El de un comprobante pendiente se
   genera de nuevo cuando ARCA lo autoriza; el de un comprobante autorizado lleva su CAE, el vencimiento del CAE y el
-  código QR que exige ARCA. El TICKET va en tira de 80 mm; las facturas y todas las notas, en hoja A4.
+  código QR que exige ARCA. El TICKET va en tira de 80 mm; las facturas y todas las notas, en hoja A4. El mostrador
+  imprime la factura en tira de 80 mm, con los mismos datos, para entregarla en el acto.
 - Formato de las facturas y las notas (RG 1415 y RG 4540): la palabra «ORIGINAL»; el negocio con su domicilio comercial,
   condición frente al IVA, CUIT, Ingresos Brutos e inicio de actividades (sección `DATOS_FISCALES`); la letra con el
   código de ARCA; la numeración y la fecha; el receptor y la condición de venta.
@@ -666,8 +714,13 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
       devolución parcial.
     - La nota de un TICKET lleva la letra X, sin código de ARCA, y la leyenda «DOCUMENTO NO VÁLIDO COMO FACTURA». La X es
       solo del archivo: la letra registrada es NO APLICA.
-    - El domicilio del receptor figura solo en las ventas de un cliente mayorista, las únicas que lo registran.
+    - El receptor lleva su domicilio comercial (atributo nuevo y opcional `domicilio_receptor`, sección `VENTA`). Un
+      consumidor final sin identificar figura como «A CONSUMIDOR FINAL».
+    - El comprobante de una venta a distancia informa el plazo de arrepentimiento (sección `VENTA`).
     - Mientras falte un dato del negocio, el archivo se genera en cada pedido y no queda guardado.
+- Plazo para facturar (RG 1415): una venta pendiente de facturación se factura hasta el último día del mes de su entrega.
+  El listado de pendientes informa ese día y advierte las ventas fuera de plazo, que se facturan igual, con la fecha del
+  día de emisión.
 - Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
   comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
   `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).
@@ -682,6 +735,22 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   de dominio).
 - NOTA_DEBITO se conserva como valor de `tipo`, pero el sistema no la emite: ningún caso de uso la genera.
 - El envío de comprobantes por correo electrónico queda fuera del alcance.
+
+## RECIBO
+
+No figura en el modelo de dominio. Documenta cada cobro de una cuota de una venta mayorista.
+
+**Reglas**
+
+- Todo cobro de una cuota registrado desde la cuenta corriente emite un recibo, en la misma operación. El cobro indica
+  el medio de pago, EFECTIVO o TRANSFERENCIA, y admite una referencia de hasta 100 caracteres. Lo cobrado al registrar
+  la venta consta en su comprobante y no lleva recibo.
+- Guarda la fecha, el cliente, la venta, el número de cuota y la cantidad de cuotas, el vencimiento, el saldo anterior,
+  el importe, el medio de pago, la referencia y quien lo registró. Su número es correlativo (`R-00031`).
+- Es un documento interno: lleva la letra X, la leyenda «DOCUMENTO NO VÁLIDO COMO FACTURA» y el importe en letras. No se
+  informa a ARCA. Requiere la razón social y el CUIT del negocio.
+- Anulación: la cuota vuelve a adeudar el importe y el recibo se conserva, con la fecha y el usuario de la anulación. No
+  se anula el de una venta cancelada ni uno cuyo importe ya reintegró una nota de crédito. Un recibo no se edita.
 
 ## DATOS_FISCALES
 
@@ -713,7 +782,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 **Reglas**
 
 - Registro único: se crea al arrancar con 10 días y solo se edita.
-- `dias_hasta_sin_motivo`: de 0 a 365.
+- `dias_hasta_sin_motivo`: plazo de las ventas en el local, de 0 a 365. Con 0, toda devolución requiere un motivo.
+- Atributo nuevo `dias_hasta_sin_motivo_distancia`: plazo de arrepentimiento de las ventas a distancia, de 10 a 365. El
+  mínimo es el de la Ley 24.240 (artículo 34). Valor inicial: 10.
 
 ## PROVEEDOR
 

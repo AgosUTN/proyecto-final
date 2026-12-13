@@ -158,6 +158,54 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `172-redes-sociales-telefono-entrega.png` | Punto de venta en teléfono | Pestaña Comprador y entrega de la venta por redes sociales |
 | `173-venta-mayorista-editar-telefono.png` | Punto de venta en teléfono | Pestaña Cuotas de la edición de una venta mayorista |
 | `174-compra-completar-telefono.png` | Punto de venta en teléfono | Registro de una compra de la tienda en teléfono |
+| `175-nota-devolucion-escritorio.png` | Nota de crédito | Nota de crédito por la devolución de productos, en escritorio |
+| `176-nota-devolucion-notebook.png` | Nota de crédito | Nota de crédito por la devolución de productos, en una notebook de 1366 × 768 |
+| `177-nota-devolucion-tablet.png` | Nota de crédito | Nota de crédito por la devolución de productos, en tablet |
+| `178-nota-devolucion-telefono.png` | Nota de crédito | Nota de crédito por la devolución de productos, en teléfono |
+| `179-nota-devolucion-importe-telefono.png` | Nota de crédito | Pestaña Importe y reintegro de una devolución |
+| `180-nota-ajuste-escritorio.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en escritorio |
+| `181-nota-ajuste-notebook.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en una notebook de 1366 × 768 |
+| `182-nota-ajuste-tablet.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en tablet |
+| `183-nota-ajuste-telefono.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en teléfono |
+| `184-nota-mayorista-escritorio.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en escritorio |
+| `185-nota-mayorista-notebook.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en una notebook de 1366 × 768 |
+| `186-nota-mayorista-tablet.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en tablet |
+| `187-nota-mayorista-telefono.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en teléfono |
+| `188-nota-mayorista-cuotas-telefono.png` | Nota de crédito | Pestaña Importe y cuotas de una venta mayorista |
+| `189-venta-con-nota-escritorio.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en escritorio |
+| `190-venta-con-nota-notebook.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en una notebook de 1366 × 768 |
+| `191-venta-con-nota-tablet.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en tablet |
+| `192-venta-con-nota-telefono.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en teléfono |
+| `193-comprobantes-menu-escritorio.png` | Listado con estado | Menú de una factura autorizada, con «Emitir nota de crédito» |
+| `194-mostrador-factura-escritorio.png` | Punto de venta | Mostrador con factura a un consumidor final, en escritorio |
+| `195-mostrador-factura-notebook.png` | Punto de venta | Mostrador con factura a un consumidor final, en una notebook de 1366 × 768 |
+| `196-mostrador-factura-tablet.png` | Punto de venta | Mostrador con factura a un consumidor final, en tablet |
+| `197-mostrador-factura-a-escritorio.png` | Punto de venta | Mostrador con factura A y el domicilio comercial del comprador, en escritorio |
+| `198-mostrador-factura-a-notebook.png` | Punto de venta | Mostrador con factura A y el domicilio comercial del comprador, en una notebook de 1366 × 768 |
+| `199-mostrador-factura-a-tablet.png` | Punto de venta | Mostrador con factura A y el domicilio comercial del comprador, en tablet |
+| `200-redes-sociales-factura-a-escritorio.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en escritorio |
+| `201-redes-sociales-factura-a-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en una notebook de 1366 × 768 |
+| `202-redes-sociales-factura-a-tablet.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en tablet |
+| `203-redes-sociales-factura-a-telefono.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en teléfono |
+| `204-pendientes-plazo-escritorio.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en escritorio |
+| `205-pendientes-plazo-notebook.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en una notebook de 1366 × 768 |
+| `206-pendientes-plazo-tablet.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en tablet |
+| `207-pendientes-plazo-telefono.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en teléfono |
+| `208-mayorista-cobros-escritorio.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en escritorio |
+| `209-mayorista-cobros-notebook.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en una notebook de 1366 × 768 |
+| `210-mayorista-cobros-tablet.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en tablet |
+| `211-mayorista-cobros-telefono.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en teléfono |
+| `212-mayorista-registrar-cobro-escritorio.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en escritorio |
+| `213-mayorista-registrar-cobro-notebook.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en una notebook de 1366 × 768 |
+| `214-mayorista-registrar-cobro-tablet.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en tablet |
+| `215-mayorista-registrar-cobro-telefono.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en teléfono |
+| `216-politica-devolucion-escritorio.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en escritorio |
+| `217-politica-devolucion-notebook.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en una notebook de 1366 × 768 |
+| `218-politica-devolucion-tablet.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en tablet |
+| `219-politica-devolucion-telefono.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en teléfono |
+| `220-pdf-nota-de-credito-parcial.png` | Documento | Archivo de una nota de crédito parcial |
+| `221-pdf-factura-b-80mm.png` | Documento | Factura B en tira de 80 mm |
+| `222-pdf-recibo.png` | Documento | Recibo de un cobro |
 
 ## Advertencias
 
@@ -172,6 +220,8 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
   reduce el desplazamiento (`../design-system.md`, «Desplazamiento»).
 - Los mockups 162 a 174 son capturas de las pantallas implementadas, sobre la propuesta visual de la edición de ventas
   aprobada el 12/12/2026.
+- Los mockups 175 a 219 son capturas de las pantallas implementadas, sobre la propuesta visual de la reglamentación de
+  ventas aprobada el 13/12/2026. Los mockups 220 a 222 son la propuesta de sus documentos.
 - En los mockups 68, 69, 96, 109, 110 y 148 a 161, la disposición de los paneles y la cantidad de filas son las
   anteriores a esa actualización.
 - Los mockups 125 a 147 son la propuesta visual de Configuración › Integraciones, aprobada el 12/12/2026. Reemplazan a

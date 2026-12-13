@@ -839,6 +839,24 @@ las condiciones en `ventas-edicion.reglas.ts` y los datos del historial en `vent
 - **Stock.** `GET /api/stock` admite `varianteIds=1,2` (hasta 100) e informa `pendientePago`: las unidades de la variante en
   ventas pendientes de cobro. Es informativo y no impide vender.
 
+### 7.14 Notas de crédito parciales y recibos
+
+- **Nota parcial.** `notasCreditoService` (`notas-credito.service.ts`, con las condiciones en `notas-credito.reglas.ts`
+  y los importes en `notas-credito.calculo.ts`) emite la nota de una parte de la venta (decisiones de implementación,
+  `COMPROBANTE`). El módulo de devoluciones lo usa para la nota de una solicitud aprobada: lo llama fuera de su transacción,
+  porque el reintegro se pide con la nota confirmada.
+- `GET /api/comprobantes/nota-credito/venta/:ventaId` informa lo que resta acreditar, o por qué la venta no admite una
+  nota. `POST /api/comprobantes/nota-credito` la emite, con `clase` `DEVOLUCION` (líneas, unidades que vuelven al stock y
+  envío) o `AJUSTE` (importe y detalle). `POST /api/comprobantes/:id/reintegrar` resuelve un reintegro pendiente. Las
+  tres exigen `ventas:cancelar`.
+- El reintegro del procesador de pagos se pide después de confirmar la transacción de la nota y de su autorización: una
+  falla deja el reintegro pendiente y no revierte la nota.
+- `GET /api/comprobantes/:id/archivo` admite `formato=TIRA`: la factura en tira de 80 mm, que se genera en cada pedido.
+- **Recibos.** `POST /api/ventas/:id/cuotas/:cuotaId/cobrar` recibe `{ monto, medioPago, referencia }` y devuelve la venta
+  con el `recibo` emitido. El módulo `recibos` (`mayoristas:administrar`) los lista por cliente (`GET /api/recibos`),
+  sirve su archivo (`GET /api/recibos/:id/archivo`) y los anula (`POST /api/recibos/:id/anular`).
+- Las piezas que comparten los PDF están en `shared/pdf.ts`, y el importe en letras, en `shared/importe-en-letras.ts`.
+
 ---
 
 ## 8. Contrato OpenAPI

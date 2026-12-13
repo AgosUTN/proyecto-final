@@ -776,8 +776,8 @@ formulario, con su estado en Tiendanube y la opción de quitarlo, y desde el lis
 acción de la fila y la acción masiva; agregarlo no envía nada: la publicación se opera desde `config/integraciones`), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
-en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
-cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
+en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras, el cobro total o parcial de
+cuotas con su recibo y los cobros registrados, que se anulan desde su fila, en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; cada línea propone la promoción vigente
@@ -788,14 +788,15 @@ pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/hist
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
 emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; la venta de la tienda online muestra su compra en Tiendanube y no se cobra
-ni se cancela desde el sistema; edición de una venta no facturada en `/ventas/:id/editar`, con sus líneas, su comprador y su
+ni se cancela desde el sistema; nota de crédito parcial, por una devolución de productos o un ajuste, en
+`/ventas/:id/nota-de-credito`, con el reintegro al cliente o el descuento de sus cuotas; saldo sin acreditar, reintegros pendientes y plazo de arrepentimiento en el detalle; edición de una venta no facturada en `/ventas/:id/editar`, con sus líneas, su comprador y su
 entrega o, en la mayorista, sus cuotas y su crédito, el medio de pago y el motivo, y con la diferencia a cobrar o a
 devolver; historial de cambios en el detalle, junto a los movimientos de stock; registro como venta de una compra de la
 tienda con un problema en `/ventas/compras/:id/completar`; las devoluciones y el pedido se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
-y facturación en lote de las ventas seleccionadas, que informa las facturas pendientes de autorización y el motivo del
+y facturación en lote de las ventas seleccionadas, con el plazo para facturar cada una, que informa las facturas pendientes de autorización y el motivo del
 último rechazo de ARCA de cada venta). El resto muestra `PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
@@ -810,9 +811,9 @@ sesión no tiene `productos:editar`.
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
 | `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio | CUU12.1 | `ventas:registrar` |
-| `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación y registro de una compra de la tienda con un problema (mockups 162 a 171) | — | `ventas:leer`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`) |
+| `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación, nota de crédito parcial (mockups 175 a 192) y registro de una compra de la tienda con un problema (mockups 162 a 171) | — | `ventas:leer`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`); la nota de crédito, `ventas:cancelar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
-| `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
+| `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas con recibo (mockups 208 a 215) | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA, el reintento de la autorización pendiente y la anulación del comprobante pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar`; la anulación, `ventas:cancelar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
