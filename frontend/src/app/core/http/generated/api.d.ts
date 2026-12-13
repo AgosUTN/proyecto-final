@@ -8691,6 +8691,7 @@ export interface paths {
                     q?: string;
                     estado?: "PENDIENTE_PREPARACION" | "PREPARADO" | "DESPACHADO" | "ENTREGADO" | "NO_ENTREGADO" | "CANCELADO";
                     operadorLogistico?: "PROPIO" | "ANDREANI";
+                    ventaId?: number;
                 };
                 header?: never;
                 path?: never;
