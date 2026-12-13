@@ -46,6 +46,7 @@ function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
     activo: true,
     disponible: 40,
     reservada: 0,
+    pendientePago: 0,
     pendiente: 0,
     totalProducto: 40,
     stockMinimoProducto: 0,

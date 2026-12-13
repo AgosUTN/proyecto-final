@@ -106,7 +106,7 @@ export default class PendientesPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly secciones = SECCIONES_FACTURACION;
-  protected readonly query = pageQueryDesdeUrl({ orden: 'fecha', direccion: 'asc' });
+  protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'fecha', direccion: 'asc' });
 
   protected readonly desde = computed(() => this.query().filtros?.['desde'] ?? '');
   protected readonly hasta = computed(() => this.query().filtros?.['hasta'] ?? '');

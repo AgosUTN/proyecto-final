@@ -30,10 +30,6 @@
   gap: var(--esp-4);
 }
 
-.redes__modalidad {
-  align-self: flex-start;
-}
-
 .redes__nota {
   margin: 0;
   font: var(--t-peq);
@@ -48,6 +44,31 @@
   display: flex;
   flex-direction: column;
   gap: var(--esp-4);
+}
+
+// En tablet, los totales a la izquierda y las opciones del cobro a la derecha
+@include m.desde(sm) {
+  @include m.hasta(md) {
+    .redes__cobro {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: var(--esp-3) var(--esp-6);
+
+      > app-alerta {
+        grid-column: 1 / -1;
+      }
+
+      > :not(app-alerta) {
+        grid-column: 2;
+      }
+
+      > .redes__totales {
+        grid-column: 1;
+        grid-row: span 5;
+      }
+    }
+  }
 }
 
 .redes__grupo {
@@ -68,12 +89,8 @@
 
 .redes__comprador {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--esp-3);
-
-  .ocupa-todo {
-    grid-column: 1 / -1;
-  }
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--esp-3) var(--esp-4);
 }
 
 .redes__registrar {

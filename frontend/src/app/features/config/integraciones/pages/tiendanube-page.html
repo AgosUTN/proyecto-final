@@ -1,4 +1,4 @@
-<app-cabecera titulo="Integraciones" [bajada]="bajada()">
+<app-cabecera compacta titulo="Integraciones" [bajada]="bajada()">
   <ng-container cabecera-acciones>
     @if (vinculada()) {
       <a appBoton="secundario" routerLink="configuracion">Configurar</a>
@@ -100,6 +100,8 @@
     </div>
 
     <app-tabla
+      densidad="compacta"
+      enPares
       etiqueta="Productos en Tiendanube"
       [columnas]="columnas"
       [filas]="filas()"
@@ -111,7 +113,7 @@
       [orden]="orden()"
       (ordenChange)="ordenar($event)"
     >
-      <div tabla-herramientas class="tabla-herramientas">
+      <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
         <label class="sr-only" for="buscar-integracion"
           >Buscar productos por nombre, código interno o SKU</label
         >

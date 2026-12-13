@@ -1,4 +1,4 @@
-<app-cabecera titulo="Facturación" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Facturación" [bajada]="bajada()" />
 
 <app-pestanas
   class="facturacion__secciones"
@@ -57,6 +57,8 @@
 }
 
 <app-tabla
+  densidad="compacta"
+  enPares
   etiqueta="Ventas pendientes de facturación"
   [columnas]="columnas"
   [filas]="filas()"
@@ -68,7 +70,7 @@
   [orden]="orden()"
   (ordenChange)="ordenar($event)"
 >
-  <div tabla-herramientas class="tabla-herramientas">
+  <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
     <label class="sr-only" for="buscar-pendiente"
       >Buscar por número de venta, comprador o CUIT</label
     >

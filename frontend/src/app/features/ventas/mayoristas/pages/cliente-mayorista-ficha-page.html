@@ -1,5 +1,5 @@
 @if (cliente(); as c) {
-  <app-cabecera [titulo]="c.razonSocial" [bajada]="bajada()">
+  <app-cabecera compacta [titulo]="c.razonSocial" [bajada]="bajada()">
     @if (estado(); as e) {
       <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
     }
@@ -38,9 +38,15 @@
     }}</app-alerta>
   }
 
+  <app-secciones-pagina #paginas etiqueta="Secciones del cliente" [secciones]="secciones()" />
+
   <div class="detalle detalle--amplio">
     <div class="detalle__principal">
       <app-tabla
+        [appSeccionPagina]="paginas"
+        seccion="cuotas"
+        densidad="compacta"
+        enPares
         etiqueta="Cuotas pendientes de cobro"
         [columnas]="columnasCuotas"
         [filas]="cuotas()"
@@ -110,6 +116,10 @@
 
       @if (veCompras()) {
         <app-tabla
+          [appSeccionPagina]="paginas"
+          seccion="compras"
+          densidad="compacta"
+          enPares
           etiqueta="Compras del cliente"
           [columnas]="columnasCompras"
           [filas]="filasCompras()"
@@ -180,9 +190,9 @@
       }
     </div>
 
-    <div class="detalle__lateral">
+    <div class="detalle__lateral" [appSeccionPagina]="paginas" seccion="datos">
       <app-panel titulo="Crédito" sinRelleno>
-        <dl class="datos">
+        <dl class="datos datos--en-linea">
           <div>
             <dt>Límite de crédito</dt>
             <dd class="num">
@@ -199,7 +209,7 @@
           </div>
           <div>
             <dt>Crédito disponible</dt>
-            <dd class="num t-seccion">{{ c.creditoDisponible | ars }}</dd>
+            <dd class="num ficha__destacado">{{ c.creditoDisponible | ars }}</dd>
           </div>
           <div>
             <dt>Plazo de pago</dt>
@@ -209,7 +219,7 @@
       </app-panel>
 
       <app-panel titulo="Datos fiscales" sinRelleno>
-        <dl class="datos">
+        <dl class="datos datos--en-linea">
           <div>
             <dt>Razón social</dt>
             <dd>{{ c.razonSocial }}</dd>
@@ -233,7 +243,7 @@
     </div>
   </div>
 } @else if (errorCarga(); as mensaje) {
-  <app-cabecera titulo="Cliente mayorista" />
+  <app-cabecera compacta titulo="Cliente mayorista" />
   <app-panel>
     @if (inexistente()) {
       <app-estado-vacio
@@ -257,7 +267,7 @@
     }
   </app-panel>
 } @else {
-  <app-cabecera titulo="Cliente mayorista" />
+  <app-cabecera compacta titulo="Cliente mayorista" />
   <div class="detalle detalle--amplio">
     <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
     <app-panel><app-skeleton /></app-panel>

@@ -1,4 +1,4 @@
-<app-cabecera titulo="Facturación" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Facturación" [bajada]="bajada()" />
 
 <app-pestanas
   class="facturacion__secciones"
@@ -9,6 +9,8 @@
 />
 
 <app-tabla
+  densidad="compacta"
+  enPares
   etiqueta="Comprobantes emitidos"
   [columnas]="columnas"
   [filas]="filas()"
@@ -17,7 +19,7 @@
   [orden]="orden()"
   (ordenChange)="ordenar($event)"
 >
-  <div tabla-herramientas class="tabla-herramientas">
+  <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
     <label class="sr-only" for="buscar-comprobante"
       >Buscar por número de comprobante, número de venta, receptor o CUIT</label
     >

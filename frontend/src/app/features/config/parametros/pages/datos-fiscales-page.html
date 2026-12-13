@@ -1,4 +1,4 @@
-<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Parámetros" [bajada]="bajada()" />
 
 <app-pestanas
   class="secciones"
@@ -40,7 +40,7 @@
           @if (detalle.isLoading() && !datos()) {
             <app-skeleton [anchos]="['80%', '60%', '70%']" />
           } @else {
-            <div class="grilla-campos">
+            <div class="grilla-campos grilla-campos--breves">
               <app-campo
                 class="ocupa-2"
                 etiqueta="Razón social"

@@ -135,7 +135,7 @@ export default class TiendanubePage {
   protected readonly puedeEnviar = computed(() => this.auth.puede('productos:editar'));
   private readonly puedePrecio = computed(() => this.auth.puede('precios:editar'));
 
-  protected readonly query = pageQueryDesdeUrl({ orden: 'producto' });
+  protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'producto' });
 
   protected readonly conexion = httpResource<Respuesta<ConexionTiendanubeDto>>(
     () => this.api.conexionUrl,
@@ -201,7 +201,13 @@ export default class TiendanubePage {
       ocultaEnTablet: true,
       valor: (p) => p.categoria,
     },
-    { clave: 'variantes', encabezado: 'Variantes', alinear: 'fin', ocultaEnTablet: true },
+    {
+      clave: 'variantes',
+      encabezado: 'Variantes',
+      alinear: 'fin',
+      secundaria: true,
+      ocultaEnTablet: true,
+    },
     { clave: 'precio', encabezado: 'Precio publicado', alinear: 'fin' },
     { clave: 'stock', encabezado: 'Stock publicado', alinear: 'fin' },
     { clave: 'estado', encabezado: 'Estado en la tienda' },
@@ -328,8 +334,8 @@ export default class TiendanubePage {
       case 'DESVINCULADO':
         return 'Eliminado en Tiendanube';
       case 'SIN_ENVIAR':
-        return fechaBreve(p.fechaAgregado).startsWith('Hoy')
-          ? `Agregado ${fechaBreve(p.fechaAgregado).replace('Hoy', 'hoy')}`
+        return /^(Hoy|Ayer)/.test(fechaBreve(p.fechaAgregado))
+          ? `Agregado ${fechaBreve(p.fechaAgregado).toLowerCase()}`
           : `Agregado el ${fechaBreve(p.fechaAgregado)}`;
       case 'PUBLICANDO':
         return 'Enviando a la tienda';

@@ -28,6 +28,7 @@ function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
     activo: true,
     disponible: 4,
     reservada: 0,
+    pendientePago: 0,
     pendiente: 0,
     totalProducto: 4,
     stockMinimoProducto: 0,
@@ -45,6 +46,11 @@ function venta(cambios: Partial<VentaDto> = {}): VentaDto {
     estado: 'ENTREGADA',
     totalNeto: 4500,
     cobroEnProceso: false,
+    cobrado: 4500,
+    diferenciaDeCobro: 0,
+    version: 0,
+    edicion: { editable: false, motivo: 'PLAZO_VENCIDO', hasta: null },
+    ediciones: [],
     entrega: null,
     comprobantes: [{ id: 8, tipo: 'TICKET' }],
     ...cambios,
@@ -205,7 +211,7 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     const provincia = raiz.querySelector('[formcontrolname="provincia"]') as HTMLSelectElement;
     provincia.selectedIndex = [...provincia.options].findIndex((o) => o.text === 'Santa Fe');
     provincia.dispatchEvent(new Event('change', { bubbles: true }));
-    await cambiar('[formcontrolname="totalEnvio"]', costo);
+    await cambiar('[name="totalEnvio"]', costo);
   };
 
   return {

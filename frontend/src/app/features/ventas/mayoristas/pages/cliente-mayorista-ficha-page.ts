@@ -31,6 +31,9 @@ import {
   EstadoVacio,
   Paginador,
   Panel,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
   Sello,
   Skeleton,
   Tabla,
@@ -59,6 +62,8 @@ function codigoDe(error: unknown): string {
     RouterLink,
     Cabecera,
     Panel,
+    SeccionesPagina,
+    SeccionDePagina,
     Tabla,
     CeldaTabla,
     AccionesFila,
@@ -165,7 +170,7 @@ export default class ClienteMayoristaFichaPage {
   /** El historial de compras es el listado de ventas, que exige su permiso de consulta. */
   protected readonly veCompras = computed(() => this.auth.puede('ventas:leer'));
   protected readonly pagina = signal(1);
-  protected readonly tamanio = signal(10);
+  protected readonly tamanio = signal(5);
   protected readonly compras = httpResource<Paginado<VentaFilaDto>>(() =>
     this.veCompras()
       ? this.api.comprasUrl(Number(this.id()), this.pagina(), this.tamanio())
@@ -177,6 +182,15 @@ export default class ClienteMayoristaFichaPage {
   protected readonly totalCompras = computed(() =>
     this.compras.hasValue() ? this.compras.value().total : 0,
   );
+
+  /** Pestañas de la ficha en teléfono. */
+  protected readonly secciones = computed<SeccionPagina[]>(() => [
+    { id: 'cuotas', etiqueta: 'Cuotas', cuenta: this.cuotas().length || null },
+    ...(this.veCompras()
+      ? [{ id: 'compras', etiqueta: 'Compras', cuenta: this.totalCompras() || null }]
+      : []),
+    { id: 'datos', etiqueta: 'Crédito y datos' },
+  ]);
   protected readonly errorCompras = computed(() =>
     this.compras.error() ? textoDeError(codigoDe(this.compras.error())) : null,
   );

@@ -197,47 +197,104 @@
           }
         </div>
 
-        <div class="bloque-formulario" aria-labelledby="titulo-categorias">
-          <div class="bloque-formulario__cabecera">
-            <h2 class="bloque-formulario__titulo" id="titulo-categorias">Categorías</h2>
-          </div>
-          <p class="formulario__intro">
-            Crea en el sistema las categorías de la tienda que faltan y vincula las del mismo nombre
-            y nivel. Al publicar un producto, su categoría se crea en la tienda si no existe.
-          </p>
-          @if (errorImportacion(); as mensaje) {
-            <app-alerta tono="error" rol="alert" titulo="Las categorías no se importaron.">{{
-              mensaje
-            }}</app-alerta>
-          }
-          @if (importacion(); as resultado) {
-            <app-alerta
-              [tono]="resultado.omitidas.length ? 'adv' : 'exito'"
-              rol="status"
-              [titulo]="resumenImportacion(resultado)"
-            >
-              @if (resultado.omitidas.length) {
-                <ul class="integracion__lista">
-                  @for (omitida of resultado.omitidas; track $index) {
-                    <li>«{{ omitida.nombre }}». {{ omitida.motivo }}</li>
-                  }
-                </ul>
-              }
-            </app-alerta>
-          }
-          <div class="integracion__acciones">
-            <button
-              appBoton="secundario"
-              type="button"
-              (click)="importarCategorias()"
-              [cargando]="importando()"
-              [disabled]="!vinculada()"
-            >
-              Importar categorías de Tiendanube
-            </button>
-            @if (conexion() && !vinculada()) {
-              <span class="t-peq t-sec">Requiere la tienda vinculada.</span>
+        <div class="bloque-formulario">
+          <div class="bloque-formulario" aria-labelledby="titulo-categorias">
+            <div class="bloque-formulario__cabecera">
+              <h2 class="bloque-formulario__titulo" id="titulo-categorias">Categorías</h2>
+            </div>
+            <p class="formulario__intro">
+              Crea en el sistema las categorías de la tienda que faltan y vincula las del mismo
+              nombre y nivel. Al publicar un producto, su categoría se crea en la tienda si no
+              existe.
+            </p>
+            @if (errorImportacion(); as mensaje) {
+              <app-alerta tono="error" rol="alert" titulo="Las categorías no se importaron.">{{
+                mensaje
+              }}</app-alerta>
             }
+            @if (importacion(); as resultado) {
+              <app-alerta
+                [tono]="resultado.omitidas.length ? 'adv' : 'exito'"
+                rol="status"
+                [titulo]="resumenImportacion(resultado)"
+              >
+                @if (resultado.omitidas.length) {
+                  <ul class="integracion__lista">
+                    @for (omitida of resultado.omitidas; track $index) {
+                      <li>«{{ omitida.nombre }}». {{ omitida.motivo }}</li>
+                    }
+                  </ul>
+                }
+              </app-alerta>
+            }
+            <div class="integracion__acciones">
+              <button
+                appBoton="secundario"
+                type="button"
+                (click)="importarCategorias()"
+                [cargando]="importando()"
+                [disabled]="!vinculada()"
+              >
+                Importar categorías de Tiendanube
+              </button>
+              @if (conexion() && !vinculada()) {
+                <span class="t-peq t-sec">Requiere la tienda vinculada.</span>
+              }
+            </div>
+          </div>
+
+          <div class="bloque-formulario integracion__apilado" aria-labelledby="titulo-verificacion">
+            <div class="bloque-formulario__cabecera">
+              <h2 class="bloque-formulario__titulo" id="titulo-verificacion">
+                Verificación de la tienda
+              </h2>
+            </div>
+            <p class="formulario__intro">
+              Detecta los productos eliminados en Tiendanube, corrige el precio y el stock
+              modificados desde su panel e informa los que no tienen vínculo con el sistema.
+              @if (verificacion(); as v) {
+                Última verificación: {{ v.fecha | fecha: 'hora' }}.
+              } @else {
+                Todavía no se realizó ninguna verificación.
+              }
+            </p>
+            @if (errorVerificacion(); as mensaje) {
+              <app-alerta tono="error" rol="alert" titulo="La tienda no se verificó.">{{
+                mensaje
+              }}</app-alerta>
+            }
+            @if (verificacion(); as v) {
+              <app-alerta
+                [tono]="conHallazgos(v) ? 'adv' : 'exito'"
+                rol="status"
+                [titulo]="'Verificación del ' + (v.fecha | fecha: 'hora') + '.'"
+              >
+                {{ resumenVerificacion(v) }}
+                @if (v.sinVinculo.length) {
+                  <ul class="integracion__lista">
+                    @for (p of v.sinVinculo; track p.idExterno) {
+                      <li>«{{ p.nombre }}», {{ p.sku ? 'SKU ' + p.sku : 'sin SKU' }}.</li>
+                    }
+                  </ul>
+                  Para administrarlos desde el sistema, darlos de alta como productos y eliminarlos
+                  del panel de Tiendanube.
+                }
+              </app-alerta>
+            }
+            <div class="integracion__acciones">
+              <button
+                appBoton="secundario"
+                type="button"
+                (click)="verificar()"
+                [cargando]="verificando()"
+                [disabled]="!vinculada()"
+              >
+                Verificar la tienda
+              </button>
+              @if (conexion() && !vinculada()) {
+                <span class="t-peq t-sec">Requiere la tienda vinculada.</span>
+              }
+            </div>
           </div>
         </div>
       </app-seccion-formulario>
@@ -296,61 +353,7 @@
           </div>
         </div>
 
-        <div class="bloque-formulario" aria-labelledby="titulo-verificacion">
-          <div class="bloque-formulario__cabecera">
-            <h2 class="bloque-formulario__titulo" id="titulo-verificacion">
-              Verificación de la tienda
-            </h2>
-          </div>
-          <p class="formulario__intro">
-            Detecta los productos eliminados en Tiendanube, corrige el precio y el stock modificados
-            desde su panel e informa los que no tienen vínculo con el sistema.
-            @if (verificacion(); as v) {
-              Última verificación: {{ v.fecha | fecha: 'hora' }}.
-            } @else {
-              Todavía no se realizó ninguna verificación.
-            }
-          </p>
-          @if (errorVerificacion(); as mensaje) {
-            <app-alerta tono="error" rol="alert" titulo="La tienda no se verificó.">{{
-              mensaje
-            }}</app-alerta>
-          }
-          @if (verificacion(); as v) {
-            <app-alerta
-              [tono]="conHallazgos(v) ? 'adv' : 'exito'"
-              rol="status"
-              [titulo]="'Verificación del ' + (v.fecha | fecha: 'hora') + '.'"
-            >
-              {{ resumenVerificacion(v) }}
-              @if (v.sinVinculo.length) {
-                <ul class="integracion__lista">
-                  @for (p of v.sinVinculo; track p.idExterno) {
-                    <li>«{{ p.nombre }}», {{ p.sku ? 'SKU ' + p.sku : 'sin SKU' }}.</li>
-                  }
-                </ul>
-                Para administrarlos desde el sistema, darlos de alta como productos y eliminarlos
-                del panel de Tiendanube.
-              }
-            </app-alerta>
-          }
-          <div class="integracion__acciones">
-            <button
-              appBoton="secundario"
-              type="button"
-              (click)="verificar()"
-              [cargando]="verificando()"
-              [disabled]="!vinculada()"
-            >
-              Verificar la tienda
-            </button>
-            @if (conexion() && !vinculada()) {
-              <span class="t-peq t-sec">Requiere la tienda vinculada.</span>
-            }
-          </div>
-        </div>
-
-        <div id="compras" class="bloque-formulario ocupa-todo" aria-labelledby="titulo-compras">
+        <div id="compras" class="bloque-formulario" aria-labelledby="titulo-compras">
           <div class="bloque-formulario__cabecera">
             <h2 class="bloque-formulario__titulo" id="titulo-compras">Compras de la tienda</h2>
             <span class="bloque-formulario__resumen">
@@ -368,7 +371,7 @@
               Última importación: {{ fecha }}.
             }
           </p>
-          <div class="grilla-campos">
+          <div class="grilla-campos integracion__grilla-3">
             <app-campo
               etiqueta="Importar desde"
               ayuda="Las compras anteriores no se importan."

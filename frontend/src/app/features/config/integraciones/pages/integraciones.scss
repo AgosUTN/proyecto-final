@@ -3,12 +3,12 @@
 // --- Listado ------------------------------------------------------------------------------------------
 .integracion__pestanas {
   display: block;
-  margin-bottom: var(--esp-5);
+  margin-bottom: var(--esp-3);
 }
 
 .integracion__secciones {
   display: block;
-  margin-bottom: var(--esp-4);
+  margin-bottom: var(--esp-3);
 }
 
 .integracion__aviso {
@@ -26,7 +26,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--esp-4);
-  margin-bottom: var(--esp-4);
+  margin-bottom: var(--esp-3);
 
   @include m.hasta(sm) {
     app-segmentado {
@@ -80,8 +80,8 @@
 
 .integracion__miniatura {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   object-fit: cover;
   border: 1px solid var(--borde);
   border-radius: var(--r-sm);
@@ -166,4 +166,10 @@
 
 .integracion__aviso-tabla {
   padding: var(--esp-3) var(--esp-4) 0;
+}
+
+// Categorías y verificación, apiladas junto a la tienda
+.integracion__apilado {
+  padding-top: var(--esp-4);
+  border-top: 1px solid var(--borde);
 }
