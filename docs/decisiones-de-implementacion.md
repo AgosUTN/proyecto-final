@@ -145,6 +145,17 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   redondeado a dos decimales y hasta 100 (sección `LINEA_VENTA`).
 - El alcance no admite condiciones de cliente, canal, medio de pago ni cupón. Rige en los canales donde la venta aplica
   descuentos vigentes (sección `LINEA_VENTA`).
+- Promoción de liquidación (CUU8.2): desde el listado de stock sin rotación (sección `STOCK_DISPONIBLE`) se eligen
+  variantes y se define un porcentaje, un nombre y una vigencia. Se crea un descuento por variante, con alcance
+  PRODUCTO_VARIANTE, tipo PORCENTAJE y cantidad mínima 1, sin cambios en el modelo:
+    - El nombre propuesto es «Liquidación» con el día del alta, y la vigencia propuesta va de hoy a 30 días después.
+      Ambos se pueden cambiar, con las mismas reglas que el alta de un descuento.
+    - Se crean todos los descuentos o ninguno, hasta 100 variantes por operación (una página del listado).
+    - Exige `descuentos:editar`, además de `analisis:leer` para ver el listado.
+    - El listado informa la promoción que ya rige para cada variante desde la primera unidad, al precio vigente, para
+      no liquidar dos veces. Si se superponen, rige la de mayor beneficio.
+    - Cada descuento creado se consulta y se cancela desde Configuración › Descuentos. La liquidación rige en los
+      mismos canales que los demás descuentos; Mercado Libre se incorpora con su integración.
 
 **Baja**
 

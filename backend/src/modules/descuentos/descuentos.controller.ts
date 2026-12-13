@@ -1,7 +1,12 @@
 import type { Request, Response } from 'express';
 import type { IdParamsDto } from '../../shared/http/validar';
 import { DescuentoMapper } from './descuentos.mapper';
-import type { DescuentoAltaDto, DescuentoEdicionDto, DescuentoPaginaDto } from './descuentos.schemas';
+import type {
+  DescuentoAltaDto,
+  DescuentoEdicionDto,
+  DescuentoPaginaDto,
+  LiquidacionAltaDto,
+} from './descuentos.schemas';
 import { descuentosService as service } from './descuentos.service';
 
 export const controller = {
@@ -30,5 +35,11 @@ export const controller = {
   async cancelar(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     res.json({ datos: DescuentoMapper.detalle(await service.cancelar(id)) });
+  },
+
+  async liquidar(_req: Request, res: Response) {
+    const dto: LiquidacionAltaDto = res.locals.validado.body;
+    const descuentos = await service.liquidar(dto);
+    res.status(201).json({ datos: descuentos.map(DescuentoMapper.fila) });
   },
 };

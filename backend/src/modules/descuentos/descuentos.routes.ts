@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Router } from 'express';
 import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
@@ -6,7 +7,12 @@ import type { DocRuta } from '../../shared/openapi/tipos';
 import { controller } from './descuentos.controller';
 import { descuentoDetalleDto, descuentoFilaDto } from './descuentos.dto';
 import { ERRORES } from './descuentos.errors';
-import { descuentoAltaSchema, descuentoEdicionSchema, descuentoPaginaSchema } from './descuentos.schemas';
+import {
+  descuentoAltaSchema,
+  descuentoEdicionSchema,
+  descuentoPaginaSchema,
+  liquidacionAltaSchema,
+} from './descuentos.schemas';
 
 export const descuentosRouter = Router();
 
@@ -27,6 +33,12 @@ descuentosRouter.post(
   requirePermission('descuentos:editar'),
   validar({ body: descuentoAltaSchema }),
   controller.crear,
+);
+descuentosRouter.post(
+  '/liquidacion',
+  requirePermission('descuentos:editar'),
+  validar({ body: liquidacionAltaSchema }),
+  controller.liquidar,
 );
 descuentosRouter.put(
   '/:id',
@@ -75,6 +87,24 @@ export const descuentosOpenApi: DocRuta[] = [
     permiso: 'descuentos:editar',
     body: descuentoAltaSchema,
     respuesta: { status: 201, descripcion: 'Descuento creado.', esquema: respuestaDatos(descuentoDetalleDto) },
+    errores: [ERRORES.SERVICIO, ERRORES.FECHA_FIN_PASADA],
+  },
+  {
+    metodo: 'post',
+    ruta: '/liquidacion',
+    resumen: 'Crear una promoción de liquidación',
+    descripcion:
+      'Promoción de liquidación del stock sin rotación (CUU8.2): crea un descuento por porcentaje para cada variante ' +
+      'de `varianteIds`, con el mismo nombre y vigencia y desde la primera unidad. Se crean todos o ninguno. La ' +
+      'fecha de fin es igual o posterior a la de inicio y no anterior a hoy. Una variante de un servicio no admite ' +
+      'descuentos.',
+    permiso: 'descuentos:editar',
+    body: liquidacionAltaSchema,
+    respuesta: {
+      status: 201,
+      descripcion: 'Descuentos creados, uno por variante.',
+      esquema: respuestaDatos(z.array(descuentoFilaDto)),
+    },
     errores: [ERRORES.SERVICIO, ERRORES.FECHA_FIN_PASADA],
   },
   {

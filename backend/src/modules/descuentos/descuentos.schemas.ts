@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { montoPositivoSchema } from '../../shared/dinero';
+import { porcentajeSchema } from '../../shared/porcentaje';
 import { esquemaPagina } from '../../shared/http/paginacion';
 import { AplicableA, TipoDescuento } from './descuento.entity';
 
@@ -106,3 +107,41 @@ export const descuentoPaginaSchema = esquemaPagina({
 });
 export type DescuentoPaginaDto = z.infer<typeof descuentoPaginaSchema>;
 
+/** Variantes que admite una liquidación en una sola operación: las de una página del listado de sin rotación. */
+export const VARIANTES_POR_LIQUIDACION = 100;
+
+/**
+ * Promoción de liquidación (CUU8.2; decisiones de implementación, DESCUENTO): un porcentaje para las variantes elegidas
+ * en el listado de sin rotación. Crea un descuento por variante, desde la primera unidad.
+ */
+export const liquidacionAltaSchema = z
+  .object({
+    nombre: z.string().trim().min(1).max(100),
+    /** De 0,01 a 100, con hasta dos decimales. */
+    porcentaje: z.number().positive().pipe(porcentajeSchema),
+    fechaInicio: z.iso.date(),
+    /** Igual o posterior a `fechaInicio`. */
+    fechaFin: z.iso.date(),
+    /** Sin repetidos. */
+    varianteIds: z
+      .array(z.number().int().positive())
+      .min(1)
+      .max(VARIANTES_POR_LIQUIDACION)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'Una variante no puede repetirse.' }),
+  })
+  .strict()
+  .superRefine((d, ctx) => {
+    if (d.fechaFin < d.fechaInicio) {
+      ctx.addIssue({
+        code: 'too_small',
+        origin: 'date',
+        minimum: 0,
+        inclusive: true,
+        path: ['fechaFin'],
+        input: d.fechaFin,
+        message: 'La fecha de fin no puede ser anterior a la de inicio.',
+      });
+    }
+  })
+  .meta({ id: 'LiquidacionAlta' });
+export type LiquidacionAltaDto = z.infer<typeof liquidacionAltaSchema>;
