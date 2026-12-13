@@ -11,6 +11,59 @@ import type { RolAltaDto, RolEdicionDto, RolPaginaDto } from './roles.schemas';
 
 export type TipoBaja = 'fisica' | 'logica';
 
+/**
+ * Roles iniciales de referencia, según los perfiles de empleados de RNS-ROL-01 (decisiones de implementación, ROL). Se
+ * crean una sola vez, junto con el administrador inicial; después se editan o se dan de baja como cualquier rol.
+ */
+export const ROLES_DE_REFERENCIA: readonly { nombre: string; descripcion: string; permisos: readonly Permiso[] }[] = [
+  {
+    nombre: 'Gerente',
+    descripcion: 'Acceso total: autoriza operaciones especiales y consulta reportes.',
+    permisos: PERMISOS,
+  },
+  {
+    nombre: 'Vendedor',
+    descripcion: 'Registra ventas y devoluciones y modifica precios puntuales, sin acceso a finanzas.',
+    permisos: [
+      'panel:leer',
+      'ventas:registrar',
+      'ventas:leer',
+      'devoluciones:registrar',
+      'devoluciones:verificar',
+      'stock:leer',
+      'productos:leer',
+    ],
+  },
+  {
+    nombre: 'Operario de depósito',
+    descripcion: 'Stock, recepción de mercadería, movimientos y preparación y despacho de pedidos.',
+    permisos: [
+      'panel:leer',
+      'devoluciones:registrar',
+      'devoluciones:verificar',
+      'pedidos:gestionar',
+      'stock:leer',
+      'stock:ajustar',
+      'productos:leer',
+      'recepciones:registrar',
+    ],
+  },
+  {
+    nombre: 'Administrativo',
+    descripcion: 'Compras, pagos a proveedores, documentos y reportes operacionales.',
+    permisos: [
+      'panel:leer',
+      'ventas:leer',
+      'stock:leer',
+      'productos:leer',
+      'recepciones:resolver',
+      'compras:gestionar',
+      'proveedores:gestionar',
+      'analisis:leer',
+    ],
+  },
+];
+
 /** Permiso que el sistema nunca puede quedar sin otorgar a algún usuario activo (decisiones de implementación, ROL, «Baja»). */
 export const PERMISO_ADMINISTRAR_USUARIOS: Permiso = 'usuarios:administrar';
 
@@ -119,5 +172,16 @@ export const rolesService = {
       descripcion: 'Rol inicial con todos los permisos del sistema.',
       permisos: [...PERMISOS],
     });
+  },
+
+  /**
+   * Roles de referencia (`ROLES_DE_REFERENCIA`) cuyo nombre no existe todavía. Quedan registrados en el EntityManager
+   * en uso, como el rol «Administrador». Devuelve la cantidad de roles creados.
+   */
+  async crearRolesDeReferencia(): Promise<number> {
+    const existentes = new Set((await em().find(Rol, {})).map((rol) => rol.nombre.toLocaleLowerCase('es')));
+    const nuevos = ROLES_DE_REFERENCIA.filter((rol) => !existentes.has(rol.nombre.toLocaleLowerCase('es')));
+    for (const rol of nuevos) em().create(Rol, { ...rol, permisos: [...rol.permisos] });
+    return nuevos.length;
   },
 };

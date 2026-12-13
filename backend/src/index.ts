@@ -24,7 +24,7 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
 
   const resultado = await RequestContext.create(orm.em, () => usuariosService.asegurarAdministradorInicial(datos));
   if (resultado === 'creado') {
-    logger.info(`Se creó el administrador inicial «${ADMIN_USUARIO}» con el rol «Administrador».`);
+    logger.info(`Se creó el administrador inicial «${ADMIN_USUARIO}» con el rol «Administrador» y los roles de referencia.`);
   } else if (resultado === 'sin-datos') {
     logger.warn(
       'La base no tiene usuarios y faltan ADMIN_USUARIO, ADMIN_EMAIL o ADMIN_CONTRASENA: no se creó el administrador inicial.',

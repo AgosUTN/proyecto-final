@@ -1096,7 +1096,7 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   obligatorio.
 - Permisos que se agregan al catálogo: `compras:aprobar-tolerancia` (registrar documentos que superan una tolerancia) y
   `compras:registrar-sin-orden` (registrar remitos o facturas sin orden, según las secciones anteriores). No hay roles
-  fijos (sección `ROL`): el administrador crea el rol de gerente y le asigna estos permisos.
+  fijos (sección `ROL`): el rol de referencia «Gerente» los recibe al crearse, y el administrador los asigna a otros roles.
 
 ## USUARIO
 
@@ -1171,8 +1171,13 @@ usuario para confirmar una operación sobre su cuenta.
 - La autorización de cada endpoint verifica si el usuario tiene el permiso que la ruta exige, nunca el nombre del rol.
 - `nombre` es único, sin distinguir mayúsculas ni tildes.
 - `permisos` tiene al menos un código del catálogo de permisos del sistema.
-- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: son la configuración de referencia de
-  los roles iniciales y cada rol tiene los permisos que le asigna el administrador.
+- RNS-ROL-01 de la Entrega 3 enumera seis roles fijos. El sistema no los fija: cada rol tiene los permisos que le
+  asigna el administrador.
+- Roles de referencia: junto con el administrador inicial, es decir, solo en una base sin usuarios, el sistema crea los
+  roles Gerente, Vendedor, Operario de depósito y Administrativo con los permisos de la tabla de referencia
+  (arquitectura del frontend, sección 5.6). El gerente recibe todos los permisos del catálogo, incluidos los de
+  compras. No se crea un rol cuyo nombre ya existe, y uno modificado o dado de baja no se vuelve a crear al reiniciar.
+- Los perfiles de cliente de RNS-ROL-01 no tienen rol de referencia hasta que se defina la sesión de cliente.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**

@@ -590,8 +590,9 @@ servicio no escribe la auditoría a mano.
   borra. Para sumar una entidad alcanza con registrarla en `ENTIDADES` (sección 2.3).
 - Por ahora no se usan migraciones ni seeders.
 - Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
-  «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
-  `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
+  «Administrador» con todos los permisos del catálogo, los roles de referencia de RNS-ROL-01 (Gerente, Vendedor,
+  Operario de depósito y Administrativo, `ROLES_DE_REFERENCIA`) cuyo nombre no exista y el usuario definido por
+  `ADMIN_USUARIO`, `ADMIN_EMAIL` y `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
   entorno define las suyas en `.env`: ninguna credencial queda en el repositorio.
 - **Catálogos de filas fijas:** al arrancar, el backend también crea los canales de venta, los medios de pago, la
   política de devolución, los datos fiscales, las tolerancias de compra, las tarifas de envío (una por provincia) y
