@@ -29,6 +29,7 @@ async function crear(
   url = '/config/usuarios/roles/nuevo',
   permisos: Permiso[] = ['usuarios:administrar'],
 ) {
+  const actualizarPermisos = vi.fn().mockResolvedValue(undefined);
   const pantalla = new BehaviorSubject<BreakpointState>({ matches: telefono, breakpoints: {} });
   TestBed.configureTestingModule({
     providers: [
@@ -36,6 +37,7 @@ async function crear(
         [
           { path: 'config/usuarios/roles', component: Vacio },
           { path: 'config/usuarios/roles/nuevo', component: RolFormPage },
+          { path: 'config/usuarios/roles/:id', component: RolFormPage },
           {
             path: 'config/usuarios/roles/:id/ver',
             component: RolFormPage,
@@ -46,7 +48,10 @@ async function crear(
       ),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } },
+      {
+        provide: AuthStore,
+        useValue: { puede: (p: Permiso) => permisos.includes(p), actualizarPermisos },
+      },
       { provide: BreakpointObserver, useValue: { observe: () => pantalla } },
     ],
   });
@@ -55,7 +60,7 @@ async function crear(
   await harness.navigateByUrl(url);
   // La consulta del rol se responde antes de esperar la estabilidad: una solicitud pendiente la demora
   await new Promise((r) => setTimeout(r, 0));
-  if (url.includes('/3/')) {
+  if (/\/3(\/|$)/.test(url)) {
     backend.expectOne('roles/3').flush({ datos: ROL });
     await new Promise((r) => setTimeout(r, 0));
   }
@@ -74,11 +79,19 @@ async function crear(
     (raiz.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await harness.fixture.whenStable();
   };
-  return { harness, backend, raiz, pestana, escribir, enviar };
+  return { harness, backend, raiz, pestana, escribir, enviar, actualizarPermisos };
 }
 
 describe('Formulario de rol', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('al guardar un rol, la sesión toma los permisos nuevos sin volver a ingresar', async () => {
+    const f = await crear(false, '/config/usuarios/roles/3');
+    await f.enviar();
+    expect(f.actualizarPermisos).not.toHaveBeenCalled();
+    f.backend.expectOne((r) => r.method === 'PUT').flush({ datos: ROL });
+    expect(f.actualizarPermisos).toHaveBeenCalledOnce();
+  });
 
   it('en escritorio y tablet muestra las dos secciones a la vez, sin pestañas', async () => {
     const f = await crear(false);

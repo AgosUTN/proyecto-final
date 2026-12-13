@@ -62,6 +62,7 @@ import {
   Totales,
 } from '@shared/ui';
 import { abrirEmitirFactura } from '../components/emitir-factura';
+import { TEXTO_NO_EDITABLE } from '../data-access/edicion';
 import {
   CompraTiendaDto,
   ComprobanteDeVentaDto,
@@ -179,6 +180,12 @@ export default class VentaDetallePage {
     return venta ? ESTADO_FACTURACION[venta.estadoFacturacion] : null;
   });
 
+  /** Por qué no se ofrece «Editar venta» a quien tiene el permiso. */
+  private readonly motivoNoEditable = computed(() => {
+    const motivo = this.venta()?.edicion.motivo;
+    return motivo && this.auth.puede('ventas:editar') ? ` ${TEXTO_NO_EDITABLE[motivo]}` : '';
+  });
+
   protected readonly bajada = computed(() => {
     const venta = this.venta();
     if (!venta) return null;
@@ -191,10 +198,10 @@ export default class VentaDetallePage {
     if (venta.canal === 'ECOMMERCE_PROPIO') {
       const compra = this.compra();
       const origen = compra ? `, con la compra n.º ${compra.numero} de Tiendanube` : '';
-      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.${edicion}`;
+      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.${edicion}${this.motivoNoEditable()}`;
     }
     const vendedor = venta.vendedor ? ` por ${venta.vendedor}` : '';
-    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.${edicion}`;
+    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.${edicion}${this.motivoNoEditable()}`;
   });
 
   // --- Líneas y totales ------------------------------------------------------------------------

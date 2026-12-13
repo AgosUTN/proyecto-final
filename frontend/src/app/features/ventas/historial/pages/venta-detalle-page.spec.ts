@@ -252,6 +252,14 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
 describe('VentaDetallePage', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  it('RNS-VENTA-07: explica por qué la venta no se edita a quien tiene el permiso', async () => {
+    const cancelada = venta({ edicion: { editable: false, motivo: 'CANCELADA', hasta: null } });
+    const { texto } = await crear(cancelada, [...TODOS, 'ventas:editar']);
+    expect(texto()).toContain('La venta está cancelada y no admite modificaciones.');
+    TestBed.resetTestingModule();
+    expect((await crear(cancelada)).texto()).not.toContain('no admite modificaciones');
+  });
+
   it('RNS-VENTA-07: ofrece editar solo la venta que lo admite, con su permiso', async () => {
     const editable = venta({ edicion: { editable: true, motivo: null, hasta: null } });
     const enlace = (raiz: HTMLElement) =>
