@@ -55,6 +55,7 @@ import { tarifasEnvioOpenApi, tarifasEnvioRouter } from './tarifas-envio/tarifas
 import { ToleranciaCompra } from './tolerancias-compra/tolerancia-compra.entity';
 import { toleranciasCompraOpenApi, toleranciasCompraRouter } from './tolerancias-compra/tolerancias-compra.routes';
 import { rolesOpenApi, rolesRouter } from './roles/roles.routes';
+import { sinRotacionOpenApi, sinRotacionRouter } from './sin-rotacion/sin-rotacion.routes';
 import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
 import { stockOpenApi, stockRouter } from './stock/stock.routes';
@@ -82,6 +83,7 @@ export const MODULOS: Modulo[] = [
     verificadoresUso: productosVerificadoresUso,
   },
   { ruta: '/stock', router: stockRouter, openapi: stockOpenApi, verificadoresUso: stockVerificadoresUso },
+  { ruta: '/sin-rotacion', router: sinRotacionRouter, openapi: sinRotacionOpenApi },
   { ruta: '/auditoria', router: auditoriaRouter, openapi: auditoriaOpenApi },
   { ruta: '/canales-de-venta', router: canalesVentaRouter, openapi: canalesVentaOpenApi },
   { ruta: '/medios-de-pago', router: mediosPagoRouter, openapi: mediosPagoOpenApi },

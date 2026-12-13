@@ -195,5 +195,11 @@ describe('Categorías', () => {
         .send({ nombre: 'Vajilla', descripcion: 'Platos y fuentes.', padreId: null })
         .expect(403);
     });
+
+    it('permite listar con analisis:leer, para filtrar el stock sin rotación', async () => {
+      await crearUsuario(contexto.orm, { nombreUsuario: 'analista', permisos: ['analisis:leer'] });
+      const otra = await iniciarSesion(contexto.app, 'analista');
+      await request(contexto.app).get(RUTA).set('Cookie', otra).expect(200);
+    });
   });
 });
