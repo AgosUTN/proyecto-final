@@ -7,6 +7,7 @@ type Movimiento = components['schemas']['MovimientoStockFila'];
 type Direccion = components['schemas']['DireccionAlta'];
 type Resolucion = components['schemas']['ResolucionIncidencia']['resolucion'];
 type Pedido = components['schemas']['PedidoDetalle'];
+type Devolucion = components['schemas']['DevolucionDetalle'];
 
 export type CanalVenta = Venta['canal'];
 export type MedioPago = Venta['medioPago'];
@@ -16,6 +17,8 @@ export type TipoMovimiento = Movimiento['tipo'];
 export type Provincia = Direccion['provincia'];
 export type OperadorLogistico = NonNullable<Pedido['operadorLogistico']>;
 export type TipoDocumentoDestinatario = NonNullable<Pedido['tipoDocumento']>;
+export type MotivoDevolucion = Devolucion['motivo'];
+export type MetodoDevolucion = Devolucion['metodoDevolucion'];
 
 /** Texto de interfaz de cada canal de venta (el contrato envía el valor del enum). */
 export const NOMBRE_CANAL: Record<CanalVenta, string> = {
@@ -119,4 +122,30 @@ export const NOMBRE_OPERADOR: Record<OperadorLogistico, string> = {
 export const NOMBRE_DOCUMENTO_DESTINATARIO: Record<TipoDocumentoDestinatario, string> = {
   DNI: 'DNI',
   CUIT: 'CUIT',
+};
+
+/** Motivo de una devolución (RNS-DEV-07). Los tres primeros son imputables al negocio y no tienen plazo. */
+export const NOMBRE_MOTIVO_DEVOLUCION: Record<MotivoDevolucion, string> = {
+  DEFECTO_FABRICACION: 'Defecto de fabricación',
+  PRODUCTO_EQUIVOCADO: 'Producto equivocado',
+  DANADO_EN_ENVIO: 'Dañado en el envío',
+  CAMBIO_OPINION: 'Cambio de opinión',
+  OTRO: 'Otro motivo',
+};
+
+/** Motivos imputables al negocio: se admiten fuera del plazo de la política y proponen reembolsar el envío. */
+export const MOTIVOS_IMPUTABLES: readonly MotivoDevolucion[] = [
+  'DEFECTO_FABRICACION',
+  'PRODUCTO_EQUIVOCADO',
+  'DANADO_EN_ENVIO',
+];
+
+/** Método del reintegro de una devolución (decisiones de implementación, DEVOLUCIÓN). */
+export const NOMBRE_METODO_DEVOLUCION: Record<MetodoDevolucion, string> = {
+  DINERO_EFECTIVO: 'Efectivo',
+  TRANSFERENCIA_BANCARIA: 'Transferencia bancaria',
+  REINTEGRO_PROCESADOR: 'Reintegro al medio de pago',
+  CREDITO_TIENDA: 'Crédito en la tienda',
+  CUPON: 'Cupón',
+  MERCADO_LIBRE_REVERSAL: 'Reversión de Mercado Libre',
 };

@@ -108,15 +108,13 @@ const TEXTOS: Record<string, string> = {
   // Recepciones de mercadería
   RECEPCION_PROVEEDOR_NO_DISPONIBLE:
     'El proveedor no existe o está inactivo. Debe seleccionarse un proveedor activo.',
-  RECEPCION_REMITO_DUPLICADO:
-    'Ya existe una recepción con ese número de remito para el proveedor.',
+  RECEPCION_REMITO_DUPLICADO: 'Ya existe una recepción con ese número de remito para el proveedor.',
   RECEPCION_FECHA_FUTURA: 'La fecha de recepción no puede ser posterior al día de hoy.',
   RECEPCION_SIN_ORDEN_NO_PERMITIDA:
     'La recepción debe asociarse al menos con una orden de compra. El registro sin orden requiere un permiso específico.',
   RECEPCION_ORDEN_NO_DISPONIBLE:
     'Una de las órdenes de compra ya no admite remitos o no corresponde al proveedor. Quitarla y seleccionarla nuevamente.',
-  RECEPCION_ORDEN_SIN_LINEAS:
-    'Cada orden de compra debe tener al menos una línea en la recepción.',
+  RECEPCION_ORDEN_SIN_LINEAS: 'Cada orden de compra debe tener al menos una línea en la recepción.',
   RECEPCION_LINEA_ORDEN_INVALIDA:
     'La línea no corresponde a una línea de las órdenes de compra seleccionadas.',
   RECEPCION_VARIANTE_NO_DISPONIBLE:
@@ -134,10 +132,8 @@ const TEXTOS: Record<string, string> = {
     'Supera la tolerancia de cantidad. La recepción solo se registra con el permiso para aprobar tolerancias y un motivo.',
   RECEPCION_MOTIVO_APROBACION_REQUERIDO:
     'La recepción supera la tolerancia de cantidad. El motivo de la aprobación es obligatorio.',
-  RECEPCION_REMITO_FORMATO:
-    'El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.',
-  RECEPCION_REMITO_YA_ADJUNTO:
-    'La recepción ya tiene el archivo del remito, que no se reemplaza.',
+  RECEPCION_REMITO_FORMATO: 'El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.',
+  RECEPCION_REMITO_YA_ADJUNTO: 'La recepción ya tiene el archivo del remito, que no se reemplaza.',
   RECEPCION_LINEA_SIN_INCIDENCIA: 'La línea no tiene una incidencia para resolver.',
   RECEPCION_LINEA_RESUELTA: 'La incidencia ya tiene una resolución, que no se modifica.',
   RECEPCION_RESOLUCION_NO_PERMITIDA:
@@ -195,6 +191,29 @@ const TEXTOS: Record<string, string> = {
   FUERA_DE_RANGO: 'El valor está fuera del rango permitido.',
   VALOR_NO_PERMITIDO: 'El valor no está entre las opciones permitidas.',
   CAMPO_NO_PERMITIDO: 'El campo no es admitido.',
+
+  // Devoluciones
+  DEVOLUCION_VENTA_NO_ENTREGADA:
+    'Solo una venta entregada o con una devolución parcial admite una solicitud de devolución.',
+  DEVOLUCION_LINEA_AJENA: 'La línea indicada no pertenece a la venta.',
+  DEVOLUCION_CANTIDAD_EXCEDIDA:
+    'La cantidad supera lo vendido menos lo ya solicitado en otras devoluciones de la línea.',
+  DEVOLUCION_FUERA_DE_PLAZO:
+    'El plazo de la política de devolución venció: solo se admiten los motivos imputables al negocio.',
+  DEVOLUCION_NO_EVALUABLE:
+    'La devolución ya fue evaluada. Actualizar la pantalla para ver su estado.',
+  DEVOLUCION_NO_RECIBIBLE: 'Solo una devolución aprobada registra la recepción de la mercadería.',
+  DEVOLUCION_NO_PROCESABLE: 'Solo una devolución recibida admite el reintegro.',
+  DEVOLUCION_METODO_NO_DISPONIBLE:
+    'El reintegro al medio de pago requiere que la venta se haya cobrado con el procesador de pagos.',
+  DEVOLUCION_VENTA_PENDIENTE_FACTURACION:
+    'La venta está pendiente de facturación. Emitir la factura antes de procesar el reintegro.',
+  DEVOLUCION_REINTEGRO_RECHAZADO:
+    'El procesador de pagos rechazó el reintegro. Reintentar o seleccionar otro método.',
+  DEVOLUCION_SIN_NOTA_PENDIENTE:
+    'Solo una devolución procesada cuya nota de crédito se anuló admite una nueva emisión.',
+  DEVOLUCION_EN_CURSO:
+    'La venta tiene devoluciones en curso. Para cancelarla, deben rechazarse o procesarse antes.',
 
   // Pedidos
   PEDIDO_NO_PREPARABLE:
