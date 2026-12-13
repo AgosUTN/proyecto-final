@@ -767,7 +767,9 @@ reposición en `/compras/ordenes/sugerencias`, con el patrón Listado: el provee
 referencia entre los que tienen variantes bajo el stock mínimo y queda en la URL; una fila por variante con su stock,
 lo pendiente, el mínimo, lo vendido en 90 días, el costo vigente, la cantidad sugerida editable y el sello de baja
 confianza, todas seleccionadas; «Crear orden con las seleccionadas» abre el alta precargada con el proveedor, su
-condición habitual y las líneas, por el estado de la navegación y no por la URL (`data-access/sugerencias.ts`)), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+condición habitual y las líneas, por el estado de la navegación y no por la URL (`data-access/sugerencias.ts`)), `config/descuentos` (listado con
+filtro por estado; alta, edición y consulta en un drawer, con alcance en toda la tienda, una categoría, un producto o
+una variante, porcentaje o importe por unidad, cantidad mínima por línea y vigencia; cancelación desde la fila), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
@@ -923,7 +925,7 @@ implementar las features afectadas.
 
 | # | Inconsistencia | Fuentes | Afecta a |
 |---|---|---|---|
-| 10.3 | RN13 (una promoción no puede superponerse con otra) contradice RNS-DESC-07 (se aplica la de mayor beneficio) | CURS9 · Etapa 3 | Promociones (futuro) y mostrador |
+| 10.3 | RN13 (una promoción no puede superponerse con otra) contradice RNS-DESC-07 (se aplica la de mayor beneficio). Resuelta en las decisiones de implementación (`DESCUENTO`): los descuentos se superponen y rige el de mayor beneficio, sin sumarse | CURS9 · Etapa 3 | Descuentos y mostrador |
 | 10.4 | CUU9.1 pide «SKU» y «marca» al producto; las reglas definen `codigo_interno` en el producto, SKU por variante, y no existe la entidad Marca. Resuelta en las decisiones de implementación (`PRODUCTO`): código interno en el producto, SKU por variante y sin marca | CUU9.1 · RNS-STK-10/11 | Productos |
 | 10.5 | El flujo de CUU9.5 (ajuste de stock) está copiado de CUU9.3 y describe una promoción. Resuelta en las decisiones de implementación (`MOVIMIENTO_STOCK`): cantidad a sumar o restar y motivo obligatorio | CUU9.5 | Stock |
 | 10.6 | CUU1.1 devuelve «ubicación en depósito», que no figura en las reglas ni en el modelo de stock. Resuelta en las decisiones de implementación (`STOCK_DISPONIBLE`): la ubicación no se registra | CUU1.1 | Stock y mostrador |

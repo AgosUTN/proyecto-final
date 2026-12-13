@@ -1,0 +1,15 @@
+.descuentos__buscar {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.descuentos__alcance {
+  display: flex;
+  flex-direction: column;
+}
+
+// En teléfono, las cinco opciones del estado se desplazan en lugar de salir del panel
+app-segmentado {
+  max-width: 100%;
+  overflow-x: auto;
+}

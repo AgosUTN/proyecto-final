@@ -99,6 +99,11 @@ const TEXTOS: Record<string, string> = {
     'La orden de compra tiene remitos o facturas registrados y no puede cancelarse.',
   ORDEN_COMPRA_NO_CERRABLE:
     'Solo se cierra con faltante una orden de compra en estado Parcialmente recibida.',
+  // Descuentos
+  DESCUENTO_SERVICIO: 'Un producto de tipo servicio no se vende y no admite descuentos.',
+  DESCUENTO_FECHA_FIN_PASADA: 'La fecha de fin no puede ser anterior al día de hoy.',
+  DESCUENTO_CANCELADO: 'El descuento está cancelado y no admite modificaciones.',
+  DESCUENTO_FINALIZADO: 'El descuento finalizó y no admite modificaciones.',
 
   // Recepciones de mercadería
   RECEPCION_PROVEEDOR_NO_DISPONIBLE:
