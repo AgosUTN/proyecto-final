@@ -8,6 +8,9 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthStore } from '@core/auth/auth.store';
+import { Permiso } from '@core/auth/permisos';
+import { ToastService } from '@shared/ui';
 import { SinRotacionFilaDto } from '../data-access/models/sin-rotacion.dto';
 import SinRotacionPage from './sin-rotacion-page';
 
@@ -32,6 +35,7 @@ function fila(cambios: Partial<SinRotacionFilaDto> = {}): SinRotacionFilaDto {
     diasSinVenta: 54,
     costoVigente: 2100,
     valorInmovilizado: 21000,
+    descuentoVigente: null,
     ...cambios,
   };
 }
@@ -50,10 +54,11 @@ const FILAS = [
     diasSinVenta: 40,
     costoVigente: null,
     valorInmovilizado: 0,
+    descuentoVigente: { nombre: 'Liquidación de textiles', porcentaje: 25 },
   }),
 ];
 
-async function crear(url = '/inventario/sin-rotacion') {
+async function crear(url = '/inventario/sin-rotacion', permisos: Permiso[] = ['analisis:leer']) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -62,6 +67,7 @@ async function crear(url = '/inventario/sin-rotacion') {
       ]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: AuthStore, useValue: { puede: (p: Permiso) => permisos.includes(p) } },
     ],
   });
   const backend = TestBed.inject(HttpTestingController);
@@ -127,6 +133,49 @@ describe('Stock sin rotación', () => {
     const segunda = p.filas()[1]!.textContent!.replace(/\s+/g, ' ');
     expect(segunda).toContain('Sin ventas');
     expect(segunda).toContain('Sin costo vigente');
+    expect(segunda).toContain('25 %');
+    expect(primera).toContain('Sin promoción');
+    // Sin descuentos:editar, las filas no se seleccionan
+    expect(p.raiz.querySelector('tbody input[type="checkbox"]')).toBeNull();
+  });
+
+  it('CUU8.2: con descuentos:editar, crea la promoción de liquidación de las variantes elegidas', async () => {
+    const p = await crear(undefined, ['analisis:leer', 'descuentos:editar']);
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+    await p.responderInicio();
+    const casillas = [
+      ...p.raiz.querySelectorAll('tbody input[type="checkbox"]'),
+    ] as HTMLInputElement[];
+    expect(casillas).toHaveLength(2);
+    casillas[1]!.click();
+    p.harness.fixture.detectChanges();
+    await p.harness.fixture.whenStable();
+
+    const abrir = [...p.raiz.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Crear promoción de liquidación',
+    ) as HTMLButtonElement;
+    abrir.click();
+    await esperar();
+    const drawer = document.querySelector('app-crear-liquidacion') as HTMLElement;
+    expect(drawer.textContent).toContain('1 variante de 1 producto');
+    expect(drawer.textContent).toContain('Repasador de algodón');
+
+    const porcentaje = drawer.querySelector(
+      'input[formControlName="porcentaje"]',
+    ) as HTMLInputElement;
+    porcentaje.value = '40';
+    porcentaje.dispatchEvent(new Event('input'));
+    (drawer.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await esperar();
+
+    const req = p.backend.expectOne('descuentos/liquidacion');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toMatchObject({ porcentaje: 40, varianteIds: [4] });
+    req.flush({ datos: [{ id: 9 }] });
+    await esperar();
+    await p.responder();
+    expect(document.querySelector('app-crear-liquidacion')).toBeNull();
+    expect(exito).toHaveBeenCalledWith('Promoción creada para 1 variante.');
   });
 
   it('cambia el período en la URL y vuelve a consultar', async () => {

@@ -5,6 +5,9 @@
   [columnas]="columnas"
   [filas]="filas()"
   [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [seleccionable]="puedeLiquidar()"
+  [(seleccion)]="seleccion"
   densidad="compacta"
   [cargando]="lista.isLoading() && !lista.hasValue()"
   [orden]="orden()"
@@ -47,6 +50,12 @@
     </select>
   </div>
 
+  <ng-container tabla-masiva>
+    <button appBoton="primario" tamanio="sm" type="button" (click)="liquidar()">
+      Crear promoción de liquidación
+    </button>
+  </ng-container>
+
   <ng-template appCelda="producto" let-f>
     <span class="celda-principal">{{ f.producto }}</span>
     <span class="celda-secundaria"
@@ -74,6 +83,14 @@
       <span class="num">{{ f.costoVigente | ars }}</span>
     } @else {
       <span class="t-sec">Sin costo vigente</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="descuentoVigente" let-f>
+    @if (f.descuentoVigente; as vigente) {
+      <span class="num" [title]="vigente.nombre">{{ vigente.porcentaje | porcentaje: 2 }}</span>
+    } @else {
+      <span class="t-sec sin-corte">Sin promoción</span>
     }
   </ng-template>
 

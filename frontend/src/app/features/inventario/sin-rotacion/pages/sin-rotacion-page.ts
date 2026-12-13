@@ -4,11 +4,16 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthStore } from '@core/auth/auth.store';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import { atributosDe } from '@core/ventas/ticket';
@@ -18,7 +23,9 @@ import {
   Boton,
   Cabecera,
   CeldaTabla,
+  ClaveFila,
   ColumnaTabla,
+  DialogoService,
   EstadoVacio,
   InputCampo,
   OpcionSegmentado,
@@ -26,7 +33,9 @@ import {
   Paginador,
   Segmentado,
   Tabla,
+  ToastService,
 } from '@shared/ui';
+import { abrirCrearLiquidacion } from '../components/crear-liquidacion';
 import {
   CategoriaOpcionDto,
   SinRotacionFilaDto,
@@ -54,7 +63,8 @@ function productos(cantidad: number): string {
 /**
  * Stock sin rotación (CUU8.1, patrón Listado): variantes con stock y sin ventas en los últimos 30, 60 o 90 días, con el
  * valor que inmovilizan al costo vigente. La bajada informa el total de todas las variantes detectadas. El período, la
- * búsqueda, la categoría, el orden y la página viven en la URL.
+ * búsqueda, la categoría, el orden y la página viven en la URL. Con `descuentos:editar`, las variantes se seleccionan
+ * para crear una promoción de liquidación (CUU8.2).
  */
 @Component({
   selector: 'app-sin-rotacion-page',
@@ -69,6 +79,7 @@ function productos(cantidad: number): string {
     InputCampo,
     ArsPipe,
     FechaPipe,
+    PorcentajePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sin-rotacion-page.html',
@@ -77,6 +88,13 @@ function productos(cantidad: number): string {
 export default class SinRotacionPage {
   private readonly api = inject(SinRotacionApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthStore);
+  private readonly dialogo = inject(DialogoService);
+  private readonly toasts = inject(ToastService);
+
+  protected readonly puedeLiquidar = computed(() => this.auth.puede('descuentos:editar'));
+  /** Variantes elegidas para la liquidación. Se vacía al cambiar la página o los filtros. */
+  protected readonly seleccion = signal<ClaveFila[]>([]);
 
   protected readonly atributosDe = atributosDe;
   protected readonly query = pageQueryDesdeUrl({ orden: 'diasSinVenta', direccion: 'desc' });
@@ -122,6 +140,7 @@ export default class SinRotacionPage {
     { clave: 'ultimaVenta', encabezado: 'Última venta' },
     { clave: 'diasSinVenta', encabezado: 'Días sin venta', alinear: 'fin', ordenable: true },
     { clave: 'costoVigente', encabezado: 'Costo vigente', alinear: 'fin', secundaria: true },
+    { clave: 'descuentoVigente', encabezado: 'Promoción', alinear: 'fin', secundaria: true },
     {
       clave: 'valorInmovilizado',
       encabezado: 'Valor inmovilizado',
@@ -155,6 +174,31 @@ export default class SinRotacionPage {
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.temporizador));
+    effect(() => {
+      this.query();
+      untracked(() => this.seleccion.set([]));
+    });
+  }
+
+  protected readonly descripcionFila = (f: SinRotacionFilaDto) =>
+    `${f.producto}, SKU ${f.codigoSku}`;
+
+  /** Abre el drawer con las variantes elegidas; al crear la promoción, informa y recarga el listado. */
+  protected liquidar(): void {
+    const elegidas = new Set(this.seleccion());
+    const variantes = this.filas().filter((f) => elegidas.has(f.varianteId));
+    if (variantes.length === 0) return;
+    abrirCrearLiquidacion(this.dialogo, { variantes, crear: (dto) => this.api.liquidar(dto) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((descuentos) => {
+        this.toasts.exito(
+          descuentos.length === 1
+            ? 'Promoción creada para 1 variante.'
+            : `Promoción creada para ${descuentos.length} variantes.`,
+        );
+        this.seleccion.set([]);
+        this.lista.reload();
+      });
   }
 
   protected elegirPeriodo(periodo: string): void {
