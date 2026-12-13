@@ -32,6 +32,17 @@ export const controller = {
     res.status(201).json({ datos: OrdenCompraMapper.detalle(await service.crear(dto)) });
   },
 
+  async archivo(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    const archivo = await service.archivo(id);
+    // Refleja el estado de la orden al pedirlo: no se guarda ni se reutiliza
+    res
+      .set('Cache-Control', 'no-store')
+      .set('Content-Disposition', `attachment; filename="${archivo.nombre}"`)
+      .type('application/pdf')
+      .send(archivo.contenido);
+  },
+
   async cancelar(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     res.json({ datos: OrdenCompraMapper.detalle(await service.cancelar(id)) });

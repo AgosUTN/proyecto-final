@@ -608,8 +608,14 @@ decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 - Quien guarda un archivo conserva su clave. Si el almacenamiento no publica una dirección, el módulo sirve el archivo
   a través de su propia ruta, con su permiso (por ejemplo, `GET /api/productos/fotos/:fotoId/archivo`).
 - `modules/archivos` no tiene rutas ni DTOs: solo registra su entidad en `ENTIDADES`.
-- Los PDF de los comprobantes se arman con `pdfmake` (`comprobantes.pdf.ts`), con las fuentes estándar de PDF y sin
-  recursos externos. Se generan la primera vez que se piden (`GET /api/comprobantes/:id/archivo`) y quedan guardados.
+- Los PDF se arman con `pdfmake`, con las fuentes estándar de PDF y sin recursos externos. La configuración de
+  `pdfmake` y los formatos de importe, fecha y porcentaje están en `shared/pdf.ts`, junto con `generarBuffer`; cada
+  módulo arma su documento (`comprobantes.pdf.ts`, `ordenes-compra.pdf.ts`).
+- Los PDF de los comprobantes se generan la primera vez que se piden (`GET /api/comprobantes/:id/archivo`) y quedan
+  guardados.
+- Los PDF de las órdenes de compra (`GET /api/ordenes-compra/:id/archivo`) se generan en cada pedido y no se guardan,
+  porque reflejan el estado de la orden: la cancelada y la cerrada con faltante lo informan. Se responden con
+  `Cache-Control: no-store` y se descargan como adjunto (`oc-2026-0001.pdf`).
 - Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
   subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
 

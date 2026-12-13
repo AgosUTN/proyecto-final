@@ -1,8 +1,10 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Archivo } from '../src/modules/archivos/archivo.entity';
 import { ObjetoAuditoria } from '../src/modules/auditoria/objeto-auditoria.entity';
 import { Categoria } from '../src/modules/categorias/categoria.entity';
 import { CondicionPago } from '../src/modules/condiciones-pago/condicion-pago.entity';
+import { datosFiscalesService } from '../src/modules/datos-fiscales/datos-fiscales.service';
 import { LineaOrdenCompra } from '../src/modules/ordenes-compra/linea-orden-compra.entity';
 import { EstadoOrdenCompra, OrdenCompra } from '../src/modules/ordenes-compra/orden-compra.entity';
 import { ordenesCompraService } from '../src/modules/ordenes-compra/ordenes-compra.service';
@@ -13,6 +15,8 @@ import { estaEnUso } from '../src/shared/db/uso';
 import { diaEnArgentina, sumarDias } from '../src/shared/fecha';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
+import { textoDelPdf } from './apoyo/pdf';
+import { cambiarFiscales } from './apoyo/ventas';
 
 const RUTA = '/api/ordenes-compra';
 
@@ -766,6 +770,129 @@ describe('Órdenes de compra', () => {
       expect(pendientes.size).toBe(0);
       const { body } = await obtener(id).expect(200);
       expect(body.datos.lineas[0]).toMatchObject({ cantidadFacturada: 0, cantidadPendiente: 2 });
+    });
+  });
+
+  describe('GET /api/ordenes-compra/:id/archivo', () => {
+    beforeEach(async () => {
+      await contexto.enContexto(() => datosFiscalesService.asegurarRegistro());
+      await cambiarFiscales(contexto, { cuit: '30712345671', razonSocial: 'Bazar Champagne Florentina S.R.L.' });
+    });
+
+    /** Descarga el PDF de una orden como bytes. */
+    const archivo = (id: number, sesion = cookie) =>
+      request(contexto.app)
+        .get(`${RUTA}/${id}/archivo`)
+        .set('Cookie', sesion)
+        .buffer(true)
+        .parse((respuesta, listo) => {
+          const partes: Buffer[] = [];
+          respuesta.on('data', (parte: Buffer) => partes.push(parte));
+          respuesta.on('end', () => listo(null, Buffer.concat(partes)));
+        });
+
+    it('devuelve el PDF de la orden para descargar, sin guardarlo', async () => {
+      const { variantes } = await crearProducto({ codigo: 'CRI-077', nombre: 'Copa de vino' });
+      const { body } = await crear(
+        orden([linea(variantes[0]!.id, 10, 2100)], { observaciones: 'Entregar en el depósito de calle Mitre.' }),
+      ).expect(201);
+      const { id, numeroOrden } = body.datos as { id: number; numeroOrden: string };
+
+      const respuesta = await archivo(id).expect(200);
+      expect(respuesta.headers['content-type']).toContain('application/pdf');
+      expect(respuesta.headers['cache-control']).toBe('no-store');
+      expect(respuesta.headers['content-disposition']).toBe(
+        `attachment; filename="${numeroOrden.toLowerCase()}.pdf"`,
+      );
+      const pdf = respuesta.body as Buffer;
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+
+      // Se genera en cada pedido: no queda ningún archivo guardado
+      await archivo(id).expect(200);
+      expect(await contexto.orm.em.fork().count(Archivo, { tipo: 'application/pdf' })).toBe(0);
+    });
+
+    it('informa el negocio, la orden, el proveedor, las condiciones copiadas, las líneas y el total', async () => {
+      const { variantes } = await crearProducto({ codigo: 'CRI-077', nombre: 'Copa de vino' });
+      const { body } = await crear(
+        orden([linea(variantes[0]!.id, 10, 2100)], { observaciones: 'Entregar en el depósito de calle Mitre.' }),
+      ).expect(201);
+
+      const texto = textoDelPdf((await archivo(body.datos.id).expect(200)).body as Buffer);
+      expect(texto).toContain('Bazar Champagne Florentina S.R.L.');
+      expect(texto).toContain('CUIT 30-71234567-1');
+      expect(texto).toContain('Orden de compra');
+      expect(texto).toContain(body.datos.numeroOrden);
+      expect(texto).toContain('Cristalería Rigolleau S.A.');
+      expect(texto).toContain('Responsable inscripto');
+      expect(texto).toContain('ventas@proveedor.test');
+      expect(texto).toContain('3 cuotas a 30 días');
+      expect(texto).toContain('A 30, 60 y 90 días de la factura');
+      expect(texto).toContain('3,5 %');
+      expect(texto).toContain(variantes[0]!.codigoSku);
+      expect(texto).toContain('Copa de vino');
+      expect(texto).toContain('21.000,00');
+      expect(texto).toContain('Entregar en el depósito de calle Mitre.');
+      expect(texto).toContain('Emitida por: prueba');
+      expect(texto).toContain('Documento no válido como factura.');
+      expect(texto).toContain('Página 1 de 1');
+      expect(texto).not.toContain('Orden cancelada');
+    });
+
+    it('una orden cancelada lleva la leyenda «Orden cancelada»', async () => {
+      const { variantes } = await crearProducto({ codigo: 'CRI-077' });
+      const id = (await crear(orden([linea(variantes[0]!.id)])).expect(201)).body.datos.id;
+      await cancelar(id).expect(200);
+
+      const texto = textoDelPdf((await archivo(id).expect(200)).body as Buffer);
+      expect(texto).toContain('Orden cancelada');
+    });
+
+    it('RNS-OC-07: una orden cerrada con faltante lleva la leyenda y el motivo del cierre', async () => {
+      const { variantes } = await crearProducto({ codigo: 'CRI-077' });
+      const id = (await crear(orden([linea(variantes[0]!.id, 10)])).expect(201)).body.datos.id;
+      await simularRecepcion(id, EstadoOrdenCompra.PARCIALMENTE_RECIBIDA, [4]);
+      await cerrar(id, { motivo: 'El proveedor discontinuó la copa.' }).expect(200);
+
+      const texto = textoDelPdf((await archivo(id).expect(200)).body as Buffer);
+      expect(texto).toContain('Cerrada con faltante');
+      expect(texto).toContain('El proveedor discontinuó la copa.');
+    });
+
+    it('una orden con muchas líneas pasa a varias hojas, numeradas', async () => {
+      const productos = [];
+      for (let i = 0; i < 30; i++) productos.push(await crearProducto({ codigo: `CRI-${String(100 + i)}` }));
+      const lineas = productos.flatMap((p) => p.variantes.map((v) => linea(v.id, 1, 100)));
+      const id = (await crear(orden(lineas)).expect(201)).body.datos.id;
+
+      const texto = textoDelPdf((await archivo(id).expect(200)).body as Buffer);
+      const paginas = Number(/Página 1 de (\d+)/.exec(texto)?.[1]);
+      expect(paginas).toBeGreaterThan(1);
+      for (let pagina = 1; pagina <= paginas; pagina++) expect(texto).toContain(`Página ${pagina} de ${paginas}`);
+      // La tabla repite su encabezado en la hoja siguiente
+      expect(texto.split('Precio unitario').length - 1).toBeGreaterThan(1);
+      expect(texto.split('Documento no válido como factura.').length - 1).toBe(paginas);
+    });
+
+    it('sin el CUIT o la razón social del negocio responde DATOS_FISCALES_INCOMPLETOS', async () => {
+      const { variantes } = await crearProducto({ codigo: 'CRI-077' });
+      const id = (await crear(orden([linea(variantes[0]!.id)])).expect(201)).body.datos.id;
+      await cambiarFiscales(contexto, { razonSocial: null });
+
+      const { body } = await con(request(contexto.app).get(`${RUTA}/${id}/archivo`)).expect(409);
+      expect(body.code).toBe('DATOS_FISCALES_INCOMPLETOS');
+    });
+
+    it('responde 404 con una orden inexistente y exige el permiso compras:gestionar', async () => {
+      await con(request(contexto.app).get(`${RUTA}/999999/archivo`)).expect(404);
+
+      const { variantes } = await crearProducto({ codigo: 'CRI-077' });
+      const id = (await crear(orden([linea(variantes[0]!.id)])).expect(201)).body.datos.id;
+      await crearUsuario(contexto.orm, { nombreUsuario: 'deposito', permisos: ['stock:leer'] });
+      await request(contexto.app)
+        .get(`${RUTA}/${id}/archivo`)
+        .set('Cookie', await iniciarSesion(contexto.app, 'deposito'))
+        .expect(403);
     });
   });
 

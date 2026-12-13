@@ -536,6 +536,11 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
       cuando se factura todo.
 - Reemplaza RNS-OC-08 en la condición para cancelar: una orden ENVIADA se cancela solo si no tiene recepciones ni
   facturas no anuladas.
+- PDF de la orden: se descarga desde la orden emitida, en cualquier estado, y no se envía por correo electrónico. Se
+  genera en cada pedido y no se guarda, porque refleja el estado de la orden: la cancelada lleva la leyenda «Orden
+  cancelada» y la cerrada con faltante, «Cerrada con faltante» con su motivo. Lleva los datos fiscales del negocio, el
+  proveedor, la condición de pago y el interés copiados en la orden, las líneas con su total, las observaciones y quien
+  la emitió, y la leyenda «Documento no válido como factura.». Requiere el CUIT y la razón social del negocio.
 
 **Baja**
 

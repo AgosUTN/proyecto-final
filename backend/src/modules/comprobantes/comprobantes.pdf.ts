@@ -1,10 +1,17 @@
-import pdfmake from 'pdfmake';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { toDataURL } from 'qrcode';
 import { CondicionIva } from '../../shared/condicion-iva';
 import { cuitConGuiones } from '../../shared/cuit';
-import { centavosAMonto } from '../../shared/dinero';
 import { diaEnArgentina } from '../../shared/fecha';
+import {
+  diaCorto,
+  fechaCorta,
+  generarBuffer,
+  horaCorta,
+  importe,
+  porcentaje,
+  TEXTO_CONDICION_IVA as CONDICION,
+} from '../../shared/pdf';
 import { TipoDocumento } from '../../shared/tipo-documento';
 import { codigoDeComprobante, documentoDelReceptor } from '../arca/codigos';
 import { direccionDelQr } from '../arca/qr';
@@ -18,20 +25,9 @@ import { preciosIncluyenIva as preciosDeVentaIncluyenIva } from './comprobantes.
 import { denominacionDeComprobante, numeroDeComprobante } from './numero-comprobante';
 
 /**
- * Archivo PDF de un comprobante (convenciones, sección 7.6). Usa las fuentes estándar de PDF, que no requieren
- * archivos, y no descarga ni lee recursos externos.
+ * Archivo PDF de un comprobante (convenciones, sección 7.6). La configuración de pdfmake y los formatos son los de
+ * `shared/pdf.ts`: fuentes estándar de PDF y ningún recurso externo.
  */
-const HELVETICA = {
-  normal: 'Helvetica',
-  bold: 'Helvetica-Bold',
-  italics: 'Helvetica-Oblique',
-  bolditalics: 'Helvetica-BoldOblique',
-};
-const FUENTES_ESTANDAR: ReadonlySet<string> = new Set(Object.values(HELVETICA));
-pdfmake.addFonts({ Helvetica: HELVETICA });
-pdfmake.setUrlAccessPolicy(() => false);
-// pdfmake consulta esta política también por el nombre de las fuentes estándar, que no son archivos
-pdfmake.setLocalAccessPolicy((ruta) => FUENTES_ESTANDAR.has(ruta));
 
 /** Datos del negocio que figuran en el comprobante. El CUIT es el del comprobante (`cuit_emisor`). */
 export interface EmisorDeComprobante {
@@ -41,29 +37,11 @@ export interface EmisorDeComprobante {
   autorizacionDePrueba?: boolean;
 }
 
-const ZONA = 'America/Argentina/Buenos_Aires';
-const moneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
-const fechaCorta = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, day: '2-digit', month: '2-digit', year: 'numeric' });
-const horaCorta = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false });
-
-const importe = (centavos: number) => moneda.format(centavosAMonto(centavos));
-const porcentaje = (valor: number) => `${String(valor).replace('.', ',')} %`;
-/** `2026-12-31` → `31/12/2026`. */
-const diaCorto = (dia: string) => dia.split('-').reverse().join('/');
-
 const TITULO: Record<TipoComprobante, string> = {
   [TipoComprobante.FACTURA]: 'Factura',
   [TipoComprobante.NOTA_CREDITO]: 'Nota de crédito',
   [TipoComprobante.NOTA_DEBITO]: 'Nota de débito',
   [TipoComprobante.TICKET]: 'Ticket',
-};
-
-const CONDICION: Record<CondicionIva, string> = {
-  [CondicionIva.RESPONSABLE_INSCRIPTO]: 'Responsable inscripto',
-  [CondicionIva.MONOTRIBUTISTA]: 'Monotributista',
-  [CondicionIva.CONSUMIDOR_FINAL]: 'Consumidor final',
-  [CondicionIva.EXENTO]: 'Exento',
-  [CondicionIva.NO_RESPONSABLE]: 'No responsable',
 };
 
 const MEDIO: Record<NombreMedioPago, string> = {
@@ -430,5 +408,5 @@ export async function generarPdf(comprobante: Comprobante, emisor: EmisorDeCompr
     comprobante.letra === LetraComprobante.NO_APLICA
       ? tiraDe(comprobante, emisor)
       : hojaDe(comprobante, emisor, await codigoQrDe(comprobante));
-  return pdfmake.createPdf(definicion).getBuffer();
+  return generarBuffer(definicion);
 }

@@ -3,6 +3,7 @@ import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
 import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
+import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
 import { controller } from './ordenes-compra.controller';
 import { ordenCompraDetalleDto, ordenCompraFilaDto, varianteElegibleDto } from './ordenes-compra.dto';
 import { ERRORES } from './ordenes-compra.errors';
@@ -33,6 +34,12 @@ ordenesCompraRouter.get(
   requirePermission('compras:gestionar'),
   validar({ params: idParamsSchema }),
   controller.obtener,
+);
+ordenesCompraRouter.get(
+  '/:id/archivo',
+  requirePermission('compras:gestionar'),
+  validar({ params: idParamsSchema }),
+  controller.archivo,
 );
 ordenesCompraRouter.post(
   '/',
@@ -141,5 +148,19 @@ export const ordenesCompraOpenApi: DocRuta[] = [
       esquema: respuestaDatos(ordenCompraDetalleDto),
     },
     errores: [ERRORES.NO_CERRABLE],
+  },
+  {
+    metodo: 'get',
+    ruta: '/:id/archivo',
+    resumen: 'Obtener el PDF de una orden de compra',
+    descripcion:
+      'Orden en hoja A4 para descargar: los datos fiscales del negocio, el proveedor, la condición de pago y el interés ' +
+      'copiados en la orden, las líneas con su total, las observaciones y quien la emitió. La orden cancelada lleva la ' +
+      'leyenda «Orden cancelada»; la cerrada con faltante, «Cerrada con faltante» y su motivo. Se genera en cada ' +
+      'pedido y no se guarda, porque refleja el estado de la orden. Requiere el CUIT y la razón social del negocio.',
+    permiso: 'compras:gestionar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'PDF de la orden de compra.', binaria: ['application/pdf'] },
+    errores: [ERRORES_FISCALES.INCOMPLETOS],
   },
 ];

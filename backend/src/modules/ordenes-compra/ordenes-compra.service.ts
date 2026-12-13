@@ -12,6 +12,7 @@ import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { CondicionPago } from '../condiciones-pago/condicion-pago.entity';
+import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import { ProductoVariante } from '../productos/producto-variante.entity';
 import { TipoProducto } from '../productos/producto.entity';
 import { costosVigentes } from '../productos/productos.precios';
@@ -26,6 +27,7 @@ import {
 } from './ordenes-compra.cantidades';
 import { ERRORES } from './ordenes-compra.errors';
 import { siguienteNumeroDeOrden } from './ordenes-compra.numero';
+import { generarPdf } from './ordenes-compra.pdf';
 import type {
   CierreConFaltanteDto,
   OrdenCompraAltaDto,
@@ -47,6 +49,13 @@ export interface StockVariante {
   pendiente: number;
   /** Stock mínimo de su producto. */
   stockMinimo: number;
+}
+
+/** PDF de una orden, con el nombre con el que se descarga. */
+export interface ArchivoDeOrden {
+  contenido: Buffer;
+  /** `oc-2026-0001.pdf`. */
+  nombre: string;
 }
 
 /** Variante elegible con el costo vigente de su producto, en centavos; `null` si todavía no rige ninguno. */
@@ -305,6 +314,22 @@ export const ordenesCompraService = {
         }),
       ),
     };
+  },
+
+  /**
+   * PDF de la orden para descargar (decisiones de implementación, ORDEN_COMPRA). Se genera en cada pedido y no se
+   * guarda, porque refleja el estado de la orden: la cancelada y la cerrada con faltante lo informan. La cabecera lleva
+   * los datos fiscales del negocio, que tienen que tener el CUIT y la razón social.
+   */
+  async archivo(id: number): Promise<ArchivoDeOrden> {
+    const orden = await buscarOFallar(OrdenCompra, id, { populate: [...POBLAR_DETALLE], refresh: true });
+    const fiscales = await datosFiscalesService.obtenerCompletos();
+    const contenido = await generarPdf(orden, {
+      razonSocial: fiscales.razonSocial,
+      cuit: fiscales.cuit,
+      condicionIva: fiscales.condicionIva,
+    });
+    return { contenido, nombre: `${orden.numeroOrden.toLowerCase()}.pdf` };
   },
 
   /**
