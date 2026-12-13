@@ -9735,6 +9735,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ordenes-compra/sugerencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sugerir la reposición de un proveedor
+         * @description Sugerencia de reposición por reglas (CUU5.1): variantes de bienes activas, de productos activos del proveedor, cuyo stock disponible más lo pendiente de recibir es menor que el stock mínimo del producto. Cantidad sugerida: stock mínimo + ⌈demanda diaria × (plazo de entrega del proveedor + 30)⌉ − (disponible + pendiente), con un mínimo de 1; la demanda diaria son las unidades vendidas en los últimos 90 días en ventas no canceladas, divididas por 90. Sin ventas en ese período, la sugerencia es de baja confianza y solo repone el stock mínimo. No se guarda; un proveedor inactivo no tiene sugerencias. Ordenadas por producto y SKU.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    proveedorId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Variantes que se sugiere pedir al proveedor. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["SugerenciaReposicion"][];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ordenes-compra/sugerencias/proveedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los proveedores con sugerencias de reposición
+         * @description Proveedores activos con al menos una variante sugerida, con la cantidad de variantes, ordenados por razón social. Una variante cuenta para cada proveedor activo de su producto.
+         *
+         *     Permiso requerido: `compras:gestionar`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Proveedores con sugerencias de reposición. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["ProveedorConSugerencias"][];
+                        };
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ordenes-compra/{id}": {
         parameters: {
             query?: never;
@@ -11186,6 +11337,29 @@ export interface components {
             disponible: number | null;
             pendiente: number | null;
             stockMinimo: number | null;
+        };
+        SugerenciaReposicion: {
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            disponible: number;
+            pendiente: number;
+            stockMinimo: number;
+            vendidas: number;
+            cantidadSugerida: number;
+            costoVigente: number | null;
+            bajaConfianza: boolean;
+        };
+        ProveedorConSugerencias: {
+            proveedorId: number;
+            razonSocial: string;
+            cuit: string;
+            plazoEntregaDias: number;
+            variantes: number;
         };
     };
     responses: never;

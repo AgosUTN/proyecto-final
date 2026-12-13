@@ -21,6 +21,13 @@ export default [
         loadComponent: () => import('./pages/orden-compra-form-page'),
       },
       {
+        // Antes de `:id`, para que no se interprete como un id
+        path: 'sugerencias',
+        title: 'Sugerencias de reposición',
+        data: { breadcrumb: 'Sugerencias de reposición' },
+        loadComponent: () => import('./pages/sugerencias-page'),
+      },
+      {
         path: ':id/ver',
         title: 'Orden de compra',
         data: { breadcrumb: 'Orden de compra', modo: 'lectura' },

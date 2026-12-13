@@ -68,6 +68,20 @@
         >{{ mensaje }}</app-alerta
       >
     }
+    @if (lineasPrecargadas(); as precargadas) {
+      @if (!lectura()) {
+        <app-alerta tono="info" titulo="Orden precargada con la sugerencia de reposición.">
+          {{
+            precargadas === 1
+              ? 'Se cargó 1 línea con la cantidad elegida y el costo vigente como precio.'
+              : 'Se cargaron ' +
+                precargadas +
+                ' líneas con la cantidad elegida y el costo vigente como precio.'
+          }}
+          Revisar el proveedor, la condición de pago y las líneas antes de emitir la orden.
+        </app-alerta>
+      }
+    }
     @if (errorProveedor(); as mensaje) {
       <app-alerta
         tono="error"
@@ -283,6 +297,7 @@
                       placeholder="SKU o nombre del producto"
                       formControlName="varianteId"
                       [fuente]="fuenteDe(linea)"
+                      [actual]="varianteActual(linea)"
                       [error]="errorDeLinea(linea, 'varianteId')"
                       (seleccion)="elegirVariante(linea, $event)"
                     >

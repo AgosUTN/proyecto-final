@@ -28,10 +28,17 @@ import {
 import { ERRORES } from './ordenes-compra.errors';
 import { siguienteNumeroDeOrden } from './ordenes-compra.numero';
 import { generarPdf } from './ordenes-compra.pdf';
+import {
+  proveedoresConSugerencias,
+  sugerenciasDeProveedor,
+  type ProveedorConSugerencias,
+  type SugerenciaReposicion,
+} from './ordenes-compra.sugerencias';
 import type {
   CierreConFaltanteDto,
   OrdenCompraAltaDto,
   OrdenCompraPaginaDto,
+  SugerenciaQueryDto,
   VarianteElegiblePaginaDto,
 } from './ordenes-compra.schemas';
 
@@ -330,6 +337,21 @@ export const ordenesCompraService = {
       condicionIva: fiscales.condicionIva,
     });
     return { contenido, nombre: `${orden.numeroOrden.toLowerCase()}.pdf` };
+  },
+
+  /**
+   * Sugerencia de reposición por reglas para un proveedor (CUU5.1; decisiones de implementación, ORDEN_COMPRA): las
+   * variantes de bienes bajo el stock mínimo, contando lo pendiente de recibir, con la cantidad que cubre 30 días de venta
+   * más el plazo de entrega del proveedor. No se guarda: precarga el formulario de una orden nueva. Un proveedor inactivo
+   * no tiene sugerencias (RNS-OC-09).
+   */
+  async sugerencias(query: SugerenciaQueryDto): Promise<SugerenciaReposicion[]> {
+    return sugerenciasDeProveedor(await buscarOFallar(Proveedor, query.proveedorId));
+  },
+
+  /** Proveedores activos con al menos una variante sugerida, para elegir por dónde empezar. */
+  proveedoresConSugerencias(): Promise<ProveedorConSugerencias[]> {
+    return proveedoresConSugerencias();
   },
 
   /**

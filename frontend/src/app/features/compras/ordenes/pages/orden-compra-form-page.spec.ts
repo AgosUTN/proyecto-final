@@ -16,6 +16,7 @@ import {
   ProveedorOpcionDto,
   VarianteElegibleDto,
 } from '../data-access/models/orden-compra.dto';
+import { CLAVE_PRECARGA } from '../data-access/sugerencias';
 import OrdenCompraFormPage from './orden-compra-form-page';
 
 @Component({ template: '' })
@@ -155,7 +156,7 @@ function valorDe(raiz: HTMLElement, etiqueta: string): string | undefined {
   return campo?.querySelector('.input--lectura')?.textContent?.trim();
 }
 
-async function crear(url = '/compras/ordenes/nueva') {
+async function crear(url = '/compras/ordenes/nueva', estado?: Record<string, unknown>) {
   const exito = vi.fn();
   const pantalla = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
   TestBed.configureTestingModule({
@@ -185,7 +186,13 @@ async function crear(url = '/compras/ordenes/nueva') {
   });
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
-  await harness.navigateByUrl(url);
+  if (estado) {
+    // Navegación con estado, como la que hace la sugerencia de reposición
+    await TestBed.inject(Router).navigateByUrl(url, { state: estado });
+    harness.detectChanges();
+  } else {
+    await harness.navigateByUrl(url);
+  }
   await esperar();
   const raiz = harness.routeNativeElement as HTMLElement;
 
@@ -370,6 +377,78 @@ describe('Alta de una orden de compra', () => {
     expect(TestBed.inject(Router).url).toBe('/compras/ordenes/77/ver');
     f.backend.expectOne('ordenes-compra/77').flush({ datos: orden() });
     await esperar();
+  });
+
+  it('CUU5.1: precarga el proveedor, su condición habitual y las líneas de la sugerencia, editables antes de emitir', async () => {
+    const champagne = variante({
+      varianteId: 11,
+      codigoSku: 'CRI-081-TRA-220',
+      productoId: 2,
+      producto: 'Copa de champagne',
+      color: 'Transparente',
+      tamanio: '220 ml',
+      costoVigente: null,
+    });
+    const f = await crear('/compras/ordenes/nueva', {
+      [CLAVE_PRECARGA]: {
+        proveedor: {
+          id: 4,
+          razonSocial: 'Cristalería del Sur S.A.',
+          cuit: '30500529446',
+          plazoEntregaDias: 7,
+        },
+        lineas: [
+          { variante: variante({ disponible: 2, pendiente: 3 }), cantidad: 36 },
+          { variante: champagne, cantidad: 6 },
+        ],
+      },
+    });
+    f.backend.expectOne('proveedores/4').flush({ datos: proveedor() });
+    await esperar();
+    f.backend.expectOne('condiciones-de-pago/2').flush({ datos: CONDICION });
+    await esperar();
+
+    expect(f.texto()).toContain('Orden precargada con la sugerencia de reposición.');
+    expect(f.texto()).toContain(
+      'Se cargaron 2 líneas con la cantidad elegida y el costo vigente como precio.',
+    );
+    expect(f.combos()[0].value).toBe('Cristalería del Sur S.A.');
+    expect(f.combos()[1].value).toBe('3 cuotas a 30 días');
+    expect(f.filas()).toHaveLength(2);
+    expect((f.filas()[0].querySelector('input[role="combobox"]') as HTMLInputElement).value).toBe(
+      'Copa de vino · Ámbar · 350 ml',
+    );
+    expect(f.campoDeLinea(0, 'cantidadSolicitada').value).toBe('36');
+    expect(f.campoDeLinea(0, 'precioUnitario').value).toBe('4.950');
+    // Sin costo vigente, el precio queda por completar
+    expect(f.campoDeLinea(1, 'precioUnitario').value).toBe('');
+    expect(f.texto()).toContain('Bienes');
+
+    // Las líneas precargadas se editan como cualquier otra
+    await f.escribirEnLinea(0, 'cantidadSolicitada', '40');
+    await f.escribirEnLinea(1, 'precioUnitario', '5.300');
+    await f.emitir();
+    const alta = f.backend.expectOne((r) => r.method === 'POST' && r.url === 'ordenes-compra');
+    expect(alta.request.body).toEqual({
+      proveedorId: 4,
+      condicionPagoId: 2,
+      observaciones: null,
+      lineas: [
+        { varianteId: 10, cantidadSolicitada: 40, precioUnitario: 4950 },
+        { varianteId: 11, cantidadSolicitada: 6, precioUnitario: 5300 },
+      ],
+    });
+    alta.flush({ datos: orden() }, { status: 201, statusText: 'Created' });
+    await esperar();
+    f.backend.expectOne('ordenes-compra/77').flush({ datos: orden() });
+    await esperar();
+  });
+
+  it('un estado de navegación sin la forma de la precarga deja el alta vacía', async () => {
+    const f = await crear('/compras/ordenes/nueva', { [CLAVE_PRECARGA]: { proveedor: null } });
+    expect(f.texto()).not.toContain('Orden precargada');
+    expect(f.filas()).toHaveLength(0);
+    expect(f.combos()[0].value).toBe('');
   });
 
   it('la variante que ya figura en otra línea aparece deshabilitada y la búsqueda se limita al tipo de la orden', async () => {

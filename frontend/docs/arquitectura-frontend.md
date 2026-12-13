@@ -758,8 +758,12 @@ disponible, lo pendiente de recibir y el mínimo, el filtro «Solo bajo el stock
 vigente como precio; el cambio de proveedor con líneas cargadas las quita, previa confirmación; ficha en
 `/compras/ordenes/:id/ver`, con quien la emitió, la condición copiada y lo pedido, recibido, facturado y pendiente de
 cada línea, y las acciones de cancelar la orden y cerrarla con faltante según su estado; «Descargar PDF» en la ficha y en
-el menú de cada fila del listado, con el nombre que informa la API y deshabilitada mientras descarga; las sugerencias de
-reposición se incorporan en otra etapa), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
+el menú de cada fila del listado, con el nombre que informa la API y deshabilitada mientras descarga; sugerencias de
+reposición en `/compras/ordenes/sugerencias`, con el patrón Listado: el proveedor se elige con el selector de
+referencia entre los que tienen variantes bajo el stock mínimo y queda en la URL; una fila por variante con su stock,
+lo pendiente, el mínimo, lo vendido en 90 días, el costo vigente, la cantidad sugerida editable y el sello de baja
+confianza, todas seleccionadas; «Crear orden con las seleccionadas» abre el alta precargada con el proveedor, su
+condición habitual y las líneas, por el estado de la navegación y no por la URL (`data-access/sugerencias.ts`)), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
@@ -805,7 +809,7 @@ sesión no tiene `productos:editar`.
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
 | `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
-| `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante y PDF; sugerencias (pendientes) | CUU5.1, 5.2 | `compras:gestionar`; la emisión, también `proveedores:gestionar` |
+| `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante, PDF y sugerencias de reposición que precargan el alta | CUU5.1, 5.2 | `compras:gestionar`; la emisión y la orden desde la sugerencia, también `proveedores:gestionar` |
 | `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
 | `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |
 | `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |

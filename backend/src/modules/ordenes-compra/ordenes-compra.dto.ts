@@ -97,3 +97,44 @@ export const varianteElegibleDto = z
   })
   .meta({ id: 'VarianteElegibleOrdenCompra' });
 export type VarianteElegibleDto = z.infer<typeof varianteElegibleDto>;
+
+export const sugerenciaReposicionDto = z
+  .object({
+    varianteId: z.number().int(),
+    codigoSku: z.string(),
+    productoId: z.number().int(),
+    producto: z.string(),
+    color: z.string().nullable(),
+    material: z.string().nullable(),
+    tamanio: z.string().nullable(),
+    /** Stock disponible de la variante. */
+    disponible: z.number().int(),
+    /** Pedido a proveedores y todavía no recibido (RNS-MOV-07). */
+    pendiente: z.number().int(),
+    /** Stock mínimo del producto. */
+    stockMinimo: z.number().int(),
+    /** Unidades vendidas en los últimos 90 días, en ventas no canceladas de todos los canales. */
+    vendidas: z.number().int(),
+    /** Stock mínimo más la demanda de 30 días y del plazo de entrega del proveedor, menos lo disponible y lo pendiente. */
+    cantidadSugerida: z.number().int(),
+    /** Costo vigente del producto (RNS-STK-18), que precarga el precio de la línea; nulo si todavía no rige ninguno. */
+    costoVigente: z.number().nullable(),
+    /** Sin ventas en los últimos 90 días: la cantidad solo repone el stock mínimo. */
+    bajaConfianza: z.boolean(),
+  })
+  .meta({ id: 'SugerenciaReposicion' });
+export type SugerenciaReposicionDto = z.infer<typeof sugerenciaReposicionDto>;
+
+export const proveedorConSugerenciasDto = z
+  .object({
+    proveedorId: z.number().int(),
+    razonSocial: z.string(),
+    /** CUIT con 11 dígitos. */
+    cuit: z.string(),
+    /** Días que tarda en entregar: definen la cantidad sugerida. */
+    plazoEntregaDias: z.number().int(),
+    /** Variantes que se sugiere pedirle. */
+    variantes: z.number().int(),
+  })
+  .meta({ id: 'ProveedorConSugerencias' });
+export type ProveedorConSugerenciasDto = z.infer<typeof proveedorConSugerenciasDto>;

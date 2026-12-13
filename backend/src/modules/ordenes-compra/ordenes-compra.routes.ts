@@ -1,16 +1,24 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
 import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
 import { controller } from './ordenes-compra.controller';
-import { ordenCompraDetalleDto, ordenCompraFilaDto, varianteElegibleDto } from './ordenes-compra.dto';
+import {
+  ordenCompraDetalleDto,
+  ordenCompraFilaDto,
+  proveedorConSugerenciasDto,
+  sugerenciaReposicionDto,
+  varianteElegibleDto,
+} from './ordenes-compra.dto';
 import { ERRORES } from './ordenes-compra.errors';
 import {
   cierreConFaltanteSchema,
   ordenCompraAltaSchema,
   ordenCompraPaginaSchema,
+  sugerenciaQuerySchema,
   varianteElegiblePaginaSchema,
 } from './ordenes-compra.schemas';
 
@@ -28,6 +36,17 @@ ordenesCompraRouter.get(
   requirePermission('compras:gestionar'),
   validar({ query: varianteElegiblePaginaSchema }),
   controller.variantesElegibles,
+);
+ordenesCompraRouter.get(
+  '/sugerencias',
+  requirePermission('compras:gestionar'),
+  validar({ query: sugerenciaQuerySchema }),
+  controller.sugerencias,
+);
+ordenesCompraRouter.get(
+  '/sugerencias/proveedores',
+  requirePermission('compras:gestionar'),
+  controller.proveedoresConSugerencias,
 );
 ordenesCompraRouter.get(
   '/:id',
@@ -86,6 +105,39 @@ export const ordenesCompraOpenApi: DocRuta[] = [
       status: 200,
       descripcion: 'Página de variantes elegibles.',
       esquema: respuestaPagina(varianteElegibleDto),
+    },
+  },
+  {
+    metodo: 'get',
+    ruta: '/sugerencias',
+    resumen: 'Sugerir la reposición de un proveedor',
+    descripcion:
+      'Sugerencia de reposición por reglas (CUU5.1): variantes de bienes activas, de productos activos del proveedor, ' +
+      'cuyo stock disponible más lo pendiente de recibir es menor que el stock mínimo del producto. Cantidad sugerida: ' +
+      'stock mínimo + ⌈demanda diaria × (plazo de entrega del proveedor + 30)⌉ − (disponible + pendiente), con un ' +
+      'mínimo de 1; la demanda diaria son las unidades vendidas en los últimos 90 días en ventas no canceladas, ' +
+      'divididas por 90. Sin ventas en ese período, la sugerencia es de baja confianza y solo repone el stock mínimo. ' +
+      'No se guarda; un proveedor inactivo no tiene sugerencias. Ordenadas por producto y SKU.',
+    permiso: 'compras:gestionar',
+    query: sugerenciaQuerySchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Variantes que se sugiere pedir al proveedor.',
+      esquema: respuestaDatos(z.array(sugerenciaReposicionDto)),
+    },
+  },
+  {
+    metodo: 'get',
+    ruta: '/sugerencias/proveedores',
+    resumen: 'Listar los proveedores con sugerencias de reposición',
+    descripcion:
+      'Proveedores activos con al menos una variante sugerida, con la cantidad de variantes, ordenados por razón ' +
+      'social. Una variante cuenta para cada proveedor activo de su producto.',
+    permiso: 'compras:gestionar',
+    respuesta: {
+      status: 200,
+      descripcion: 'Proveedores con sugerencias de reposición.',
+      esquema: respuestaDatos(z.array(proveedorConSugerenciasDto)),
     },
   },
   {

@@ -13,6 +13,11 @@ export type CierreConFaltanteDto = components['schemas']['OrdenCompraCierreConFa
 /** Variante que puede agregarse a la orden, con el costo vigente de su producto (contrato: `VarianteElegibleOrdenCompra`). */
 export type VarianteElegibleDto = components['schemas']['VarianteElegibleOrdenCompra'];
 
+/** Variante que se sugiere pedir a un proveedor, con su cantidad sugerida (contrato: `SugerenciaReposicion`). */
+export type SugerenciaReposicionDto = components['schemas']['SugerenciaReposicion'];
+/** Proveedor activo con variantes sugeridas (contrato: `ProveedorConSugerencias`). */
+export type ProveedorConSugerenciasDto = components['schemas']['ProveedorConSugerencias'];
+
 export type EstadoOrdenCompra = OrdenCompraFilaDto['estado'];
 /** Tipo de las líneas: una orden es de bienes o de servicios. */
 export type TipoOrdenCompra = OrdenCompraFilaDto['tipo'];

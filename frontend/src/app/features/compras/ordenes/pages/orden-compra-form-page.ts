@@ -98,6 +98,7 @@ import {
 } from '../data-access/orden-compra';
 import { OrdenesCompraApi } from '../data-access/ordenes-compra.api';
 import { fuenteCondiciones, fuenteProveedores, fuenteVariantes } from '../data-access/referencias';
+import { PrecargaOrden, precargaDesde } from '../data-access/sugerencias';
 import { AccionesOrdenCompra } from './acciones-orden';
 
 type LineaForm = FormGroup<{
@@ -315,8 +316,10 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
     const orden = this.orden();
     return orden
       ? { id: orden.proveedorId, razonSocial: orden.proveedor, cuit: orden.cuitProveedor }
-      : null;
+      : this.proveedor();
   });
+  /** Líneas que precargó la sugerencia de reposición; `null` en un alta sin precarga. */
+  protected readonly lineasPrecargadas = signal<number | null>(null);
 
   protected readonly hoy = diaDeHoy();
   protected readonly entregaEstimada = computed(() => {
@@ -416,6 +419,9 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
   });
 
   constructor() {
+    // La sugerencia de reposición precarga el alta por el estado de la navegación (CUU5.1)
+    const precarga = precargaDesde(this.router.currentNavigation()?.extras.state);
+    if (precarga) this.aplicarPrecarga(precarga);
     bloquearEnLectura(this.form, this.lectura);
     nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     effect(() => {
@@ -583,6 +589,12 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
       linea.controls.precioUnitario.setValue(variante.costoVigente);
   }
 
+  /** Variante elegida en la línea, para que su selector muestre el nombre de una variante precargada. */
+  protected varianteActual(linea: LineaForm): VarianteElegibleDto | null {
+    const id = linea.controls.varianteId.value;
+    return id === null ? null : (this.variantes().get(id) ?? null);
+  }
+
   /** Stock de la variante elegida en la línea; `null` sin variante o con un servicio. */
   protected stockDe(linea: LineaForm): StockDeVariante | null {
     const id = linea.controls.varianteId.value;
@@ -632,6 +644,28 @@ export default class OrdenCompraFormPage implements FichaIncrustable {
       this.fuentes.set(linea, fuente);
     }
     return fuente;
+  }
+
+  /**
+   * Precarga el alta con la sugerencia de reposición: el proveedor, que trae su condición de pago habitual, y una línea
+   * por variante con la cantidad elegida y el costo vigente como precio. Todo se puede cambiar antes de emitir la orden.
+   */
+  private aplicarPrecarga(precarga: PrecargaOrden): void {
+    const { proveedor, lineas } = precarga;
+    this.proveedor.set(proveedor);
+    this.form.controls.proveedorId.setValue(proveedor.id);
+    this.variantes.set(new Map(lineas.map((l) => [l.variante.varianteId, l.variante])));
+    this.lineas.clear();
+    for (const { variante, cantidad } of lineas) {
+      this.agregarLinea();
+      this.lineas.at(this.lineas.length - 1).setValue({
+        varianteId: variante.varianteId,
+        cantidadSolicitada: cantidad,
+        precioUnitario: variante.costoVigente,
+      });
+    }
+    this.lineasPrecargadas.set(lineas.length);
+    this.cargarProveedor(proveedor.id);
   }
 
   // --- Emisión -----------------------------------------------------------------------------

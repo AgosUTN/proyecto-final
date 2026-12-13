@@ -1,4 +1,5 @@
 <app-cabecera titulo="Órdenes de compra" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="secundario" routerLink="sugerencias">Sugerencias de reposición</a>
   @if (puedeEmitir()) {
     <a cabecera-acciones appBoton="primario" routerLink="nueva">
       <app-icono nombre="mas" />Nueva orden

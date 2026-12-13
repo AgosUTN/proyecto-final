@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
 import type { IdParamsDto } from '../../shared/http/validar';
-import { OrdenCompraMapper, VarianteElegibleMapper } from './ordenes-compra.mapper';
+import { OrdenCompraMapper, SugerenciaMapper, VarianteElegibleMapper } from './ordenes-compra.mapper';
 import type {
   CierreConFaltanteDto,
   OrdenCompraAltaDto,
   OrdenCompraPaginaDto,
+  SugerenciaQueryDto,
   VarianteElegiblePaginaDto,
 } from './ordenes-compra.schemas';
 import { ordenesCompraService as service } from './ordenes-compra.service';
@@ -20,6 +21,17 @@ export const controller = {
     const query: VarianteElegiblePaginaDto = res.locals.validado.query;
     const pagina = await service.variantesElegibles(query);
     res.json({ ...pagina, datos: pagina.datos.map(VarianteElegibleMapper.fila) });
+  },
+
+  async sugerencias(_req: Request, res: Response) {
+    const query: SugerenciaQueryDto = res.locals.validado.query;
+    const sugerencias = await service.sugerencias(query);
+    res.json({ datos: sugerencias.map(SugerenciaMapper.fila) });
+  },
+
+  async proveedoresConSugerencias(_req: Request, res: Response) {
+    const proveedores = await service.proveedoresConSugerencias();
+    res.json({ datos: proveedores.map(SugerenciaMapper.proveedor) });
   },
 
   async obtener(_req: Request, res: Response) {

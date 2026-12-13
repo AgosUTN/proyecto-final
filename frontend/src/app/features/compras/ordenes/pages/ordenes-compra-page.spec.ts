@@ -150,6 +150,9 @@ describe('Listado de órdenes de compra', () => {
     expect(f.texto()).toContain('$364.800');
     expect(f.raiz.querySelector('a[href="/compras/ordenes/77/ver"]')).not.toBeNull();
     expect(f.raiz.querySelector('a[href="/compras/ordenes/nueva"]')).not.toBeNull();
+    expect(
+      f.raiz.querySelector('a[href="/compras/ordenes/sugerencias"]')?.textContent?.trim(),
+    ).toBe('Sugerencias de reposición');
   });
 
   it('envía la búsqueda y los filtros de estado, proveedor y fechas', async () => {

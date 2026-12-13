@@ -477,7 +477,25 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   guardarla queda emitida, en estado ENVIADA.
 - `estado`: ENVIADA, PARCIALMENTE_RECIBIDA, COMPLETADA, COMPLETADA_CON_FALTANTE y CANCELADA. El diagrama incluía
   BORRADOR y CONFIRMADA y no incluía COMPLETADA_CON_FALTANTE.
-- La sugerencia de reposición (CUU5.1) precarga el formulario de una orden nueva; no crea un borrador.
+- Sugerencia de reposición por reglas (CUU5.1). No se guarda: precarga el formulario de una orden nueva, que se puede
+  editar antes de emitirla, y no crea un borrador.
+    - Entran las variantes de bienes activas, de productos activos, que tienen al menos un proveedor activo y cuyo
+      `cantidad_disponible` más su `/cantidad_pendiente` (sección `STOCK_DISPONIBLE`) es menor que el `stock_minimo` de
+      su producto. Los servicios no entran, porque no tienen stock.
+    - Demanda diaria: unidades vendidas de la variante en los últimos 90 días, hasta el momento de la consulta, dividido
+      por 90. Cuentan las líneas de las ventas no canceladas de todos los canales.
+    - Cantidad sugerida: `stock_minimo` + ⌈demanda diaria × (`plazo_entrega_dias` del proveedor + 30)⌉ −
+      (`cantidad_disponible` + `/cantidad_pendiente`), con un mínimo de 1. Cubre 30 días de venta más lo que tarda el
+      proveedor en entregar.
+    - Baja confianza: la variante no tiene ventas en los 90 días. La cantidad solo repone lo que falta para llegar al
+      stock mínimo, y la sugerencia lo informa con el aviso «Sin ventas en los últimos 90 días: la cantidad solo repone
+      el stock mínimo.».
+    - Una variante con varios proveedores activos aparece en la sugerencia de cada uno, con la cantidad calculada con el
+      plazo de entrega de cada proveedor. Un proveedor inactivo no tiene sugerencias (RNS-OC-09).
+    - La sugerencia de un proveedor informa, por variante, su stock disponible, lo pendiente de recibir, el stock mínimo,
+      las unidades vendidas en los 90 días, la cantidad sugerida y el costo vigente del producto, que precarga el precio
+      de la línea. La lista de proveedores con sugerencias informa cuántas variantes sugiere cada uno, para elegir por
+      dónde empezar.
 - Al guardar la orden:
     - Se controlan el monto mínimo de compra y que el proveedor esté activo (RNS-OC-09).
     - Se asigna `numero_orden` con el formato `OC-AAAA-NNNN` (`OC-2026-0001`): el año en que se guarda y un correlativo

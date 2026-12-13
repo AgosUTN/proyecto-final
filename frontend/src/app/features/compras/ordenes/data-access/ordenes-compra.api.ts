@@ -82,6 +82,22 @@ export class OrdenesCompraApi {
     });
   }
 
+  /**
+   * Sugerencia de reposición del proveedor (CUU5.1), para `httpResource<Respuesta<SugerenciaReposicionDto[]>>`: las
+   * variantes de bienes bajo el stock mínimo, con la cantidad sugerida y el costo vigente.
+   */
+  sugerenciasUrl(proveedorId: number): HttpResourceRequest {
+    return { url: 'ordenes-compra/sugerencias', params: { proveedorId } };
+  }
+
+  /**
+   * Proveedores activos con variantes sugeridas y su cantidad, para
+   * `httpResource<Respuesta<ProveedorConSugerenciasDto[]>>`.
+   */
+  proveedoresConSugerenciasUrl(): string {
+    return 'ordenes-compra/sugerencias/proveedores';
+  }
+
   /** Proveedores activos que coinciden con la búsqueda (selector de referencia del alta). */
   buscarProveedores({
     q,

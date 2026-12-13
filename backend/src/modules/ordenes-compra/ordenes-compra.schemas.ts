@@ -79,3 +79,7 @@ export const varianteElegiblePaginaSchema = esquemaPagina({
   },
 });
 export type VarianteElegiblePaginaDto = z.infer<typeof varianteElegiblePaginaSchema>;
+
+/** Proveedor de la sugerencia de reposición (CUU5.1). */
+export const sugerenciaQuerySchema = z.object({ proveedorId: z.coerce.number().int().positive() });
+export type SugerenciaQueryDto = z.infer<typeof sugerenciaQuerySchema>;

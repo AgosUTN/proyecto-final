@@ -6,9 +6,12 @@ import type {
   LineaOrdenCompraDto,
   OrdenCompraDetalleDto,
   OrdenCompraFilaDto,
+  ProveedorConSugerenciasDto,
+  SugerenciaReposicionDto,
   VarianteElegibleDto,
 } from './ordenes-compra.dto';
 import type { DetalleOrden, VarianteElegible } from './ordenes-compra.service';
+import type { ProveedorConSugerencias, SugerenciaReposicion } from './ordenes-compra.sugerencias';
 
 /** Requiere `variante.producto` cargado. */
 function linea(l: LineaOrdenCompra, cantidades: CantidadesLinea): LineaOrdenCompraDto {
@@ -81,5 +84,33 @@ export const VarianteElegibleMapper = {
     disponible: stock?.disponible ?? null,
     pendiente: stock?.pendiente ?? null,
     stockMinimo: stock?.stockMinimo ?? null,
+  }),
+};
+
+/** Requiere `producto` cargado en la variante. */
+export const SugerenciaMapper = {
+  fila: (s: SugerenciaReposicion): SugerenciaReposicionDto => ({
+    varianteId: s.variante.id,
+    codigoSku: s.variante.codigoSku,
+    productoId: s.variante.producto.id,
+    producto: s.variante.producto.nombre,
+    color: s.variante.color ?? null,
+    material: s.variante.material ?? null,
+    tamanio: s.variante.tamanio ?? null,
+    disponible: s.disponible,
+    pendiente: s.pendiente,
+    stockMinimo: s.stockMinimo,
+    vendidas: s.vendidas,
+    cantidadSugerida: s.cantidadSugerida,
+    costoVigente: s.costoVigente === null ? null : centavosAMonto(s.costoVigente),
+    bajaConfianza: s.bajaConfianza,
+  }),
+
+  proveedor: ({ proveedor: p, variantes }: ProveedorConSugerencias): ProveedorConSugerenciasDto => ({
+    proveedorId: p.id,
+    razonSocial: p.razonSocial,
+    cuit: p.cuit,
+    plazoEntregaDias: p.plazoEntregaDias,
+    variantes,
   }),
 };
