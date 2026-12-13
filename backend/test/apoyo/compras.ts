@@ -25,6 +25,12 @@ export interface OrdenDePrueba {
   lineas: LineaDeOrden[];
 }
 
+export interface OpcionesDeOrden {
+  proveedorId?: number;
+  condicionPagoId?: number;
+  precioUnitario?: number;
+}
+
 export interface CambiosDeLinea {
   remito?: number;
   recibida?: number;
@@ -133,18 +139,19 @@ export async function prepararCompras(contexto: ContextoDePrueba) {
   const crearOrden = async (
     lineas: [variante: VarianteDePrueba, cantidad: number][],
     proveedorDeLaOrden = proveedorId,
+    opciones: OpcionesDeOrden = {},
   ): Promise<OrdenDePrueba> => {
     const { body } = await request(app)
       .post('/api/ordenes-compra')
       .set('Cookie', compras)
       .send({
         proveedorId: proveedorDeLaOrden,
-        condicionPagoId: condicion.id,
+        condicionPagoId: opciones.condicionPagoId ?? condicion.id,
         observaciones: null,
         lineas: lineas.map(([variante, cantidadSolicitada]) => ({
           varianteId: variante.id,
           cantidadSolicitada,
-          precioUnitario: 100,
+          precioUnitario: opciones.precioUnitario ?? 100,
         })),
       })
       .expect(201);
@@ -161,9 +168,32 @@ export async function prepararCompras(contexto: ContextoDePrueba) {
     return { disponible: body.datos.disponible, pendiente: body.datos.pendiente };
   };
 
-  const fijarTolerancia = async (porcentaje: number) => {
+  /** Tolerancias generales, en porcentaje; las que no se indican no cambian. */
+  const fijarTolerancias = async (valores: { cantidad?: number; precio?: number; total?: number }) => {
     const propias = orm.em.fork();
-    (await propias.findOneOrFail(ToleranciaCompra, { id: { $gt: 0 } })).toleranciaCantidadPorcentaje = porcentaje;
+    const tolerancias = await propias.findOneOrFail(ToleranciaCompra, { id: { $gt: 0 } });
+    if (valores.cantidad !== undefined) tolerancias.toleranciaCantidadPorcentaje = valores.cantidad;
+    if (valores.precio !== undefined) tolerancias.toleranciaPrecioPorcentaje = valores.precio;
+    if (valores.total !== undefined) tolerancias.toleranciaTotalPorcentaje = valores.total;
+    await propias.flush();
+  };
+  const fijarTolerancia = (cantidad: number) => fijarTolerancias({ cantidad });
+
+  /** Otra condición de pago activa. Devuelve su id. */
+  const crearCondicion = async (
+    nombre: string,
+    plan: { cantidadCuotas: number; diasPrimeraCuota: number; diasEntreCuotas: number },
+  ): Promise<number> => {
+    const propias = orm.em.fork();
+    const nueva = propias.create(CondicionPago, { nombre, ...plan });
+    await propias.flush();
+    return nueva.id;
+  };
+
+  /** Cambia datos del proveedor propio sin pasar por la API. */
+  const cambiarProveedor = async (cambios: Partial<Proveedor>) => {
+    const propias = orm.em.fork();
+    Object.assign(await propias.findOneOrFail(Proveedor, proveedorId), cambios);
     await propias.flush();
   };
 
@@ -177,6 +207,10 @@ export async function prepararCompras(contexto: ContextoDePrueba) {
     obtenerOrden,
     stockDe,
     fijarTolerancia,
+    fijarTolerancias,
+    condicionPagoId: condicion.id,
+    crearCondicion,
+    cambiarProveedor,
   };
 }
 

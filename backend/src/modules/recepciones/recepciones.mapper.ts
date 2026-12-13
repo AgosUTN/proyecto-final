@@ -1,12 +1,16 @@
+import { EstadoComprobanteProveedor } from '../comprobantes-proveedor/comprobante-proveedor.entity';
+import { referenciaDeComprobante } from '../comprobantes-proveedor/comprobante-referencia';
+import { denominacionDe } from '../comprobantes-proveedor/comprobantes-proveedor.denominacion';
 import type { LineaOrdenCompra } from '../ordenes-compra/linea-orden-compra.entity';
 import { EstadoOrdenCompra, type OrdenCompra } from '../ordenes-compra/orden-compra.entity';
 import type { CapacidadLinea } from '../ordenes-compra/ordenes-compra.cantidades';
 import type { OrdenParaRecibir } from '../ordenes-compra/ordenes-compra.service';
-import type { ProductoVariante } from '../productos/producto-variante.entity';
+import { resumenDeVariante as variante } from '../productos/variante-resumen';
 import type { MovimientoStock } from '../stock/movimiento-stock.entity';
 import { EstadoProducto } from './linea-recepcion.entity';
 import type { RecepcionMercaderia } from './recepcion-mercaderia.entity';
 import type {
+  FacturaPorRecibirDto,
   IncidenciaDto,
   LineaPorRecibirDto,
   LineaRecepcionDto,
@@ -17,20 +21,12 @@ import type {
   RecepcionFilaDto,
 } from './recepciones.dto';
 import { resolucionesPermitidas, tieneIncidencia } from './recepciones.items';
-import { incidenciasPendientes, type DetalleRecepcion, type LineaConItem } from './recepciones.service';
-
-/** Requiere `producto` cargado. */
-function variante(v: ProductoVariante) {
-  return {
-    varianteId: v.id,
-    codigoSku: v.codigoSku,
-    productoId: v.producto.id,
-    producto: v.producto.nombre,
-    color: v.color ?? null,
-    material: v.material ?? null,
-    tamanio: v.tamanio ?? null,
-  };
-}
+import {
+  incidenciasPendientes,
+  type DetalleRecepcion,
+  type FacturaPorRecibir,
+  type LineaConItem,
+} from './recepciones.service';
 
 function orden(o: OrdenCompra): OrdenDeRecepcionDto {
   return {
@@ -39,6 +35,13 @@ function orden(o: OrdenCompra): OrdenDeRecepcionDto {
     estado: o.estado,
     cerrable: o.estado === EstadoOrdenCompra.PARCIALMENTE_RECIBIDA,
   };
+}
+
+/** Órdenes asociadas o, en una recepción contra facturas, las de sus líneas. Requiere `lineas.lineaOrden.orden`. */
+function ordenesDe(r: RecepcionMercaderia): OrdenCompra[] {
+  if (r.ordenes.length > 0) return r.ordenes.getItems();
+  const propias = r.lineas.getItems().flatMap((l) => (l.lineaOrden ? [l.lineaOrden.orden] : []));
+  return [...new Set(propias)].sort((a, b) => a.id - b.id);
 }
 
 /** Lo que dice el remito y no llegó, si la línea es la principal de su ítem. */
@@ -87,7 +90,7 @@ function movimiento(m: MovimientoStock): MovimientoDeRecepcionDto {
   };
 }
 
-/** Requiere `proveedor`, `ordenes`, `lineas` y `usuarioRecepcion` cargados; el detalle, lo de `obtener`. */
+/** Requiere `proveedor`, `ordenes`, `facturas`, `lineas.lineaOrden.orden` y `usuarioRecepcion`; el detalle, lo de `obtener`. */
 export const RecepcionMapper = {
   fila: (r: RecepcionMercaderia): RecepcionFilaDto => ({
     id: r.id,
@@ -95,14 +98,18 @@ export const RecepcionMapper = {
     fechaRecepcion: r.fechaRecepcion,
     proveedorId: r.proveedor.id,
     proveedor: r.proveedor.razonSocial,
-    ordenes: r.ordenes.getItems().map((o) => o.numeroOrden),
+    ordenes: ordenesDe(r).map((o) => o.numeroOrden),
+    facturas: r.facturas
+      .getItems()
+      .filter((f) => f.estado !== EstadoComprobanteProveedor.ANULADO)
+      .map(denominacionDe),
     unidadesRecibidas: r.lineas.getItems().reduce((total, l) => total + l.cantidadRecibida, 0),
     incidenciasPendientes: incidenciasPendientes(r),
     receptor: r.usuarioRecepcion.nombreUsuario,
   }),
 
   detalle: ({ recepcion: r, lineas, movimientos }: DetalleRecepcion): RecepcionDetalleDto => {
-    const { ordenes: _numeros, ...fila } = RecepcionMapper.fila(r);
+    const { ordenes: _numeros, facturas: _denominaciones, ...fila } = RecepcionMapper.fila(r);
     return {
       ...fila,
       cuitProveedor: r.proveedor.cuit,
@@ -112,7 +119,10 @@ export const RecepcionMapper = {
       fechaAprobacion: r.fechaAprobacion?.toISOString() ?? null,
       motivoAprobacion: r.motivoAprobacion ?? null,
       tieneRemito: Boolean(r.remitoPdf),
-      ordenes: r.ordenes.getItems().map(orden),
+      ordenes: ordenesDe(r).map(orden),
+      // Las líneas de orden de una recepción sin órdenes asociadas salen de las facturas que invocó
+      contraFacturas: r.ordenes.length === 0 && r.facturas.getItems().some((f) => f.orden != null),
+      facturas: r.facturas.getItems().map(referenciaDeComprobante),
       lineas: lineas.map(linea),
       movimientos: movimientos.map(movimiento),
     };
@@ -167,3 +177,22 @@ function lineaPorRecibir(l: LineaOrdenCompra, c: CapacidadLinea): LineaPorRecibi
     toleranciaPorcentaje: c.toleranciaPorcentaje,
   };
 }
+
+/** Requiere las líneas de la factura con su variante, y su orden. */
+export const FacturaPorRecibirMapper = {
+  fila: ({ factura: f, lineas }: FacturaPorRecibir): FacturaPorRecibirDto => ({
+    id: f.id,
+    denominacion: denominacionDe(f),
+    fechaEmision: f.fechaEmision,
+    ordenId: f.orden!.id,
+    numeroOrden: f.orden!.numeroOrden,
+    lineas: lineas.map(({ linea: l, sinCubrir, porConsumir }) => ({
+      lineaFacturaId: l.id,
+      lineaOrdenId: l.lineaOrden?.id ?? null,
+      ...variante(l.variante),
+      cantidadFacturada: l.cantidad,
+      pendiente: sinCubrir,
+      porConsumir,
+    })),
+  }),
+};

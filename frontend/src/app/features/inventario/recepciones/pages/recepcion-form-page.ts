@@ -1016,6 +1016,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
         fechaRecepcion: valores.fechaRecepcion,
         observaciones: valores.observaciones.trim() || null,
         ordenIds: valores.ordenIds,
+        facturaIds: [],
         lineas: valores.lineas.map((l) => ({
           lineaOrdenId: l.lineaOrdenId,
           varianteId: l.varianteId as number,

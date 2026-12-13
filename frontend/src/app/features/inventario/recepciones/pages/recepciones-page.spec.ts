@@ -30,6 +30,7 @@ function fila(cambios: Partial<RecepcionFilaDto> = {}): RecepcionFilaDto {
     proveedorId: 4,
     proveedor: 'Cristalería del Sur S.A.',
     ordenes: ['OC-2026-0014', 'OC-2026-0011'],
+    facturas: [],
     unidadesRecibidas: 1071,
     incidenciasPendientes: 2,
     receptor: 'jperez',

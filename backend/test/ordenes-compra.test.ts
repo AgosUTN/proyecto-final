@@ -244,6 +244,8 @@ describe('Órdenes de compra', () => {
             cantidadPendiente: 3,
           }),
         ],
+        recepciones: [],
+        comprobantes: [],
       });
     });
 

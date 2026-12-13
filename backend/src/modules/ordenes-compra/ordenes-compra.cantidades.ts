@@ -1,15 +1,16 @@
 import { em } from '../../shared/db/orm';
+import { consumosDeFacturas } from '../comprobantes-proveedor/comprobantes-proveedor.cantidades';
 import { TipoProducto } from '../productos/producto.entity';
 import { toleranciasEfectivas, type ToleranciasDeProducto } from '../productos/productos.tolerancias';
 import { consumosDeRemitos } from '../recepciones/recepciones.consumo';
+import { maximoConTolerancia } from '../tolerancias-compra/tolerancias-compra.aprobacion';
 import { toleranciasCompraService } from '../tolerancias-compra/tolerancias-compra.service';
 import { LineaOrdenCompra } from './linea-orden-compra.entity';
 import { EstadoOrdenCompra } from './orden-compra.entity';
 
 /**
  * Cantidades derivadas de las líneas de orden de compra (decisiones de implementación, ORDEN_COMPRA). Es el único lugar
- * que las calcula: el detalle de la orden, la cantidad pendiente del stock, la recepción y, cuando exista, la factura
- * del proveedor.
+ * que las calcula: el detalle de la orden, la cantidad pendiente del stock, la recepción y la factura del proveedor.
  */
 
 /** Estados en los que la orden espera mercadería o facturas: solo en ellos una línea tiene cantidad pendiente. */
@@ -42,12 +43,23 @@ interface Consumos {
 }
 
 /**
- * Cantidad consumida y facturada de cada línea, con una consulta por lote. La consumida suma lo que tomaron los remitos
- * (`recepciones.consumo.ts`); las facturas del proveedor la completan cuando se incorporen, junto con la facturada.
+ * Cantidad consumida y facturada de cada línea, con una consulta por lote a cada documento. Consume el primero que llega
+ * para la línea: los remitos registrados contra la orden (`recepciones.consumo.ts`) y las facturas que llegaron antes que
+ * el remito (`comprobantes-proveedor.cantidades.ts`). Un remito registrado contra una factura solo consume lo que la
+ * excede, y lo liberado por ESPERAR_REPOSICION se descuenta en ambos casos.
  */
 async function consumosDeLineas(lineaIds: number[]): Promise<Map<number, Consumos>> {
   const remitos = await consumosDeRemitos(lineaIds);
-  return new Map([...remitos].map(([id, consumida]) => [id, { consumida, facturada: 0 }]));
+  const facturas = await consumosDeFacturas(lineaIds);
+  return new Map(
+    lineaIds.map((id) => {
+      const remito = remitos.get(id) ?? { contraOrdenes: 0, contraFacturas: 0, liberado: 0 };
+      const factura = facturas.get(id) ?? { consumida: 0, facturada: 0 };
+      const consumida =
+        remito.contraOrdenes + Math.max(factura.consumida, remito.contraFacturas) - remito.liberado;
+      return [id, { consumida, facturada: factura.facturada }];
+    }),
+  );
 }
 
 /**
@@ -92,17 +104,16 @@ export interface CapacidadLinea extends CantidadesLinea {
   maxima: number;
   /** Lo que un documento nuevo puede consumir: la máxima menos la consumida; 0 si la orden ya no lo espera. */
   porConsumir: number;
-  /** Lo que falta consumir sin contar la tolerancia: la solicitada menos la consumida. Precarga la recepción. */
+  /** Lo que falta consumir sin contar la tolerancia: la solicitada menos la consumida. Precarga el documento. */
   pendienteDeConsumir: number;
 }
 
 /**
  * Cantidad máxima de una línea según la tolerancia de cantidad (decisiones de implementación, TOLERANCIA_COMPRA):
- * `cantidad_solicitada` × (1 + tolerancia / 100), redondeada hacia abajo. Se calcula en enteros, en centésimos de
- * porcentaje, para que la tolerancia con dos decimales no pase por punto flotante.
+ * `cantidad_solicitada` × (1 + tolerancia / 100), redondeada hacia abajo.
  */
 export function cantidadMaxima(solicitada: number, toleranciaPorcentaje: number): number {
-  return Math.floor((solicitada * (10_000 + Math.round(toleranciaPorcentaje * 100))) / 10_000);
+  return maximoConTolerancia(solicitada, toleranciaPorcentaje);
 }
 
 /**

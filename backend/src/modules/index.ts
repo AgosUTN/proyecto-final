@@ -16,6 +16,10 @@ import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
 import { CondicionPago } from './condiciones-pago/condicion-pago.entity';
 import { condicionesPagoOpenApi, condicionesPagoRouter } from './condiciones-pago/condiciones-pago.routes';
+import { ComprobanteProveedor } from './comprobantes-proveedor/comprobante-proveedor.entity';
+import { comprobantesProveedorOpenApi, comprobantesProveedorRouter } from './comprobantes-proveedor/comprobantes-proveedor.routes';
+import { comprobantesProveedorVerificadoresUso } from './comprobantes-proveedor/comprobantes-proveedor.uso';
+import { LineaComprobanteProveedor } from './comprobantes-proveedor/linea-comprobante-proveedor.entity';
 import { LineaOrdenCompra } from './ordenes-compra/linea-orden-compra.entity';
 import { OrdenCompra } from './ordenes-compra/orden-compra.entity';
 import { ordenesCompraOpenApi, ordenesCompraRouter } from './ordenes-compra/ordenes-compra.routes';
@@ -113,6 +117,12 @@ export const MODULOS: Modulo[] = [
     openapi: recepcionesOpenApi,
     verificadoresUso: recepcionesVerificadoresUso,
   },
+  {
+    ruta: '/comprobantes-proveedor',
+    router: comprobantesProveedorRouter,
+    openapi: comprobantesProveedorOpenApi,
+    verificadoresUso: comprobantesProveedorVerificadoresUso,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -152,4 +162,6 @@ export const ENTIDADES: EntityClass<object>[] = [
   LineaOrdenCompra,
   RecepcionMercaderia,
   LineaRecepcion,
+  ComprobanteProveedor,
+  LineaComprobanteProveedor,
 ];

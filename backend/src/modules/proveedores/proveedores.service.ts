@@ -1,5 +1,5 @@
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
-import type { FilterQuery } from '@mikro-orm/mysql';
+import { LockMode, type FilterQuery } from '@mikro-orm/mysql';
 import { normalizarBusquedaCuit } from '../../shared/cuit';
 import { em } from '../../shared/db/orm';
 import { estaEnUso } from '../../shared/db/uso';
@@ -92,8 +92,8 @@ function estaUtilizado(proveedor: Proveedor): Promise<boolean> {
 /**
  * CRUD de proveedores. El formato y el dígito verificador del CUIT los valida el esquema. RNS-OC-09 (monto mínimo y
  * proveedor inactivo) y RNS-OC-10 (proveedores de cada producto) los aplican los módulos de órdenes de compra y de
- * productos con `activo` y `montoMinimoCompra`. RNS-CCP-01: la cuenta corriente no se guarda; se calculará a partir de
- * los compromisos de pago y los pagos.
+ * productos con `activo` y `montoMinimoCompra`. RNS-CCP-01: la cuenta corriente no se guarda; se calcula a partir de
+ * las notas de crédito, los compromisos de pago y los pagos.
  */
 export const proveedoresService = {
   listar(query: ProveedorPaginaDto) {
@@ -105,6 +105,15 @@ export const proveedoresService = {
 
   obtener(id: number): Promise<Proveedor> {
     return buscarOFallar(Proveedor, id, { populate: ['condicionPagoHabitual'] });
+  },
+
+  /**
+   * Proveedor bloqueado hasta el fin de la transacción, o `null` si no existe. Los documentos de compra y los pagos lo
+   * bloquean antes que cualquier otra fila: la imputación de un grupo y el saldo a favor dependen de varios documentos
+   * del proveedor, y dos operaciones simultáneas no pueden calcularlos a la vez.
+   */
+  bloquear(id: number): Promise<Proveedor | null> {
+    return em().findOne(Proveedor, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
   },
 
   async crear(dto: ProveedorAltaDto): Promise<Proveedor> {

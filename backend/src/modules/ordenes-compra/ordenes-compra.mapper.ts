@@ -1,4 +1,6 @@
 import { centavosAMonto } from '../../shared/dinero';
+import { referenciaDeComprobante } from '../comprobantes-proveedor/comprobante-referencia';
+import { referenciaDeRecepcion } from '../recepciones/recepcion-referencia';
 import type { LineaOrdenCompra } from './linea-orden-compra.entity';
 import type { OrdenCompra } from './orden-compra.entity';
 import type { CantidadesLinea } from './ordenes-compra.cantidades';
@@ -51,7 +53,7 @@ export const OrdenCompraMapper = {
     montoTotal: centavosAMonto(o.montoTotal),
   }),
 
-  detalle: ({ orden: o, cantidades }: DetalleOrden): OrdenCompraDetalleDto => ({
+  detalle: ({ orden: o, cantidades, recepciones, comprobantes }: DetalleOrden): OrdenCompraDetalleDto => ({
     ...OrdenCompraMapper.fila(o),
     cuitProveedor: o.proveedor.cuit,
     condicionPagoId: o.condicionPago.id,
@@ -66,6 +68,8 @@ export const OrdenCompraMapper = {
     motivoCierre: o.motivoCierre ?? null,
     fechaCierre: o.fechaCierre?.toISOString() ?? null,
     lineas: o.lineas.getItems().map((l) => linea(l, cantidades.get(l)!)),
+    recepciones: recepciones.map(referenciaDeRecepcion),
+    comprobantes: comprobantes.map(referenciaDeComprobante),
   }),
 };
 

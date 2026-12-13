@@ -5,13 +5,12 @@ import { EstadoProducto, ResolucionIncidencia } from './linea-recepcion.entity';
 /** Límites de una recepción (decisiones de implementación, RECEPCIÓN_MERCADERÍA). */
 export const LINEAS_MAXIMAS = 200;
 const ORDENES_MAXIMAS = 20;
+const FACTURAS_MAXIMAS = 20;
 const CANTIDAD_MAXIMA = 100_000;
 const NUMERO_REMITO_MAXIMO = 50;
 const OBSERVACIONES_MAXIMAS = 1000;
 const OBSERVACION_LINEA_MAXIMA = 500;
 const MOTIVO_MAXIMO = 500;
-/** Tamaño máximo del archivo del remito. */
-export const REMITO_TAMANIO_MAXIMO = 10 * 1024 * 1024;
 
 /** Texto opcional: vacío, nulo o ausente se guarda como nulo. */
 const textoOpcional = (maximo: number) =>
@@ -22,11 +21,23 @@ const textoOpcional = (maximo: number) =>
     .nullish()
     .transform((valor) => valor || null);
 
+/** Ids de los documentos que se invocan, cada uno una sola vez. */
+const idsSinRepetir = (maximo: number) =>
+  z
+    .array(z.number().int().positive())
+    .max(maximo)
+    .superRefine((ids, contexto) => {
+      if (new Set(ids).size !== ids.length) contexto.addIssue({ code: 'invalid_value', values: [], input: ids });
+    });
+
 const cantidad = z.number().int().min(0).max(CANTIDAD_MAXIMA);
 
 const lineaSchema = z
   .object({
-    /** Línea de orden que consume; nula en una variante que no figura en las órdenes o en una recepción sin orden. */
+    /**
+     * Línea de orden que consume o, contra facturas, la de la línea de factura que cubre. Nula en una variante que no
+     * figura en las órdenes o en una recepción sin orden.
+     */
     lineaOrdenId: z.number().int().positive().nullable(),
     varianteId: z.number().int().positive(),
     /** Lo que declara el remito para el ítem: solo en la línea principal; 0 en las demás (RNS-REC-08). */
@@ -51,13 +62,13 @@ export const recepcionAltaSchema = z
     /** Día de la recepción (`2026-12-12`); no puede ser futuro. */
     fechaRecepcion: z.iso.date(),
     observaciones: textoOpcional(OBSERVACIONES_MAXIMAS),
-    /** Órdenes del proveedor que consume. Vacía solo con `compras:registrar-sin-orden`. */
-    ordenIds: z
-      .array(z.number().int().positive())
-      .max(ORDENES_MAXIMAS)
-      .superRefine((ids, contexto) => {
-        if (new Set(ids).size !== ids.length) contexto.addIssue({ code: 'invalid_value', values: [], input: ids });
-      }),
+    /**
+     * Órdenes del proveedor que consume. Vacía si se registra contra facturas o, con `compras:registrar-sin-orden`, sin
+     * ninguna asociación.
+     */
+    ordenIds: idsSinRepetir(ORDENES_MAXIMAS),
+    /** Facturas del proveedor que llegaron antes que el remito. No se combinan con órdenes. */
+    facturaIds: idsSinRepetir(FACTURAS_MAXIMAS).default([]),
     lineas: z.array(lineaSchema).min(1).max(LINEAS_MAXIMAS),
     /** Obligatorio si alguna línea supera la tolerancia de cantidad, con `compras:aprobar-tolerancia`. */
     motivoAprobacion: textoOpcional(MOTIVO_MAXIMO),
@@ -120,3 +131,10 @@ export const varianteRecepcionPaginaSchema = esquemaPagina({
   filtros: { proveedorId: z.coerce.number().int().positive() },
 });
 export type VarianteRecepcionPaginaDto = z.infer<typeof varianteRecepcionPaginaSchema>;
+
+/** Facturas de un proveedor que esperan un remito (decisiones de implementación, RECEPCIÓN_MERCADERÍA). */
+export const facturaPorRecibirPaginaSchema = esquemaPagina({
+  ordenables: ['id'],
+  filtros: { proveedorId: z.coerce.number().int().positive() },
+});
+export type FacturaPorRecibirPaginaDto = z.infer<typeof facturaPorRecibirPaginaSchema>;

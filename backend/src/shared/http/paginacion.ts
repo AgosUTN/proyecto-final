@@ -62,6 +62,20 @@ export function escaparLike(texto: string): string {
   return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
 }
 
+/**
+ * Página de una lista ya filtrada y ordenada en memoria, para los listados que dependen de cantidades derivadas que la
+ * base no calcula.
+ */
+export function paginarLista<T>(lista: readonly T[], query: Pick<ConsultaPagina, 'pagina' | 'tamanio'>): Pagina<T> {
+  const desde = (query.pagina - 1) * query.tamanio;
+  return {
+    datos: lista.slice(desde, desde + query.tamanio),
+    total: lista.length,
+    pagina: query.pagina,
+    tamanio: query.tamanio,
+  };
+}
+
 /** Ejecuta un listado paginado y devuelve `{ datos, total, pagina, tamanio }`. */
 export async function paginar<T extends object, P extends string = never>(
   em: EntityManager,

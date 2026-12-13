@@ -3,8 +3,9 @@ import { permisosDeRol } from '../../shared/auth/permisos';
 import type { IdParamsDto } from '../../shared/http/validar';
 import type { OrdenPorRecibirPaginaDto } from '../ordenes-compra/ordenes-compra.schemas';
 import { VarianteElegibleMapper } from '../ordenes-compra/ordenes-compra.mapper';
-import { IncidenciaMapper, OrdenPorRecibirMapper, RecepcionMapper } from './recepciones.mapper';
+import { FacturaPorRecibirMapper, IncidenciaMapper, OrdenPorRecibirMapper, RecepcionMapper } from './recepciones.mapper';
 import type {
+  FacturaPorRecibirPaginaDto,
   IncidenciaPaginaDto,
   LineaParamsDto,
   RecepcionAltaDto,
@@ -37,6 +38,12 @@ export const controller = {
     const query: OrdenPorRecibirPaginaDto = res.locals.validado.query;
     const pagina = await service.ordenesPorRecibir(query);
     res.json({ ...pagina, datos: pagina.datos.map(OrdenPorRecibirMapper.fila) });
+  },
+
+  async facturasPorRecibir(_req: Request, res: Response) {
+    const query: FacturaPorRecibirPaginaDto = res.locals.validado.query;
+    const pagina = await service.facturasPorRecibir(query);
+    res.json({ ...pagina, datos: pagina.datos.map(FacturaPorRecibirMapper.fila) });
   },
 
   async variantes(_req: Request, res: Response) {

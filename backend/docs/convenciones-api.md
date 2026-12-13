@@ -533,8 +533,8 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - Recursos verificables: `producto`, `variante`, `proveedor`, `categoria` y `cliente-mayorista`. Un recurso nuevo se
   agrega al tipo `RecursoVerificable`. Hoy declaran usos `productos` (categoría y proveedor), `stock` (variante con
   movimientos), `ventas` (variante y producto con líneas de venta, cliente mayorista con ventas), `ordenes-compra`
-  (proveedor con órdenes, variante y producto con líneas de orden) y `recepciones` (proveedor con recepciones, variante
-  y producto recibidos).
+  (proveedor con órdenes, variante y producto con líneas de orden), `recepciones` (proveedor con recepciones, variante
+  y producto recibidos) y `comprobantes-proveedor` (proveedor con comprobantes, variante y producto facturados).
 - Los tests simulan un módulo que usa el recurso con `registrarVerificadorDeUso`, y quitan el verificador al terminar.
 
 ### 7.3 Transacciones y concurrencia
@@ -546,6 +546,9 @@ La respuesta informa qué baja se aplicó, para que el frontend muestre «elimin
 - Las operaciones que leen un dato derivado después de esperar un bloqueo usan el nivel READ COMMITTED: con el nivel por
   defecto de MySQL, la transacción seguiría viendo lo confirmado antes de esperar. Así lo hacen las recepciones, que
   bloquean las órdenes de compra con `ordenesCompraService.paraRecibir` y calculan lo que les queda por consumir.
+- Los documentos de compra de un proveedor (recepciones y comprobantes) lo bloquean con `proveedoresService.bloquear`
+  antes que cualquier otra fila, y recién después las órdenes y el stock. Lo que falta cubrir de una factura depende de
+  todos los documentos asociados, y el orden único evita que dos operaciones se esperen entre sí.
 - Las operaciones sobre stock bloquean la fila (`LockMode.PESSIMISTIC_WRITE`) para evitar ventas simultáneas de
   la misma unidad. Lo hace `stockService.registrarMovimiento`, dentro de su propia transacción o de la de quien lo
   llama; el ajuste manual convierte la cantidad contada en diferencia con la fila ya bloqueada.
@@ -602,9 +605,9 @@ servicio no escribe la auditoría a mano.
 
 ### 7.6 Archivos
 
-Los archivos que guardan los módulos (las fotos de productos y los remitos de las recepciones) pasan por `archivosService`
-(`modules/archivos`), que expone una interfaz única: `guardar`, `obtener` y `eliminar`. Dónde quedan los bytes lo
-decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
+Los archivos que guardan los módulos (las fotos de productos, los remitos de las recepciones y los comprobantes de los
+proveedores) pasan por `archivosService` (`modules/archivos`), que expone una interfaz única: `guardar`, `obtener` y
+`eliminar`. Dónde quedan los bytes lo decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 
 | Valor           | Almacenamiento                                                                 |
 | --------------- | ------------------------------------------------------------------------------ |
@@ -623,6 +626,8 @@ decide la variable de entorno `ALMACENAMIENTO_ARCHIVOS`:
 - Los PDF de las órdenes de compra (`GET /api/ordenes-compra/:id/archivo`) se generan en cada pedido y no se guardan,
   porque reflejan el estado de la orden: la cancelada y la cerrada con faltante lo informan. Se responden con
   `Cache-Control: no-store` y se descargan como adjunto (`oc-2026-0001.pdf`).
+- Los documentos escaneados (remitos y comprobantes de proveedores) comparten sus tipos, su tamaño máximo y la lectura
+  de su formato en `modules/archivos/documentos.ts`.
 - Las subidas llegan como cuerpo binario (`express.raw`) con el límite de tamaño de cada caso, sin dependencias de
   subida de archivos. El tipo se valida por el contenido, no por el `Content-Type` ni por la extensión.
 

@@ -883,7 +883,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Reemplaza el registro del compromiso de CUU6.1 y CUU5.3: el encargado de compras registra la factura del proveedor
   (`compras:gestionar`) y los compromisos nacen de ella (sección `COMPROMISO_PAGO`).
 - Datos fiscales:
-    - Único por proveedor, `tipo`, `letra`, `punto_venta` y `numero`.
+    - Único por proveedor, `tipo`, `letra`, `punto_venta` y `numero`. Cuentan también los anulados: un número anulado no se
+      vuelve a registrar.
     - `letra`: se propone C si el proveedor es MONOTRIBUTO o EXENTO. Si es IVA, A cuando el bazar es responsable
       inscripto y B en los demás casos (datos fiscales del negocio). Quien registra puede cambiarla para que coincida con
       la del comprobante recibido.

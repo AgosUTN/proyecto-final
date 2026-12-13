@@ -181,6 +181,8 @@ function recepcion(cambios: Partial<RecepcionDetalleDto> = {}): RecepcionDetalle
     fechaAprobacion: null,
     motivoAprobacion: null,
     tieneRemito: false,
+    contraFacturas: false,
+    facturas: [],
     ordenes: [
       { id: 77, numeroOrden: 'OC-2026-0014', estado: 'PARCIALMENTE_RECIBIDA', cerrable: true },
     ],
@@ -445,6 +447,7 @@ describe('Alta de una recepción', () => {
       fechaRecepcion: diaDeHoy(),
       observaciones: null,
       ordenIds: [77],
+      facturaIds: [],
       lineas: [
         {
           lineaOrdenId: 1,
@@ -698,6 +701,7 @@ describe('Alta de una recepción', () => {
     const [alta] = f.altas();
     expect(alta.request.body).toMatchObject({
       ordenIds: [],
+      facturaIds: [],
       lineas: [{ lineaOrdenId: null, varianteId: 20, cantidadRemito: 300 }],
       motivoAprobacion: null,
     });

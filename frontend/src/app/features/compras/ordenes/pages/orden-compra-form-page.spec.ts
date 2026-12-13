@@ -111,6 +111,8 @@ function orden(cambios: Partial<OrdenCompraDetalleDto> = {}): OrdenCompraDetalle
     usuarioEmision: 'mgarcia',
     motivoCierre: null,
     fechaCierre: null,
+    recepciones: [],
+    comprobantes: [],
     lineas: [
       {
         id: 1,
