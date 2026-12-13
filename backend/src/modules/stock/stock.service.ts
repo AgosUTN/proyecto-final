@@ -8,6 +8,7 @@ import { ProductoVariante } from "../productos/producto-variante.entity";
 import { TipoProducto } from "../productos/producto.entity";
 import { preciosVigentes } from "../productos/productos.precios";
 import { Usuario } from "../usuarios/usuario.entity";
+import { EstadoVenta } from "../ventas/venta.entity";
 import type { LineaVenta } from "../ventas/linea-venta.entity";
 import {
   MovimientoStock,
@@ -41,6 +42,8 @@ export interface VarianteConTotal {
   totalProducto: number;
   /** Precio de venta vigente del producto, en centavos; `null` si todavía no rige ninguno. */
   precioVigente: number | null;
+  /** Unidades de la variante en ventas pendientes de pago, que todavía no descontaron el stock. */
+  pendientePago: number;
 }
 
 export interface DetalleStock extends VarianteConTotal {
@@ -111,6 +114,27 @@ function aplicar(
     usuario: usuarioId === null ? null : em().getReference(Usuario, usuarioId),
     lineaVenta: datos.lineaVenta ?? null,
   });
+}
+
+/**
+ * Unidades de cada variante en ventas pendientes de pago (decisiones de implementación, STOCK_DISPONIBLE). Es un dato
+ * informativo: la venta pendiente no reserva stock (RNS-VMO-01).
+ */
+async function pendientesDePago(
+  varianteIds: readonly number[],
+): Promise<Map<number, number>> {
+  if (varianteIds.length === 0) return new Map();
+  const filas = (await em()
+    .getConnection()
+    .execute(
+      `select l.variante_id as variante, sum(l.cantidad) as unidades
+         from linea_venta l
+         join venta v on v.id = l.venta_id and v.estado = ?
+        where l.quitada = false and l.variante_id in (${varianteIds.map(() => "?").join(", ")})
+        group by l.variante_id`,
+      [EstadoVenta.PENDIENTE, ...varianteIds],
+    )) as { variante: number; unidades: string | number }[];
+  return new Map(filas.map((f) => [Number(f.variante), Number(f.unidades)]));
 }
 
 /**
@@ -209,6 +233,7 @@ export const stockService = {
       { producto: { tipo: TipoProducto.BIEN } },
     ];
     if (query.activo !== undefined) condiciones.push({ activo: query.activo });
+    if (query.varianteIds) condiciones.push({ id: { $in: query.varianteIds } });
     if (query.categoriaId !== undefined)
       condiciones.push({ producto: { categoria: query.categoriaId } });
     if (query.nivel === "SIN_STOCK")
@@ -248,12 +273,14 @@ export const stockService = {
     const productos = [...new Set(pagina.datos.map((v) => v.producto.id))];
     const totales = await totalesPorProducto(productos);
     const precios = await preciosVigentes(productos);
+    const pendientes = await pendientesDePago(pagina.datos.map((v) => v.id));
     return {
       ...pagina,
       datos: pagina.datos.map((variante): VarianteConTotal => ({
         variante,
         totalProducto: totales.get(variante.producto.id) ?? 0,
         precioVigente: precios.get(variante.producto.id) ?? null,
+        pendientePago: pendientes.get(variante.id) ?? 0,
       })),
     };
   },
@@ -294,6 +321,7 @@ export const stockService = {
     const variante = await varianteConStock(varianteId, POBLAR_VARIANTE);
     const totales = await totalesPorProducto([variante.producto.id]);
     const precios = await preciosVigentes([variante.producto.id]);
+    const pendientes = await pendientesDePago([varianteId]);
     const ultimosMovimientos = await em().find(
       MovimientoStock,
       { variante: varianteId },
@@ -307,6 +335,7 @@ export const stockService = {
       variante,
       totalProducto: totales.get(variante.producto.id) ?? 0,
       precioVigente: precios.get(variante.producto.id) ?? null,
+      pendientePago: pendientes.get(varianteId) ?? 0,
       ultimosMovimientos,
     };
   },

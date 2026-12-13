@@ -136,6 +136,7 @@ describe("Stock", () => {
         varianteId: variantes[0]!.id,
         disponible: 7,
         reservada: 0,
+        pendientePago: 0,
         pendiente: 0,
       });
       expect(body.datos.ultimosMovimientos).toEqual([
@@ -344,6 +345,7 @@ describe("Stock", () => {
         activo: false,
         disponible: 0,
         reservada: 0,
+        pendientePago: 0,
         pendiente: 0,
         totalProducto: 0,
         stockMinimoProducto: 12,

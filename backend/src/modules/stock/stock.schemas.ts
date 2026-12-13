@@ -17,6 +17,13 @@ export const stockPaginaSchema = esquemaPagina({
     nivel: z.enum(NIVELES_STOCK).optional(),
     /** Sin el filtro se listan activas e inactivas: los productos nuevos nacen inactivos y ya pueden tener stock. */
     activo: z.stringbool().optional(),
+    /** Variantes indicadas, separadas por comas: las de una venta que se edita. */
+    varianteIds: z
+      .string()
+      .trim()
+      .regex(/^\d{1,10}(,\d{1,10}){0,99}$/)
+      .transform((ids) => [...new Set(ids.split(',').map(Number))])
+      .optional(),
   },
 });
 export type StockPaginaDto = z.infer<typeof stockPaginaSchema>;
