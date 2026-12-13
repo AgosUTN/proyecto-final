@@ -47,6 +47,36 @@
   border-top: 1px solid var(--borde);
 }
 
+// Fila de grupo: las líneas que pertenecen a otro registro (las órdenes de una recepción, mockup 41)
+.lineas__grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--lienzo);
+}
+
+.lineas__fila + .lineas__grupo,
+.lineas__grupo + .lineas__fila {
+  border-top: 1px solid var(--borde);
+}
+
+.lineas__grupo-titulo {
+  font: var(--t-cuerpo-medio);
+  font-variant-numeric: tabular-nums;
+}
+
+.lineas__grupo-meta {
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+// Línea que requiere atención (unidades para resolver); su aviso dice por qué
+.lineas__fila--adv {
+  background: var(--adv-bg);
+}
+
 // Encabezados y celdas de cifras: a la derecha, con dígitos tabulares
 .lineas__num {
   text-align: right;
@@ -140,6 +170,26 @@
     & + & {
       border-top: 1px solid var(--borde);
     }
+  }
+
+  .lineas__grupo {
+    grid-column: 1 / -1;
+    flex-direction: column;
+    padding: var(--esp-3) 0 0;
+    background: none;
+  }
+
+  .lineas__fila + .lineas__grupo {
+    border-top: 1px solid var(--borde);
+  }
+
+  .lineas__grupo + .lineas__fila {
+    border: 1px solid var(--borde);
+  }
+
+  .lineas__fila--adv,
+  .lineas__grupo + .lineas__fila--adv {
+    border-color: var(--adv-borde);
   }
 
   // El número de la línea se omite: la tarjeta se identifica por su contenido

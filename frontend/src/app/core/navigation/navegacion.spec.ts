@@ -34,4 +34,20 @@ describe('construirMenu', () => {
     );
     expect(menu).toEqual([{ grupo: 'Inventario', items: [expect.objectContaining({ etiqueta: 'S' })] }]);
   });
+
+  it('con varios permisos, alcanza con tener uno', () => {
+    const features = [
+      feature([
+        {
+          ruta: '/r',
+          etiqueta: 'R',
+          grupo: 'Inventario',
+          permiso: ['recepciones:registrar', 'recepciones:resolver'],
+          orden: 10,
+        },
+      ]),
+    ];
+    expect(construirMenu(features, (p) => p === 'recepciones:resolver')).toHaveLength(1);
+    expect(construirMenu(features, (p) => p === 'stock:leer')).toEqual([]);
+  });
 });

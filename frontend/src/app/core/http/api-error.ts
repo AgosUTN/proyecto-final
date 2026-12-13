@@ -26,6 +26,8 @@ export class ApiError extends Error {
   readonly campos?: Record<string, string>;
   /** Lo que informó un servicio externo sobre el error, como el motivo de un rechazo de ARCA. */
   readonly detalle?: string;
+  /** Valores que superan una tolerancia de compra, con el máximo que admite cada uno. */
+  readonly excesos?: CuerpoApiError['excesos'];
 
   constructor(cuerpo: CuerpoApiError) {
     super(cuerpo.mensaje);
@@ -34,6 +36,7 @@ export class ApiError extends Error {
     this.code = cuerpo.code;
     if (cuerpo.campos) this.campos = cuerpo.campos;
     if (cuerpo.detalle) this.detalle = cuerpo.detalle;
+    if (cuerpo.excesos) this.excesos = cuerpo.excesos;
   }
 
   static desde(respuesta: HttpErrorResponse): ApiError {

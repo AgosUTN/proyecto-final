@@ -310,7 +310,7 @@
   <app-panel
     titulo="Líneas de un documento"
     variante="seccion"
-    descripcion="Una fila editable por línea, con controles de 32 px y las etiquetas solo para lectores de pantalla. Cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles. Al pie, «Agregar línea» a la izquierda y los totales a la derecha (orden de compra)."
+    descripcion="Una fila editable por línea, con controles de 32 px y las etiquetas solo para lectores de pantalla. Cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles. Al pie, «Agregar línea» a la izquierda y los totales a la derecha (orden de compra). Las líneas que pertenecen a otro registro van bajo una fila de grupo, y la que requiere atención lleva su aviso debajo (recepción)."
   >
     <div
       class="lineas"
@@ -326,7 +326,16 @@
           <span></span>
         </div>
         @for (linea of [controlLineaUno, controlLineaDos]; track $index; let i = $index) {
-          <div class="lineas__fila" role="group" [attr.aria-label]="'Línea ' + (i + 1)">
+          <div class="lineas__grupo">
+            <span class="lineas__grupo-titulo">Registro {{ i + 1 }}</span>
+            <span class="lineas__grupo-meta">Emitido el 02/12/2026; 1 línea pendiente</span>
+          </div>
+          <div
+            class="lineas__fila"
+            [class.lineas__fila--adv]="i === 1"
+            role="group"
+            [attr.aria-label]="'Línea ' + (i + 1)"
+          >
             <span class="lineas__numero">{{ i + 1 }}</span>
             <app-selector-referencia
               class="lineas__celda--ancha"
@@ -362,6 +371,9 @@
                 <app-icono nombre="eliminar" [tamanio]="16" />
               </button>
             </span>
+            @if (i === 1) {
+              <p class="lineas__aviso t-peq">Para resolver</p>
+            }
           </div>
         }
       </div>

@@ -3,6 +3,7 @@ import { components } from '@core/http/generated/api';
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
 type OrdenCompra = components['schemas']['OrdenCompraFila'];
+type LineaRecepcion = components['schemas']['LineaRecepcion'];
 
 /** Familia de color de `<app-sello>` (design-system.md, «Color»): el color dice qué hacer con el registro. */
 export type TonoEstado = 'exito' | 'adv' | 'error' | 'info' | 'neutro';
@@ -39,6 +40,13 @@ export const ESTADO_ORDEN_COMPRA: Record<OrdenCompra['estado'], Estado> = {
   COMPLETADA: { texto: 'Completada', tono: 'exito' },
   COMPLETADA_CON_FALTANTE: { texto: 'Completada con faltante', tono: 'adv' },
   CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+};
+
+/** Estado de los productos de una línea de recepción (RNS-REC-05): solo los conformes entran al stock al registrarla. */
+export const ESTADO_PRODUCTO: Record<LineaRecepcion['estadoProducto'], Estado> = {
+  CONFORME: { texto: 'Conforme', tono: 'exito' },
+  DANADO: { texto: 'Dañado', tono: 'error' },
+  INCORRECTO: { texto: 'Incorrecto', tono: 'error' },
 };
 
 /**

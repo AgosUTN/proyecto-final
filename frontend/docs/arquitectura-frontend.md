@@ -233,7 +233,8 @@ frontend/src/
    │  ├─ navigation/           feature.types.ts · navegacion.ts · breadcrumbs.ts · fichas.ts
    │  ├─ formatters/           ars.pipe.ts · importe.ts · importe.directive.ts · porcentaje.pipe.ts · fecha.pipe.ts (es-AR) · cuit.pipe.ts
    │  │                        cantidad.ts (cantidad de un movimiento de stock con su signo) · direccion.ts (domicilio
-   │  │                        y localidad de una dirección, cada uno en una línea)
+   │  │                        y localidad de una dirección, cada uno en una línea) · dia.ts (día calendario de hoy y
+   │  │                        suma de días) · texto.ts (cantidades con su unidad y nombre de una variante)
    │  ├─ estados/              estados.ts (estado backend → texto y tono de <app-sello>) · nombres.ts (texto de
    │  │                        canales, medios de pago, condiciones frente al IVA, tipos de comprobante, tipos de
    │  │                        movimiento de stock y provincias)
@@ -356,7 +357,7 @@ export interface FeatureDef {
 export interface FichaDef {
   clave: string;                   // la que usan las fuentes de los selectores: 'proveedor'
   entidad: string;                 // sobre el título del modal: 'Proveedor'
-  permiso?: Permiso;               // para ver la entidad
+  permiso?: PermisoExigido;        // para ver la entidad; con una lista, alcanza uno
   componente: () => Promise<Type<FichaIncrustable>>;   // el formulario de la entidad (sección 5.9)
   ubicacion?: string;              // por defecto, grupo y etiqueta del primer NavItem: 'Compras › Proveedores'
 }
@@ -365,7 +366,7 @@ export interface NavItem {
   ruta: string;
   etiqueta: string;
   grupo?: 'Ventas' | 'Inventario' | 'Compras' | 'Análisis' | 'Configuración'; // sin grupo: ítem suelto (Panel)
-  permiso: Permiso;
+  permiso: PermisoExigido;         // un permiso o una lista, de la que alcanza uno
   orden: number;
 }
 // Sin ícono: el menú lateral es solo texto (design-system.md).
@@ -556,6 +557,7 @@ export class ApiError extends Error {
   readonly code: string;                     // 'CATEGORIA_NOMBRE_DUPLICADO', 'VALIDACION'…
   readonly campos?: Record<string, string>;  // errores por campo: { nombre: 'CATEGORIA_NOMBRE_DUPLICADO' }
   readonly detalle?: string;                 // lo que informó un servicio externo: el motivo de un rechazo de ARCA
+  readonly excesos?: CuerpoApiError['excesos'];   // tolerancias superadas: campo, máximo admitido y exceso
   // message: el mensaje técnico del backend; la interfaz usa el catálogo
 }
 ```
@@ -768,7 +770,15 @@ servicio, que no se cambia después; edición con variantes, precio y costo con 
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
-variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
+variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `inventario/recepciones` (pestañas Recepciones e
+Incidencias, esta última para quien las resuelve: `/inventario/recepciones` y `/inventario/recepciones/incidencias`;
+listado con búsqueda y filtros por proveedor, fechas e incidencias; registro en `/inventario/recepciones/nueva`, con las
+líneas agrupadas por orden y precargadas con lo pendiente, la división de una línea por estado, las variantes que no
+figuran en las órdenes, la aprobación de una tolerancia superada y la recepción sin orden según el permiso; el remito
+escaneado se sube después de guardar y, si la subida falla, se adjunta desde la ficha; ficha en
+`/inventario/recepciones/:id/ver`, con la resolución de cada incidencia y los movimientos de stock; la bandeja agrupa las
+incidencias por recepción, las resuelve en un drawer y enlaza a la orden que puede cerrarse con faltante),
+`ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
 cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
@@ -791,7 +801,8 @@ Los maestros con página propia (categorías, usuarios, roles, proveedores, prod
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los
 «Ver» de otros formularios con las claves `categoria`, `usuario`, `rol`, `proveedor`, `producto` y `cliente-mayorista`;
 condiciones de pago registra `condicion-pago`, y órdenes de compra, `orden-compra` (la orden emitida no se edita: su
-única vista es la ficha). Los productos se muestran en solo lectura también en `:id` cuando la
+única vista es la ficha), y recepciones, `recepcion`, con el
+mismo criterio. Los productos se muestran en solo lectura también en `:id` cuando la
 sesión no tiene `productos:editar`.
 
 | Feature | Ruta | Pantallas principales | Casos de uso | Permiso de acceso |
@@ -808,7 +819,7 @@ sesión no tiene `productos:editar`.
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
 | `inventario/stock` | `/inventario/stock` | Variantes agrupadas por producto y panel de detalle (mockups 26 a 28), movimientos, ajuste manual | CUU1.1, CUU9.5 | `stock:leer`; el ajuste, `stock:ajustar` |
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período y promoción de liquidación | CUU8.1, 8.2 | `analisis:leer` |
-| `inventario/recepciones` | `/inventario/recepciones` | Recepción con remito adjunto y control contra la orden (sin OCR) | CUU4.1 a 4.4 | `recepciones:registrar` |
+| `inventario/recepciones` | `/inventario/recepciones` | Listado, registro del remito contra las órdenes con su archivo adjunto (sin OCR; mockups 41 a 43), ficha con las líneas, sus resoluciones y los movimientos, y bandeja de incidencias en `/inventario/recepciones/incidencias` | CUU4.1 a 4.4 | `recepciones:registrar` o `recepciones:resolver`; el registro, `recepciones:registrar`; las incidencias, `recepciones:resolver`; sin orden, `compras:registrar-sin-orden`; sobre la tolerancia, `compras:aprobar-tolerancia` |
 | `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante, PDF y sugerencias de reposición que precargan el alta | CUU5.1, 5.2 | `compras:gestionar`; la emisión y la orden desde la sugerencia, también `proveedores:gestionar` |
 | `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
 | `compras/proveedores` | `/compras/proveedores` | Proveedores, compromisos, pagos, cuenta corriente, vencimientos | CUU5.3, CUU6.1 a 6.3 | `proveedores:gestionar` |

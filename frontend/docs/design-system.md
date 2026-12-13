@@ -106,7 +106,7 @@ el layout usan estilos encapsulados con su layout particular, siempre con tokens
 | `.detalle` + `.datos`                                         | Detalle de un registro: `.detalle__principal` y `.detalle__lateral`, con un `app-panel sinRelleno` por grupo de datos y sus pares en `dl.datos` (un `div` por par). El estado del grupo va como `app-sello` en `panel-acciones`. Debajo de 960 px la columna lateral pasa debajo. Con `.detalle--amplio`, para tablas anchas en la columna principal, pasa debajo desde 1280 px y sus paneles se ubican en dos columnas hasta 960 px |
 | `app-cifras`                                                   | Indicadores tipográficos en una fila, no tarjetas                                                                             |
 | `app-totales`                                                  | Totales de una operación: renglones (subtotal, descuentos, envío) y el total destacado, con una nota opcional. Los importes llegan formateados |
-| `.lineas`                                                      | Líneas de un documento (mockups 34 a 37): `.lineas__tabla` con `.lineas__encabezado` y una `.lineas__fila` por línea, con las columnas en `--lineas-columnas`. Celdas `__numero`, `__cifra` (subtotal), `__quitar` y `__celda--ancha`; `__aviso` debajo de la línea; pie con `__agregar` y `__totales`. Las etiquetas de los controles quedan para lectores de pantalla y, cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles (orden de compra) |
+| `.lineas`                                                      | Líneas de un documento (mockups 34 a 37): `.lineas__tabla` con `.lineas__encabezado` y una `.lineas__fila` por línea, con las columnas en `--lineas-columnas`. Celdas `__numero`, `__cifra` (subtotal), `__quitar` y `__celda--ancha`; `__aviso` debajo de la línea; pie con `__agregar` y `__totales`. `.lineas__grupo` (`__grupo-titulo`, `__grupo-meta`) encabeza las líneas de otro registro, y `.lineas__fila--adv` marca la que requiere atención, con su aviso (recepción, mockup 41). Las etiquetas de los controles quedan para lectores de pantalla y, cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles (orden de compra, recepción) |
 | `.linea-venta__*`                                              | Campos de una fila editable dentro de `app-tabla` compacta: `__cantidad`, `__precio`, `__descuento` y `__fecha` fijan su ancho; `__falta` y `__falta-texto` marcan una cantidad mayor que el stock disponible (mostrador, venta mayorista) |
 | `app-atajos`, `app-tecla`                                      | Atajos de teclado de una pantalla operativa: `app-tecla` junto al control que acciona y `app-atajos` como leyenda. Los atiende la pantalla |
 | `app-sello`                                                    | Estado con una de las cinco familias                                                                                          |
@@ -218,7 +218,9 @@ Mockups `34` a `37` y `40` a `45`.
   documento no se registra.
 - En teléfono, una pestaña por sección (`pestanas="telefono"`).
 - Implementación: `.lineas` para la fila editable y las tarjetas, `app-selector-referencia` chico con la etiqueta
-  oculta en cada fila y `app-totales` en el pie (orden de compra, `compras/ordenes`).
+  oculta en cada fila y `app-totales` en el pie (orden de compra, `compras/ordenes`). La recepción
+  (`inventario/recepciones`) agrega `.lineas__grupo` por orden, el menú de la línea («Dividir por estado», «Quitar
+  línea») y, en lugar de totales en dinero, lo que entra al stock, lo que queda para resolver y lo pendiente.
 
 ## Formatos
 

@@ -1,7 +1,11 @@
 import { formatearArs } from '@core/formatters/ars.pipe';
-import { atributosDe } from '@core/ventas/ticket';
+import { cantidad } from '@core/formatters/texto';
 import { PlanCuotas, textoDeVencimientos } from '@shared/data-access/vencimientos';
 import { EstadoOrdenCompra, LineaOrdenCompraDto } from './models/orden-compra.dto';
+
+// Comunes a los documentos de compra: viven en core/formatters, porque las recepciones también los usan
+export { diaDeHoy, sumarDias } from '@core/formatters/dia';
+export { cantidad, cierreDeOracion, nombreVariante } from '@core/formatters/texto';
 
 /** Límites de las decisiones de implementación (ORDEN_COMPRA), los mismos que valida el backend. */
 export const LINEAS_MAXIMAS = 100;
@@ -10,31 +14,6 @@ export const OBSERVACIONES_MAXIMAS = 1000;
 export const MOTIVO_CIERRE_MAXIMO = 500;
 /** Mayor importe que admite una columna DECIMAL(12,2). */
 export const PRECIO_MAXIMO = 9_999_999_999.99;
-
-const ZONA_ARGENTINA = 'America/Argentina/Buenos_Aires';
-/** `en-CA` escribe la fecha como `AAAA-MM-DD`. */
-const DIA = new Intl.DateTimeFormat('en-CA', {
-  timeZone: ZONA_ARGENTINA,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/** Día de hoy en Argentina, como `AAAA-MM-DD`: el que la API asigna como fecha de emisión. */
-export function diaDeHoy(ahora = new Date()): string {
-  return DIA.format(ahora);
-}
-
-/** Suma días a un día calendario `AAAA-MM-DD`. */
-export function sumarDias(dia: string, dias: number): string {
-  const [anio, mes, numero] = dia.split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, numero + dias)).toISOString().slice(0, 10);
-}
-
-/** «1 línea», «12 unidades». */
-export function cantidad(n: number, singular: string, plural: string): string {
-  return n === 1 ? `1 ${singular}` : `${n.toLocaleString('es-AR')} ${plural}`;
-}
 
 /** Stock de la variante de un bien al cargarla en una orden. */
 export interface StockDeVariante {
@@ -60,22 +39,6 @@ export function stockDeVariante(v: {
     stockMinimo: v.stockMinimo,
     bajo: v.disponible + v.pendiente < v.stockMinimo,
   };
-}
-
-/** Cierra una oración con el nombre de un registro sin duplicar su punto final: «Cristalería del Sur S.A.». */
-export function cierreDeOracion(texto: string): string {
-  return texto.endsWith('.') ? texto : `${texto}.`;
-}
-
-/** Producto y atributos de una variante: «Copa de vino · Ámbar · 350 ml». */
-export function nombreVariante(v: {
-  producto: string;
-  color: string | null;
-  material: string | null;
-  tamanio: string | null;
-}): string {
-  const atributos = atributosDe(v);
-  return atributos ? `${v.producto} · ${atributos}` : v.producto;
 }
 
 /** Cantidad y precio de una línea que se está cargando: sin valor mientras el campo está vacío. */

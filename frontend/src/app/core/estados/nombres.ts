@@ -5,6 +5,7 @@ type Comprobante = components['schemas']['ComprobanteFila'];
 type Receptor = NonNullable<components['schemas']['VentaAlta']['receptor']>;
 type Movimiento = components['schemas']['MovimientoStockFila'];
 type Direccion = components['schemas']['DireccionAlta'];
+type Resolucion = components['schemas']['ResolucionIncidencia']['resolucion'];
 
 export type CanalVenta = Venta['canal'];
 export type MedioPago = Venta['medioPago'];
@@ -67,6 +68,14 @@ export const NOMBRE_TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
   AJUSTE_INVENTARIO: 'Ajuste de inventario',
   PERDIDA: 'Pérdida',
   REVERSION_VENTA: 'Reversión de venta',
+};
+
+/** Nombre de cada resolución de una incidencia de recepción (RNS-REC-06). */
+export const NOMBRE_RESOLUCION: Record<Resolucion, string> = {
+  ACEPTADO: 'Aceptación',
+  NOTA_CREDITO_PROVEEDOR: 'Nota de crédito del proveedor',
+  DEVOLUCION_AL_PROVEEDOR: 'Devolución al proveedor',
+  ESPERAR_REPOSICION: 'Reposición del proveedor',
 };
 
 /** Nombres de las jurisdicciones, en el orden en que se ofrecen en los filtros y en los formularios. */

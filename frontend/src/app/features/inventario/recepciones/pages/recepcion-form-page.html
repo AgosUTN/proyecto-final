@@ -1,0 +1,523 @@
+@if (modo() !== 'ficha') {
+  <app-cabecera compacta [titulo]="titulo()" [bajada]="noEncontrada() ? null : bajada()">
+    @if (fichaSello(); as sello) {
+      <app-sello cabecera-junto [tono]="sello.tono">{{ sello.texto }}</app-sello>
+    }
+    @if (recepcion(); as r) {
+      @if (r.tieneRemito) {
+        <button
+          cabecera-acciones
+          appBoton="secundario"
+          type="button"
+          [cargando]="moviendoRemito()"
+          [disabled]="moviendoRemito()"
+          (click)="descargarRemito()"
+        >
+          <app-icono nombre="descargar" />Descargar remito
+        </button>
+      } @else if (puedeRegistrar()) {
+        <button
+          cabecera-acciones
+          appBoton="secundario"
+          type="button"
+          [cargando]="moviendoRemito()"
+          [disabled]="moviendoRemito()"
+          (click)="adjunto.click()"
+        >
+          <app-icono nombre="documento" />Adjuntar remito
+        </button>
+      }
+      @if (r.incidenciasPendientes > 0 && puedeResolver()) {
+        <a
+          cabecera-acciones
+          appBoton="primario"
+          routerLink="/inventario/recepciones/incidencias"
+          [queryParams]="{ recepcionId: r.id }"
+          >Resolver incidencias</a
+        >
+      }
+    }
+  </app-cabecera>
+}
+
+<input
+  #adjunto
+  class="sr-only"
+  type="file"
+  [accept]="tiposRemito"
+  tabindex="-1"
+  aria-hidden="true"
+  (change)="elegirArchivo($event)"
+/>
+
+@if (noEncontrada()) {
+  <div class="panel">
+    <app-estado-vacio
+      icono="alerta"
+      titulo="La recepción solicitada no existe"
+      texto="Volver al listado para seleccionar otra recepción."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/inventario/recepciones"
+        >Ir a recepciones</a
+      >
+    </app-estado-vacio>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <div class="panel">
+    <app-estado-vacio icono="alerta" titulo="No fue posible cargar la recepción" [texto]="mensaje">
+      <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  </div>
+} @else {
+  <form
+    class="formulario"
+    [class.formulario--lectura]="lectura()"
+    [formGroup]="form"
+    (ngSubmit)="registrar()"
+    novalidate
+  >
+    @if (errorAccion() ?? (lectura() ? errorArchivo() : null); as mensaje) {
+      <app-alerta
+        tono="error"
+        rol="alert"
+        [titulo]="lectura() ? 'La acción no se completó.' : 'La recepción no se registró.'"
+        >{{ mensaje }}</app-alerta
+      >
+    }
+
+    <app-secciones-formulario
+      #ficha
+      etiqueta="Secciones de la recepción"
+      pestanas="telefono"
+      [secciones]="estado()"
+    >
+      <app-seccion-formulario seccion="remito" titulo="Remito" ancha>
+        @if (cargando()) {
+          <app-skeleton [anchos]="['80%', '60%', '70%']" />
+        } @else {
+          @let r = recepcion();
+          <div class="grilla-campos">
+            <app-selector-referencia
+              class="ocupa-2"
+              etiqueta="Proveedor"
+              obligatorio
+              formControlName="proveedorId"
+              [fuente]="fuenteProveedor"
+              [actual]="proveedorActual()"
+              [error]="errorDe('proveedorId')"
+              (seleccion)="elegirProveedor($event)"
+            />
+            <app-campo
+              etiqueta="Número de remito"
+              obligatorio
+              lecturaTexto
+              [valorLectura]="r ? r.numeroRemito : null"
+              [error]="errorDe('numeroRemito')"
+            >
+              <input
+                appInput
+                type="text"
+                autocomplete="off"
+                [attr.maxlength]="numeroMaximo"
+                formControlName="numeroRemito"
+              />
+            </app-campo>
+            <app-campo
+              etiqueta="Fecha de recepción"
+              obligatorio
+              lecturaTexto
+              [valorLectura]="r ? (r.fechaRecepcion | fecha) : null"
+              [error]="errorDe('fechaRecepcion')"
+            >
+              <input appInput type="date" [max]="hoy" formControlName="fechaRecepcion" />
+            </app-campo>
+
+            @if (r) {
+              @if (r.ordenes.length) {
+                <app-selector-referencia
+                  class="ocupa-2"
+                  etiqueta="Órdenes de compra"
+                  multiple
+                  formControlName="ordenIds"
+                  [fuente]="fuenteOrden"
+                  [actual]="ordenesActuales()"
+                />
+              } @else {
+                <app-campo
+                  class="ocupa-2"
+                  etiqueta="Órdenes de compra"
+                  lecturaTexto
+                  valorLectura="Sin orden de compra"
+                />
+              }
+              <app-campo
+                etiqueta="Remito escaneado"
+                lecturaTexto
+                [valorLectura]="r.tieneRemito ? 'Adjunto' : 'Sin adjuntar'"
+              />
+              <app-campo
+                etiqueta="Registrada por"
+                lecturaTexto
+                [valorLectura]="r.receptor + ', ' + (r.fechaRegistro | fecha: 'hora')"
+              />
+              @if (r.motivoAprobacion) {
+                <app-campo
+                  class="ocupa-2"
+                  etiqueta="Tolerancia de cantidad aprobada por"
+                  lecturaTexto
+                  [valorLectura]="(r.aprobador ?? '—') + ', ' + (r.fechaAprobacion | fecha: 'hora')"
+                />
+                <app-campo class="ocupa-todo" etiqueta="Motivo de la aprobación">
+                  <textarea appInput rows="2" formControlName="motivoAprobacion"></textarea>
+                </app-campo>
+              }
+            } @else {
+              <div class="recepcion__ordenes ocupa-2">
+                @for (clave of proveedorDeOrdenes(); track clave) {
+                  <app-selector-referencia
+                    etiqueta="Órdenes de compra"
+                    obligatorio
+                    multiple
+                    placeholder="Número de orden"
+                    formControlName="ordenIds"
+                    [maximo]="ordenesMaximas"
+                    [fuente]="fuenteOrden"
+                    [actual]="ordenesActuales()"
+                    [error]="errorOrdenes()"
+                    (seleccion)="agregarOrden($event)"
+                  />
+                } @empty {
+                  <app-campo
+                    etiqueta="Órdenes de compra"
+                    lecturaTexto
+                    [valorLectura]="form.controls.sinOrden.value ? 'Sin orden de compra' : '—'"
+                    [ayuda]="
+                      form.controls.sinOrden.value
+                        ? 'La recepción no actualiza lo pendiente de ninguna orden.'
+                        : 'Se habilitan al seleccionar el proveedor.'
+                    "
+                  />
+                }
+                @if (puedeSinOrden()) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      formControlName="sinOrden"
+                      (change)="cambiarSinOrden()"
+                    />
+                    <span>Registrar sin orden</span>
+                  </label>
+                }
+              </div>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Remito escaneado"
+                ayuda="PDF o imagen de hasta 10 MB. Opcional."
+                [error]="errorArchivo()"
+              >
+                <div class="recepcion__archivo">
+                  @if (archivo(); as elegido) {
+                    <span class="chip">
+                      <app-icono nombre="documento" [tamanio]="14" />
+                      <span class="recepcion__archivo-nombre">{{ elegido.name }}</span>
+                      <button
+                        class="chip__quitar"
+                        type="button"
+                        [attr.aria-label]="'Quitar ' + elegido.name"
+                        (click)="archivo.set(null)"
+                      >
+                        <app-icono nombre="cerrar" [tamanio]="14" />
+                      </button>
+                    </span>
+                  }
+                  <button appBoton="terciario" tamanio="sm" type="button" (click)="adjunto.click()">
+                    {{ archivo() ? 'Cambiar' : 'Adjuntar archivo' }}
+                  </button>
+                </div>
+              </app-campo>
+            }
+            @if (!r || r.observaciones) {
+              <app-campo
+                class="ocupa-todo"
+                etiqueta="Observaciones"
+                [ayuda]="'Opcional. Hasta ' + observacionesMaximas + ' caracteres.'"
+                [error]="errorDe('observaciones')"
+              >
+                <textarea
+                  appInput
+                  rows="2"
+                  [attr.maxlength]="observacionesMaximas"
+                  formControlName="observaciones"
+                ></textarea>
+              </app-campo>
+            }
+          </div>
+        }
+      </app-seccion-formulario>
+
+      <app-seccion-formulario seccion="lineas" titulo="Líneas" ancha>
+        <div seccion-cabecera class="bloque-formulario__resumen recepcion__resumen">
+          @if (lectura() ? resumenLectura() : resumenLineas(); as resumenSeccion) {
+            <span class="bloque-formulario__meta">{{ resumenSeccion }}</span>
+          }
+        </div>
+
+        @if (lectura()) {
+          @if (recepcion(); as r) {
+            <app-detalle-recepcion
+              [recepcion]="r"
+              [enlaces]="modo() === 'lectura' && veOrdenes()"
+            />
+          } @else {
+            <app-skeleton [anchos]="['90%', '90%']" />
+          }
+        } @else if (!proveedor()) {
+          <app-estado-vacio
+            titulo="Seleccionar el proveedor"
+            texto="Las líneas se precargan con lo pendiente de las órdenes de compra que se seleccionan."
+          />
+        } @else if (
+          !form.controls.sinOrden.value && !form.controls.ordenIds.value.length && !lineas.length
+        ) {
+          <app-estado-vacio
+            titulo="Seleccionar las órdenes de compra"
+            texto="Cada orden agrega sus líneas con las cantidades pendientes. Corregir las que no coincidan con el remito o con lo recibido."
+          />
+        } @else {
+          <div class="lineas recepcion__lineas" formArrayName="lineas">
+            @if (lineas.length) {
+              <div class="lineas__tabla">
+                <div class="lineas__encabezado" aria-hidden="true">
+                  <span>Variante</span>
+                  <span class="lineas__num">Pendiente</span>
+                  <span class="lineas__num">Remito</span>
+                  <span class="lineas__num">Recibida</span>
+                  <span>Estado</span>
+                  <span>Observación</span>
+                  <span></span>
+                </div>
+                @for (vista of vistas(); track vista.control; let i = $index) {
+                  @if (vista.grupo; as grupo) {
+                    <div class="lineas__grupo">
+                      <span class="lineas__grupo-titulo">{{ grupo.titulo }}</span>
+                      @if (grupo.meta) {
+                        <span class="lineas__grupo-meta">{{ grupo.meta }}</span>
+                      }
+                    </div>
+                  }
+                  @let nombre = vista.datos.variante ? nombreVariante(vista.datos.variante) : null;
+                  <div
+                    class="lineas__fila"
+                    [class.lineas__fila--adv]="vista.paraResolver"
+                    role="group"
+                    [attr.aria-label]="'Línea ' + (i + 1) + (nombre ? ', ' + nombre : '')"
+                    [formGroupName]="i"
+                  >
+                    <div class="recepcion__variante">
+                      @if (vista.continuacion) {
+                        <span class="recepcion__mismo-item">Mismo ítem, otro estado</span>
+                      } @else if (vista.datos.lineaOrdenId !== null) {
+                        <span class="recepcion__nombre">{{ nombre }}</span>
+                        <span class="recepcion__sku num">{{
+                          vista.datos.variante?.codigoSku
+                        }}</span>
+                        @if (errorDeVariante(vista.control); as mensaje) {
+                          <span class="campo__error">
+                            <app-icono nombre="alerta" [tamanio]="14" />
+                            <span>{{ mensaje }}</span>
+                          </span>
+                        }
+                      } @else {
+                        <app-selector-referencia
+                          [etiqueta]="'Variante de la línea ' + (i + 1)"
+                          etiquetaOculta
+                          tamanio="sm"
+                          placeholder="SKU o nombre del producto"
+                          formControlName="varianteId"
+                          [fuente]="fuenteDe(vista.control.controls.item.value)"
+                          [error]="errorDeVariante(vista.control)"
+                          (seleccion)="elegirVariante(vista.control, $event)"
+                        />
+                      }
+                    </div>
+                    <span class="lineas__cifra recepcion__pendiente">
+                      <span class="lineas__etiqueta">Pendiente</span>
+                      <span>{{
+                        vista.continuacion || vista.datos.lineaOrdenId === null
+                          ? '—'
+                          : vista.datos.pendiente.toLocaleString('es-AR')
+                      }}</span>
+                    </span>
+                    <app-campo etiqueta="Remito" [error]="errorDeLinea(vista, 'cantidadRemito')">
+                      <input
+                        appInput="num"
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        step="1"
+                        [max]="cantidadMaxima"
+                        formControlName="cantidadRemito"
+                      />
+                    </app-campo>
+                    <app-campo
+                      etiqueta="Recibida"
+                      [error]="errorDeLinea(vista, 'cantidadRecibida')"
+                    >
+                      <input
+                        appInput="num"
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        step="1"
+                        [max]="cantidadMaxima"
+                        formControlName="cantidadRecibida"
+                      />
+                    </app-campo>
+                    <app-campo
+                      class="recepcion__estado"
+                      etiqueta="Estado"
+                      [error]="errorDeLinea(vista, 'estadoProducto')"
+                    >
+                      <select appInput formControlName="estadoProducto">
+                        @for (opcion of vista.estados; track opcion.valor) {
+                          <option [value]="opcion.valor" [disabled]="opcion.ocupado">
+                            {{ opcion.texto }}
+                          </option>
+                        }
+                      </select>
+                    </app-campo>
+                    <app-campo
+                      class="recepcion__observacion"
+                      etiqueta="Observación"
+                      [obligatorio]="vista.paraResolver"
+                      [error]="errorDeLinea(vista, 'observacion')"
+                    >
+                      <input
+                        appInput
+                        type="text"
+                        autocomplete="off"
+                        [attr.maxlength]="observacionMaxima"
+                        formControlName="observacion"
+                      />
+                    </app-campo>
+                    <span class="lineas__quitar recepcion__menu">
+                      <app-menu-acciones
+                        [etiqueta]="'Acciones de la línea ' + (i + 1)"
+                        [acciones]="vista.acciones"
+                      />
+                    </span>
+                    @if (vista.avisos.length) {
+                      <ul class="lineas__aviso recepcion__avisos">
+                        @for (avisoLinea of vista.avisos; track avisoLinea.texto) {
+                          <li [class]="'recepcion__aviso recepcion__aviso--' + avisoLinea.tono">
+                            {{ avisoLinea.texto }}
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="lineas__pie">
+              <div class="lineas__agregar">
+                <button
+                  appBoton="terciario"
+                  tamanio="sm"
+                  type="button"
+                  [disabled]="lineas.length >= lineasMaximas"
+                  (click)="agregarVariante()"
+                >
+                  <app-icono nombre="mas" />{{
+                    form.controls.sinOrden.value
+                      ? 'Agregar variante'
+                      : 'Agregar variante que no está en las órdenes'
+                  }}
+                </button>
+                <p class="formulario__nota">
+                  Cuando una variante llega en más de un estado, «Dividir por estado» agrega otra
+                  línea desde su menú; la cantidad del remito se informa en la conforme.
+                  @if (!form.controls.sinOrden.value) {
+                    Una variante que no figura en las órdenes supera la tolerancia de cantidad.
+                  }
+                </p>
+                @if (errorLineas(); as mensaje) {
+                  <p class="campo__error recepcion__error" role="alert">
+                    <app-icono nombre="alerta" [tamanio]="14" />
+                    <span>{{ mensaje }}</span>
+                  </p>
+                }
+              </div>
+              <dl class="lineas__totales recepcion__totales">
+                <div>
+                  <dt>Entran al stock</dt>
+                  <dd>{{ resumen().entran }}</dd>
+                </div>
+                <div>
+                  <dt>Quedan para resolver</dt>
+                  <dd [class.recepcion__adv]="resumen().paraResolver">
+                    {{ resumen().paraResolver ?? 'Sin incidencias' }}
+                  </dd>
+                </div>
+                @if (!form.controls.sinOrden.value) {
+                  <div>
+                    <dt>Pendiente en las órdenes</dt>
+                    <dd>{{ resumen().pendiente }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+
+            @if (superadas() > 0) {
+              <div #avisoTolerancia class="recepcion__tolerancia">
+                <app-alerta tono="adv" rol="status" [titulo]="tituloTolerancia()">
+                  @if (puedeAprobar()) {
+                    Se registra con un motivo. Quedan registrados el usuario que la aprueba y la
+                    fecha.
+                  } @else {
+                    La sesión no tiene el permiso para aprobar tolerancias y la recepción no puede
+                    registrarse. Corregir las cantidades o solicitar el registro a un usuario con
+                    ese permiso.
+                  }
+                </app-alerta>
+              </div>
+            }
+          </div>
+          @if (superadas() > 0 && puedeAprobar()) {
+            <app-campo
+              class="recepcion__tolerancia"
+              etiqueta="Motivo de la aprobación"
+              obligatorio
+              [error]="errorMotivo()"
+            >
+              <textarea
+                appInput
+                rows="3"
+                [attr.maxlength]="motivoMaximo"
+                formControlName="motivoAprobacion"
+              ></textarea>
+            </app-campo>
+          }
+        }
+      </app-seccion-formulario>
+    </app-secciones-formulario>
+
+    @if (modo() !== 'ficha') {
+      <app-barra-acciones [aviso]="lectura() ? null : aviso()" [secciones]="ficha">
+        @if (lectura()) {
+          <a appBoton="terciario" routerLink="/inventario/recepciones">Volver</a>
+        } @else {
+          <a appBoton="terciario" routerLink="/inventario/recepciones">Cancelar</a>
+          <button appBoton="primario" type="submit" [cargando]="guardando()">
+            {{
+              superadas() > 0 && puedeAprobar() ? 'Registrar con aprobación' : 'Registrar recepción'
+            }}
+          </button>
+        }
+      </app-barra-acciones>
+    }
+  </form>
+}

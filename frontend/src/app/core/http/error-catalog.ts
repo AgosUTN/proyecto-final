@@ -100,6 +100,48 @@ const TEXTOS: Record<string, string> = {
   ORDEN_COMPRA_NO_CERRABLE:
     'Solo se cierra con faltante una orden de compra en estado Parcialmente recibida.',
 
+  // Recepciones de mercadería
+  RECEPCION_PROVEEDOR_NO_DISPONIBLE:
+    'El proveedor no existe o está inactivo. Debe seleccionarse un proveedor activo.',
+  RECEPCION_REMITO_DUPLICADO:
+    'Ya existe una recepción con ese número de remito para el proveedor.',
+  RECEPCION_FECHA_FUTURA: 'La fecha de recepción no puede ser posterior al día de hoy.',
+  RECEPCION_SIN_ORDEN_NO_PERMITIDA:
+    'La recepción debe asociarse al menos con una orden de compra. El registro sin orden requiere un permiso específico.',
+  RECEPCION_ORDEN_NO_DISPONIBLE:
+    'Una de las órdenes de compra ya no admite remitos o no corresponde al proveedor. Quitarla y seleccionarla nuevamente.',
+  RECEPCION_ORDEN_SIN_LINEAS:
+    'Cada orden de compra debe tener al menos una línea en la recepción.',
+  RECEPCION_LINEA_ORDEN_INVALIDA:
+    'La línea no corresponde a una línea de las órdenes de compra seleccionadas.',
+  RECEPCION_VARIANTE_NO_DISPONIBLE:
+    'La variante no existe, está inactiva, corresponde a un servicio o su producto no es del proveedor.',
+  RECEPCION_VARIANTE_EN_ORDEN:
+    'La variante figura en una de las órdenes de compra seleccionadas. Quitar la línea y agregar la variante nuevamente.',
+  RECEPCION_LINEA_REPETIDA:
+    'La variante ya tiene una línea en ese estado. Se admite una línea por estado.',
+  RECEPCION_LINEA_SIN_CANTIDAD: 'La línea debe informar una cantidad mayor que 0.',
+  RECEPCION_REMITO_EN_OTRA_LINEA:
+    'La cantidad del remito se informa en la línea conforme de la variante o, si no la tiene, en la primera no conforme.',
+  RECEPCION_SOBRANTE_NO_ADMITIDO:
+    'La cantidad recibida supera la del remito y lo que admite la orden de compra.',
+  RECEPCION_TOLERANCIA_SUPERADA:
+    'Supera la tolerancia de cantidad. La recepción solo se registra con el permiso para aprobar tolerancias y un motivo.',
+  RECEPCION_MOTIVO_APROBACION_REQUERIDO:
+    'La recepción supera la tolerancia de cantidad. El motivo de la aprobación es obligatorio.',
+  RECEPCION_REMITO_FORMATO:
+    'El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.',
+  RECEPCION_REMITO_YA_ADJUNTO:
+    'La recepción ya tiene el archivo del remito, que no se reemplaza.',
+  RECEPCION_LINEA_SIN_INCIDENCIA: 'La línea no tiene una incidencia para resolver.',
+  RECEPCION_LINEA_RESUELTA: 'La incidencia ya tiene una resolución, que no se modifica.',
+  RECEPCION_RESOLUCION_NO_PERMITIDA:
+    'La resolución seleccionada no corresponde a la incidencia de la línea.',
+  RECEPCION_FECHA_COMPROMETIDA_ANTERIOR:
+    'La fecha de entrega comprometida no puede ser anterior al día de hoy.',
+  RECEPCION_ORDEN_CERRADA:
+    'La orden de compra ya no admite remitos y la reposición no puede esperarse. Seleccionar otra resolución.',
+
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:
     'La categoría superior tiene productos asignados y no admite subcategorías.',

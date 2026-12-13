@@ -1,0 +1,33 @@
+// Listado de recepciones y bandeja de incidencias
+.recepciones__secciones {
+  display: block;
+  margin-bottom: var(--esp-4);
+}
+
+.recepciones__buscar {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+
+.recepciones__selector {
+  flex: 0 1 240px;
+}
+
+.recepciones__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.recepciones__chips,
+.recepciones__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.recepciones__grupo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--esp-3);
+}

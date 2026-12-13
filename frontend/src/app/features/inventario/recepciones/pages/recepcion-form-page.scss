@@ -1,0 +1,145 @@
+// Columnas de las líneas (mockup 41): variante, pendiente, remito, recibida, estado, observación y menú
+.recepcion__lineas {
+  --lineas-columnas: minmax(0, 1fr) 72px 92px 92px 128px minmax(140px, 220px) 32px;
+}
+
+.recepcion__resumen {
+  justify-content: flex-end;
+}
+
+.recepcion__ordenes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+
+.recepcion__archivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: var(--alto-control-sm);
+}
+
+.recepcion__archivo-nombre {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recepcion__variante {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recepcion__nombre {
+  font: var(--t-cuerpo-medio);
+}
+
+.recepcion__sku {
+  font: var(--t-micro);
+  font-weight: 400;
+  color: var(--carbon-600);
+}
+
+.recepcion__mismo-item {
+  padding: 6px 0 6px var(--esp-4);
+  border-left: 2px solid var(--adv-borde);
+  font: var(--t-peq);
+  color: var(--carbon-700);
+}
+
+.recepcion__avisos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recepcion__aviso {
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.recepcion__aviso--adv {
+  font-weight: 500;
+  color: var(--adv);
+}
+
+.recepcion__aviso--error {
+  font-weight: 500;
+  color: var(--error);
+}
+
+.recepcion__totales {
+  margin-top: 0;
+  margin-bottom: 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--esp-4);
+    padding-bottom: var(--esp-2);
+    border-bottom: 1px solid var(--borde);
+  }
+
+  dt {
+    color: var(--carbon-700);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--t-cuerpo-medio);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .recepcion__adv {
+    color: var(--adv);
+  }
+}
+
+.recepcion__error {
+  margin: 0;
+}
+
+.recepcion__tolerancia {
+  max-width: 760px;
+}
+
+// Tarjetas (mockup 43): la variante con su menú, las tres cantidades en una fila y los demás campos a todo el ancho
+@container lineas (max-width: 640px) {
+  .recepcion__lineas .lineas__fila {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .recepcion__variante {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+
+  .recepcion__menu {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .recepcion__pendiente {
+    flex-direction: column;
+    align-self: start;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .recepcion__estado,
+  .recepcion__observacion {
+    grid-column: 1 / -1;
+  }
+}

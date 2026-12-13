@@ -2935,9 +2935,9 @@ export interface paths {
         };
         /**
          * Listar proveedores
-         * @description Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores.
+         * @description Búsqueda por razón social, correo electrónico o CUIT, con o sin guiones (`q`), y filtro por condición tributaria. Los proveedores inactivos se omiten salvo con `incluirInactivos=true`. Con `productos:leer` se consulta para filtrar productos y asignarles proveedores; con `recepciones:registrar`, para elegir el proveedor de una recepción.
          *
-         *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`.
+         *     Permiso requerido: uno de `proveedores:gestionar`, `productos:leer`, `recepciones:registrar`.
          */
         get: {
             parameters: {
@@ -10292,6 +10292,911 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recepciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las recepciones de mercadería
+         * @description Búsqueda por número de remito o razón social del proveedor (`q`). Filtros por proveedor, rango de días de recepción (`desde` y `hasta`, inclusive) y `conIncidencias` (líneas no conformes o con faltante sin resolver). Lo más reciente primero, salvo otra dirección.
+         *
+         *     Permiso requerido: uno de `recepciones:registrar`, `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "remito" | "proveedor" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId?: number;
+                    desde?: string;
+                    hasta?: string;
+                    conIncidencias?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de recepciones. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionFila"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Registrar una recepción
+         * @description Registra el remito en una sola operación, contra una o más órdenes del proveedor o, con `compras:registrar-sin-orden`, sin orden. Cada ítem (línea de orden o variante) tiene una línea por estado; la cantidad del remito va en la conforme o, si no la hay, en la primera no conforme (RNS-REC-08). Las unidades conformes entran al stock y suman lo recibido en la orden, que pasa a PARCIALMENTE_RECIBIDA o a COMPLETADA. Si un ítem supera la tolerancia de cantidad, el error informa cada línea con su máximo y su exceso (`excesos`); se registra con `compras:aprobar-tolerancia` y `motivoAprobacion`. Los errores de una línea apuntan a `lineas.N.<campo>`.
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecepcionAlta"];
+                };
+            };
+            responses: {
+                /** @description Recepción registrada. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECEPCION_PROVEEDOR_NO_DISPONIBLE`: El proveedor no existe o está inactivo.
+                 *
+                 *     `RECEPCION_REMITO_DUPLICADO`: Ya existe una recepción con ese número de remito para el proveedor.
+                 *
+                 *     `RECEPCION_FECHA_FUTURA`: La fecha de recepción no puede ser posterior al día de hoy.
+                 *
+                 *     `RECEPCION_SIN_ORDEN_NO_PERMITIDA`: La recepción debe asociarse con al menos una orden de compra.
+                 *
+                 *     `RECEPCION_ORDEN_NO_DISPONIBLE`: La orden de compra no es del proveedor, no es de bienes o no tiene cantidades por recibir.
+                 *
+                 *     `RECEPCION_ORDEN_SIN_LINEAS`: Cada orden de compra asociada debe tener al menos una línea en la recepción.
+                 *
+                 *     `RECEPCION_LINEA_ORDEN_INVALIDA`: La línea no corresponde a una línea de las órdenes asociadas con esa variante.
+                 *
+                 *     `RECEPCION_VARIANTE_NO_DISPONIBLE`: La variante no existe, está inactiva, no es de un bien o su producto no es del proveedor.
+                 *
+                 *     `RECEPCION_VARIANTE_EN_ORDEN`: La variante figura en una orden asociada: la línea debe indicar su línea de orden.
+                 *
+                 *     `RECEPCION_LINEA_REPETIDA`: El ítem ya tiene una línea en ese estado. Cada ítem admite una línea por estado.
+                 *
+                 *     `RECEPCION_LINEA_SIN_CANTIDAD`: La línea debe informar una cantidad del remito o una cantidad recibida mayor que 0.
+                 *
+                 *     `RECEPCION_REMITO_EN_OTRA_LINEA`: La cantidad del remito se informa en la línea conforme del ítem o, si no la tiene, en la primera no conforme.
+                 *
+                 *     `RECEPCION_SOBRANTE_NO_ADMITIDO`: La cantidad recibida supera la del remito y lo que admite la tolerancia de cantidad de la orden de compra.
+                 *
+                 *     `RECEPCION_TOLERANCIA_SUPERADA`: La recepción supera la tolerancia de cantidad. Solo se registra con el permiso para aprobar tolerancias y un motivo.
+                 *
+                 *     `RECEPCION_MOTIVO_APROBACION_REQUERIDO`: La recepción supera la tolerancia de cantidad: el motivo de la aprobación es obligatorio.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/ordenes-por-recibir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar las órdenes de un proveedor que pueden recibir un remito
+         * @description Órdenes de bienes del proveedor, ENVIADA o PARCIALMENTE_RECIBIDA, con alguna línea con cantidad por consumir. Búsqueda por número (`q`). Cada una con todas sus líneas: lo pendiente sin tolerancia, que precarga la recepción, y el máximo que admite la tolerancia de cantidad (0 en una línea ya consumida).
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de órdenes por recibir. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["OrdenPorRecibir"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/variantes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar las variantes del proveedor para agregar a una recepción
+         * @description Variantes activas de bienes activos que tienen al proveedor entre sus proveedores, para agregar una que no figura en las órdenes (RNS-REC-04). Búsqueda por SKU, nombre o código interno del producto (`q`).
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "producto" | "sku";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de variantes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VarianteElegibleOrdenCompra"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/incidencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las incidencias sin resolver
+         * @description Líneas no conformes y líneas con faltante según el remito que todavía no tienen resolución (CUU4.4), con su recepción, su proveedor, su orden y su variante. Filtros por proveedor y recepción. Lo más reciente primero.
+         *
+         *     Permiso requerido: `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: number;
+                    tamanio?: number;
+                    orden?: "fecha" | "id";
+                    direccion?: "asc" | "desc";
+                    q?: string;
+                    proveedorId?: number;
+                    recepcionId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de incidencias. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["IncidenciaRecepcion"][];
+                            total: number;
+                            pagina: number;
+                            tamanio: number;
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener una recepción
+         * @description Cabecera, órdenes asociadas, líneas con su estado, su faltante y su resolución, y los movimientos de stock que generó.
+         *
+         *     Permiso requerido: uno de `recepciones:registrar`, `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle de la recepción. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/{id}/remito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjuntar el archivo del remito
+         * @description Recibe el remito escaneado como cuerpo binario, PDF, JPG, PNG o WebP, de hasta 10 MB. Se adjunta una sola vez, después de registrar la recepción, y no se reemplaza.
+         *
+         *     Permiso requerido: `recepciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description Recepción con el remito adjunto. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECEPCION_REMITO_FORMATO`: El archivo del remito debe ser un PDF o una imagen JPG, PNG o WebP.
+                 *
+                 *     `RECEPCION_REMITO_YA_ADJUNTO`: La recepción ya tiene el archivo del remito adjunto.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/{id}/remito/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el archivo del remito
+         * @description Devuelve el remito tal como se adjuntó, para descargar. Responde 404 si la recepción no lo tiene.
+         *
+         *     Permiso requerido: uno de `recepciones:registrar`, `recepciones:resolver`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo del remito. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recepciones/lineas/{lineaId}/resolucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolver la incidencia de una línea
+         * @description Una sola vez, sin edición posterior (RNS-REC-06). Línea DAÑADO o INCORRECTO: ACEPTADO, NOTA_CREDITO_PROVEEDOR, DEVOLUCION_AL_PROVEEDOR o ESPERAR_REPOSICION. Línea conforme con faltante: ESPERAR_REPOSICION, NOTA_CREDITO_PROVEEDOR o ACEPTADO. ACEPTADO en una no conforme ingresa sus unidades al stock y las suma a lo recibido en la orden; ESPERAR_REPOSICION exige `fechaEntregaComprometida`, no anterior al día de hoy, y libera lo no recibido para que otro remito lo consuma.
+         *
+         *     Permiso requerido: `recepciones:resolver`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResolucionIncidencia"];
+                };
+            };
+            responses: {
+                /** @description Recepción con la resolución. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecepcionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `RECEPCION_LINEA_SIN_INCIDENCIA`: La línea es conforme y no tiene faltante: no hay incidencia para resolver.
+                 *
+                 *     `RECEPCION_LINEA_RESUELTA`: La incidencia de la línea ya tiene una resolución, que no se modifica.
+                 *
+                 *     `RECEPCION_RESOLUCION_NO_PERMITIDA`: La resolución no corresponde a la incidencia de la línea.
+                 *
+                 *     `RECEPCION_FECHA_COMPROMETIDA_ANTERIOR`: La fecha de entrega comprometida no puede ser anterior al día de hoy.
+                 *
+                 *     `RECEPCION_ORDEN_CERRADA`: La orden de compra de la línea ya no admite remitos: la reposición no puede esperarse.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10661,6 +11566,31 @@ export interface components {
         OrdenCompraCierreConFaltante: {
             motivo: string;
         };
+        RecepcionAlta: {
+            proveedorId: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            observaciones?: string | null;
+            ordenIds: number[];
+            lineas: components["schemas"]["LineaRecepcionAlta"][];
+            motivoAprobacion?: string | null;
+        };
+        LineaRecepcionAlta: {
+            lineaOrdenId: number | null;
+            varianteId: number;
+            cantidadRemito: number;
+            cantidadRecibida: number;
+            /** @enum {string} */
+            estadoProducto: "CONFORME" | "DANADO" | "INCORRECTO";
+            observacion?: string | null;
+        };
+        ResolucionIncidencia: {
+            /** @enum {string} */
+            resolucion: "ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION";
+            fechaEntregaComprometida?: string | null;
+            observacion?: string | null;
+        };
         ApiError: {
             status: number;
             code: string;
@@ -10669,6 +11599,12 @@ export interface components {
                 [key: string]: string;
             };
             detalle?: string;
+            excesos?: components["schemas"]["ExcesoTolerancia"][];
+        };
+        ExcesoTolerancia: {
+            campo: string;
+            maximo: number;
+            exceso: number;
         };
         InicioSesion: {
             usuario: components["schemas"]["UsuarioSesion"] | null;
@@ -11360,6 +12296,140 @@ export interface components {
             cuit: string;
             plazoEntregaDias: number;
             variantes: number;
+        };
+        RecepcionFila: {
+            id: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            proveedorId: number;
+            proveedor: string;
+            ordenes: string[];
+            unidadesRecibidas: number;
+            incidenciasPendientes: number;
+            receptor: string;
+        };
+        RecepcionDetalle: {
+            id: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            proveedorId: number;
+            proveedor: string;
+            unidadesRecibidas: number;
+            incidenciasPendientes: number;
+            receptor: string;
+            cuitProveedor: string;
+            observaciones: string | null;
+            /** Format: date-time */
+            fechaRegistro: string;
+            aprobador: string | null;
+            fechaAprobacion: string | null;
+            motivoAprobacion: string | null;
+            tieneRemito: boolean;
+            ordenes: components["schemas"]["OrdenDeRecepcion"][];
+            lineas: components["schemas"]["LineaRecepcion"][];
+            movimientos: components["schemas"]["MovimientoDeRecepcion"][];
+        };
+        OrdenDeRecepcion: {
+            id: number;
+            numeroOrden: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            cerrable: boolean;
+        };
+        LineaRecepcion: {
+            id: number;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            lineaOrdenId: number | null;
+            ordenId: number | null;
+            numeroOrden: string | null;
+            cantidadSolicitada: number;
+            cantidadRemito: number;
+            cantidadRecibida: number;
+            diferencia: number;
+            /** @enum {string} */
+            estadoProducto: "CONFORME" | "DANADO" | "INCORRECTO";
+            observacion: string | null;
+            faltante: number;
+            incidencia: boolean;
+            resolucionesPermitidas: ("ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION")[];
+            resolucion: ("ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION") | null;
+            fechaEntregaComprometida: string | null;
+            fechaResolucion: string | null;
+            observacionResolucion: string | null;
+            usuarioResolucion: string | null;
+        };
+        MovimientoDeRecepcion: {
+            id: number;
+            /** @enum {string} */
+            tipo: "ENTRADA_COMPRA" | "VENTA_MOSTRADOR" | "VENTA_ML" | "VENTA_ECOMMERCE" | "VENTA_REDES_SOCIALES" | "VENTA_MAYORISTA" | "DEVOLUCION" | "AJUSTE_INVENTARIO" | "PERDIDA" | "REVERSION_VENTA";
+            /** Format: date-time */
+            fecha: string;
+            lineaRecepcionId: number;
+            varianteId: number;
+            codigoSku: string;
+            producto: string;
+            cantidad: number;
+            usuario: string | null;
+        };
+        OrdenPorRecibir: {
+            id: number;
+            numeroOrden: string;
+            /** Format: date */
+            fechaEmision: string;
+            /** Format: date */
+            fechaEntregaEstimada: string;
+            /** @enum {string} */
+            estado: "ENVIADA" | "PARCIALMENTE_RECIBIDA" | "COMPLETADA" | "COMPLETADA_CON_FALTANTE" | "CANCELADA";
+            lineas: components["schemas"]["LineaPorRecibir"][];
+        };
+        LineaPorRecibir: {
+            lineaOrdenId: number;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            cantidadSolicitada: number;
+            cantidadRecibida: number;
+            cantidadConsumida: number;
+            pendiente: number;
+            maximo: number;
+            toleranciaPorcentaje: number;
+        };
+        IncidenciaRecepcion: {
+            lineaId: number;
+            recepcionId: number;
+            numeroRemito: string;
+            /** Format: date */
+            fechaRecepcion: string;
+            proveedorId: number;
+            proveedor: string;
+            orden: components["schemas"]["OrdenDeRecepcion"] | null;
+            varianteId: number;
+            codigoSku: string;
+            productoId: number;
+            producto: string;
+            color: string | null;
+            material: string | null;
+            tamanio: string | null;
+            /** @enum {string} */
+            estadoProducto: "CONFORME" | "DANADO" | "INCORRECTO";
+            cantidadRemito: number;
+            cantidadRecibida: number;
+            noConformes: number;
+            faltante: number;
+            observacion: string | null;
+            resolucionesPermitidas: ("ACEPTADO" | "NOTA_CREDITO_PROVEEDOR" | "DEVOLUCION_AL_PROVEEDOR" | "ESPERAR_REPOSICION")[];
         };
     };
     responses: never;

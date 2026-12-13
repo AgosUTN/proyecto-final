@@ -8,8 +8,17 @@ export const recepcionesFeature: FeatureDef = {
       ruta: '/inventario/recepciones',
       etiqueta: 'Recepciones',
       grupo: 'Inventario',
-      permiso: 'recepciones:registrar',
+      // Quien resuelve las incidencias (compras) puede no registrar recepciones
+      permiso: ['recepciones:registrar', 'recepciones:resolver'],
       orden: 40,
+    },
+  ],
+  fichas: [
+    {
+      clave: 'recepcion',
+      entidad: 'Recepción',
+      permiso: ['recepciones:registrar', 'recepciones:resolver'],
+      componente: () => import('./pages/recepcion-form-page').then((m) => m.default),
     },
   ],
 };
