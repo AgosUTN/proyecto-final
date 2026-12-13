@@ -31,11 +31,16 @@ services:
     environment:
       NODE_ENV: ${APP_ENV}
       PORT: 3000
-      DB_HOST: mysql
-      DB_PORT: 3306
-      DB_NAME: ${MYSQL_DATABASE}
-      DB_USER: ${MYSQL_USER}
-      DB_PASSWORD: ${MYSQL_PASSWORD}
+      # Base de datos: la del servicio mysql o, con las variables DB_*, una base compartida en otro servidor
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-${MYSQL_DATABASE}}
+      DB_USER: ${DB_USER:-${MYSQL_USER}}
+      DB_PASSWORD: ${DB_PASSWORD:-${MYSQL_PASSWORD}}
+      # Los tests usan siempre la base de prueba del servicio mysql, nunca la compartida
+      PRUEBAS_DB_NAME: ${MYSQL_DATABASE}_test
+      PRUEBAS_DB_USER: ${MYSQL_USER}
+      PRUEBAS_DB_PASSWORD: ${MYSQL_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
       CORS_ORIGIN: ${CORS_ORIGIN}
@@ -59,6 +64,8 @@ services:
       # de la aplicación se configuran en Configuración › Integraciones
       SERVICIO_TIENDANUBE: ${SERVICIO_TIENDANUBE:-}
       TIENDANUBE_API_VERSION: ${TIENDANUBE_API_VERSION:-}
+      # «activa» (por defecto) o «inactiva»: con una base compartida, un solo backend sincroniza con la tienda
+      TIENDANUBE_SINCRONIZACION: ${TIENDANUBE_SINCRONIZACION:-}
       DS_API_URL: http://ds-api:8000
     command: [
         "./node_modules/.bin/nodemon",

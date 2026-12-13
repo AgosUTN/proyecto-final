@@ -91,7 +91,8 @@ async function main() {
     logger.info(`API de negocio escuchando en el puerto ${env.PORT}`);
   });
   // Envía a Tiendanube los cambios pendientes (convenciones, sección 7.12)
-  iniciarSincronizador(orm);
+  if (env.TIENDANUBE_SINCRONIZACION === "activa") iniciarSincronizador(orm);
+  else logger.info("TIENDANUBE_SINCRONIZACION está inactiva: la sincronización con la tienda la realiza otro backend.");
 }
 
 main().catch((error: unknown) => {

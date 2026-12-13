@@ -69,6 +69,14 @@ const variables = z.object({
     (valor) => (valor === '' ? undefined : valor),
     z.string().regex(/^(\d{4}-\d{2}|v1)$/).default('2025-03'),
   ),
+  /**
+   * Si este backend envía los cambios a la tienda online e importa sus compras. Con una base compartida por varios, solo
+   * uno la tiene activa.
+   */
+  TIENDANUBE_SINCRONIZACION: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['activa', 'inactiva']).default('activa'),
+  ),
 });
 
 /**

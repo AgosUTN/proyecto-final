@@ -6,6 +6,14 @@ if (!process.env.DB_NAME) {
   throw new Error('Variables de entorno ausentes. Ejecutar los tests con: docker compose exec backend npm test');
 }
 process.env.NODE_ENV = 'test';
+// Con una base compartida configurada en DB_*, los tests siguen en la base de prueba del servicio mysql
+if (process.env.PRUEBAS_DB_NAME) {
+  process.env.DB_HOST = 'mysql';
+  process.env.DB_PORT = '3306';
+  process.env.DB_NAME = process.env.PRUEBAS_DB_NAME;
+  process.env.DB_USER = process.env.PRUEBAS_DB_USER;
+  process.env.DB_PASSWORD = process.env.PRUEBAS_DB_PASSWORD;
+}
 if (!process.env.DB_NAME.endsWith('_test')) process.env.DB_NAME = `${process.env.DB_NAME}_test`;
 // Los tests nunca se comunican con servicios externos, aunque el entorno del contenedor los tenga configurados
 process.env.SERVICIO_ARCA = 'simulado';
