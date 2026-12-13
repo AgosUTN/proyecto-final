@@ -293,7 +293,7 @@
               etiqueta="Costo de envío"
               prefijo="$"
               obligatorio
-              ayuda="Con 0, el envío no tiene costo para el comprador."
+              [ayuda]="envioPropuesto.ayuda()"
               [error]="errorDe(envio.controls.totalEnvio)"
             >
               <input
@@ -303,6 +303,7 @@
                 inputmode="decimal"
                 autocomplete="off"
                 formControlName="totalEnvio"
+                (input)="envioPropuesto.editado.set(true)"
               />
             </app-campo>
           </div>

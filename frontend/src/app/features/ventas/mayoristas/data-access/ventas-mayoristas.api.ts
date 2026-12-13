@@ -1,6 +1,7 @@
 import { HttpClient, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { ConsultaEnvio, PropuestaEnvio } from '@core/ventas/envio';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
 import { ConsultaReferencia } from '@shared/ui';
@@ -17,6 +18,11 @@ export class VentasMayoristasApi {
 
   /** Datos fiscales del negocio, para `httpResource<Respuesta<DatosFiscalesDto>>`. */
   readonly datosFiscalesUrl = 'datos-fiscales';
+
+  /** Datos del cliente, para `httpResource<Respuesta<ClienteMayoristaDetalleDto>>`: su dirección de entrega. */
+  clienteUrl(clienteId: number): string {
+    return `clientes-mayoristas/${clienteId}`;
+  }
 
   /** Crédito y cuotas impagas del cliente, para `httpResource<Respuesta<CuentaCorrienteDto>>`. */
   cuentaCorrienteUrl(clienteId: number): string {
@@ -68,6 +74,14 @@ export class VentasMayoristasApi {
   cobrarCuota(ventaId: number, cuotaId: number, monto: number): Observable<VentaDetalleDto> {
     return this.http
       .post<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}/cuotas/${cuotaId}/cobrar`, { monto })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Costo de envío que propone la tarifa de la provincia de entrega (decisiones de implementación, TARIFA_ENVIO). */
+  propuestaEnvio(consulta: ConsultaEnvio): Observable<PropuestaEnvio> {
+    const params = { provincia: consulta.provincia, totalSinEnvio: consulta.totalSinEnvio };
+    return this.http
+      .get<Respuesta<PropuestaEnvio>>('tarifas-de-envio/propuesta', { params })
       .pipe(map((r) => r.datos));
   }
 }

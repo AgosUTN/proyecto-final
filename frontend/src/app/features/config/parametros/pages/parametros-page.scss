@@ -6,3 +6,12 @@
 .parametros__aviso {
   padding: var(--esp-3) var(--esp-4) 0;
 }
+
+.tarifas__herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
+}

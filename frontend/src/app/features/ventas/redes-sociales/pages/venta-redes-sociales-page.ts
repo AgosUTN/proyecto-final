@@ -92,6 +92,7 @@ import {
   VentaAltaDto,
   VentaDto,
 } from '../data-access/models/redes-sociales.dto';
+import { proponerEnvio } from '@core/ventas/envio';
 import { RedesSocialesApi } from '../data-access/redes-sociales.api';
 import { fuenteVariantes } from '../data-access/referencias';
 
@@ -259,6 +260,21 @@ export default class VentaRedesSocialesPage {
     return this.conEnvio() && costo !== null && costo >= 0 && costo <= PRECIO_MAXIMO ? costo : 0;
   });
   private readonly entregaEnviada = signal(false);
+  private readonly provinciaEntrega = toSignal(this.direccion.controls.provincia.valueChanges, {
+    initialValue: this.direccion.controls.provincia.value,
+  });
+  /** Costo que propone la tarifa de la provincia; quien registra la venta puede informar otro (TARIFA_ENVIO). */
+  protected readonly envioPropuesto = proponerEnvio({
+    consulta: computed(() => {
+      const provincia = this.provinciaEntrega();
+      if (!this.conEnvio() || !provincia) return null;
+      return { provincia, totalSinEnvio: calcularTicket(this.lineas(), this.reglas(), 0).total };
+    }),
+    pedir: (consulta) => this.api.propuestaEnvio(consulta),
+    aplicar: (importe) => {
+      if (this.envio.enabled) this.envio.controls.totalEnvio.setValue(importe);
+    },
+  });
 
   // --- Importes --------------------------------------------------------------------------------
   protected readonly totales = computed(() =>
@@ -775,6 +791,7 @@ export default class VentaRedesSocialesPage {
     this.lineas.set([]);
     this.modalidadElegida.set('RETIRO');
     this.envio.reset();
+    this.envioPropuesto.editado.set(false);
     this.entregaEnviada.set(false);
     this.medioElegido.set(null);
     this.comprobante.set('TICKET');

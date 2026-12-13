@@ -224,8 +224,43 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
 
 describe('VentaRedesSocialesPage', () => {
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
+    const backend = TestBed.inject(HttpTestingController);
+    // Las propuestas de envío sin responder no cambian lo que se registra
+    backend.match((r) => r.url === 'tarifas-de-envio/propuesta');
+    backend.verify();
     vi.restoreAllMocks();
+  });
+
+  it('TARIFA_ENVIO: propone el costo de la tarifa de la provincia y respeta el que se informa', async () => {
+    const { backend, raiz, texto, pulsar, agregar, cambiar } = await crear();
+    await agregar();
+    await pulsar('Envío a domicilio');
+    expect(texto()).toContain('Seleccionar la provincia para proponer la tarifa.');
+    const provincia = raiz.querySelector('[formcontrolname="provincia"]') as HTMLSelectElement;
+    provincia.selectedIndex = [...provincia.options].findIndex((o) => o.text === 'Santa Fe');
+    provincia.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(350);
+    const propuesta = backend.expectOne((r) => r.url === 'tarifas-de-envio/propuesta');
+    expect(propuesta.request.params.get('provincia')).toBe('SANTA_FE');
+    expect(propuesta.request.params.get('totalSinEnvio')).toBe('4500');
+    propuesta.flush({
+      datos: {
+        provincia: 'SANTA_FE',
+        importe: 2800,
+        envioGratis: false,
+        diasEntrega: 4,
+        fechaEntregaEstimada: '2026-12-17',
+      },
+    });
+    await esperar();
+    const costo = raiz.querySelector('[formcontrolname="totalEnvio"]') as HTMLInputElement;
+    expect(costo.value).toBe('2.800');
+    expect(texto()).toContain('Tarifa de Santa Fe: $2.800.');
+    expect(texto()).toContain('Envío$2.800');
+
+    await cambiar('[formcontrolname="totalEnvio"]', '1000');
+    expect(texto()).toContain('Se informó otro costo.');
+    expect(texto()).toContain('Envío$1.000');
   });
 
   it('CUU12.1: registra una venta con retiro en el local, sin datos de entrega', async () => {
