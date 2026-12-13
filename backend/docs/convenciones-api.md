@@ -560,7 +560,9 @@ servicio no escribe la auditoría a mano.
 
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
-  sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
+  sus valores, como `hashContrasena`), `ignorar` (propiedades que no se auditan, como `ultimoAcceso`) y `cuando` (la
+  entidad se audita solo si la condición se cumple). `Venta`, `LineaVenta` y `Cuota` se auditan únicamente durante la
+  edición de una venta, con `contextoEdicion` (`modules/ventas/edicion.contexto.ts`). Hoy se auditan siempre
   `Categoria`, `ClienteMayorista`, `CondicionPago`, `Producto`, `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
   marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
@@ -581,6 +583,10 @@ servicio no escribe la auditoría a mano.
 - El esquema se sincroniza al arrancar con `orm.schema.update({ safe: true })`: crea tablas y columnas, pero no
   borra. Para sumar una entidad alcanza con registrarla en `ENTIDADES` (sección 2.3).
 - Por ahora no se usan migraciones ni seeders.
+- **Conexión.** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` definen la base. Sin ellas, Docker Compose usa
+  el servicio `mysql` con los datos `MYSQL_*`; con ellas, en `.env`, el sistema opera sobre una base compartida en otro
+  servidor. Los tests usan siempre la base de prueba del servicio local (`PRUEBAS_DB_NAME`, `PRUEBAS_DB_USER` y
+  `PRUEBAS_DB_PASSWORD`), porque vacían sus tablas.
 - Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
   «Administrador» con todos los permisos del catálogo y el usuario definido por `ADMIN_USUARIO`, `ADMIN_EMAIL` y
   `ADMIN_CONTRASENA`. Si ya existen usuarios, no hace nada; si faltan esas variables, lo informa en el log. Cada
@@ -634,13 +640,14 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
 
 - Cada módulo declara sus manejadores (`{ evento, modulo, manejar(ventaId) }`) y los agrega en su línea de
   `modules/index.ts` (`manejadoresVenta`). `crearApp` los registra al arrancar.
-- Eventos: `COMPLETADA` (el cobro quedó confirmado y el stock, descontado) y `CANCELADA`.
+- Eventos: `COMPLETADA` (el cobro quedó confirmado y el stock, descontado), `EDITADA` (los datos de la venta se
+  modificaron, sección 7.13) y `CANCELADA`.
 - El servicio de ventas llama a `notificarEventoDeVenta(evento, ventaId)` dentro de su transacción: `em()` devuelve el
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declara `comprobantes` (`comprobantes.eventos.ts`): emite el ticket de la venta completada y la nota de
-  crédito de la venta cancelada. Pedidos registrará la creación del pedido de una venta completada.
+- Hoy los declara `comprobantes` (`comprobantes.eventos.ts`): emite el ticket de la venta completada, corrige el
+  de la venta editada y emite la nota de crédito de la venta cancelada. Pedidos registrará la creación del pedido de una venta completada.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
 ### 7.9 Correo electrónico
@@ -788,8 +795,15 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   tienda responde 409 `VENTA_GESTIONADA_EN_LA_TIENDA` a la cancelación, la confirmación del cobro y el cambio de medio
   de pago. `GET /api/tiendanube/compras` (`parametros:editar`) lista las compras con filtros por estado y entrega;
   `POST /api/tiendanube/compras/:id/reintentar` (`parametros:editar`) y `POST /api/tiendanube/compras/:id/descartar`
-  (`ventas:cancelar`) resuelven las que tienen un problema; `GET /api/tiendanube/compras/venta/:ventaId` (`ventas:leer`
-  o `ventas:registrar`) informa la compra de una venta, o `null`.
+  (`ventas:cancelar`) resuelven las que tienen un problema; `GET /api/tiendanube/compras/venta/:ventaId` (`ventas:leer`,
+  `ventas:registrar` o `ventas:editar`) informa la compra de una venta, o `null`.
+- **Completar una compra.** `GET /api/tiendanube/compras/:id/para-completar` (`ventas:editar`) lee en Tiendanube una
+  compra con problema sin venta e informa sus productos, con la variante vinculada o la que coincide por su SKU como
+  propuesta, su comprador y su entrega. `POST /api/tiendanube/compras/:id/completar` (`ventas:editar`) la registra como
+  venta con las variantes, el comprador y la entrega indicados. Las cantidades y los precios son los de la compra. Si la
+  compra cambió en Tiendanube desde la consulta (`fechaActualizacion`), responde 409 `TIENDANUBE_COMPRA_MODIFICADA`.
+- **Sincronización en un solo entorno.** `TIENDANUBE_SINCRONIZACION=inactiva` impide que el servidor arranque el
+  sincronizador: con una base compartida (sección 7.5), lo ejecuta un solo entorno.
 - **Categorías.** `POST /api/tiendanube/categorias/importar` (`parametros:editar`) importa las categorías de la tienda:
   vincula o crea cada una con el servicio de categorías e informa las omitidas con su motivo.
 - **Sin transacciones abiertas.** Ninguna solicitud a Tiendanube se hace dentro de una transacción: el estado de la
@@ -809,6 +823,21 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   ,98 queda sin respuesta, como en ARCA. Los tests reinician la tienda con `reiniciarTiendanubeSimulado`, leen lo
   publicado con `tiendaSimulada()`, registran o modifican compras de la tienda con `registrarCompraSimulada` y
   prueban el cliente real con `vi.spyOn(globalThis, 'fetch')`.
+
+### 7.13 Edición de una venta
+
+`PUT /api/ventas/:id` (`ventas:editar`; en una venta mayorista, también `mayoristas:administrar`) reemplaza los datos de
+una venta no facturada (decisiones de implementación, `VENTA`, «Edición»). Lo resuelve `ventas-edicion.service.ts`, con
+las condiciones en `ventas-edicion.reglas.ts` y los datos del historial en `ventas-edicion.cambios.ts`.
+
+- **Versión.** `GET /api/ventas/:id` informa `version` y `edicion` (`editable`, el motivo que la impide y hasta cuándo
+  se admite). La edición envía la versión que leyó: si la venta cambió después, responde 409 `VENTA_MODIFICADA`.
+- **Una transacción.** Los importes, las cuotas, los movimientos de stock por la diferencia, el ticket corregido (evento
+  `EDITADA`), la auditoría y el registro del historial (`edicion_venta`) se confirman o se revierten juntos.
+- **Consultas que abre el permiso.** Con `ventas:editar` se consultan el detalle de la venta, los datos fiscales, los
+  medios de pago, los canales, el stock y el descuento vigente, que necesita el formulario.
+- **Stock.** `GET /api/stock` admite `varianteIds=1,2` (hasta 100) e informa `pendientePago`: las unidades de la variante en
+  ventas pendientes de cobro. Es informativo y no impide vender.
 
 ---
 

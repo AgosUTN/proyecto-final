@@ -62,11 +62,11 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `58-facturacion-pendientes-escritorio.png` | Listado con acción masiva | Facturación: ventas pendientes de facturación, con selección y emisión en lote |
 | `59-facturacion-telefono.png` | Listado en teléfono | Comprobantes apilados como lista |
 | `60-datos-fiscales-escritorio.png` | Formulario de un registro | Parámetros: datos fiscales del negocio |
-| `61-datos-fiscales-telefono.png` | Formulario de un registro en teléfono | Datos fiscales en teléfono: un campo por renglón y la acción a todo el ancho |
+| `61-datos-fiscales-telefono.png` | Formulario de un registro en teléfono | Datos fiscales en teléfono: dos campos por renglón y la acción a todo el ancho |
 | `62-cuenta-corriente-escritorio.png` | Detalle con columna lateral | Ficha del cliente mayorista: cuotas pendientes de cobro, compras, crédito y datos fiscales |
 | `63-cuenta-corriente-notebook.png` | Detalle con columna lateral | Ficha del cliente mayorista en una notebook de 1366 × 768 |
 | `64-cuenta-corriente-tablet.png` | Detalle amplio | Ficha en tablet: las tablas a todo el ancho y los paneles debajo, en dos columnas |
-| `65-cuenta-corriente-telefono.png` | Detalle en teléfono | Ficha en teléfono: cuotas y compras apiladas como lista |
+| `65-cuenta-corriente-telefono.png` | Detalle en teléfono | Ficha en teléfono: una pestaña para las cuotas, las compras y el crédito |
 | `66-cuenta-corriente-cobro.png` | Drawer de acción | Cobro total o parcial de una cuota (CUU7.5) |
 | `67-venta-mayorista-escritorio.png` | Punto de venta sobre el detalle | Venta mayorista: líneas con precio específico y descuento, cuota según el plazo del cliente, crédito y totales con envío |
 | `68-venta-mayorista-cuotas.png` | Punto de venta sobre el detalle | Venta mayorista con cuotas pactadas: importes, vencimientos y una cuota cobrada al registrar (RNS-CUO-08) |
@@ -74,13 +74,13 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `70-venta-mayorista-tablet.png` | Punto de venta sobre el detalle | Venta mayorista en tablet: líneas y cuotas a todo el ancho, crédito y venta debajo |
 | `71-venta-mayorista-telefono.png` | Punto de venta en teléfono | Venta mayorista en teléfono: una tarjeta por línea |
 | `90-redes-sociales-escritorio.png` | Punto de venta sobre el detalle | Venta por redes sociales con envío a domicilio: líneas con la promoción vigente, destinatario, dirección y costo de envío, y cobro en la columna lateral |
-| `91-redes-sociales-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales en una notebook de 1366 × 768, con retiro en el local, factura y datos del comprador |
+| `91-redes-sociales-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales en una notebook de 1366 × 768, con envío a domicilio y datos del comprador |
 | `92-redes-sociales-tablet.png` | Punto de venta sobre el detalle | Venta por redes sociales en tablet: líneas y entrega a todo el ancho, cobro debajo |
-| `93-redes-sociales-telefono.png` | Punto de venta en teléfono | Venta por redes sociales en teléfono: una tarjeta por línea |
+| `93-redes-sociales-telefono.png` | Punto de venta en teléfono | Venta por redes sociales en teléfono: pestaña Productos, con una tarjeta por línea |
 | `94-redes-sociales-venta-registrada.png` | Punto de venta con confirmación | Venta registrada con envío pendiente de despacho: acceso al comprobante y a la venta |
 | `95-venta-detalle-envio-escritorio.png` | Detalle con columna lateral | Venta por redes sociales: líneas, totales con envío, movimientos de stock, comprador, entrega y factura autorizada por ARCA con su CAE |
 | `96-venta-detalle-rechazo-arca.png` | Detalle con columna lateral | Venta con una factura rechazada por ARCA: motivo informado y reintento de la autorización |
-| `97-venta-detalle-telefono.png` | Detalle en teléfono | Detalle de venta en teléfono: líneas y movimientos apilados, paneles debajo |
+| `97-venta-detalle-telefono.png` | Detalle en teléfono | Detalle de venta en teléfono: los paneles repartidos en pestañas |
 | `98-sesion-codigo-escritorio.png` | Inicio de sesión | Segundo paso del inicio de sesión: código de la aplicación de autenticador |
 | `99-sesion-codigo-correo.png` | Inicio de sesión | Segundo paso con un código enviado por correo electrónico |
 | `100-sesion-codigo-telefono.png` | Inicio de sesión en teléfono | Segundo paso del inicio de sesión en teléfono |
@@ -145,6 +145,19 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `159-venta-tienda-online-escritorio.png` | Detalle | Venta de la tienda online: compra en Tiendanube, cobro en la tienda y movimientos automáticos, sin «Cancelar venta» |
 | `160-venta-tienda-online-telefono.png` | Detalle | Venta de la tienda online en teléfono |
 | `161-tiendanube-compras-importadas.png` | Listado con estado | Notificación del resultado de la importación de compras |
+| `162-venta-editar-escritorio.png` | Punto de venta sobre el detalle | Edición de una venta no facturada: líneas con la cantidad registrada, comprador, medio de pago, motivo e importe a devolver |
+| `163-venta-editar-notebook.png` | Punto de venta sobre el detalle | Edición de una venta en una notebook de 1366 × 768 |
+| `164-venta-editar-tablet.png` | Punto de venta sobre el detalle | Edición de una venta en tablet |
+| `165-venta-editar-telefono.png` | Punto de venta en teléfono | Edición de una venta en teléfono, con una pestaña por sección |
+| `166-venta-editada-detalle.png` | Detalle con columna lateral | Venta editada: historial de cambios con su motivo y diferencia con lo cobrado |
+| `167-venta-editada-detalle-telefono.png` | Detalle en teléfono | Pestaña Historial de una venta editada |
+| `168-venta-mayorista-editar.png` | Punto de venta sobre el detalle | Edición de una venta mayorista: precios, cuotas impagas y crédito |
+| `169-compra-completar-escritorio.png` | Punto de venta sobre el detalle | Registro como venta de una compra de la tienda con un producto sin vincular |
+| `170-tiendanube-compras-completar.png` | Listado con estado | Menú de una compra con problema, con «Completar compra» |
+| `171-mostrador-pendiente-de-pago.png` | Punto de venta | Aviso de una cantidad que incluye unidades de ventas pendientes de pago |
+| `172-redes-sociales-telefono-entrega.png` | Punto de venta en teléfono | Pestaña Comprador y entrega de la venta por redes sociales |
+| `173-venta-mayorista-editar-telefono.png` | Punto de venta en teléfono | Pestaña Cuotas de la edición de una venta mayorista |
+| `174-compra-completar-telefono.png` | Punto de venta en teléfono | Registro de una compra de la tienda en teléfono |
 
 ## Advertencias
 
@@ -155,7 +168,12 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 - Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Aprobada el
   08/12/2026.
 - Los mockups 55 a 71 y 90 a 124 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
-  API simulada. Los mockups 55 a 59 se actualizaron con la autorización de ARCA y la venta por redes sociales.
+  API simulada. Los mockups 55 a 65, 67, 70, 71, 90 a 93, 95, 97 y 101 a 103 se actualizaron con la disposición que
+  reduce el desplazamiento (`../design-system.md`, «Desplazamiento»).
+- Los mockups 162 a 174 son capturas de las pantallas implementadas, sobre la propuesta visual de la edición de ventas
+  aprobada el 12/12/2026.
+- En los mockups 68, 69, 96, 109, 110 y 148 a 161, la disposición de los paneles y la cantidad de filas son las
+  anteriores a esa actualización.
 - Los mockups 125 a 147 son la propuesta visual de Configuración › Integraciones, aprobada el 12/12/2026. Reemplazan a
   117 a 119 (Parámetros › Tiendanube) y a los bloques «Tienda online» del producto de 121 a 124, que se conservan como
   registro de la primera versión.

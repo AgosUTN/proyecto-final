@@ -505,6 +505,7 @@ permisos que le asigna el administrador.
 | `ventas:registrar` (mostrador y redes sociales) | ✔ | ✔ | | |
 | `ventas:leer` | ✔ | ✔ | | ✔ |
 | `ventas:cancelar` | ✔ | | | |
+| `ventas:editar` (venta no facturada y compras de la tienda con un problema) | ✔ | | | |
 | `mayoristas:administrar` (clientes, ventas, cobros) | ✔ | | | |
 | `devoluciones:registrar` / `devoluciones:verificar` | ✔ | ✔ | ✔ | |
 | `devoluciones:evaluar` | ✔ | | | |
@@ -787,7 +788,10 @@ pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/hist
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
 emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; la venta de la tienda online muestra su compra en Tiendanube y no se cobra
-ni se cancela desde el sistema; las devoluciones y el pedido se incorporan con sus módulos) y
+ni se cancela desde el sistema; edición de una venta no facturada en `/ventas/:id/editar`, con sus líneas, su comprador y su
+entrega o, en la mayorista, sus cuotas y su crédito, el medio de pago y el motivo, y con la diferencia a cobrar o a
+devolver; historial de cambios en el detalle, junto a los movimientos de stock; registro como venta de una compra de la
+tienda con un problema en `/ventas/compras/:id/completar`; las devoluciones y el pedido se incorporan con sus módulos) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
@@ -806,7 +810,7 @@ sesión no tiene `productos:editar`.
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
 | `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio | CUU12.1 | `ventas:registrar` |
-| `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas (mockup 04), cancelación | — | `ventas:leer`; el detalle, también `ventas:registrar` |
+| `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación y registro de una compra de la tienda con un problema (mockups 162 a 171) | — | `ventas:leer`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`) |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Solicitudes, evaluación, verificación y nota de crédito | CUU10.1 a 10.4 | `devoluciones:*` |
@@ -823,7 +827,7 @@ sesión no tiene `productos:editar`.
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
-| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda, compras de la tienda importadas como ventas y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar`; descartar una compra, `ventas:cancelar` |
+| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda, compras de la tienda importadas como ventas y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar`; descartar una compra, `ventas:cancelar`; completarla o editar su venta, `ventas:editar` |
 | `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |
