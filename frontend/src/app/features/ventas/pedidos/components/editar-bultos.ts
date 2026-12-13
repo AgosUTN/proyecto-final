@@ -45,7 +45,13 @@ export interface DatosEditarBultos {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer [titulo]="'Bultos del pedido de la venta ' + datos.venta">
-      <form id="form-bultos" class="formulario bultos" (ngSubmit)="confirmar()" novalidate>
+      <form
+        id="form-bultos"
+        class="formulario bultos"
+        [formGroup]="form"
+        (ngSubmit)="confirmar()"
+        novalidate
+      >
         <p class="t-sec">
           Peso en kilogramos y medidas en centímetros, con hasta dos decimales. El valor declarado
           de cada bulto es el subtotal de las líneas que contiene.
@@ -164,6 +170,8 @@ export class EditarBultos {
   protected readonly bultos: FormArray<FormBulto> = this.fb.array(
     this.inicial().map((b) => this.grupo(b)),
   );
+  /** Contenedor de la lista: sin él, el envío del formulario recarga la página. */
+  protected readonly form = this.fb.group({ bultos: this.bultos });
   protected readonly lineasTexto = formatearArs(this.datos.valorLineas);
 
   private readonly valores = toSignal(this.bultos.valueChanges, {
