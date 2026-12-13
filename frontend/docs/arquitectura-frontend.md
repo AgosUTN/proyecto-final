@@ -772,7 +772,7 @@ cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, co
 rechazado, ticket o factura con los datos del comprador y atajos de teclado; cada línea propone la promoción vigente
 para su cantidad, que el descuento indicado reemplaza), `ventas/redes-sociales` (venta registrada a mano con la misma
 tabla de líneas y las mismas promociones del mostrador, retiro
-en el local o envío con el destinatario y la dirección que se informan a mano, y el costo que propone la tarifa de la
+en el local o envío con el destinatario, su correo electrónico y su documento opcionales y la dirección que se informan a mano, y el costo que propone la tarifa de la
 provincia y se puede cambiar, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
@@ -782,7 +782,13 @@ emitir la factura con los datos del comprador, que se completan en un drawer, so
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
 y facturación en lote de las ventas seleccionadas, que informa las facturas pendientes de autorización y el motivo del
-último rechazo de ARCA de cada venta). El resto muestra `PaginaPendiente` hasta que se implementa.
+último rechazo de ARCA de cada venta) y `ventas/pedidos` (listado con búsqueda y filtros por estado y operador
+logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados marcados; detalle en
+`/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
+un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el despacho con el operador, el
+código de seguimiento y el costo del operador, la entrega, que pasa la venta a «Entregada», el registro de un pedido no
+entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío). El resto muestra
+`PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
 además su ficha en solo lectura en `<ruta>/:id/ver` (roles: `/config/usuarios/roles/:id/ver`) y la registran para los

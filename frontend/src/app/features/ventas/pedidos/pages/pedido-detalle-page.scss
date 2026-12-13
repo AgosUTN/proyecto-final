@@ -1,0 +1,12 @@
+.pedido__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+// Importe de las líneas al pie de la tabla, alineado con la columna de subtotales
+.pedido__pie {
+  display: flex;
+  gap: var(--esp-4);
+  justify-content: flex-end;
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--borde);
+}

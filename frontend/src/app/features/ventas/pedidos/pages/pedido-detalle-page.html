@@ -1,0 +1,341 @@
+@if (pedido(); as p) {
+  <app-cabecera [titulo]="'Pedido de la venta ' + p.venta" [bajada]="bajada()">
+    @if (estado(); as e) {
+      <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
+    }
+    <ng-container cabecera-acciones>
+      @if (editable()) {
+        <button appBoton="terciario" type="button" [disabled]="enCurso()" (click)="editar()">
+          Editar datos
+        </button>
+      }
+      @if (pendiente()) {
+        <button appBoton="secundario" type="button" [disabled]="enCurso()" (click)="editarBultos()">
+          {{ p.bultos === 0 ? 'Registrar bultos' : 'Modificar bultos' }}
+        </button>
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso() || p.bultos === 0"
+          (click)="cambiarEstado('preparar')"
+        >
+          Confirmar preparación
+        </button>
+      }
+      @if (preparado()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="despachar()"
+        >
+          Despachar pedido
+        </button>
+      }
+      @if (despachado()) {
+        <button
+          appBoton="secundario"
+          type="button"
+          [disabled]="enCurso()"
+          (click)="cambiarEstado('no-entregado')"
+        >
+          Registrar no entregado
+        </button>
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="cambiarEstado('entregar')"
+        >
+          Registrar entrega
+        </button>
+      }
+      @if (noEntregado()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="cambiarEstado('reintentar')"
+        >
+          Despachar nuevamente
+        </button>
+      }
+    </ng-container>
+  </app-cabecera>
+
+  @if (pendiente() && p.bultos === 0) {
+    <app-alerta
+      class="pedido__aviso"
+      tono="info"
+      rol="status"
+      titulo="Pedido pendiente de preparación."
+    >
+      Registrar los bultos con su peso, sus medidas y su valor declarado para confirmar la
+      preparación.
+    </app-alerta>
+  }
+  @if (noEntregado()) {
+    <app-alerta class="pedido__aviso" tono="error" rol="status" titulo="La entrega no se concretó.">
+      Despachar nuevamente el pedido o, si la mercadería volvió al negocio, cancelar la venta desde
+      su detalle.
+    </app-alerta>
+  }
+  @if (canceladoConBultos()) {
+    <app-alerta
+      class="pedido__aviso"
+      tono="adv"
+      rol="status"
+      titulo="Pedido cancelado con bultos armados."
+    >
+      La venta se canceló después de preparar el pedido. Deshacer los bultos y reponer la mercadería
+      en el depósito.
+    </app-alerta>
+  }
+  @if (p.demorado) {
+    <app-alerta class="pedido__aviso" tono="adv" rol="status" titulo="Pedido demorado.">
+      La fecha de entrega estimada ya pasó y el pedido todavía no se entregó.
+    </app-alerta>
+  }
+  @if (errorAccion(); as mensaje) {
+    <app-alerta class="pedido__aviso" tono="error" rol="alert">{{ mensaje }}</app-alerta>
+  }
+
+  <div class="detalle">
+    <div class="detalle__principal">
+      <app-tabla
+        etiqueta="Líneas del pedido"
+        [columnas]="columnasLineas"
+        [filas]="lineas()"
+        [claveFila]="claveLinea"
+      >
+        <div tabla-herramientas class="panel__cab">
+          <h2 class="panel__titulo">Líneas del pedido</h2>
+          <span class="panel__meta">{{ resumenLineas() }}</span>
+        </div>
+
+        <ng-template appCelda="producto" let-l>
+          <span class="celda-principal">{{ l.producto }}</span>
+          <span class="celda-secundaria num"
+            >{{ l.codigoSku }}{{ l.color ? ' · ' + l.color : ''
+            }}{{ l.tamanio ? ' · ' + l.tamanio : '' }}</span
+          >
+        </ng-template>
+
+        <ng-template appCelda="subtotal" let-l>
+          <span class="num celda-principal">{{ l.subtotal | ars }}</span>
+        </ng-template>
+
+        <div tabla-pie class="pedido__pie">
+          <span class="t-sec">Importe de las líneas</span>
+          <span class="num celda-principal">{{ p.valorLineas | ars }}</span>
+        </div>
+      </app-tabla>
+
+      <app-tabla
+        etiqueta="Bultos del pedido"
+        densidad="compacta"
+        [columnas]="columnasBultos"
+        [filas]="bultos()"
+        [claveFila]="claveBulto"
+      >
+        <div tabla-herramientas class="panel__cab">
+          <h2 class="panel__titulo">Bultos</h2>
+          @if (resumenBultos(); as resumen) {
+            <span class="panel__meta">{{ resumen }}</span>
+          }
+        </div>
+
+        <ng-template appCelda="numero" let-b>
+          <span class="celda-principal">Bulto {{ numeroDeBulto(b) }}</span>
+          @if (b.codigoSeguimiento) {
+            <span class="celda-secundaria num">{{ b.codigoSeguimiento }}</span>
+          }
+        </ng-template>
+
+        <ng-template appCelda="peso" let-b>
+          <span class="num">{{ pesoDe(b) }}</span>
+        </ng-template>
+
+        <ng-template appCelda="medidas" let-b>
+          <span class="num sin-corte">{{ medidasDe(b) }}</span>
+        </ng-template>
+
+        <ng-template appCelda="valor" let-b>
+          <span class="num">{{ b.valorDeclarado | ars }}</span>
+        </ng-template>
+
+        <app-estado-vacio
+          tabla-vacia
+          titulo="Sin bultos registrados"
+          [texto]="
+            pendiente()
+              ? 'El sistema propone un bulto con el peso y las medidas del catálogo, que se corrigen o se dividen en más bultos.'
+              : 'El pedido no tiene bultos registrados.'
+          "
+        >
+          @if (pendiente()) {
+            <button vacio-acciones appBoton="secundario" type="button" (click)="editarBultos()">
+              Registrar bultos
+            </button>
+          }
+        </app-estado-vacio>
+      </app-tabla>
+    </div>
+
+    <div class="detalle__lateral">
+      <app-panel titulo="Destinatario" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Nombre</dt>
+            <dd>{{ p.nombreDestinatario }}</dd>
+          </div>
+          @if (p.telefonoContacto) {
+            <div>
+              <dt>Teléfono de contacto</dt>
+              <dd class="num">{{ p.telefonoContacto }}</dd>
+            </div>
+          }
+          @if (p.emailDestinatario) {
+            <div>
+              <dt>Correo electrónico</dt>
+              <dd>{{ p.emailDestinatario }}</dd>
+            </div>
+          }
+          @if (p.tipoDocumento && p.numeroDocumento) {
+            <div>
+              <dt>{{ documentos[p.tipoDocumento] }}</dt>
+              <dd class="num">{{ p.numeroDocumento }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Domicilio</dt>
+            <dd>{{ domicilioDe(p.direccionDestino) }}</dd>
+          </div>
+          <div>
+            <dt>Localidad</dt>
+            <dd>{{ localidadDe(p.direccionDestino) }}</dd>
+          </div>
+        </dl>
+      </app-panel>
+
+      <app-panel titulo="Envío" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Entrega estimada</dt>
+            <dd class="num">{{ p.fechaEntregaEstimada | fecha }}</dd>
+          </div>
+          <div>
+            <dt>Operador logístico</dt>
+            <dd>{{ operadorDe(p) ?? 'Se asigna al despachar' }}</dd>
+          </div>
+          @if (p.codigoSeguimiento) {
+            <div>
+              <dt>Código de seguimiento</dt>
+              <dd class="num">{{ p.codigoSeguimiento }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Envío cobrado al comprador</dt>
+            <dd class="num">{{ p.totalEnvio | ars }}</dd>
+          </div>
+          @if (p.costoEnvioOperador !== null) {
+            <div>
+              <dt>Costo del operador</dt>
+              <dd class="num">{{ p.costoEnvioOperador | ars }}</dd>
+            </div>
+          }
+          @if (p.observaciones) {
+            <div>
+              <dt>Observaciones</dt>
+              <dd>{{ p.observaciones }}</dd>
+            </div>
+          }
+        </dl>
+      </app-panel>
+
+      <app-panel titulo="Seguimiento" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Venta</dt>
+            <dd class="num">{{ p.fechaVenta | fecha: 'hora' }}</dd>
+          </div>
+          @if (p.fechaFinPreparacion) {
+            <div>
+              <dt>Preparación</dt>
+              <dd>
+                <span class="num">{{ p.fechaFinPreparacion | fecha: 'hora' }}</span>
+                @if (p.preparadoPor) {
+                  <span class="t-sec"> · {{ p.preparadoPor }}</span>
+                }
+              </dd>
+            </div>
+          }
+          @if (p.fechaDespacho) {
+            <div>
+              <dt>Despacho</dt>
+              <dd class="num">{{ p.fechaDespacho | fecha: 'hora' }}</dd>
+            </div>
+          }
+          @if (p.fechaEntrega) {
+            <div>
+              <dt>Entrega</dt>
+              <dd class="num">{{ p.fechaEntrega | fecha: 'hora' }}</dd>
+            </div>
+          }
+        </dl>
+      </app-panel>
+
+      <app-panel titulo="Venta" sinRelleno>
+        @if (veVenta()) {
+          <a panel-acciones appBoton="terciario" tamanio="sm" [routerLink]="['/ventas', p.ventaId]"
+            >Ver venta</a
+          >
+        }
+        <dl class="datos">
+          <div>
+            <dt>Número</dt>
+            <dd class="num">{{ p.venta }}</dd>
+          </div>
+          <div>
+            <dt>Estado</dt>
+            <dd>
+              @if (estadoVenta(); as e) {
+                <app-sello [tono]="e.tono">{{ e.texto }}</app-sello>
+              }
+            </dd>
+          </div>
+        </dl>
+      </app-panel>
+    </div>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <app-cabecera titulo="Pedido" />
+  <app-panel>
+    @if (inexistente()) {
+      <app-estado-vacio
+        titulo="El pedido no existe"
+        texto="El pedido consultado no corresponde a una venta registrada."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/ventas/pedidos"
+          >Volver a los pedidos</a
+        >
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio icono="alerta" titulo="No fue posible cargar el pedido" [texto]="mensaje">
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    }
+  </app-panel>
+} @else {
+  <app-cabecera titulo="Pedido" />
+  <div class="detalle">
+    <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '55%']" /></app-panel>
+    <app-panel><app-skeleton /></app-panel>
+  </div>
+}

@@ -775,6 +775,9 @@ describe('VentaDetallePage', () => {
         entrega: {
           nombreDestinatario: 'Lucía Fernández',
           telefonoContacto: '341 555-0101',
+          emailDestinatario: null,
+          tipoDocumento: null,
+          numeroDocumento: null,
           direccion: {
             calle: 'San Martín',
             numero: '1450',
