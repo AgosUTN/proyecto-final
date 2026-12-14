@@ -54,8 +54,10 @@ import {
   InputCampo,
   MenuAcciones,
   ModoFormulario,
+  OpcionSegmentado,
   SeccionFormularioPanel,
   SeccionesFormulario,
+  Segmentado,
   SelectorReferencia,
   Sello,
   SelloFicha,
@@ -65,17 +67,18 @@ import {
 import { DetalleRecepcion } from '../components/detalle-recepcion';
 import {
   EstadoProducto,
-  LineaPorRecibirDto,
+  FacturaPorRecibirDto,
   OrdenPorRecibirDto,
   OrdenReferencia,
   ProveedorReferencia,
   RecepcionDetalleDto,
-  VarianteProveedorDto,
+  VarianteDeLinea,
 } from '../data-access/models/recepcion.dto';
 import {
   CANTIDAD_MAXIMA,
   DatosItem,
   ESTADOS_PRODUCTO,
+  FACTURAS_MAXIMAS,
   ITEM_SIN_ORDEN,
   ItemCargado,
   LINEAS_MAXIMAS,
@@ -86,8 +89,10 @@ import {
   ORDENES_MAXIMAS,
   TIPOS_REMITO,
   agruparItems,
+  claveDeItem,
   datosDeLineaDeOrden,
   errorDeRemito,
+  itemsDeFacturas,
   principalDe,
   resumenDe,
   sobranteNoAdmitido,
@@ -97,6 +102,8 @@ import {
 } from '../data-access/recepcion';
 import { RecepcionesApi } from '../data-access/recepciones.api';
 import {
+  fuenteFacturas,
+  fuenteFacturasAsociadas,
   fuenteOrdenes,
   fuenteProveedores,
   fuenteVariantes,
@@ -119,9 +126,13 @@ type CampoRecepcion =
   | 'numeroRemito'
   | 'fechaRecepcion'
   | 'ordenIds'
+  | 'facturaIds'
   | 'observaciones'
   | 'lineas'
   | 'motivoAprobacion';
+
+/** Documentos contra los que se registra el remito, según cuál llegó antes. */
+type Documentos = 'ORDENES' | 'FACTURAS';
 
 /** Aviso debajo de una línea: informativo, para resolver o un error que impide registrar la recepción. */
 interface AvisoLinea {
@@ -129,7 +140,7 @@ interface AvisoLinea {
   tono: 'neutro' | 'adv' | 'error';
 }
 
-/** Fila de grupo de las líneas: una orden o las variantes que no figuran en ninguna. */
+/** Fila de grupo de las líneas: una orden, con sus facturas si el remito se registra contra ellas, o las variantes que no figuran en ninguna. */
 interface GrupoLineas {
   titulo: string;
   meta: string | null;
@@ -143,6 +154,8 @@ interface VistaLinea {
   grupo: GrupoLineas | null;
   /** No es la primera línea de su ítem: «Mismo ítem, otro estado». */
   continuacion: boolean;
+  /** Figura en una orden o en una factura: muestra su nombre, sin selector. */
+  fija: boolean;
   paraResolver: boolean;
   avisos: AvisoLinea[];
   /** Reglas que la línea no cumple, por campo. */
@@ -167,8 +180,8 @@ function codigoDe(error: unknown): string {
 const fecha = new FechaPipe();
 
 /**
- * Formulario único de una recepción de mercadería (mockups 41 a 43). En el alta, la cabecera del remito con sus órdenes,
- * una línea por variante y estado agrupada por orden y precargada con lo pendiente, y el pie con lo que entra al stock y
+ * Formulario único de una recepción de mercadería (mockups 41 a 43). En el alta, la cabecera del remito con sus órdenes o,
+ * si llegaron antes, con las facturas que esperan su mercadería, una línea por variante y estado agrupada por orden y precargada con lo pendiente, y el pie con lo que entra al stock y
  * lo que queda para resolver; al guardarse queda definitiva. Su ficha (`:id/ver` o un modal desde «Ver») muestra los
  * mismos datos en solo lectura, con la resolución de cada incidencia, los movimientos de stock y el remito escaneado.
  */
@@ -183,6 +196,7 @@ const fecha = new FechaPipe();
     Campo,
     InputCampo,
     SelectorReferencia,
+    Segmentado,
     MenuAcciones,
     BarraAcciones,
     Boton,
@@ -222,6 +236,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
   protected readonly hoy = diaDeHoy();
   protected readonly lineasMaximas = LINEAS_MAXIMAS;
   protected readonly ordenesMaximas = ORDENES_MAXIMAS;
+  protected readonly facturasMaximas = FACTURAS_MAXIMAS;
   protected readonly cantidadMaxima = CANTIDAD_MAXIMA;
   protected readonly numeroMaximo = NUMERO_REMITO_MAXIMO;
   protected readonly observacionesMaximas = OBSERVACIONES_MAXIMAS;
@@ -284,6 +299,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
     fechaRecepcion: this.fb.control(diaDeHoy(), [Validators.required, noFutura]),
     sinOrden: this.fb.control(false),
     ordenIds: this.fb.control<number[]>([]),
+    facturaIds: this.fb.control<number[]>([]),
     observaciones: this.fb.control('', Validators.maxLength(OBSERVACIONES_MAXIMAS)),
     lineas: this.fb.array<LineaForm>([]),
     motivoAprobacion: this.fb.control('', Validators.maxLength(MOTIVO_MAXIMO)),
@@ -308,7 +324,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
       id: 'remito',
       etiqueta: 'Remito',
       campos: ['proveedorId', 'numeroRemito', 'fechaRecepcion', 'observaciones'],
-      contar: () => (this.errorOrdenes() ? 1 : 0),
+      contar: () => (this.errorDocumentos() ? 1 : 0),
     },
     { id: 'lineas', etiqueta: 'Líneas', campos: [], contar: () => this.erroresDeLineas() },
   ];
@@ -331,7 +347,29 @@ export default class RecepcionFormPage implements FichaIncrustable {
       : this.proveedor();
   });
 
-  // --- Órdenes -----------------------------------------------------------------------------
+  // --- Documentos: órdenes o facturas --------------------------------------------------------
+  protected readonly opcionesDocumentos: OpcionSegmentado<Documentos>[] = [
+    { valor: 'ORDENES', etiqueta: 'Órdenes' },
+    { valor: 'FACTURAS', etiqueta: 'Facturas' },
+  ];
+  private readonly documentos = signal<Documentos>('ORDENES');
+  /** Opción marcada en el control: vuelve a `documentos` si la persona cancela el cambio. */
+  protected readonly documentosElegidos = signal<Documentos>('ORDENES');
+  protected readonly contraFacturas = computed(
+    () => this.documentos() === 'FACTURAS' && !this.valores().sinOrden,
+  );
+
+  protected readonly fuenteFactura = fuenteFacturas(this.api, () => this.proveedor()?.id ?? 0);
+  protected readonly fuenteFacturasAsociadas = fuenteFacturasAsociadas;
+  /** Facturas elegidas alguna vez, por id, con lo que les falta cubrir. */
+  private readonly facturas = signal<ReadonlyMap<number, FacturaPorRecibirDto>>(new Map());
+  private readonly facturasElegidas = computed(() =>
+    this.valores().facturaIds.flatMap((id) => this.facturas().get(id) ?? []),
+  );
+  private readonly itemsFacturados = computed(() => itemsDeFacturas(this.facturasElegidas()));
+  /** Ítems con los que se precargaron las líneas: al cambiar las facturas, se actualiza solo lo que cambió. */
+  private itemsCargados: readonly DatosItem[] = [];
+
   protected readonly fuenteOrden = fuenteOrdenes(this.api, () => this.proveedor()?.id ?? 0);
   /** Órdenes elegidas con sus líneas, por id. */
   private readonly ordenes = signal<ReadonlyMap<number, OrdenPorRecibirDto>>(new Map());
@@ -342,18 +380,21 @@ export default class RecepcionFormPage implements FichaIncrustable {
     () => this.recepcion()?.ordenes ?? [],
   );
   /**
-   * Proveedor del selector de órdenes, como lista de uno: al cambiarlo, la plantilla crea el selector de nuevo y no
-   * conserva la cantidad de órdenes ni las búsquedas del anterior.
+   * Proveedor del selector de órdenes o de facturas, como lista de uno: al cambiarlo, la plantilla crea el selector de
+   * nuevo y no conserva la cantidad de registros ni las búsquedas del anterior.
    */
-  protected readonly proveedorDeOrdenes = computed(() => {
+  protected readonly proveedorDeDocumentos = computed(() => {
     const proveedor = this.proveedor();
     return proveedor && !this.valores().sinOrden ? [proveedor.id] : [];
   });
-  protected readonly errorOrdenes = computed(() => {
+  protected readonly errorDocumentos = computed(() => {
     const valores = this.valores();
-    const servidor = this.form.controls.ordenIds.errors?.['servidor'] as string | undefined;
+    const { ordenIds, facturaIds } = this.form.controls;
+    const control = this.contraFacturas() ? facturaIds : ordenIds;
+    const servidor = control.errors?.['servidor'] as string | undefined;
     if (servidor) return textoDeError(servidor);
     if (!this.enviado() || this.lectura() || valores.sinOrden || !this.proveedor()) return null;
+    if (this.contraFacturas()) return this.errorDeFacturas();
     if (valores.ordenIds.length === 0) {
       return this.puedeSinOrden()
         ? 'Seleccionar al menos una orden de compra o marcar «Registrar sin orden».'
@@ -367,6 +408,18 @@ export default class RecepcionFormPage implements FichaIncrustable {
       : null;
   });
 
+  private errorDeFacturas(): string | null {
+    const { facturaIds, lineas } = this.valores();
+    if (facturaIds.length === 0) return 'Seleccionar al menos una factura.';
+    const claves = new Set(lineas.map((l) => claveDeItem(this.datosDe(l.item))));
+    const sinLineas = this.facturasElegidas().find(
+      (factura) => !itemsDeFacturas([factura]).some((i) => claves.has(claveDeItem(i))),
+    );
+    return sinLineas
+      ? `La factura ${sinLineas.denominacion} no tiene líneas en la recepción. Agregar una de sus variantes o quitar la factura.`
+      : null;
+  }
+
   // --- Remito escaneado ----------------------------------------------------------------------
   protected readonly archivo = signal<File | null>(null);
   protected readonly errorArchivo = signal<string | null>(null);
@@ -375,7 +428,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
   private siguienteItem = 0;
   /** Variante, orden y máximo de cada ítem. */
   private readonly datosItems = signal<ReadonlyMap<number, DatosItem>>(new Map());
-  private readonly fuentes = new Map<number, FuenteReferencia<VarianteProveedorDto>>();
+  private readonly fuentes = new Map<number, FuenteReferencia<VarianteDeLinea>>();
 
   private readonly items = computed(() => agruparItems(this.valores().lineas));
   private readonly conOrdenes = computed(() => this.valores().ordenIds.length > 0);
@@ -421,14 +474,16 @@ export default class RecepcionFormPage implements FichaIncrustable {
 
   protected readonly resumen = computed(() => {
     const resumen = resumenDe(this.items());
-    const pendiente = this.ordenesElegidas()
-      .flatMap((orden) => orden.lineas)
-      .reduce((suma, linea) => {
-        const item = this.items().find(
-          (i) => this.datosDe(i.item).lineaOrdenId === linea.lineaOrdenId,
-        );
-        return suma + Math.max(linea.pendiente - (item?.consumo ?? 0), 0);
-      }, 0);
+    const esperados = this.contraFacturas()
+      ? this.itemsFacturados()
+      : this.ordenesElegidas().flatMap((o) => o.lineas.map((l) => datosDeLineaDeOrden(o.id, l)));
+    const pendiente = esperados.reduce((suma, datos) => {
+      const clave = claveDeItem(datos);
+      const item = this.items().find((i) => claveDeItem(this.datosDe(i.item)) === clave);
+      // Una factura se cubre con lo que declara el remito; una orden, con lo que consume
+      const tomado = (this.contraFacturas() ? item?.remito : item?.consumo) ?? 0;
+      return suma + Math.max(datos.pendiente - tomado, 0);
+    }, 0);
     return {
       entran: cantidad(resumen.entran, 'unidad conforme', 'unidades conformes'),
       paraResolver: textoParaResolver(resumen),
@@ -437,16 +492,20 @@ export default class RecepcionFormPage implements FichaIncrustable {
     };
   });
   protected readonly resumenLineas = computed(() => {
-    const { ordenIds, lineas } = this.valores();
+    const { ordenIds, facturaIds, lineas } = this.valores();
     if (lineas.length === 0) return null;
     const unidades = `${cantidad(this.resumen().remito, 'unidad', 'unidades')} en el remito`;
+    if (this.contraFacturas()) {
+      return `De ${cantidad(facturaIds.length, 'factura', 'facturas')}; ${unidades}`;
+    }
     return ordenIds.length
       ? `De ${cantidad(ordenIds.length, 'orden', 'órdenes')}; ${unidades}`
       : `Sin orden de compra; ${unidades}`;
   });
   protected readonly errorLineas = computed(() => {
-    const { lineas, ordenIds, sinOrden } = this.valores();
-    return this.enviado() && lineas.length === 0 && (sinOrden || ordenIds.length > 0)
+    const { lineas, ordenIds, facturaIds, sinOrden } = this.valores();
+    const conDocumentos = sinOrden || ordenIds.length > 0 || facturaIds.length > 0;
+    return this.enviado() && lineas.length === 0 && conDocumentos
       ? 'La recepción requiere al menos una línea.'
       : null;
   });
@@ -455,11 +514,14 @@ export default class RecepcionFormPage implements FichaIncrustable {
     bloquearEnLectura(this.form, this.lectura);
     nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     // Quitar una orden quita sus líneas
-    this.form.controls.ordenIds.valueChanges
+    this.form.controls.ordenIds.valueChanges.pipe(takeUntilDestroyed()).subscribe((ids) => {
+      // Contra facturas, los ítems también tienen orden, pero no dependen de las órdenes elegidas
+      if (this.documentos() === 'FACTURAS') return;
+      this.quitarItems(({ ordenId }) => ordenId !== null && !ids.includes(ordenId));
+    });
+    this.form.controls.facturaIds.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((ids) =>
-        this.quitarItems(({ ordenId }) => ordenId !== null && !ids.includes(ordenId)),
-      );
+      .subscribe((ids) => this.precargarFacturas(ids));
     effect(() => {
       const recepcion = this.recepcion();
       if (!recepcion) return;
@@ -469,6 +531,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
           numeroRemito: recepcion.numeroRemito,
           fechaRecepcion: recepcion.fechaRecepcion,
           ordenIds: recepcion.ordenes.map((o) => o.id),
+          facturaIds: recepcion.facturas.map((f) => f.id),
           observaciones: recepcion.observaciones ?? '',
           motivoAprobacion: recepcion.motivoAprobacion ?? '',
         }),
@@ -552,9 +615,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
   protected elegirProveedor(elegido: ProveedorReferencia): void {
     const anterior = this.proveedor();
     if (anterior?.id === elegido.id) return;
-    const { ordenIds } = this.form.controls;
-    const conDatos =
-      ordenIds.value.length > 0 || this.lineas.controls.some((l) => this.tieneDatos(l));
+    const conDatos = this.conDocumentos() || this.lineas.controls.some((l) => this.tieneDatos(l));
     if (!anterior || !conDatos) {
       this.aplicarProveedor(elegido);
       return;
@@ -563,8 +624,8 @@ export default class RecepcionFormPage implements FichaIncrustable {
       .confirmar({
         titulo: 'Cambiar el proveedor',
         mensaje:
-          'Las órdenes y las líneas de una recepción dependen de su proveedor. Al reemplazar a ' +
-          `${anterior.razonSocial} por ${elegido.razonSocial} se quitan las órdenes y las líneas cargadas.`,
+          'Los documentos y las líneas de una recepción dependen de su proveedor. Al reemplazar a ' +
+          `${anterior.razonSocial} por ${elegido.razonSocial} se quitan los documentos seleccionados y las líneas cargadas.`,
         accion: 'Cambiar proveedor',
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -576,13 +637,98 @@ export default class RecepcionFormPage implements FichaIncrustable {
 
   private aplicarProveedor(elegido: ProveedorReferencia): void {
     this.proveedor.set(elegido);
-    this.form.controls.ordenIds.setValue([]);
-    this.ordenes.set(new Map());
-    this.quitarItems(() => true);
+    this.quitarDocumentos();
     if (this.form.controls.sinOrden.value) this.agregarVariante();
   }
 
-  // --- Órdenes -----------------------------------------------------------------------------
+  // --- Documentos ----------------------------------------------------------------------------
+  private conDocumentos(): boolean {
+    const { ordenIds, facturaIds } = this.form.controls;
+    return ordenIds.value.length > 0 || facturaIds.value.length > 0;
+  }
+
+  private quitarDocumentos(): void {
+    this.form.controls.ordenIds.setValue([]);
+    this.form.controls.facturaIds.setValue([]);
+    this.ordenes.set(new Map());
+    this.facturas.set(new Map());
+    this.itemsCargados = [];
+    this.quitarItems(() => true);
+  }
+
+  /** Cambia entre registrar contra órdenes o contra facturas, que no se combinan; con datos cargados, pide confirmación. */
+  protected cambiarDocumentos(opcion: string): void {
+    const elegidos = opcion as Documentos;
+    const anteriores = this.documentos();
+    this.documentosElegidos.set(elegidos);
+    if (elegidos === anteriores) return;
+    const aplicar = () => {
+      this.quitarDocumentos();
+      this.documentos.set(elegidos);
+    };
+    if (!this.conDocumentos()) {
+      aplicar();
+      return;
+    }
+    this.dialogo
+      .confirmar({
+        titulo: 'Cambiar los documentos del remito',
+        mensaje:
+          'El remito se registra contra órdenes de compra o contra las facturas que llegaron antes. Al cambiarlo se quitan los documentos seleccionados y sus líneas.',
+        accion: 'Cambiar documentos',
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirma) => {
+        if (confirma) aplicar();
+        else this.documentosElegidos.set(anteriores);
+      });
+  }
+
+  protected agregarFactura(factura: FacturaPorRecibirDto): void {
+    this.facturas.update((mapa) => new Map(mapa).set(factura.id, factura));
+    this.precargarFacturas(this.form.controls.facturaIds.value);
+  }
+
+  /**
+   * Lleva a las líneas lo que esperan las facturas elegidas: agrega los ítems nuevos, suma lo pendiente de un ítem que
+   * está en varias, sin cambiar las cantidades corregidas a mano, y quita los que ya no figuran en ninguna.
+   */
+  private precargarFacturas(ids: readonly number[]): void {
+    if (this.documentos() !== 'FACTURAS') return;
+    const items = itemsDeFacturas(ids.flatMap((id) => this.facturas().get(id) ?? []));
+    const anteriores = new Set(this.itemsCargados.map(claveDeItem));
+    const actuales = new Set(items.map(claveDeItem));
+    this.itemsCargados = items;
+    this.quitarItems((datos) => datos.ordenId !== null && !actuales.has(claveDeItem(datos)));
+    for (const datos of items) {
+      const clave = claveDeItem(datos);
+      const item = this.itemDe((d) => d.ordenId !== null && claveDeItem(d) === clave);
+      if (item !== null) this.actualizarPendiente(item, datos);
+      else if (!anteriores.has(clave) && datos.pendiente > 0) this.insertarItem(datos);
+    }
+  }
+
+  private insertarItem(datos: DatosItem): void {
+    this.insertar(
+      this.crearLinea(this.nuevoItem(datos), {
+        lineaOrdenId: datos.lineaOrdenId,
+        varianteId: datos.variante?.varianteId ?? null,
+        cantidadRemito: datos.pendiente,
+        cantidadRecibida: datos.pendiente,
+      }),
+    );
+  }
+
+  private actualizarPendiente(item: number, datos: DatosItem): void {
+    const { pendiente: anterior } = this.datosDe(item);
+    this.actualizarDatos(item, datos);
+    const [linea, ...otras] = this.lineasDe(item);
+    if (!linea || otras.length) return;
+    for (const control of [linea.controls.cantidadRemito, linea.controls.cantidadRecibida]) {
+      if (control.value === anterior) control.setValue(datos.pendiente);
+    }
+  }
+
   /**
    * Agrega las líneas de la orden elegida, precargadas con lo pendiente (decisiones de implementación,
    * RECEPCIÓN_MERCADERÍA). Una variante que ya se había cargado sin orden pasa a su línea de orden con sus cantidades.
@@ -595,31 +741,27 @@ export default class RecepcionFormPage implements FichaIncrustable {
       const suelta = this.itemDe(
         (d) => d.lineaOrdenId === null && d.variante?.varianteId === linea.varianteId,
       );
-      if (suelta !== null) this.ubicarEnOrden(suelta, orden, linea);
-      else if (linea.pendiente > 0) {
-        const item = this.nuevoItem(datosDeLineaDeOrden(orden.id, linea));
-        this.insertar(
-          this.crearLinea(item, {
-            lineaOrdenId: linea.lineaOrdenId,
-            varianteId: linea.varianteId,
-            cantidadRemito: linea.pendiente,
-            cantidadRecibida: linea.pendiente,
-          }),
-        );
-      }
+      if (suelta !== null) this.ubicar(suelta, datosDeLineaDeOrden(orden.id, linea));
+      else if (linea.pendiente > 0) this.insertarItem(datosDeLineaDeOrden(orden.id, linea));
     }
     this.quitarItems((d) => d.lineaOrdenId === null && d.variante === null);
   }
 
-  /** «Registrar sin orden»: quita las órdenes con sus líneas, previa confirmación, y ofrece la primera línea. */
+  /** «Registrar sin orden»: quita los documentos con sus líneas, previa confirmación, y ofrece la primera línea. */
   protected cambiarSinOrden(): void {
-    const { sinOrden, ordenIds } = this.form.controls;
-    if (!sinOrden.value) return;
+    const { sinOrden } = this.form.controls;
+    if (!sinOrden.value) {
+      // Contra facturas no se conservan las variantes cargadas sin ellas
+      if (this.documentos() === 'FACTURAS') this.quitarDocumentos();
+      return;
+    }
     const aplicar = () => {
+      const { ordenIds, facturaIds } = this.form.controls;
       ordenIds.setValue([]);
+      facturaIds.setValue([]);
       if (this.lineas.length === 0 && this.proveedor()) this.agregarVariante();
     };
-    if (ordenIds.value.length === 0) {
+    if (!this.conDocumentos()) {
       aplicar();
       return;
     }
@@ -627,7 +769,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
       .confirmar({
         titulo: 'Registrar sin orden',
         mensaje:
-          'Una recepción sin orden no actualiza lo pendiente de las órdenes de compra. Se quitan las órdenes seleccionadas y sus líneas.',
+          'Una recepción sin orden no actualiza lo pendiente de las órdenes de compra ni de las facturas. Se quitan los documentos seleccionados y sus líneas.',
         accion: 'Registrar sin orden',
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -666,8 +808,13 @@ export default class RecepcionFormPage implements FichaIncrustable {
    * Asigna la variante elegida a su ítem. Si figura en una de las órdenes seleccionadas (una línea que se quitó o que ya
    * no tenía pendiente), la línea pasa al grupo de esa orden y la consume.
    */
-  protected elegirVariante(linea: LineaForm, variante: VarianteProveedorDto): void {
+  protected elegirVariante(linea: LineaForm, variante: VarianteDeLinea): void {
     const item = linea.controls.item.value;
+    if (this.contraFacturas()) {
+      const datos = this.sinCargar(variante.varianteId)[0];
+      if (datos) this.ubicar(item, datos);
+      return;
+    }
     for (const orden of this.ordenesElegidas()) {
       const deOrden = orden.lineas.find(
         (l) =>
@@ -675,7 +822,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
           this.itemDe((d) => d.lineaOrdenId === l.lineaOrdenId) === null,
       );
       if (deOrden) {
-        this.ubicarEnOrden(item, orden, deOrden);
+        this.ubicar(item, datosDeLineaDeOrden(orden.id, deOrden));
         return;
       }
     }
@@ -685,13 +832,24 @@ export default class RecepcionFormPage implements FichaIncrustable {
     }
   }
 
-  protected fuenteDe(item: number): FuenteReferencia<VarianteProveedorDto> {
+  /** Ítems de las facturas con esa variante que no tienen su línea. */
+  private sinCargar(varianteId: number): DatosItem[] {
+    return this.itemsFacturados().filter(
+      (datos) =>
+        datos.variante?.varianteId === varianteId &&
+        this.itemDe((d) => d.ordenId !== null && claveDeItem(d) === claveDeItem(datos)) === null,
+    );
+  }
+
+  protected fuenteDe(item: number): FuenteReferencia<VarianteDeLinea> {
     let fuente = this.fuentes.get(item);
     if (!fuente) {
       fuente = fuenteVariantes(
         this.api,
         () => this.proveedor()?.id ?? 0,
         (varianteId) => this.estaCargada(varianteId, item),
+        () =>
+          this.contraFacturas() ? this.itemsFacturados().flatMap((i) => i.variante ?? []) : null,
       );
       this.fuentes.set(item, fuente);
     }
@@ -700,6 +858,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
 
   /** Si la variante ya tiene su línea en otro ítem y ninguna línea de las órdenes queda sin cargar. */
   private estaCargada(varianteId: number, item: number): boolean {
+    if (this.contraFacturas()) return this.sinCargar(varianteId).length === 0;
     const deOrdenes = this.ordenesElegidas()
       .flatMap((orden) => orden.lineas)
       .filter((l) => l.varianteId === varianteId);
@@ -796,13 +955,16 @@ export default class RecepcionFormPage implements FichaIncrustable {
     this.olvidar(items);
   }
 
-  /** Pasa un ítem a una línea de orden, con las cantidades que ya tenía, y lo ubica en el grupo de la orden. */
-  private ubicarEnOrden(item: number, orden: OrdenPorRecibirDto, linea: LineaPorRecibirDto): void {
+  /** Pasa un ítem a una línea de sus documentos, con las cantidades que ya tenía, y lo ubica en el grupo de su orden. */
+  private ubicar(item: number, datos: DatosItem): void {
     const propias = this.lineasDe(item);
     for (const propia of propias) this.lineas.removeAt(this.lineas.controls.indexOf(propia));
-    this.actualizarDatos(item, datosDeLineaDeOrden(orden.id, linea));
+    this.actualizarDatos(item, datos);
     for (const propia of propias) {
-      propia.patchValue({ lineaOrdenId: linea.lineaOrdenId, varianteId: linea.varianteId });
+      propia.patchValue({
+        lineaOrdenId: datos.lineaOrdenId,
+        varianteId: datos.variante?.varianteId ?? null,
+      });
       this.insertar(propia);
     }
   }
@@ -878,6 +1040,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
       datos,
       grupo: empiezaGrupo ? this.grupoDe(datos.ordenId) : null,
       continuacion,
+      fija: datos.ordenId !== null,
       paraResolver: noConforme,
       avisos: this.avisosDe(control, item, datos, esPrincipal),
       reglas,
@@ -895,6 +1058,13 @@ export default class RecepcionFormPage implements FichaIncrustable {
       return this.conOrdenes()
         ? { titulo: 'Fuera de las órdenes', meta: 'Variantes que no figuran en ellas' }
         : { titulo: 'Sin orden de compra', meta: null };
+    }
+    if (this.contraFacturas()) {
+      const facturas = this.facturasElegidas().filter((f) => f.ordenId === ordenId);
+      return {
+        titulo: facturas[0]?.numeroOrden ?? '',
+        meta: facturas.map((f) => f.denominacion).join(', '),
+      };
     }
     const orden = this.ordenes().get(ordenId);
     if (!orden) return { titulo: '', meta: null };
@@ -952,8 +1122,8 @@ export default class RecepcionFormPage implements FichaIncrustable {
     if (sobranteNoAdmitido(item, datos)) {
       avisos.push({
         texto:
-          datos.lineaOrdenId === null
-            ? 'La cantidad recibida no puede superar la del remito en una variante sin orden'
+          datos.maximo === 0
+            ? 'La cantidad recibida no puede superar la del remito: no hay una orden que admita más unidades'
             : `La cantidad recibida supera la del remito y el máximo de la orden, de ${datos.maximo.toLocaleString('es-AR')}`,
         tono: 'error',
       });
@@ -965,6 +1135,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
         tono: 'adv',
       });
     }
+    if (this.contraFacturas()) return [...avisos, ...this.avisosDeFacturas(item, datos)];
     const queda = datos.pendiente - item.consumo;
     if (datos.lineaOrdenId !== null && queda > 0) {
       avisos.push({
@@ -976,6 +1147,22 @@ export default class RecepcionFormPage implements FichaIncrustable {
       });
     }
     return avisos;
+  }
+
+  /** Diferencias entre lo que declara el remito y lo que esperan las facturas: no requieren aprobación. */
+  private avisosDeFacturas(item: ItemCargado, datos: DatosItem): AvisoLinea[] {
+    const diferencia = item.remito - datos.pendiente;
+    if (diferencia === 0) return [];
+    const unidades = cantidad(Math.abs(diferencia), 'unidad', 'unidades');
+    return [
+      {
+        texto:
+          diferencia > 0
+            ? `El remito declara ${unidades} más que las facturas, que esperan la factura que las cubra`
+            : `Las facturas quedan a la espera de ${unidades}`,
+        tono: 'neutro',
+      },
+    ];
   }
 
   private accionesDe(control: LineaForm, lineasDelItem: number): AccionMenu[] {
@@ -1016,6 +1203,7 @@ export default class RecepcionFormPage implements FichaIncrustable {
         fechaRecepcion: valores.fechaRecepcion,
         observaciones: valores.observaciones.trim() || null,
         ordenIds: valores.ordenIds,
+        facturaIds: valores.facturaIds,
         lineas: valores.lineas.map((l) => ({
           lineaOrdenId: l.lineaOrdenId,
           varianteId: l.varianteId as number,
@@ -1076,10 +1264,10 @@ export default class RecepcionFormPage implements FichaIncrustable {
       this.mostrarAvisoTolerancia();
       return;
     }
-    // `ordenIds.0` corresponde al selector de órdenes, que es un solo control
+    // `ordenIds.0` y `facturaIds.0` corresponden a su selector, que es un solo control
     const campos = Object.fromEntries(
       Object.entries((error instanceof ApiError && error.campos) || {}).map(([campo, code]) => [
-        campo.startsWith('ordenIds') ? 'ordenIds' : campo,
+        /^(ordenIds|facturaIds)\./.test(campo) ? campo.split('.')[0]! : campo,
         code,
       ]),
     );

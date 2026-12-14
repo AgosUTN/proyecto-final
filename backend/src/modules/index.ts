@@ -17,8 +17,24 @@ import { recibosOpenApi, recibosRouter } from './recibos/recibos.routes';
 import { comprobantesOpenApi, comprobantesRouter } from './comprobantes/comprobantes.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
+import { compromisosPagoOpenApi, compromisosPagoRouter } from './compromisos-pago/compromisos-pago.routes';
+import { CompromisoPago } from './compromisos-pago/compromiso-pago.entity';
+import { PagoProveedor } from './compromisos-pago/pago-proveedor.entity';
+import {
+  cuentaCorrienteProveedorOpenApi,
+  cuentaCorrienteProveedorRouter,
+} from './cuenta-corriente-proveedor/cuenta-corriente-proveedor.routes';
+import { ConfiguracionVencimientos } from './configuracion-vencimientos/configuracion-vencimientos.entity';
+import {
+  configuracionVencimientosOpenApi,
+  configuracionVencimientosRouter,
+} from './configuracion-vencimientos/configuracion-vencimientos.routes';
 import { CondicionPago } from './condiciones-pago/condicion-pago.entity';
 import { condicionesPagoOpenApi, condicionesPagoRouter } from './condiciones-pago/condiciones-pago.routes';
+import { ComprobanteProveedor } from './comprobantes-proveedor/comprobante-proveedor.entity';
+import { comprobantesProveedorOpenApi, comprobantesProveedorRouter } from './comprobantes-proveedor/comprobantes-proveedor.routes';
+import { comprobantesProveedorVerificadoresUso } from './comprobantes-proveedor/comprobantes-proveedor.uso';
+import { LineaComprobanteProveedor } from './comprobantes-proveedor/linea-comprobante-proveedor.entity';
 import { LineaOrdenCompra } from './ordenes-compra/linea-orden-compra.entity';
 import { OrdenCompra } from './ordenes-compra/orden-compra.entity';
 import { ordenesCompraOpenApi, ordenesCompraRouter } from './ordenes-compra/ordenes-compra.routes';
@@ -157,6 +173,19 @@ export const MODULOS: Modulo[] = [
     verificadoresUso: recepcionesVerificadoresUso,
   },
   {
+    ruta: '/comprobantes-proveedor',
+    router: comprobantesProveedorRouter,
+    openapi: comprobantesProveedorOpenApi,
+    verificadoresUso: comprobantesProveedorVerificadoresUso,
+  },
+  { ruta: '/compromisos-pago', router: compromisosPagoRouter, openapi: compromisosPagoOpenApi },
+  { ruta: '/proveedores', router: cuentaCorrienteProveedorRouter, openapi: cuentaCorrienteProveedorOpenApi },
+  {
+    ruta: '/configuracion-vencimientos',
+    router: configuracionVencimientosRouter,
+    openapi: configuracionVencimientosOpenApi,
+  },
+  {
     ruta: '/descuentos',
     router: descuentosRouter,
     openapi: descuentosOpenApi,
@@ -219,6 +248,11 @@ export const ENTIDADES: EntityClass<object>[] = [
   LineaOrdenCompra,
   RecepcionMercaderia,
   LineaRecepcion,
+  ComprobanteProveedor,
+  LineaComprobanteProveedor,
+  CompromisoPago,
+  PagoProveedor,
+  ConfiguracionVencimientos,
   Descuento,
   Devolucion,
   Evaluacion,

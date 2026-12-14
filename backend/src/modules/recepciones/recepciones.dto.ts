@@ -1,18 +1,9 @@
 import { z } from 'zod';
+import { comprobanteReferenciaDto } from '../comprobantes-proveedor/comprobante-referencia';
+import { varianteResumen } from '../productos/variante-resumen';
 import { TipoMovimientoStock } from '../stock/movimiento-stock.entity';
 import { EstadoOrdenCompra } from '../ordenes-compra/orden-compra.entity';
 import { EstadoProducto, ResolucionIncidencia } from './linea-recepcion.entity';
-
-/** Datos de la variante de una línea. */
-const variante = {
-  varianteId: z.number().int(),
-  codigoSku: z.string(),
-  productoId: z.number().int(),
-  producto: z.string(),
-  color: z.string().nullable(),
-  material: z.string().nullable(),
-  tamanio: z.string().nullable(),
-};
 
 export const recepcionFilaDto = z
   .object({
@@ -22,8 +13,10 @@ export const recepcionFilaDto = z
     fechaRecepcion: z.iso.date(),
     proveedorId: z.number().int(),
     proveedor: z.string(),
-    /** Números de las órdenes asociadas; vacío en una recepción sin orden. */
+    /** Números de sus órdenes: las asociadas o las de las facturas contra las que se registró. */
     ordenes: z.array(z.string()),
+    /** Denominaciones de las facturas asociadas no anuladas. */
+    facturas: z.array(z.string()),
     /** Suma de lo recibido en todos los estados. */
     unidadesRecibidas: z.number().int(),
     /** Líneas no conformes o con faltante que todavía no tienen resolución. */
@@ -48,7 +41,7 @@ export type OrdenDeRecepcionDto = z.infer<typeof ordenDeRecepcionDto>;
 export const lineaRecepcionDto = z
   .object({
     id: z.number().int(),
-    ...variante,
+    ...varianteResumen,
     /** Línea de orden que consumió; nula sin orden o en una variante que no figuraba en las órdenes. */
     lineaOrdenId: z.number().int().nullable(),
     ordenId: z.number().int().nullable(),
@@ -94,7 +87,7 @@ export const movimientoDeRecepcionDto = z
 export type MovimientoDeRecepcionDto = z.infer<typeof movimientoDeRecepcionDto>;
 
 export const recepcionDetalleDto = recepcionFilaDto
-  .omit({ ordenes: true })
+  .omit({ ordenes: true, facturas: true })
   .extend({
     /** CUIT del proveedor, con 11 dígitos. */
     cuitProveedor: z.string(),
@@ -107,7 +100,12 @@ export const recepcionDetalleDto = recepcionFilaDto
     motivoAprobacion: z.string().nullable(),
     /** Si tiene el archivo del remito adjunto. */
     tieneRemito: z.boolean(),
+    /** Órdenes asociadas o, si se registró contra facturas, las de esas facturas. */
     ordenes: z.array(ordenDeRecepcionDto),
+    /** Si se registró contra facturas que llegaron antes que el remito. */
+    contraFacturas: z.boolean(),
+    /** Facturas asociadas, también las anuladas. */
+    facturas: z.array(comprobanteReferenciaDto),
     lineas: z.array(lineaRecepcionDto),
     /** Entradas al stock de las unidades conformes y aceptadas. */
     movimientos: z.array(movimientoDeRecepcionDto),
@@ -125,7 +123,7 @@ export const incidenciaDto = z
     proveedor: z.string(),
     /** Orden de la línea; nula sin línea de orden. */
     orden: ordenDeRecepcionDto.nullable(),
-    ...variante,
+    ...varianteResumen,
     estadoProducto: z.enum(EstadoProducto),
     /** Lo que declara el remito para el ítem. */
     cantidadRemito: z.number().int(),
@@ -143,11 +141,11 @@ export type IncidenciaDto = z.infer<typeof incidenciaDto>;
 export const lineaPorRecibirDto = z
   .object({
     lineaOrdenId: z.number().int(),
-    ...variante,
+    ...varianteResumen,
     cantidadSolicitada: z.number().int(),
     /** Unidades conformes o aceptadas de las recepciones registradas. */
     cantidadRecibida: z.number().int(),
-    /** Tomada por los remitos registrados. */
+    /** Tomada por los remitos y las facturas registrados. */
     cantidadConsumida: z.number().int(),
     /** Lo que falta consumir sin contar la tolerancia: precarga la cantidad del remito y la recibida. */
     pendiente: z.number().int(),
@@ -171,3 +169,32 @@ export const ordenPorRecibirDto = z
   })
   .meta({ id: 'OrdenPorRecibir' });
 export type OrdenPorRecibirDto = z.infer<typeof ordenPorRecibirDto>;
+
+export const lineaFacturaPorRecibirDto = z
+  .object({
+    lineaFacturaId: z.number().int(),
+    /** Línea de orden que toma la línea de la recepción; nula en una variante que no figura en la orden. */
+    lineaOrdenId: z.number().int().nullable(),
+    ...varianteResumen,
+    cantidadFacturada: z.number().int(),
+    /** Lo que todavía no declaró ningún remito: precarga la cantidad del remito y la recibida. */
+    pendiente: z.number().int(),
+    /**
+     * Lo que todavía admite su línea de orden según la tolerancia. Lo recibido no supera `pendiente` más este valor.
+     */
+    porConsumir: z.number().int(),
+  })
+  .meta({ id: 'LineaFacturaPorRecibir' });
+
+export const facturaPorRecibirDto = z
+  .object({
+    id: z.number().int(),
+    /** «FA-A 0001-00001234». */
+    denominacion: z.string(),
+    fechaEmision: z.iso.date(),
+    ordenId: z.number().int(),
+    numeroOrden: z.string(),
+    lineas: z.array(lineaFacturaPorRecibirDto),
+  })
+  .meta({ id: 'FacturaPorRecibir' });
+export type FacturaPorRecibirDto = z.infer<typeof facturaPorRecibirDto>;

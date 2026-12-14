@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { comprobanteReferenciaDto } from '../comprobantes-proveedor/comprobante-referencia';
 import { TipoProducto } from '../productos/producto.entity';
+import { recepcionReferenciaDto } from '../recepciones/recepcion-referencia';
 import { EstadoOrdenCompra } from './orden-compra.entity';
 
 export const ordenCompraFilaDto = z
@@ -72,6 +74,10 @@ export const ordenCompraDetalleDto = ordenCompraFilaDto
     motivoCierre: z.string().nullable(),
     fechaCierre: z.iso.datetime().nullable(),
     lineas: z.array(lineaOrdenCompraDto),
+    /** Remitos que recibieron alguna de sus líneas. */
+    recepciones: z.array(recepcionReferenciaDto),
+    /** Facturas y notas de crédito de sus líneas, también las anuladas. */
+    comprobantes: z.array(comprobanteReferenciaDto),
   })
   .meta({ id: 'OrdenCompraDetalle' });
 export type OrdenCompraDetalleDto = z.infer<typeof ordenCompraDetalleDto>;

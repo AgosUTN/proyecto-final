@@ -61,13 +61,7 @@ export function agruparItems<L extends LineaDeItem>(lineas: readonly L[]): Item<
     const faltante = Math.max(remito - recibida, 0);
     const liberado = grupo
       .filter((linea) => linea.resolucion === ResolucionIncidencia.ESPERAR_REPOSICION)
-      .reduce(
-        (total, linea) =>
-          total +
-          (linea.estado !== EstadoProducto.CONFORME ? linea.cantidadRecibida : 0) +
-          (linea === principal ? faltante : 0),
-        0,
-      );
+      .reduce((total, linea) => total + unidadesDeIncidencia(linea, { principal, faltante }), 0);
     return {
       lineaOrdenId: principal.lineaOrdenId,
       varianteId: principal.varianteId,
@@ -81,6 +75,17 @@ export function agruparItems<L extends LineaDeItem>(lineas: readonly L[]): Item<
       liberado,
     };
   });
+}
+
+/** Unidades que alcanza la incidencia de una línea: las no conformes y, si es la principal del ítem, su faltante. */
+export function unidadesDeIncidencia<L extends LineaDeItem>(
+  linea: L,
+  item: Pick<Item<L>, 'principal' | 'faltante'>,
+): number {
+  return (
+    (linea.estado !== EstadoProducto.CONFORME ? linea.cantidadRecibida : 0) +
+    (linea === item.principal ? item.faltante : 0)
+  );
 }
 
 /** Si la línea queda para resolver: no conforme, o principal de un ítem con faltante. */

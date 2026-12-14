@@ -1,5 +1,5 @@
 import { Directive, InjectionToken, Signal, TemplateRef, Type, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { Paginado } from '@shared/data-access/api.types';
 import { Tono } from '../estados/estados';
 import { ColumnaTabla } from '../tabla/tabla';
@@ -51,6 +51,42 @@ export interface FuenteReferencia<T> {
   filtros?: Signal<unknown>;
   /** Clave de la ficha del registro en el registro de fichas (`proveedor`). Sin ella no se ofrece «Ver». */
   ficha?: string;
+}
+
+/**
+ * Página de los registros que ya están en la pantalla y contienen lo buscado, para una fuente que no consulta la API (las
+ * líneas de los documentos que invoca una factura).
+ */
+export function buscarEnLista<T>(
+  registros: readonly T[],
+  { q, pagina, tamanio }: ConsultaReferencia,
+  texto: (registro: T) => string,
+): Observable<Paginado<T>> {
+  const buscado = q.trim().toLowerCase();
+  const datos = registros.filter((r) => texto(r).toLowerCase().includes(buscado));
+  const desde = (pagina - 1) * tamanio;
+  return of({ datos: datos.slice(desde, desde + tamanio), total: datos.length, pagina, tamanio });
+}
+
+/**
+ * Fuente de un selector en solo lectura: nombra los registros que informa `actual` y abre su ficha, sin búsqueda. Se usa
+ * en la ficha de un documento para enlazar los demás («Remitos» en la ficha de una factura).
+ *
+ * protected readonly fuenteRemito = fuenteDeConsulta<Remito>({
+ *   nombre: { singular: 'remito', plural: 'remitos' },
+ *   etiqueta: (r) => r.numeroRemito,
+ *   ficha: 'recepcion',
+ * });
+ */
+export function fuenteDeConsulta<T extends { id: number }>(
+  datos: Required<Pick<FuenteReferencia<T>, 'nombre' | 'etiqueta' | 'ficha'>>,
+): FuenteReferencia<T> {
+  return {
+    ...datos,
+    clave: (registro) => registro.id,
+    columnas: [],
+    buscar: ({ pagina, tamanio }) => of({ datos: [], total: 0, pagina, tamanio }),
+  };
 }
 
 /**

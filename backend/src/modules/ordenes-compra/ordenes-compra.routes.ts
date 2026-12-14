@@ -145,7 +145,8 @@ export const ordenesCompraOpenApi: DocRuta[] = [
     ruta: '/:id',
     resumen: 'Obtener una orden de compra',
     descripcion:
-      'Cabecera, condición de pago copiada y líneas con sus cantidades recibida, consumida, facturada y pendiente.',
+      'Cabecera, condición de pago copiada, líneas con sus cantidades recibida, consumida, facturada y pendiente, y sus ' +
+      'remitos y comprobantes del proveedor.',
     permiso: 'compras:gestionar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Detalle de la orden.', esquema: respuestaDatos(ordenCompraDetalleDto) },

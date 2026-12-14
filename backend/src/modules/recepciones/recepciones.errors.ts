@@ -19,7 +19,27 @@ export const ERRORES = {
   SIN_ORDEN_NO_PERMITIDA: {
     status: 409,
     code: 'RECEPCION_SIN_ORDEN_NO_PERMITIDA',
-    mensaje: 'La recepción debe asociarse con al menos una orden de compra.',
+    mensaje: 'La recepción debe asociarse con al menos una orden de compra o una factura.',
+  },
+  ASOCIACION_MIXTA: {
+    status: 409,
+    code: 'RECEPCION_ASOCIACION_MIXTA',
+    mensaje: 'La recepción se registra contra órdenes de compra o contra facturas, pero no contra ambas.',
+  },
+  FACTURA_NO_DISPONIBLE: {
+    status: 409,
+    code: 'RECEPCION_FACTURA_NO_DISPONIBLE',
+    mensaje: 'La factura no es del proveedor o no tiene mercadería pendiente de recibir.',
+  },
+  FACTURA_SIN_LINEAS: {
+    status: 409,
+    code: 'RECEPCION_FACTURA_SIN_LINEAS',
+    mensaje: 'Cada factura asociada debe tener al menos una línea en la recepción.',
+  },
+  LINEA_FACTURA_INVALIDA: {
+    status: 409,
+    code: 'RECEPCION_LINEA_FACTURA_INVALIDA',
+    mensaje: 'La línea no corresponde a una línea de las facturas asociadas con esa variante.',
   },
   ORDEN_NO_DISPONIBLE: {
     status: 409,

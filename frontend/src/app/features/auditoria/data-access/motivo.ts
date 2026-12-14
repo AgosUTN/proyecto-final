@@ -25,6 +25,7 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   VENTA: 'Venta',
   LINEA_VENTA: 'Línea de venta',
   CUOTA: 'Cuota de venta',
+  COMPROMISO_PAGO: 'Compromiso de pago',
 };
 
 export const TEXTOS_ACCION: Record<AccionAuditoria, string> = {
@@ -108,6 +109,11 @@ const TEXTOS_CAMPO: Record<string, string> = {
   fecha_cierre: 'Fecha del cierre',
   proveedor_id: 'Proveedor',
   condicion_pago_id: 'Condición de pago',
+  numero_cuota: 'Número de cuota',
+  fecha_vencimiento: 'Fecha de vencimiento',
+  plazo_pago_dias: 'Plazo de pago en días',
+  motivo_reclamo: 'Motivo del reclamo',
+  factura_id: 'Factura',
   ...camposDeDireccion('direccion_fiscal', 'Dirección fiscal'),
   ...camposDeDireccion('direccion_entrega', 'Dirección de entrega'),
 };

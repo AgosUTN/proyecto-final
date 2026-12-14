@@ -1,9 +1,9 @@
 import { formatearArs } from '@core/formatters/ars.pipe';
-import { cantidad } from '@core/formatters/texto';
-import { PlanCuotas, textoDeVencimientos } from '@shared/data-access/vencimientos';
+import { IMPORTE_MAXIMO, enCentavos, subtotalDeLinea } from '@core/compras/documento';
 import { EstadoOrdenCompra, LineaOrdenCompraDto } from './models/orden-compra.dto';
 
-// Comunes a los documentos de compra: viven en core/formatters, porque las recepciones también los usan
+// Comunes a los documentos de compra: viven en core, porque las recepciones y las facturas también los usan
+export { textoDelPlan } from '@core/compras/documento';
 export { diaDeHoy, sumarDias } from '@core/formatters/dia';
 export { cantidad, cierreDeOracion, nombreVariante } from '@core/formatters/texto';
 
@@ -12,8 +12,7 @@ export const LINEAS_MAXIMAS = 100;
 export const CANTIDAD_MAXIMA = 100_000;
 export const OBSERVACIONES_MAXIMAS = 1000;
 export const MOTIVO_CIERRE_MAXIMO = 500;
-/** Mayor importe que admite una columna DECIMAL(12,2). */
-export const PRECIO_MAXIMO = 9_999_999_999.99;
+export const PRECIO_MAXIMO = IMPORTE_MAXIMO;
 
 /** Stock de la variante de un bien al cargarla en una orden. */
 export interface StockDeVariante {
@@ -47,13 +46,9 @@ export interface LineaCargada {
   precioUnitario: number | null;
 }
 
-const enCentavos = (importe: number) => Math.round(importe * 100);
-
 /** Subtotal de una línea: cantidad × precio unitario, o `null` si falta alguno de los dos. */
 export function subtotalDe({ cantidadSolicitada, precioUnitario }: LineaCargada): number | null {
-  if (cantidadSolicitada === null || precioUnitario === null) return null;
-  if (!Number.isInteger(cantidadSolicitada) || cantidadSolicitada < 1) return null;
-  return (enCentavos(precioUnitario) * cantidadSolicitada) / 100;
+  return subtotalDeLinea(cantidadSolicitada, precioUnitario);
 }
 
 /** Unidades y monto total de las líneas, en pesos. Las líneas incompletas no suman. */
@@ -72,12 +67,6 @@ export function totalesDe(lineas: readonly LineaCargada[]): { unidades: number; 
 /** Importe que falta para alcanzar el monto mínimo de compra del proveedor; 0 si lo alcanza (RNS-OC-09). */
 export function faltanteDelMinimo(total: number, minimo: number): number {
   return Math.max(0, enCentavos(minimo) - enCentavos(total)) / 100;
-}
-
-/** Plan de cuotas: «3 cuotas, a 30, 60 y 90 días de la factura». */
-export function textoDelPlan(plan: PlanCuotas): string {
-  const vencimientos = textoDeVencimientos(plan);
-  return `${cantidad(plan.cantidadCuotas, 'cuota', 'cuotas')}, ${vencimientos.charAt(0).toLowerCase()}${vencimientos.slice(1)}`;
 }
 
 /**

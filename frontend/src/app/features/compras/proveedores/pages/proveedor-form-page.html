@@ -222,6 +222,12 @@
           </div>
         }
       </app-seccion-formulario>
+
+      @if (cuentaCorriente(); as proveedorId) {
+        <app-seccion-formulario seccion="cuenta-corriente" titulo="Cuenta corriente" ancha>
+          <app-cuenta-corriente-proveedor [proveedorId]="proveedorId" />
+        </app-seccion-formulario>
+      }
     </app-secciones-formulario>
 
     @if (modo() !== 'ficha') {

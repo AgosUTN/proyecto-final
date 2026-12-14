@@ -148,3 +148,17 @@ ul {
   font: var(--t-peq);
   color: var(--carbon-600);
 }
+
+.sidebar__contador {
+  margin-left: auto;
+  padding: 0 var(--esp-2);
+  border-radius: var(--r-xs);
+  background: var(--adv-bg);
+  font: var(--t-micro);
+  color: var(--adv);
+}
+
+.sidebar__contador--error {
+  background: var(--error-bg);
+  color: var(--error);
+}

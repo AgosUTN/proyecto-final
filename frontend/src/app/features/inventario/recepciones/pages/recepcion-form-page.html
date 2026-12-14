@@ -151,6 +151,16 @@
                   valorLectura="Sin orden de compra"
                 />
               }
+              @if (r.facturas.length) {
+                <app-selector-referencia
+                  class="ocupa-2"
+                  [etiqueta]="r.contraFacturas ? 'Registrada contra las facturas' : 'Facturas'"
+                  multiple
+                  formControlName="facturaIds"
+                  [fuente]="fuenteFacturasAsociadas"
+                  [actual]="r.facturas"
+                />
+              }
               <app-campo
                 etiqueta="Remito escaneado"
                 lecturaTexto
@@ -173,32 +183,22 @@
                 </app-campo>
               }
             } @else {
-              <div class="recepcion__ordenes ocupa-2">
-                @for (clave of proveedorDeOrdenes(); track clave) {
-                  <app-selector-referencia
-                    etiqueta="Órdenes de compra"
-                    obligatorio
-                    multiple
-                    placeholder="Número de orden"
-                    formControlName="ordenIds"
-                    [maximo]="ordenesMaximas"
-                    [fuente]="fuenteOrden"
-                    [actual]="ordenesActuales()"
-                    [error]="errorOrdenes()"
-                    (seleccion)="agregarOrden($event)"
+              <div class="recepcion__documentos">
+                <app-campo
+                  etiqueta="Se registra contra"
+                  [obligatorio]="!form.controls.sinOrden.value"
+                  ayuda="Facturas, si la factura llegó antes que el remito."
+                  lecturaTexto
+                  [valorLectura]="form.controls.sinOrden.value ? 'Sin orden ni factura' : null"
+                >
+                  <app-segmentado
+                    etiqueta="Documentos del remito"
+                    completo
+                    [opciones]="opcionesDocumentos"
+                    [valor]="documentosElegidos()"
+                    (valorChange)="cambiarDocumentos($event)"
                   />
-                } @empty {
-                  <app-campo
-                    etiqueta="Órdenes de compra"
-                    lecturaTexto
-                    [valorLectura]="form.controls.sinOrden.value ? 'Sin orden de compra' : '—'"
-                    [ayuda]="
-                      form.controls.sinOrden.value
-                        ? 'La recepción no actualiza lo pendiente de ninguna orden.'
-                        : 'Se habilitan al seleccionar el proveedor.'
-                    "
-                  />
-                }
+                </app-campo>
                 @if (puedeSinOrden()) {
                   <label class="check">
                     <input
@@ -210,8 +210,48 @@
                   </label>
                 }
               </div>
+              <div class="recepcion__documentos ocupa-2">
+                @for (clave of proveedorDeDocumentos(); track clave) {
+                  @if (contraFacturas()) {
+                    <app-selector-referencia
+                      etiqueta="Facturas"
+                      obligatorio
+                      multiple
+                      placeholder="Número de factura"
+                      formControlName="facturaIds"
+                      [maximo]="facturasMaximas"
+                      [fuente]="fuenteFactura"
+                      [error]="errorDocumentos()"
+                      (seleccion)="agregarFactura($event)"
+                    />
+                  } @else {
+                    <app-selector-referencia
+                      etiqueta="Órdenes de compra"
+                      obligatorio
+                      multiple
+                      placeholder="Número de orden"
+                      formControlName="ordenIds"
+                      [maximo]="ordenesMaximas"
+                      [fuente]="fuenteOrden"
+                      [actual]="ordenesActuales()"
+                      [error]="errorDocumentos()"
+                      (seleccion)="agregarOrden($event)"
+                    />
+                  }
+                } @empty {
+                  <app-campo
+                    [etiqueta]="contraFacturas() ? 'Facturas' : 'Órdenes de compra'"
+                    lecturaTexto
+                    [valorLectura]="form.controls.sinOrden.value ? 'Sin orden de compra' : '—'"
+                    [ayuda]="
+                      form.controls.sinOrden.value
+                        ? 'La recepción no actualiza lo pendiente de ninguna orden.'
+                        : 'Se habilitan al seleccionar el proveedor.'
+                    "
+                  />
+                }
+              </div>
               <app-campo
-                class="ocupa-2"
                 etiqueta="Remito escaneado"
                 ayuda="PDF o imagen de hasta 10 MB. Opcional."
                 [error]="errorArchivo()"
@@ -278,11 +318,20 @@
             texto="Las líneas se precargan con lo pendiente de las órdenes de compra que se seleccionan."
           />
         } @else if (
-          !form.controls.sinOrden.value && !form.controls.ordenIds.value.length && !lineas.length
+          !form.controls.sinOrden.value &&
+          !form.controls.ordenIds.value.length &&
+          !form.controls.facturaIds.value.length &&
+          !lineas.length
         ) {
           <app-estado-vacio
-            titulo="Seleccionar las órdenes de compra"
-            texto="Cada orden agrega sus líneas con las cantidades pendientes. Corregir las que no coincidan con el remito o con lo recibido."
+            [titulo]="
+              contraFacturas() ? 'Seleccionar las facturas' : 'Seleccionar las órdenes de compra'
+            "
+            [texto]="
+              contraFacturas()
+                ? 'Cada factura agrega sus líneas con las cantidades que esperan un remito. Corregir las que no coincidan con el remito o con lo recibido.'
+                : 'Cada orden agrega sus líneas con las cantidades pendientes. Corregir las que no coincidan con el remito o con lo recibido.'
+            "
           />
         } @else {
           <div class="lineas recepcion__lineas" formArrayName="lineas">
@@ -317,7 +366,7 @@
                     <div class="recepcion__variante">
                       @if (vista.continuacion) {
                         <span class="recepcion__mismo-item">Mismo ítem, otro estado</span>
-                      } @else if (vista.datos.lineaOrdenId !== null) {
+                      } @else if (vista.fija) {
                         <span class="recepcion__nombre">{{ nombre }}</span>
                         <span class="recepcion__sku num">{{
                           vista.datos.variante?.codigoSku
@@ -344,7 +393,7 @@
                     <span class="lineas__cifra recepcion__pendiente">
                       <span class="lineas__etiqueta">Pendiente</span>
                       <span>{{
-                        vista.continuacion || vista.datos.lineaOrdenId === null
+                        vista.continuacion || !vista.fija
                           ? '—'
                           : vista.datos.pendiente.toLocaleString('es-AR')
                       }}</span>
@@ -433,13 +482,17 @@
                   <app-icono nombre="mas" />{{
                     form.controls.sinOrden.value
                       ? 'Agregar variante'
-                      : 'Agregar variante que no está en las órdenes'
+                      : contraFacturas()
+                        ? 'Agregar variante de las facturas'
+                        : 'Agregar variante que no está en las órdenes'
                   }}
                 </button>
                 <p class="formulario__nota">
                   Cuando una variante llega en más de un estado, «Dividir por estado» agrega otra
                   línea desde su menú; la cantidad del remito se informa en la conforme.
-                  @if (!form.controls.sinOrden.value) {
+                  @if (contraFacturas()) {
+                    Solo se reciben las variantes de las facturas seleccionadas.
+                  } @else if (!form.controls.sinOrden.value) {
                     Una variante que no figura en las órdenes supera la tolerancia de cantidad.
                   }
                 </p>
@@ -463,7 +516,11 @@
                 </div>
                 @if (!form.controls.sinOrden.value) {
                   <div>
-                    <dt>Pendiente en las órdenes</dt>
+                    <dt>
+                      {{
+                        contraFacturas() ? 'Pendiente en las facturas' : 'Pendiente en las órdenes'
+                      }}
+                    </dt>
                     <dd>{{ resumen().pendiente }}</dd>
                   </div>
                 }

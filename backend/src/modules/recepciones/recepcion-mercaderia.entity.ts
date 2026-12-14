@@ -1,6 +1,7 @@
 import { Collection } from '@mikro-orm/core';
 import { Entity, Index, ManyToMany, ManyToOne, OneToMany, Property, Unique } from '@mikro-orm/decorators/legacy';
 import { BaseEntity } from '../../shared/db/base.entity';
+import { ComprobanteProveedor } from '../comprobantes-proveedor/comprobante-proveedor.entity';
 import { OrdenCompra } from '../ordenes-compra/orden-compra.entity';
 import { Proveedor } from '../proveedores/proveedor.entity';
 import { Usuario } from '../usuarios/usuario.entity';
@@ -40,9 +41,13 @@ export class RecepcionMercaderia extends BaseEntity {
   @ManyToOne(() => Proveedor, { deleteRule: 'restrict' })
   proveedor!: Proveedor;
 
-  /** Órdenes cuyas líneas consume; ninguna en una recepción sin orden. */
+  /** Órdenes cuyas líneas consume; ninguna en una recepción registrada contra facturas o sin orden. */
   @ManyToMany(() => OrdenCompra, undefined, { owner: true, orderBy: { id: 'asc' } })
   ordenes = new Collection<OrdenCompra>(this);
+
+  /** Facturas asociadas: las que el remito invocó, porque llegaron antes, o las que lo facturaron después. */
+  @ManyToMany(() => ComprobanteProveedor, (comprobante) => comprobante.recepciones, { orderBy: { id: 'asc' } })
+  facturas = new Collection<ComprobanteProveedor>(this);
 
   /** Quien recibe: el usuario de la sesión que registra la recepción (rol «Receptor»). */
   @ManyToOne(() => Usuario, { deleteRule: 'restrict' })

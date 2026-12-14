@@ -1063,8 +1063,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `tasa_interes_mora_anual`: porcentaje de 0 a 100, con hasta dos decimales. Es la tasa de mora de las deudas con el
   proveedor (RNS-CPG-05); las órdenes y facturas la copian (sección `ORDEN_COMPRA`).
 - La condición de pago habitual es opcional y debe estar activa. Se precarga en las órdenes nuevas del proveedor.
-- No se crea `CUENTA_CORRIENTE_PROVEEDOR`: sus atributos se calculan a partir de los compromisos de pago y los pagos
-  (RNS-CCP-01), que todavía no existen.
+- No se crea `CUENTA_CORRIENTE_PROVEEDOR`: sus atributos se calculan a partir de las notas de crédito, los compromisos de
+  pago y los pagos (RNS-CCP-01; sección `CUENTA_CORRIENTE_PROVEEDOR`).
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
@@ -1138,7 +1138,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Cierre con faltante (RNS-OC-07): acción «Cerrar con faltante», solo con la orden en PARCIALMENTE_RECIBIDA, con el
   permiso `compras:gestionar` y un motivo obligatorio de hasta 500 caracteres. La orden pasa a COMPLETADA_CON_FALTANTE
   y guarda `motivo_cierre` y `fecha_cierre`. Desde entonces no admite remitos ni facturas, y lo no recibido deja de
-  contar como pendiente.
+  contar como pendiente. Lo ya recibido se factura igual, porque la factura se asocia con el remito y no con la orden.
+  El cierre recalcula la imputación de las facturas de la orden (sección `COMPROBANTE_PROVEEDOR`).
 - Todas las líneas de una orden son del mismo tipo de producto: una orden es de bienes o de servicios. Como cada factura
   corresponde a una sola orden, una factura es toda de bienes o toda de servicios. Una línea de servicio no se recibe ni
   genera stock, y no cuenta como cantidad pendiente (RNS-MOV-07).
@@ -1148,11 +1149,13 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - `/cantidad_consumida` es la suma de las cantidades de los remitos y las facturas que consumieron la línea. En un
       remito, cada ítem consume la mayor de su cantidad del remito y su cantidad recibida, menos lo que liberó la
       resolución ESPERAR_REPOSICION (sección `RECEPCIÓN_MERCADERÍA`).
+    - Un remito registrado contra facturas consume solo lo que excede a lo facturado en la línea: para esas unidades es
+      el primer documento. Lo que libera ESPERAR_REPOSICION se descuenta igual.
     - Un documento solo consume lo que le queda a la línea: la cantidad máxima según la tolerancia de cantidad (sección
       `TOLERANCIA_COMPRA`) menos `/cantidad_consumida`. La misma cantidad no se consume dos veces.
     - La orden admite documentos nuevos mientras alguna línea tenga cantidad por consumir.
-    - Anular una factura libera la cantidad que había consumido. Una recepción no se anula (sección
-      `RECEPCIÓN_MERCADERÍA`): solo libera las unidades no recibidas que resuelve con ESPERAR_REPOSICION.
+    - Anular una factura libera la cantidad que había consumido. Una nota de crédito no la libera. Una recepción no se
+      anula (sección `RECEPCIÓN_MERCADERÍA`): solo libera las unidades no recibidas que resuelve con ESPERAR_REPOSICION.
 - `/cantidad_facturada` es la suma de las líneas de factura asociadas con la línea, menos las de sus notas de crédito.
 - Reemplaza RNS-OC-05 y RNS-OC-08 en la mención a las «Recepciones CONFIRMADAS»: la recepción no tiene confirmación
   (sección `RECEPCIÓN_MERCADERÍA`).
@@ -1160,7 +1163,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - Orden de bienes: pasa a PARCIALMENTE_RECIBIDA o a COMPLETADA con las recepciones registradas. Una factura que
       llega antes que el remito consume la orden, pero no cambia su estado.
     - Orden de servicios: no tiene recepciones. Pasa a PARCIALMENTE_RECIBIDA cuando se factura una parte y a COMPLETADA
-      cuando se factura todo.
+      cuando se factura todo. Al anularse una factura, su estado se recalcula con lo que queda facturado: vuelve a
+      ENVIADA si no queda nada. Una orden cerrada con faltante conserva su estado.
 - Reemplaza RNS-OC-08 en la condición para cancelar: una orden ENVIADA se cancela solo si no tiene recepciones ni
   facturas no anuladas.
 - PDF de la orden: se descarga desde la orden emitida, en cualquier estado, y no se envía por correo electrónico. Se
@@ -1215,8 +1219,23 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Las diferencias entre `cantidad_remito` y `cantidad_recibida` y las no conformidades se resuelven con RNS-REC-06. La
   resolución NOTA_CREDITO_PROVEEDOR se vincula con la línea de la nota de crédito que la cubre.
 - Los productos de tipo servicio no se reciben.
-- Asociaciones en esta fase. La recepción se asocia con órdenes de compra o se registra sin orden. La asociación con
-  facturas (la factura que llegó antes que el remito) se incorpora con los comprobantes de proveedor.
+- Asociaciones: una recepción se registra contra órdenes o contra facturas, nunca contra ambas, o sin ninguna con el
+  permiso `compras:registrar-sin-orden`.
+- Facturas asociadas: una o más facturas del mismo proveedor que la recepción, de bienes, en estado PENDIENTE, que
+  llegaron antes que el remito (consumieron su orden) y con alguna cantidad sin cubrir. No se admiten las de una orden
+  cerrada con faltante. Una OBSERVADA no espera remitos: se resuelve según la sección `COMPROBANTE_PROVEEDOR`. Cada
+  factura asociada tiene al menos una línea en la recepción.
+    - Precarga: al elegir una factura, cada una de sus líneas con cantidad sin cubrir genera una línea CONFORME con esa
+      cantidad en `cantidad_remito` y `cantidad_recibida`. La cantidad sin cubrir de una factura es lo facturado, menos
+      sus notas de crédito por unidades facturadas de más, menos lo que declaran los remitos que ya se le asociaron.
+    - Cada línea corresponde a una línea de las facturas asociadas y toma su línea de orden. No se agregan variantes que
+      no figuran en ellas.
+    - No hay control de tolerancia ni aprobación. Si el remito declara más o menos que la factura, la diferencia queda en
+      la imputación: menos, la factura espera otro remito; más, el remito espera otra factura.
+    - Sobrante (se recibió más de lo que dice el remito): se admite si la cantidad recibida no supera lo que falta
+      cubrir de las facturas más lo que le queda por consumir a la línea de orden.
+    - Las unidades recibidas actualizan `cantidad_recibida_total` y el estado de las órdenes de las facturas, igual que
+      en una recepción contra órdenes.
 - Órdenes asociadas: una o más órdenes del mismo proveedor que la recepción, de bienes, en estado ENVIADA o
   PARCIALMENTE_RECIBIDA y con alguna línea con cantidad por consumir (sección `ORDEN_COMPRA`). Las órdenes de servicios
   no se reciben. Cada orden asociada tiene al menos una línea en la recepción.
@@ -1274,8 +1293,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - ESPERAR_REPOSICION exige `fecha_entrega_comprometida`, no anterior al día de la resolución. Libera de la línea de orden
   las unidades no recibidas, para que otro remito las consuma: las de la línea no conforme y el faltante del ítem. No
   cambia el estado de la orden.
-- NOTA_CREDITO_PROVEEDOR y DEVOLUCION_AL_PROVEEDOR solo registran la resolución. Hasta que se incorporen los
-  comprobantes de proveedor, NOTA_CREDITO_PROVEEDOR no se vincula con ninguna nota de crédito.
+- NOTA_CREDITO_PROVEEDOR y DEVOLUCION_AL_PROVEEDOR solo registran la resolución. La incidencia resuelta con
+  NOTA_CREDITO_PROVEEDOR espera la línea de la nota de crédito que la cubre (sección `COMPROBANTE_PROVEEDOR`): tiene una
+  sola, y vuelve a esperarla si esa nota se anula.
 - Una orden con unidades que no van a llegar (no conformes devueltas o con nota de crédito, faltantes aceptados) queda
   PARCIALMENTE_RECIBIDA y se cierra con faltante (sección `ORDEN_COMPRA`). La incidencia informa si su orden puede
   cerrarse.
@@ -1292,7 +1312,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Reemplaza el registro del compromiso de CUU6.1 y CUU5.3: el encargado de compras registra la factura del proveedor
   (`compras:gestionar`) y los compromisos nacen de ella (sección `COMPROMISO_PAGO`).
 - Datos fiscales:
-    - Único por proveedor, `tipo`, `letra`, `punto_venta` y `numero`.
+    - Único por proveedor, `tipo`, `letra`, `punto_venta` y `numero`. Cuentan también los anulados: un número anulado no se
+      vuelve a registrar.
     - `letra`: se propone C si el proveedor es MONOTRIBUTO o EXENTO. Si es IVA, A cuando el bazar es responsable
       inscripto y B en los demás casos (datos fiscales del negocio). Quien registra puede cambiarla para que coincida con
       la del comprobante recibido.
@@ -1300,14 +1321,32 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
       de los `subtotal` de las líneas es igual a `importe_neto` más `importe_exento`.
     - `subtotal` es `cantidad` × `precio_unitario`. Importes mayores o iguales a 0, con hasta dos decimales.
     - `importe_neto`, `importe_exento`, `importe_iva` e `importe_percepciones` se copian del comprobante. El sistema no
-      calcula el IVA por alícuota: solo controla las sumas anteriores.
-    - `fecha_emision` no es posterior a la fecha de registro. `cae` y su vencimiento se copian del comprobante, si los
-      tiene.
+      calcula el IVA por alícuota: solo controla las sumas anteriores. `importe_total` es mayor que 0.
+    - `fecha_emision` no es posterior a la fecha de registro. `cae` (14 dígitos) y su vencimiento se copian del
+      comprobante, si los tiene; el vencimiento se informa solo con el `cae`.
+    - `punto_venta` va de 1 a 99999 y `numero`, de 1 a 99999999. La denominación del comprobante es el tipo, la letra,
+      el punto de venta con al menos cuatro dígitos y el número con ocho: «FA-A 0001-00001234» en una factura y «NC-A
+      0001-00001234» en una nota de crédito.
+- `archivo`: PDF, JPG, PNG o WebP de hasta 10 MB, con las mismas reglas que el archivo del remito: se adjunta una sola
+  vez, después de registrar el comprobante, y no se reemplaza.
+- Registrador: el comprobante guarda el usuario de la sesión que lo registró.
+- Proveedor: activo al registrar una factura. Las notas de crédito, las anulaciones y los pagos se registran también con
+  el proveedor inactivo, para poder cerrar su cuenta.
+- Líneas: de 1 a 200 por comprobante. En una factura, la cantidad es un entero mayor que 0 y cada línea de orden, o cada
+  variante sin orden, figura una sola vez.
 - Una factura corresponde a una sola orden: todas sus líneas con línea de orden son de la misma orden.
 - Asociaciones de la factura, según qué documento llegó primero:
     - Si la factura llega antes que el remito, se asocia con su orden y consume sus líneas (sección `ORDEN_COMPRA`).
     - Si el remito llegó antes, se asocia con uno o más remitos del mismo proveedor y no consume la orden. Solo cubre
-      los ítems de esos remitos que corresponden a su orden.
+      los ítems de esos remitos que corresponden a su orden: una línea que no figura en ellos se rechaza. Cada remito
+      asociado tiene al menos una línea en la factura.
+    - La orden asociada (`ORDEN_COMPRA`) es la que consume. Una factura asociada con remitos no la tiene: su orden es la
+      de las líneas de orden que cubre.
+    - Orden que admite una factura: del mismo proveedor, en estado ENVIADA o PARCIALMENTE_RECIBIDA y con alguna línea con
+      cantidad por consumir. Una variante que no figura en la orden supera la tolerancia de cantidad, igual que en el
+      remito.
+    - Precarga: desde la orden, cada línea con cantidad por consumir, con esa cantidad sin contar la tolerancia y el
+      precio de la orden. Desde los remitos, cada ítem sin factura, con esa cantidad y el precio de su línea de orden.
     - Las líneas de servicio no tienen remito: siempre consumen su línea de orden.
     - Sin el permiso `compras:registrar-sin-orden`, la factura se asocia con una orden o con al menos un remito.
 - Con el permiso `compras:registrar-sin-orden`:
@@ -1329,19 +1368,43 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   pagar lo que no se entregó. Las líneas de servicio se imputan contra su línea de orden. Se recalcula al registrar un
   documento del grupo o al anular un comprobante del grupo. Mientras una factura del grupo esté OBSERVADA, las demás
   facturas PENDIENTES del grupo esperan. Una factura ya IMPUTADA no cambia: conserva su estado y sus compromisos.
+    - Se recalcula también al cerrar una orden con faltante y al resolver una incidencia con ESPERAR_REPOSICION.
+    - Orden de la imputación: en cada línea, las cantidades de los remitos cubren primero a las facturas IMPUTADAS y
+      después a las demás, por orden de registro. Queda OBSERVADA la factura que excede, y no las registradas antes.
+    - Servicios: la factura de una orden de servicios se imputa al registrarse, porque su cantidad ya se controló contra
+      la orden. Una factura de servicios sin orden también.
+    - Reposición: las unidades que un remito repone (liberadas por ESPERAR_REPOSICION en un remito anterior de la misma
+      línea de orden) no se facturan de nuevo. La factura se imputa contra el primer remito por lo que declara, y el
+      remito de reposición cuenta por lo que declara menos lo que repone. Lo que repone es, como máximo, lo liberado que
+      falta reponer y, como mínimo, lo que la suma de los remitos excede a la `cantidad_solicitada`. Entre ambos valores,
+      la línea se considera cubierta.
 - `estado` de una factura:
     - PENDIENTE: registrada, con cantidades que todavía esperan su remito o su factura.
     - OBSERVADO: factura más de lo que puede llegar. Pasa cuando llegó después del remito y factura más que los remitos
-      asociados, o cuando la línea de orden se cerró con faltante (RNS-OC-07) y lo facturado supera lo recibido. No
-      se imputa, ni siquiera con permisos de gerente: se resuelve con una nota de crédito o anulando la factura.
+      asociados, o cuando la línea de orden se cerró con faltante (RNS-OC-07) y lo facturado supera lo recibido, que se
+      mide con la `cantidad_remito` de sus remitos, como el resto de la imputación. No se imputa, ni siquiera con
+      permisos de gerente: se resuelve con una nota de crédito o anulando la factura.
     - IMPUTADO: todas sus líneas están cubiertas. Al imputarse se generan sus compromisos de pago.
     - ANULADO: no admite cambios. Una factura con algún compromiso pagado no se anula; al anularla se eliminan sus
       compromisos.
+- Anulación de una factura (`compras:gestionar`). Además de no tener compromisos pagados:
+    - No tiene notas de crédito vigentes: primero se anulan las notas, cada una con su control de saldo a favor.
+    - No tiene remitos registrados contra ella, porque la mercadería ya recibida quedaría sin consumir la orden. En ese
+      caso se corrige solo con notas de crédito. Los remitos que la propia factura invocó no la impiden.
+- Anulación de una nota de crédito (`compras:gestionar`): solo si el saldo a favor disponible del proveedor es mayor o
+  igual que su `importe_total`. Recalcula la imputación del grupo de su factura; si la factura ya está IMPUTADA, no
+  cambia.
 - Notas de crédito:
     - Referencian una factura del mismo proveedor, no anulada, con la misma letra. La suma de sus `importe_total` no
       supera el `importe_total` de la factura.
     - Una línea con cantidad descuenta unidades facturadas de su línea de orden, o de su variante sin orden, y cuenta
-      para la imputación. Una línea con cantidad 0 ajusta solo el importe y su `subtotal` es ese importe.
+      para la imputación. Una línea con cantidad 0 ajusta solo el importe y su `subtotal` es ese importe; su
+      `precio_unitario` es 0.
+    - Una línea puede cubrir una incidencia resuelta con NOTA_CREDITO_PROVEEDOR de un remito asociado con la factura, de
+      la misma línea de orden o variante. Se vincula con ella (`LINEA_RECEPCIÓN`), su cantidad no supera las unidades de
+      la incidencia y no cuenta para la imputación: el remito declaró esas unidades y el descuento va al saldo a favor.
+    - Cada línea corresponde a una línea de la factura. Las unidades acreditadas de una línea, sumadas las de todas sus
+      notas vigentes, no superan las facturadas.
     - No consumen la orden, no tienen compromisos y quedan IMPUTADAS al registrarse.
     - No modifican ningún compromiso: su `importe_total` suma saldo a favor en la cuenta corriente del proveedor (sección
       `CUENTA_CORRIENTE_PROVEEDOR`).
@@ -1368,9 +1431,18 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   pagos parciales: el compromiso pasa de PENDIENTE a PAGADO al registrarse su pago. VENCIDO no se guarda: se infiere
   cuando `fecha_vencimiento` es anterior a la fecha actual y la cuota no tiene pago. Estos valores reemplazan a los del
   diagrama (VIGENTE, CANCELADO, VENCIDO y EN_RECLAMO).
+- Compromiso como título a pagar. Cada compromiso se identifica con la denominación de su factura y su cuota: «FA-A
+  0001-00001234 · 2/3». El identificador se calcula y no se guarda. Tiene su ficha, figura en el listado de compromisos
+  y su pago es su baja: un título pagado sale de los pendientes y queda para consulta.
+- Vencimientos (CUU6.2). Un compromiso está «por vencer» si no tiene pago y vence entre la fecha actual y la cantidad de
+  días de `dias_anticipacion_vencimientos`, inclusive (sección `CONFIGURACION_VENCIMIENTOS`). Está «vencido» según la
+  regla anterior. Ninguno de los dos se guarda. Un compromiso EN_RECLAMO también vence, porque la mora sigue corriendo.
+    - La agenda muestra los compromisos vencidos y por vencer agrupados por día de vencimiento, con el total de cada día.
+    - El aviso dentro de la aplicación informa la cantidad de vencidos y por vencer a quien tiene `compras:gestionar`. No
+      se envían correos electrónicos.
 - Reclamo (RNS-CPG-06):
     - Lo abre y lo resuelve un usuario con el permiso `compras:gestionar`. Se abre sobre un compromiso PENDIENTE, con un
-      motivo obligatorio que se guarda en `motivo_reclamo`.
+      motivo obligatorio, de hasta 500 caracteres, que se guarda en `motivo_reclamo`.
     - Mientras el compromiso está EN_RECLAMO no se puede pagar.
     - Al resolverse el reclamo, vuelve a PENDIENTE y `motivo_reclamo` se borra. El historial queda en la auditoría del
       compromiso.
@@ -1396,6 +1468,13 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Si `monto_pagado` es 0, todo se cubre con saldo a favor y `metodo_pago`, `numero_comprobante` y
   `numero_cuenta_bancaria` quedan vacíos. Si es mayor que 0, `metodo_pago` y `numero_comprobante` son obligatorios, y
   `numero_cuenta_bancaria` lo es en las transferencias.
+- Solo se paga un compromiso PENDIENTE, con el permiso `compras:gestionar`. Uno EN_RECLAMO no se paga hasta resolver el
+  reclamo.
+- `fecha_pago`: por defecto, la del día. No es futura ni anterior a la `fecha_emision` de la factura.
+- `metodo_pago`: uno de los que acepta el proveedor (`PROVEEDOR.metodos_pago`).
+- `numero_comprobante` y `numero_cuenta_bancaria`: hasta 50 caracteres. `observaciones`: opcional, hasta 1000.
+- Registrador: el pago guarda el usuario de la sesión que lo registró.
+- Un pago no se edita ni se anula.
 
 ## CUENTA_CORRIENTE_PROVEEDOR
 
@@ -1406,6 +1485,22 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   favor. Se calcula y no se guarda (sección `PROVEEDOR`).
 - Complementa RNS-CPG-05. `interes_acumulado_mora` es la suma de los intereses por mora de las cuotas vencidas sin pago
   del proveedor, calculados a la fecha actual (sección `COMPROMISO_PAGO`). No se guarda.
+- Se consulta con el permiso `compras:gestionar`. Informa los saldos, los compromisos agrupados por factura y los
+  movimientos: facturas, notas de crédito y pagos no anulados, por fecha. Una factura sin imputar figura con su estado,
+  pero no suma deuda: la deuda nace con sus compromisos.
+- `antigedad_deuda_dias` son los días desde la `fecha_emision` de la factura más antigua con cuotas sin pago, y 0 sin
+  deuda. `cantidad_comprobantes_vencidos` son las facturas con alguna cuota vencida sin pago. Ninguno se guarda.
+
+## CONFIGURACION_VENCIMIENTOS
+
+**Reglas**
+
+- Registro único con `dias_anticipacion_vencimientos`: entero de 0 a 60, por defecto 7. Con 0, solo está por vencer lo que
+  vence en el día. Se crea al arrancar y se edita en parámetros (`parametros:editar`). Lo consulta también quien tiene
+  `compras:gestionar`.
+- Es un registro propio y no un atributo de `TOLERANCIA_COMPRA`. Las tolerancias definen qué documentos requieren
+  aprobación, se auditan por ese motivo y las consulta el formulario de producto; los días de anticipación solo definen
+  cuándo se avisa un vencimiento y no cambian ninguna operación. Por lo mismo, no se audita.
 
 ## CONDICION_PAGO
 

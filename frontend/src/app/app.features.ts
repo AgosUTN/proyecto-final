@@ -12,6 +12,8 @@ import { productosFeature } from '@features/inventario/productos/productos.featu
 import { stockFeature } from '@features/inventario/stock/stock.feature';
 import { sinRotacionFeature } from '@features/inventario/sin-rotacion/sin-rotacion.feature';
 import { recepcionesFeature } from '@features/inventario/recepciones/recepciones.feature';
+import { compromisosFeature } from '@features/compras/compromisos/compromisos.feature';
+import { facturasFeature } from '@features/compras/facturas/facturas.feature';
 import { ordenesFeature } from '@features/compras/ordenes/ordenes.feature';
 import { proveedoresFeature } from '@features/compras/proveedores/proveedores.feature';
 import { condicionesPagoFeature } from '@features/compras/condiciones-pago/condiciones-pago.feature';
@@ -45,6 +47,8 @@ export const FEATURES_APP: FeatureDef[] = [
   sinRotacionFeature,
   recepcionesFeature,
   ordenesFeature,
+  facturasFeature,
+  compromisosFeature,
   proveedoresFeature,
   condicionesPagoFeature,
   prediccionFeature,

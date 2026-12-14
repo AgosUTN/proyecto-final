@@ -111,7 +111,14 @@ const TEXTOS: Record<string, string> = {
   RECEPCION_REMITO_DUPLICADO: 'Ya existe una recepción con ese número de remito para el proveedor.',
   RECEPCION_FECHA_FUTURA: 'La fecha de recepción no puede ser posterior al día de hoy.',
   RECEPCION_SIN_ORDEN_NO_PERMITIDA:
-    'La recepción debe asociarse al menos con una orden de compra. El registro sin orden requiere un permiso específico.',
+    'La recepción debe asociarse al menos con una orden de compra o con una factura. El registro sin ellas requiere un permiso específico.',
+  RECEPCION_ASOCIACION_MIXTA:
+    'La recepción se registra contra órdenes de compra o contra facturas, pero no contra ambas.',
+  RECEPCION_FACTURA_NO_DISPONIBLE:
+    'Una de las facturas ya no espera mercadería o no corresponde al proveedor. Quitarla y seleccionarla nuevamente.',
+  RECEPCION_FACTURA_SIN_LINEAS: 'Cada factura debe tener al menos una línea en la recepción.',
+  RECEPCION_LINEA_FACTURA_INVALIDA:
+    'La línea no corresponde a una línea de las facturas seleccionadas.',
   RECEPCION_ORDEN_NO_DISPONIBLE:
     'Una de las órdenes de compra ya no admite remitos o no corresponde al proveedor. Quitarla y seleccionarla nuevamente.',
   RECEPCION_ORDEN_SIN_LINEAS: 'Cada orden de compra debe tener al menos una línea en la recepción.',
@@ -142,6 +149,88 @@ const TEXTOS: Record<string, string> = {
     'La fecha de entrega comprometida no puede ser anterior al día de hoy.',
   RECEPCION_ORDEN_CERRADA:
     'La orden de compra ya no admite remitos y la reposición no puede esperarse. Seleccionar otra resolución.',
+
+  // Facturas y notas de crédito de proveedores
+  COMPROBANTE_PROVEEDOR_PROVEEDOR_NO_DISPONIBLE:
+    'El proveedor no existe o está inactivo y no admite facturas nuevas.',
+  COMPROBANTE_PROVEEDOR_REPETIDO:
+    'Ya existe un comprobante del proveedor con ese tipo, letra, punto de venta y número, vigente o anulado.',
+  COMPROBANTE_PROVEEDOR_FECHA_FUTURA: 'La fecha de emisión no puede ser posterior al día de hoy.',
+  COMPROBANTE_PROVEEDOR_TOTAL_NO_COINCIDE:
+    'El importe total debe ser la suma del neto gravado, el exento, el IVA y las percepciones.',
+  COMPROBANTE_PROVEEDOR_LINEAS_NO_COINCIDEN:
+    'El neto gravado más el exento debe ser igual a la suma de las líneas.',
+  COMPROBANTE_PROVEEDOR_MONTO_EXCEDIDO:
+    'El subtotal de la línea supera el importe máximo admitido.',
+  COMPROBANTE_PROVEEDOR_ASOCIACION_MIXTA:
+    'La factura se registra contra su orden de compra o contra remitos, pero no contra ambos.',
+  COMPROBANTE_PROVEEDOR_ORDEN_NO_DISPONIBLE:
+    'La orden de compra ya no tiene cantidades por facturar o no corresponde al proveedor. Seleccionar otra orden.',
+  COMPROBANTE_PROVEEDOR_REMITO_NO_DISPONIBLE:
+    'Uno de los remitos ya no tiene mercadería sin facturar o no corresponde al proveedor. Quitarlo y seleccionarlo nuevamente.',
+  COMPROBANTE_PROVEEDOR_REMITO_SIN_LINEAS:
+    'Cada remito debe tener al menos una línea en la factura.',
+  COMPROBANTE_PROVEEDOR_SIN_ORDEN_NO_PERMITIDA:
+    'La factura debe corresponder a una orden de compra. El registro sin orden requiere un permiso específico.',
+  COMPROBANTE_PROVEEDOR_VARIAS_ORDENES: 'Una factura corresponde a una sola orden de compra.',
+  COMPROBANTE_PROVEEDOR_LINEA_ORDEN_INVALIDA:
+    'La línea no corresponde a una línea de la orden de compra.',
+  COMPROBANTE_PROVEEDOR_LINEA_REMITO_INVALIDA: 'La línea no figura en los remitos seleccionados.',
+  COMPROBANTE_PROVEEDOR_VARIANTE_NO_DISPONIBLE:
+    'La variante no existe, está inactiva o su producto no es del proveedor.',
+  COMPROBANTE_PROVEEDOR_VARIANTE_EN_ORDEN:
+    'La variante figura en la orden de compra. Quitar la línea y agregar la variante nuevamente.',
+  COMPROBANTE_PROVEEDOR_TIPO_DISTINTO:
+    'La variante no es del mismo tipo, bien o servicio, que las líneas de la orden de compra.',
+  COMPROBANTE_PROVEEDOR_BIEN_SIN_REMITO:
+    'Una factura sin orden de compra ni remito solo admite servicios.',
+  COMPROBANTE_PROVEEDOR_LINEA_REPETIDA:
+    'La variante figura en otra línea de la factura. Cada una se incluye una sola vez.',
+  COMPROBANTE_PROVEEDOR_CONDICION_NO_DISPONIBLE:
+    'Una factura sin orden de compra requiere una condición de pago activa.',
+  COMPROBANTE_PROVEEDOR_TOLERANCIA_SUPERADA:
+    'La factura supera las tolerancias de compra. Solo se registra con el permiso para aprobar tolerancias y un motivo.',
+  COMPROBANTE_PROVEEDOR_MOTIVO_APROBACION_REQUERIDO:
+    'La factura supera las tolerancias de compra. El motivo de la aprobación es obligatorio.',
+  COMPROBANTE_PROVEEDOR_FACTURA_NO_ACREDITABLE:
+    'La factura no existe o está anulada y no admite notas de crédito.',
+  COMPROBANTE_PROVEEDOR_IMPORTE_ACREDITABLE_SUPERADO:
+    'La suma de las notas de crédito no puede superar el importe total de la factura.',
+  COMPROBANTE_PROVEEDOR_LINEA_FACTURA_INVALIDA:
+    'La línea no corresponde a una línea de la factura.',
+  COMPROBANTE_PROVEEDOR_CANTIDAD_ACREDITABLE_SUPERADA:
+    'Las unidades acreditadas no pueden superar las facturadas en la línea.',
+  COMPROBANTE_PROVEEDOR_INCIDENCIA_NO_DISPONIBLE:
+    'La incidencia ya no espera una nota de crédito o no corresponde a la línea.',
+  COMPROBANTE_PROVEEDOR_CANTIDAD_INCIDENCIA_SUPERADA:
+    'La cantidad supera las unidades de la incidencia.',
+  COMPROBANTE_PROVEEDOR_YA_ANULADO: 'El comprobante ya está anulado.',
+  COMPROBANTE_PROVEEDOR_CON_PAGOS:
+    'La factura tiene compromisos de pago pagados y no puede anularse.',
+  COMPROBANTE_PROVEEDOR_CON_NOTAS:
+    'La factura tiene notas de crédito vigentes, que deben anularse antes que ella.',
+  COMPROBANTE_PROVEEDOR_CON_REMITOS:
+    'La factura tiene remitos registrados contra ella y solo se corrige con notas de crédito.',
+  COMPROBANTE_PROVEEDOR_SALDO_UTILIZADO:
+    'El saldo a favor disponible del proveedor es menor que el importe de la nota de crédito, que no puede anularse.',
+  COMPROBANTE_PROVEEDOR_ARCHIVO_FORMATO:
+    'El archivo del comprobante debe ser un PDF o una imagen JPG, PNG o WebP.',
+  COMPROBANTE_PROVEEDOR_ARCHIVO_YA_ADJUNTO:
+    'El comprobante ya tiene su archivo, que no se reemplaza.',
+
+  // Compromisos de pago
+  COMPROMISO_PAGO_NO_RECLAMABLE: 'Solo se abre un reclamo sobre un compromiso pendiente de pago.',
+  COMPROMISO_PAGO_SIN_RECLAMO: 'El compromiso no tiene un reclamo abierto.',
+  COMPROMISO_PAGO_YA_PAGADO: 'El compromiso ya está pagado.',
+  COMPROMISO_PAGO_EN_RECLAMO:
+    'El compromiso está en reclamo y no puede pagarse hasta que se resuelva.',
+  COMPROMISO_PAGO_FECHA_FUTURA: 'La fecha de pago no puede ser posterior al día de hoy.',
+  COMPROMISO_PAGO_FECHA_ANTERIOR:
+    'La fecha de pago no puede ser anterior a la emisión de la factura.',
+  COMPROMISO_PAGO_SALDO_EXCEDIDO:
+    'El saldo a favor aplicado no puede superar el total que se paga.',
+  COMPROMISO_PAGO_SALDO_INSUFICIENTE: 'El proveedor no tiene ese saldo a favor disponible.',
+  COMPROMISO_PAGO_METODO_NO_ACEPTADO: 'El método de pago no es uno de los que acepta el proveedor.',
 
   // Productos
   CATEGORIA_PADRE_CON_PRODUCTOS:

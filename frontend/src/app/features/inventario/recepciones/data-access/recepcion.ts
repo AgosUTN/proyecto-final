@@ -1,6 +1,7 @@
 import { cantidad } from '@core/formatters/texto';
 import {
   EstadoProducto,
+  FacturaPorRecibirDto,
   IncidenciaDto,
   LineaPorRecibirDto,
   LineaRecepcionDto,
@@ -11,6 +12,7 @@ import {
 /** Límites de las decisiones de implementación (RECEPCIÓN_MERCADERÍA), los mismos que valida el backend. */
 export const LINEAS_MAXIMAS = 200;
 export const ORDENES_MAXIMAS = 20;
+export const FACTURAS_MAXIMAS = 20;
 export const CANTIDAD_MAXIMA = 100_000;
 export const NUMERO_REMITO_MAXIMO = 50;
 export const OBSERVACIONES_MAXIMAS = 1000;
@@ -18,17 +20,11 @@ export const OBSERVACION_LINEA_MAXIMA = 500;
 /** Motivo de la aprobación y observación de una resolución. */
 export const MOTIVO_MAXIMO = 500;
 
-/** Formatos del remito escaneado, igual que valida el backend por su contenido. */
-export const TIPOS_REMITO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-const REMITO_TAMANIO_MAXIMO = 10 * 1024 * 1024;
-
-/** Por qué un archivo no puede adjuntarse como remito; `null` si se admite. */
-export function errorDeRemito(archivo: Pick<File, 'type' | 'size'>): string | null {
-  if (!TIPOS_REMITO.includes(archivo.type)) {
-    return 'El archivo debe ser un PDF o una imagen JPG, PNG o WebP.';
-  }
-  return archivo.size > REMITO_TAMANIO_MAXIMO ? 'El archivo supera el máximo de 10 MB.' : null;
-}
+// El remito escaneado admite los mismos archivos que los demás documentos de compra
+export {
+  TIPOS_DOCUMENTO as TIPOS_REMITO,
+  errorDeDocumento as errorDeRemito,
+} from '@core/compras/documento';
 
 /** Estados de una línea, en el orden en que se ofrecen al dividir un ítem. */
 export const ESTADOS_PRODUCTO: readonly EstadoProducto[] = ['CONFORME', 'DANADO', 'INCORRECTO'];
@@ -42,14 +38,20 @@ export interface LineaCargada {
   estadoProducto: EstadoProducto;
 }
 
-/** Lo que se conoce de un ítem: su variante y, si figura en una orden, lo que esta espera y admite. */
+/**
+ * Lo que se conoce de un ítem: su variante y, si figura en una orden o en las facturas que invoca la recepción, lo que
+ * estas esperan y admiten. Una línea de factura puede no tener línea de orden.
+ */
 export interface DatosItem {
   ordenId: number | null;
   lineaOrdenId: number | null;
   variante: VarianteDeLinea | null;
-  /** Lo que falta recibir sin contar la tolerancia; 0 sin línea de orden. */
+  /** Lo que falta recibir: de la orden, sin contar la tolerancia, o de las facturas. 0 si no figura en ellas. */
   pendiente: number;
-  /** Lo que admite la orden según la tolerancia de cantidad; 0 sin línea de orden. */
+  /**
+   * Lo que admite la orden según la tolerancia de cantidad. Contra facturas, lo que les falta más lo que la orden todavía
+   * admite, que limita un sobrante. 0 si no figura en ellas.
+   */
   maximo: number;
   toleranciaPorcentaje: number;
 }
@@ -72,6 +74,42 @@ export function datosDeLineaDeOrden(ordenId: number, linea: LineaPorRecibirDto):
     maximo: linea.maximo,
     toleranciaPorcentaje: linea.toleranciaPorcentaje,
   };
+}
+
+/**
+ * Ítems que esperan las facturas, para registrar contra ellas el remito que llegó después (decisiones de implementación,
+ * RECEPCIÓN_MERCADERÍA): un ítem que está en varias se recibe en una sola línea, con la suma de lo que les falta.
+ */
+export function itemsDeFacturas(
+  facturas: readonly Pick<FacturaPorRecibirDto, 'ordenId' | 'lineas'>[],
+): DatosItem[] {
+  const items = new Map<string, DatosItem>();
+  for (const { ordenId, lineas } of facturas) {
+    for (const linea of lineas) {
+      const datos = {
+        ...ITEM_SIN_ORDEN,
+        ordenId,
+        lineaOrdenId: linea.lineaOrdenId,
+        variante: linea,
+      };
+      const clave = claveDeItem(datos);
+      const anterior = items.get(clave);
+      const pendiente = linea.pendiente + (anterior?.pendiente ?? 0);
+      items.set(clave, {
+        ...(anterior ?? datos),
+        pendiente,
+        maximo: pendiente + linea.porConsumir,
+      });
+    }
+  }
+  return [...items.values()];
+}
+
+/** Identifica a un ítem entre los documentos: su línea de orden o, sin ella, su variante. */
+export function claveDeItem(datos: Pick<DatosItem, 'lineaOrdenId' | 'variante'>): string {
+  return datos.lineaOrdenId !== null
+    ? `orden:${datos.lineaOrdenId}`
+    : `variante:${datos.variante?.varianteId ?? ''}`;
 }
 
 /** Línea del ítem que lleva la cantidad del remito: la conforme o, sin ella, la primera (RNS-REC-08). */
@@ -139,14 +177,14 @@ export function superaTolerancia(
 }
 
 /**
- * Si se recibió más de lo que dice el remito y no puede registrarse: en una línea de orden se admite hasta su máximo; en
- * una variante sin orden, nunca.
+ * Si se recibió más de lo que dice el remito y no puede registrarse: se admite hasta el máximo del ítem, que es 0 en una
+ * variante que no figura en los documentos de la recepción.
  */
 export function sobranteNoAdmitido(
   item: Pick<ItemCargado, 'sobrante' | 'recibida'>,
-  datos: Pick<DatosItem, 'lineaOrdenId' | 'maximo'>,
+  datos: Pick<DatosItem, 'maximo'>,
 ): boolean {
-  return item.sobrante > 0 && (datos.lineaOrdenId === null || item.recibida > datos.maximo);
+  return item.sobrante > 0 && item.recibida > datos.maximo;
 }
 
 const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });

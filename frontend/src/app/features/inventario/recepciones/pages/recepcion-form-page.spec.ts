@@ -18,6 +18,7 @@ import { errorInterceptor } from '@core/http/error.interceptor';
 import { ToastService } from '@shared/ui';
 import { BehaviorSubject } from 'rxjs';
 import {
+  FacturaPorRecibirDto,
   LineaPorRecibirDto,
   LineaRecepcionDto,
   OrdenPorRecibirDto,
@@ -181,6 +182,8 @@ function recepcion(cambios: Partial<RecepcionDetalleDto> = {}): RecepcionDetalle
     fechaAprobacion: null,
     motivoAprobacion: null,
     tieneRemito: false,
+    contraFacturas: false,
+    facturas: [],
     ordenes: [
       { id: 77, numeroOrden: 'OC-2026-0014', estado: 'PARCIALMENTE_RECIBIDA', cerrable: true },
     ],
@@ -313,6 +316,8 @@ async function crear(permisos: Permiso[] = TODOS, url = '/inventario/recepciones
     elegir(combos()[0], 'proveedores', [PROVEEDOR, OTRO_PROVEEDOR], fila.razonSocial);
   const elegirOrden = (orden = ORDEN) =>
     elegir(combos()[1], 'recepciones/ordenes-por-recibir', [orden], orden.numeroOrden);
+  const elegirFactura = (factura: FacturaPorRecibirDto) =>
+    elegir(combos()[1], 'recepciones/facturas-por-recibir', [factura], factura.denominacion);
   const elegirVariante = (indice: number, datos: VarianteProveedorDto) =>
     elegir(
       filas()[indice].querySelector('input[role="combobox"]') as HTMLInputElement,
@@ -382,6 +387,7 @@ async function crear(permisos: Permiso[] = TODOS, url = '/inventario/recepciones
     enDialogo,
     elegirProveedor,
     elegirOrden,
+    elegirFactura,
     elegirVariante,
     conOrden,
     campo,
@@ -445,6 +451,7 @@ describe('Alta de una recepción', () => {
       fechaRecepcion: diaDeHoy(),
       observaciones: null,
       ordenIds: [77],
+      facturaIds: [],
       lineas: [
         {
           lineaOrdenId: 1,
@@ -698,6 +705,7 @@ describe('Alta de una recepción', () => {
     const [alta] = f.altas();
     expect(alta.request.body).toMatchObject({
       ordenIds: [],
+      facturaIds: [],
       lineas: [{ lineaOrdenId: null, varianteId: 20, cantidadRemito: 300 }],
       motivoAprobacion: null,
     });
@@ -710,7 +718,9 @@ describe('Alta de una recepción', () => {
     const f = await crear();
     await f.conOrden();
     await f.elegirProveedor(OTRO_PROVEEDOR);
-    expect(f.enDialogo().textContent).toContain('se quitan las órdenes y las líneas cargadas');
+    expect(f.enDialogo().textContent).toContain(
+      'se quitan los documentos seleccionados y las líneas cargadas',
+    );
     await f.pulsar('Cancelar', f.enDialogo().querySelector('.modal__pie')!);
     expect(f.combos()[0].value).toBe('Cristalería del Sur S.A.');
     expect(f.filas()).toHaveLength(2);
@@ -872,5 +882,86 @@ describe('Ficha de una recepción', () => {
       );
     await esperar();
     expect(f.texto()).toContain('La recepción solicitada no existe');
+  });
+});
+
+describe('Recepción contra las facturas que llegaron antes', () => {
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  const factura = (cambios: Partial<FacturaPorRecibirDto> = {}): FacturaPorRecibirDto => ({
+    id: 50,
+    denominacion: 'FA-A 0001-00001234',
+    fechaEmision: '2026-12-08',
+    ordenId: 77,
+    numeroOrden: 'OC-2026-0014',
+    lineas: [
+      {
+        lineaFacturaId: 500,
+        lineaOrdenId: 1,
+        varianteId: 10,
+        codigoSku: 'CRI-077-AMB-350',
+        productoId: 1,
+        producto: 'Copa de vino',
+        color: 'Ámbar',
+        material: null,
+        tamanio: '350 ml',
+        cantidadFacturada: 30,
+        pendiente: 30,
+        porConsumir: 0,
+      },
+    ],
+    ...cambios,
+  });
+
+  const contraFactura = async () => {
+    const f = await crear();
+    await f.elegirProveedor();
+    await f.pulsar('Facturas');
+    await f.elegirFactura(factura());
+    return f;
+  };
+
+  it('precarga lo que las facturas esperan, agrupado por su orden', async () => {
+    const f = await contraFactura();
+    expect(f.filas()).toHaveLength(1);
+    expect(f.grupos()).toEqual(['OC-2026-0014']);
+    expect(f.texto()).toContain('FA-A 0001-00001234');
+    expect(f.campo(0, 'cantidadRemito').value).toBe('30');
+    expect(f.texto()).toContain('Pendiente en las facturas');
+  });
+
+  it('registra el remito con las facturas, sin órdenes ni aprobación de tolerancia', async () => {
+    const f = await contraFactura();
+    await f.remito();
+    await f.registrar();
+    const [alta] = f.altas();
+    expect(alta.request.body).toMatchObject({
+      ordenIds: [],
+      facturaIds: [50],
+      motivoAprobacion: null,
+      lineas: [{ lineaOrdenId: 1, varianteId: 10, cantidadRemito: 30, cantidadRecibida: 30 }],
+    });
+    alta.flush(
+      { datos: recepcion({ contraFacturas: true }) },
+      { status: 201, statusText: 'Created' },
+    );
+    await esperar();
+    await f.responderFicha(recepcion({ contraFacturas: true }));
+  });
+
+  it('un remito mayor que lo facturado espera otra factura y no pide aprobación', async () => {
+    const f = await contraFactura();
+    await f.escribir(0, 'cantidadRemito', '34');
+    await f.escribir(0, 'cantidadRecibida', '34');
+    expect(f.textoFila(0)).toContain('4 unidades más que las facturas');
+    expect(f.boton('Registrar con aprobación')).toBeUndefined();
+  });
+
+  it('cambiar de documento con facturas elegidas pide confirmación y, al cancelar, las conserva', async () => {
+    const f = await contraFactura();
+    await f.pulsar('Órdenes');
+    expect(f.enDialogo().textContent).toContain('Cambiar los documentos del remito');
+    await f.pulsar('Cancelar', f.enDialogo());
+    expect(f.filas()).toHaveLength(1);
   });
 });

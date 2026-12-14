@@ -3,21 +3,21 @@ import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
 import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
+import { DOCUMENTO_TAMANIO_MAXIMO, TIPOS_DOCUMENTO } from '../archivos/documentos';
 import { varianteElegibleDto } from '../ordenes-compra/ordenes-compra.dto';
 import { ordenPorRecibirPaginaSchema } from '../ordenes-compra/ordenes-compra.schemas';
 import { controller } from './recepciones.controller';
-import { incidenciaDto, ordenPorRecibirDto, recepcionDetalleDto, recepcionFilaDto } from './recepciones.dto';
+import { facturaPorRecibirDto, incidenciaDto, ordenPorRecibirDto, recepcionDetalleDto, recepcionFilaDto } from './recepciones.dto';
 import { ERRORES } from './recepciones.errors';
 import {
+  facturaPorRecibirPaginaSchema,
   incidenciaPaginaSchema,
   lineaParamsSchema,
   recepcionAltaSchema,
   recepcionPaginaSchema,
-  REMITO_TAMANIO_MAXIMO,
   resolucionSchema,
   varianteRecepcionPaginaSchema,
 } from './recepciones.schemas';
-import { TIPOS_REMITO } from './recepciones.service';
 
 export const recepcionesRouter = Router();
 
@@ -25,7 +25,7 @@ export const recepcionesRouter = Router();
  * El archivo del remito llega como cuerpo binario (PDF o imagen), sin dependencias de subida de archivos. El servicio
  * valida el formato real por su contenido.
  */
-const cuerpoDeRemito = express.raw({ type: [...TIPOS_REMITO], limit: REMITO_TAMANIO_MAXIMO });
+const cuerpoDeRemito = express.raw({ type: [...TIPOS_DOCUMENTO], limit: DOCUMENTO_TAMANIO_MAXIMO });
 
 recepcionesRouter.get(
   '/',
@@ -39,6 +39,12 @@ recepcionesRouter.get(
   requirePermission('recepciones:registrar'),
   validar({ query: ordenPorRecibirPaginaSchema }),
   controller.ordenesPorRecibir,
+);
+recepcionesRouter.get(
+  '/facturas-por-recibir',
+  requirePermission('recepciones:registrar'),
+  validar({ query: facturaPorRecibirPaginaSchema }),
+  controller.facturasPorRecibir,
 );
 recepcionesRouter.get(
   '/variantes',
@@ -115,6 +121,22 @@ export const recepcionesOpenApi: DocRuta[] = [
   },
   {
     metodo: 'get',
+    ruta: '/facturas-por-recibir',
+    resumen: 'Buscar las facturas de un proveedor que esperan un remito',
+    descripcion:
+      'Facturas de bienes PENDIENTES que llegaron antes que el remito, con alguna cantidad que ningún remito declaró y ' +
+      'cuya orden no se cerró con faltante. Búsqueda por número (`q`). Cada una con lo que le falta cubrir, que precarga ' +
+      'la recepción.',
+    permiso: 'recepciones:registrar',
+    query: facturaPorRecibirPaginaSchema,
+    respuesta: {
+      status: 200,
+      descripcion: 'Página de facturas por recibir.',
+      esquema: respuestaPagina(facturaPorRecibirDto),
+    },
+  },
+  {
+    metodo: 'get',
     ruta: '/variantes',
     resumen: 'Buscar las variantes del proveedor para agregar a una recepción',
     descripcion:
@@ -140,7 +162,7 @@ export const recepcionesOpenApi: DocRuta[] = [
     ruta: '/:id',
     resumen: 'Obtener una recepción',
     descripcion:
-      'Cabecera, órdenes asociadas, líneas con su estado, su faltante y su resolución, y los movimientos de stock que ' +
+      'Cabecera, órdenes y facturas asociadas, líneas con su estado, su faltante y su resolución, y los movimientos de stock que ' +
       'generó.',
     permiso: ['recepciones:registrar', 'recepciones:resolver'],
     params: idParamsSchema,
@@ -151,8 +173,9 @@ export const recepcionesOpenApi: DocRuta[] = [
     ruta: '/',
     resumen: 'Registrar una recepción',
     descripcion:
-      'Registra el remito en una sola operación, contra una o más órdenes del proveedor o, con ' +
-      '`compras:registrar-sin-orden`, sin orden. Cada ítem (línea de orden o variante) tiene una línea por estado; ' +
+      'Registra el remito en una sola operación, contra una o más órdenes del proveedor (`ordenIds`), contra las facturas ' +
+      'que llegaron antes (`facturaIds`) o, con `compras:registrar-sin-orden`, sin asociación. Contra facturas, cada ' +
+      'línea corresponde a una línea de ellas, no hay tolerancia y la orden no se consume de nuevo. Cada ítem (línea de orden o variante) tiene una línea por estado; ' +
       'la cantidad del remito va en la conforme o, si no la hay, en la primera no conforme (RNS-REC-08). Las ' +
       'unidades conformes entran al stock y suman lo recibido en la orden, que pasa a PARCIALMENTE_RECIBIDA o a ' +
       'COMPLETADA. Si un ítem supera la tolerancia de cantidad, el error informa cada línea con su máximo y su exceso ' +
@@ -166,9 +189,13 @@ export const recepcionesOpenApi: DocRuta[] = [
       ERRORES.REMITO_DUPLICADO,
       ERRORES.FECHA_FUTURA,
       ERRORES.SIN_ORDEN_NO_PERMITIDA,
+      ERRORES.ASOCIACION_MIXTA,
       ERRORES.ORDEN_NO_DISPONIBLE,
       ERRORES.ORDEN_SIN_LINEAS,
       ERRORES.LINEA_ORDEN_INVALIDA,
+      ERRORES.FACTURA_NO_DISPONIBLE,
+      ERRORES.FACTURA_SIN_LINEAS,
+      ERRORES.LINEA_FACTURA_INVALIDA,
       ERRORES.VARIANTE_NO_DISPONIBLE,
       ERRORES.VARIANTE_EN_ORDEN,
       ERRORES.LINEA_REPETIDA,
@@ -188,7 +215,7 @@ export const recepcionesOpenApi: DocRuta[] = [
       'después de registrar la recepción, y no se reemplaza.',
     permiso: 'recepciones:registrar',
     params: idParamsSchema,
-    cuerpoBinario: [...TIPOS_REMITO],
+    cuerpoBinario: [...TIPOS_DOCUMENTO],
     respuesta: { status: 201, descripcion: 'Recepción con el remito adjunto.', esquema: respuestaDatos(recepcionDetalleDto) },
     errores: [ERRORES.REMITO_FORMATO, ERRORES.REMITO_YA_ADJUNTO],
   },
@@ -199,7 +226,7 @@ export const recepcionesOpenApi: DocRuta[] = [
     descripcion: 'Devuelve el remito tal como se adjuntó, para descargar. Responde 404 si la recepción no lo tiene.',
     permiso: ['recepciones:registrar', 'recepciones:resolver'],
     params: idParamsSchema,
-    respuesta: { status: 200, descripcion: 'Archivo del remito.', binaria: [...TIPOS_REMITO] },
+    respuesta: { status: 200, descripcion: 'Archivo del remito.', binaria: [...TIPOS_DOCUMENTO] },
   },
   {
     metodo: 'post',

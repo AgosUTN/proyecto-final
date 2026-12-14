@@ -2,15 +2,31 @@ import { formatearArs } from '@core/formatters/ars.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
 import { textoDeDias } from '@shared/data-access/vencimientos';
 import { Signal } from '@angular/core';
-import { FuenteReferencia } from '@shared/ui';
+import { FuenteReferencia, fuenteDeConsulta } from '@shared/ui';
 import {
+  ComprobanteDeOrdenDto,
   CondicionPagoReferencia,
   ProveedorReferencia,
+  RecepcionDeOrdenDto,
   TipoOrdenCompra,
   VarianteElegibleDto,
 } from './models/orden-compra.dto';
 import { nombreVariante } from './orden-compra';
 import { OrdenesCompraApi } from './ordenes-compra.api';
+
+/** Recepciones de la orden, cada una con su ficha. */
+export const fuenteRecepciones = fuenteDeConsulta<RecepcionDeOrdenDto>({
+  nombre: { singular: 'recepción', plural: 'recepciones', femenino: true },
+  etiqueta: (r) => r.numeroRemito,
+  ficha: 'recepcion',
+});
+
+/** Facturas y notas de crédito de la orden, cada una con su ficha. */
+export const fuenteComprobantes = fuenteDeConsulta<ComprobanteDeOrdenDto>({
+  nombre: { singular: 'comprobante', plural: 'comprobantes' },
+  etiqueta: (c) => c.denominacion,
+  ficha: 'comprobante-proveedor',
+});
 
 /** Proveedores activos, los únicos que reciben órdenes nuevas (RNS-OC-09). */
 export function fuenteProveedores(api: OrdenesCompraApi): FuenteReferencia<ProveedorReferencia> {

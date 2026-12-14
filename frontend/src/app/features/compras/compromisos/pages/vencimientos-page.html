@@ -1,0 +1,92 @@
+<app-cabecera titulo="Compromisos de pago" [bajada]="bajada()" />
+
+<app-pestanas
+  class="compromisos__secciones"
+  etiqueta="Secciones de compromisos de pago"
+  [opciones]="secciones"
+  seleccion="vencimientos"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  etiqueta="Cuotas vencidas y por vencer, por día de vencimiento"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [grupoFila]="claveDia"
+  [cargando]="agenda.isLoading() && !agenda.hasValue()"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+    <select
+      id="filtro-proveedor"
+      class="compromisos__selector compromisos__selector--ancho"
+      appInput
+      [value]="proveedorId()"
+      (change)="filtrarProveedor($event)"
+    >
+      <option value="">Todos los proveedores</option>
+      @for (p of opcionesProveedor(); track p.id) {
+        <option [value]="p.id" [selected]="proveedorId() === '' + p.id">{{ p.razonSocial }}</option>
+      }
+    </select>
+  </div>
+
+  <ng-template appCeldaGrupo="titulo" let-f>
+    <span class="celda-principal num">{{ f.dia.fecha | fecha }}</span>
+    <span class="celda-secundaria">{{
+      cantidad(f.dia.compromisos.length, 'cuota', 'cuotas')
+    }}</span>
+  </ng-template>
+  <ng-template appCeldaGrupo="estado" let-f>
+    @if (f.dia.vencido) {
+      <app-sello tono="error">Vencido</app-sello>
+    }
+  </ng-template>
+  <ng-template appCeldaGrupo="interes" let-f>
+    <span class="num">{{ f.dia.interesMora ? (f.dia.interesMora | ars) : '—' }}</span>
+  </ng-template>
+  <ng-template appCeldaGrupo="pendiente" let-f>
+    <span class="num celda-principal">{{ f.dia.montoPendiente | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="titulo" let-f>
+    <a class="num sin-corte" [routerLink]="['/compras/compromisos', f.compromiso.id, 'ver']">{{
+      f.compromiso.identificador
+    }}</a>
+  </ng-template>
+  <ng-template appCelda="estado" let-f>
+    <span class="compromisos__estados">
+      @for (estado of estadosDe(f); track estado.texto) {
+        <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+      }
+    </span>
+  </ng-template>
+  <ng-template appCelda="interes" let-f>
+    <span class="num">{{ f.compromiso.interesMora ? (f.compromiso.interesMora | ars) : '—' }}</span>
+  </ng-template>
+  <ng-template appCelda="pendiente" let-f>
+    <span class="num">{{ f.compromiso.montoPendiente | ars }}</span>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los vencimientos"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="agenda.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin cuotas vencidas ni por vencer"
+      texto="Los títulos con un vencimiento posterior figuran en Compromisos."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/compromisos">Ver compromisos</a>
+    </app-estado-vacio>
+  }
+</app-tabla>

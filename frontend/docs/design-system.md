@@ -180,6 +180,8 @@ Mockups `29` a `31`, `38` y `39`.
   de esa ficha, las referencias no muestran «Ver».
 - En una fila de líneas, el selector va en tamaño chico y con la etiqueta oculta; el campo muestra el nombre y debajo
   va el código.
+- Una fuente de solo lectura, que nombra los registros asociados y abre su ficha sin buscarlos (las recepciones de una
+  orden), se define con `fuenteDeConsulta`; la que busca entre registros ya cargados en la pantalla usa `buscarEnLista`.
 - Con varios valores (proveedores del producto, órdenes de una recepción, remitos de una factura), cada elegido se
   agrega como chip debajo del campo. El nombre del chip abre la ficha del registro (con permiso) y la cruz lo quita.
 - Solo lectura: sin lupa ni autocompletado; «Ver» se conserva. Con varios valores, solo los chips, sin la cruz.
@@ -251,6 +253,8 @@ Mockups `34` a `37` y `40` a `45`.
 Se definen en cada feature (`<feature>.feature.ts`, arquitectura 5.4). Lo visual que depende de eso:
 
 - El menú lateral agrupa por `grupo` del `NavItem` y no usa íconos.
+- Un ítem puede llevar un aviso numérico a la derecha (`contador` del `NavItem`), en tono `error` o `adv`, con su
+  descripción para lectores de pantalla. Sin registros que requieran atención, no se muestra.
 - La primera miga es el grupo de la feature, no navegable. Las migas siguientes salen de
   `data.breadcrumb` de cada ruta (`core/navigation/breadcrumbs.ts`): un texto o una función
   (`(r) => \`Venta ${r.data['venta'].numero}\``). La última miga es la página actual y no es navegable.

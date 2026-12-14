@@ -7,6 +7,7 @@ type Movimiento = components['schemas']['MovimientoStockFila'];
 type Direccion = components['schemas']['DireccionAlta'];
 type Resolucion = components['schemas']['ResolucionIncidencia']['resolucion'];
 type Pedido = components['schemas']['PedidoDetalle'];
+type Proveedor = components['schemas']['ProveedorDetalle'];
 type Devolucion = components['schemas']['DevolucionDetalle'];
 
 export type CanalVenta = Venta['canal'];
@@ -14,6 +15,7 @@ export type MedioPago = Venta['medioPago'];
 export type CondicionIva = NonNullable<Receptor['condicionIva']>;
 export type TipoDocumento = NonNullable<Receptor['tipoDocumento']>;
 export type TipoMovimiento = Movimiento['tipo'];
+export type MetodoPagoProveedor = Proveedor['metodosPago'][number];
 export type Provincia = Direccion['provincia'];
 export type OperadorLogistico = NonNullable<Pedido['operadorLogistico']>;
 export type TipoDocumentoDestinatario = NonNullable<Pedido['tipoDocumento']>;
@@ -132,6 +134,13 @@ export const NOMBRE_PROVINCIA: Record<Provincia, string> = {
   SANTIAGO_DEL_ESTERO: 'Santiago del Estero',
   TIERRA_DEL_FUEGO: 'Tierra del Fuego, Antártida e Islas del Atlántico Sur',
   TUCUMAN: 'Tucumán',
+};
+
+/** Métodos con los que se paga a un proveedor, en el orden en que se guardan y se ofrecen. */
+export const NOMBRE_METODO_PAGO: Record<MetodoPagoProveedor, string> = {
+  TRANSFERENCIA: 'Transferencia',
+  CHEQUE: 'Cheque',
+  EFECTIVO: 'Efectivo',
 };
 
 /** Operador que transporta un pedido (decisiones de implementación, PEDIDO). */
