@@ -345,6 +345,8 @@ const TEXTOS: Record<string, string> = {
     'La venta no tiene un cobro en proceso. Seleccionar un medio de pago o cancelar la venta.',
   VENTA_COBRO_RECHAZADO:
     'El procesador de pagos rechazó el cobro. Seleccionar otro medio de pago o cancelar la venta.',
+  VENTA_COBRO_APROBADO:
+    'El comprador ya pagó el cobro y no es posible cancelarlo. La venta se completa con ese pago.',
   VENTA_NO_CANCELABLE: 'La venta ya fue cancelada o tiene devoluciones y no admite cancelación.',
   VENTA_PEDIDO_ENTREGADO:
     'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
@@ -367,6 +369,10 @@ const TEXTOS: Record<string, string> = {
     'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
   VENTA_CUOTA_PAGADA: 'La cuota ya está pagada.',
   VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
+
+  // Procesador de pagos
+  PAGO_PROCESADOR_NO_DISPONIBLE:
+    'El procesador de pagos no está disponible. Intentar nuevamente en unos minutos.',
 
   // Comprobantes
   COMPROBANTE_VENTA_NO_FACTURABLE: 'El estado de la venta no admite la emisión de una factura.',

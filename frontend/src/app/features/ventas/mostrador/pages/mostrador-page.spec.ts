@@ -69,7 +69,32 @@ function venta(cambios: Partial<VentaDto> = {}): VentaDto {
   } as VentaDto;
 }
 
-async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto } = {}) {
+/** Venta registrada con débito, con su cobro en proceso. */
+function ventaEnCobro(): VentaDto {
+  return venta({
+    estado: 'PENDIENTE',
+    totalNeto: 4500,
+    cobroEnProceso: true,
+    cobro: {
+      qr: 'data:image/png;base64,AAAA',
+      vencimiento: new Date(Date.now() + 600_000).toISOString(),
+    },
+    comprobantes: [],
+  });
+}
+
+const panelDeCobro = () => document.querySelector<HTMLElement>('app-cobro-qr');
+
+/** Pulsa una acción del panel de cobro. */
+async function pulsarEnPanel(nombre: string) {
+  const acciones = [...panelDeCobro()!.querySelectorAll('button')];
+  acciones.find((b) => b.textContent?.includes(nombre) || b.ariaLabel === nombre)!.click();
+  await esperar();
+}
+
+async function crear(
+  opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto; pendiente?: VentaDto } = {},
+) {
   const pantalla = new BehaviorSubject<BreakpointState>({
     matches: opciones.telefono ?? false,
     breakpoints: {},
@@ -90,6 +115,7 @@ async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto
   const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
   const backend = TestBed.inject(HttpTestingController);
   const store = TestBed.inject(TicketStore);
+  if (opciones.pendiente) store.fijarPendiente(opciones.pendiente);
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl('/ventas/mostrador');
   await esperar();
@@ -157,6 +183,7 @@ async function crear(opciones: { telefono?: boolean; fiscales?: DatosFiscalesDto
 
   return {
     backend,
+    harness,
     store,
     raiz,
     abrir,
@@ -316,15 +343,12 @@ describe('MostradorPage', () => {
     await agregar(variante());
     await pulsar('Débito');
     await pulsar('Cobrar $4.500');
-    backend.expectOne('ventas').flush({
-      datos: venta({
-        estado: 'PENDIENTE',
-        totalNeto: 4500,
-        cobroEnProceso: true,
-        comprobantes: [],
-      }),
-    });
+    backend.expectOne('ventas').flush({ datos: ventaEnCobro() });
     await esperar();
+    expect(panelDeCobro()?.querySelector('img')?.getAttribute('src')).toBe(
+      'data:image/png;base64,AAAA',
+    );
+    await pulsarEnPanel('Confirmar cobro');
     backend
       .expectOne('ventas/12/confirmar-cobro')
       .flush(
@@ -333,6 +357,7 @@ describe('MostradorPage', () => {
       );
     await esperar();
 
+    expect(panelDeCobro()).toBeNull();
     expect(texto()).toContain('El cobro fue rechazado.');
     expect(texto()).toContain('Venta V-00012 pendiente de cobro');
     expect(boton('Vaciar ticket')).toBeUndefined();
@@ -359,6 +384,67 @@ describe('MostradorPage', () => {
     expect((document.querySelector('input[role="combobox"]') as HTMLInputElement).disabled).toBe(
       false,
     );
+  });
+
+  it('CUU1.2: completa la venta cuando el panel informa el cobro aprobado', async () => {
+    const { backend, texto, pulsar, agregar, store, abrir } = await crear();
+    await agregar(variante());
+    await pulsar('Débito');
+    await pulsar('Cobrar $4.500');
+    backend.expectOne('ventas').flush({ datos: ventaEnCobro() });
+    await esperar();
+    await pulsarEnPanel('Confirmar cobro');
+    backend.expectOne('ventas/12/confirmar-cobro').flush({ datos: venta({ totalNeto: 4500 }) });
+    await esperar();
+
+    expect(panelDeCobro()).toBeNull();
+    expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
+    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/8/archivo', '_blank', 'noopener');
+    expect(store.pendiente()).toBeNull();
+  });
+
+  it('D04: al cancelar el cobro, la venta sigue pendiente y admite otro medio de pago', async () => {
+    const { backend, texto, pulsar, agregar, store, boton } = await crear();
+    await agregar(variante());
+    await pulsar('Débito');
+    await pulsar('Cobrar $4.500');
+    backend.expectOne('ventas').flush({ datos: ventaEnCobro() });
+    await esperar();
+    await pulsarEnPanel('Cancelar cobro');
+    backend.expectOne('ventas/12/cancelar-cobro').flush({
+      datos: venta({ estado: 'PENDIENTE', totalNeto: 4500, cobro: null, comprobantes: [] }),
+    });
+    await esperar();
+
+    expect(panelDeCobro()).toBeNull();
+    expect(store.pendiente()?.cobroEnProceso).toBe(false);
+    expect(texto()).toContain('La venta V-00012 quedó registrada y todavía no fue cobrada.');
+    expect(texto()).not.toContain('El cobro fue rechazado.');
+    expect(boton('Cobrar con otro medio')).toBeDefined();
+    expect(boton('Cancelar venta')).toBeDefined();
+  });
+
+  it('D04: al volver a la pantalla con un cobro en proceso, abre el panel con su código', async () => {
+    const { backend, texto, pulsar, harness } = await crear({ pendiente: ventaEnCobro() });
+    expect(panelDeCobro()?.querySelector('img')?.getAttribute('src')).toBe(
+      'data:image/png;base64,AAAA',
+    );
+    backend.expectOne('ventas/12/confirmar-cobro').flush({ datos: ventaEnCobro() });
+    await esperar();
+
+    // Cerrado sin resultado, el cobro sigue en proceso y es posible continuarlo
+    await pulsarEnPanel('Cerrar');
+    expect(panelDeCobro()).toBeNull();
+    expect(texto()).toContain('El cobro está en proceso.');
+    await pulsar('Continuar cobro');
+    backend.expectOne('ventas/12/confirmar-cobro').flush({ datos: ventaEnCobro() });
+    await esperar();
+    expect(panelDeCobro()).not.toBeNull();
+
+    // Al salir de la pantalla, el panel se cierra
+    await harness.navigateByUrl('/ventas/12');
+    await esperar();
+    expect(panelDeCobro()).toBeNull();
   });
 
   it('cancela la venta pendiente de cobro y conserva los productos del ticket', async () => {

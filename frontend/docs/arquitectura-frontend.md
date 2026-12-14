@@ -58,7 +58,7 @@ sociales, y control de stock en papel. Los problemas que el sistema resuelve (En
 ### 1.3 Alcance de esta entrega
 
 **El modelo de dominio completo** ([`docs/modelo-dominio.md`](../../docs/modelo-dominio.md)) **y las integraciones
-externas que figuran en la tabla.** Mercado Pago se incorpora al final (sección 5.13).
+externas que figuran en la tabla.** Mercado Pago se detalla en la sección 5.13.
 
 | Módulo | Casos de uso (Etapa 3) |
 |---|---|
@@ -740,16 +740,24 @@ location /        { try_files $uri $uri/ /index.html; }
 Al servir todo desde el mismo origen no se requiere configuración de CORS. El `Dockerfile` multi-stage actual se
 mantiene.
 
-### 5.13 Mercado Pago (al final de la entrega)
+### 5.13 Mercado Pago
 
-- Se usa en el checkout de la tienda (CUU2.1), en el POS para débito y crédito (CUU1.2) y en los reintegros de
-  devoluciones cobradas por esa vía (CUU10.3).
-- Hasta que se implemente la integración, el backend expone un procesador de pago simulado con el mismo contrato; el frontend
-  no cambia al reemplazarlo.
+- Se usa en el mostrador para débito y crédito (CUU1.2) y en los reintegros de devoluciones cobradas por esa vía
+  (CUU10.3). El checkout de la tienda (CUU2.1) se incorpora con la tienda.
+- El backend cobra con el procesador simulado o con Mercado Pago, según su configuración (convenciones de la API,
+  sección 7.7), con el mismo contrato: el frontend no cambia entre uno y otro.
 - El frontend nunca maneja credenciales ni datos de tarjeta: el backend crea la operación y el frontend muestra
   su estado (pendiente, aprobado, rechazado).
 - El rechazo vuelve al paso de selección de medio de pago (CUU1.2 camino 2.a, CUU2.1 camino 3.a).
-- Se detalla en este documento cuando se aborde.
+- **Código QR en el mostrador** (`ventas/mostrador/components/cobro-qr.ts`; decisiones de implementación, D04). Con un
+  cobro en proceso, un drawer muestra la imagen del código (`cobro.qr`, que genera el backend), el importe y el tiempo
+  restante hasta `cobro.vencimiento`. Mientras está abierto consulta `confirmar-cobro` cada 3 segundos, con una sola
+  solicitud a la vez. Se detiene al resolverse o cancelarse el cobro, al cerrarse el drawer, al salir de la pantalla y
+  ante un error que no se resuelve repitiendo la consulta. «Confirmar cobro» consulta sin esperar el intervalo y
+  «Cancelar cobro» usa `cancelar-cobro`.
+- Un cobro vencido llega como rechazado. Si el drawer se cierra antes del resultado, el cobro sigue en proceso:
+  «Continuar cobro», o volver a la pantalla, lo abre de nuevo con el mismo código.
+- La venta por redes sociales y el detalle de venta confirman el cobro, pero no muestran el código.
 
 ---
 
@@ -809,9 +817,10 @@ cuotas vencidas y por vencer, agrupadas por día; el ítem del menú informa su 
 en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
 cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
-`ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, cobro
-rechazado, ticket o factura con los datos del comprador y atajos de teclado; cada línea propone la promoción vigente
-para su cantidad, que el descuento indicado reemplaza), `ventas/redes-sociales` (venta registrada a mano con la misma
+`ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, panel del
+cobro con código QR para débito y crédito, cobro rechazado, ticket o factura con los datos del comprador y atajos de
+teclado; cada línea propone la promoción vigente para su cantidad, que el descuento indicado reemplaza),
+`ventas/redes-sociales` (venta registrada a mano con la misma
 tabla de líneas y las mismas promociones del mostrador, retiro
 en el local o envío con el destinatario, su correo electrónico y su documento opcionales y la dirección que se informan a mano, y el costo que propone la tarifa de la
 provincia y se puede cambiar, cobro con cualquier medio de

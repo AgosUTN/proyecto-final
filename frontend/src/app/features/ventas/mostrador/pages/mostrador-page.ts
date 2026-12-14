@@ -1,3 +1,4 @@
+import { DialogRef } from '@angular/cdk/dialog';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { httpResource } from '@angular/common/http';
 import {
@@ -5,6 +6,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -67,6 +69,7 @@ import {
   ToastService,
   Totales,
 } from '@shared/ui';
+import { CobroQr, ResultadoCobroQr, abrirCobroQr } from '../components/cobro-qr';
 import {
   ComprobanteDto,
   DatosFiscalesDto,
@@ -125,8 +128,9 @@ function plural(n: number, singular: string, enPlural: string): string {
 /**
  * Venta en mostrador (CUU1.1 a 1.3; patrón Punto de venta, mockups 50 a 54). A la izquierda, el ticket: búsqueda de
  * variantes y una línea editable por producto. A la derecha, el cobro: totales, medio de pago, comprobante, datos del
- * comprador y la acción principal. Un medio con procesamiento deja la venta pendiente hasta confirmar su cobro; si se
- * rechaza, se cobra con otro medio o se cancela. En teléfono solo se consultan el precio y el stock.
+ * comprador y la acción principal. Un medio con procesamiento deja la venta pendiente y abre el panel con el código QR,
+ * que consulta el resultado; sin cobrar, la venta admite otro medio de pago o su cancelación. En teléfono solo se
+ * consultan el precio y el stock.
  */
 @Component({
   selector: 'app-mostrador-page',
@@ -256,10 +260,12 @@ export default class MostradorPage {
   protected readonly enCurso = signal(false);
   protected readonly errorCobro = signal<string | null>(null);
   protected readonly ultima = signal<UltimaVenta | null>(null);
+  /** Panel del cobro en proceso, mientras está abierto. */
+  private panelCobro: DialogRef<ResultadoCobroQr, CobroQr> | null = null;
 
   protected readonly total = computed(() => this.pendiente()?.totalNeto ?? this.totales().total);
   protected readonly textoCobrar = computed(() => {
-    if (this.cobroEnProceso()) return 'Confirmar cobro';
+    if (this.cobroEnProceso()) return 'Continuar cobro';
     if (this.pendiente()) return 'Cobrar con otro medio';
     return this.totales().total > 0 ? `Cobrar ${formatearArs(this.totales().total)}` : 'Cobrar';
   });
@@ -346,6 +352,13 @@ export default class MostradorPage {
       .pipe(filter(condicionExigeCuit), takeUntilDestroyed())
       .subscribe(() => this.comprador.controls.identificacion.setValue('CUIT'));
     this.comprador.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.errores.set({}));
+
+    // Al volver a la pantalla con un cobro en proceso, su panel se abre de nuevo con el código
+    afterNextRender(() => {
+      const pendiente = this.pendiente();
+      if (pendiente?.cobroEnProceso && !this.telefono()) this.abrirCobro(pendiente, true);
+    });
+    this.destroyRef.onDestroy(() => this.panelCobro?.close());
   }
 
   // --- Búsqueda --------------------------------------------------------------------------------
@@ -448,13 +461,13 @@ export default class MostradorPage {
     this.store.imprimir.set((evento.target as HTMLInputElement).checked);
   }
 
-  /** Acción principal: registra la venta, confirma su cobro en proceso o la cobra con otro medio. */
+  /** Acción principal: registra la venta, continúa su cobro en proceso o la cobra con otro medio. */
   protected cobrar(): void {
     if (this.enCurso() || !this.puedeCobrar()) return;
     this.errorCobro.set(null);
     const pendiente = this.pendiente();
     if (pendiente) {
-      if (pendiente.cobroEnProceso) this.confirmar(pendiente);
+      if (pendiente.cobroEnProceso) this.abrirCobro(pendiente, true);
       else this.cobrarConOtroMedio(pendiente);
       return;
     }
@@ -559,35 +572,41 @@ export default class MostradorPage {
       return;
     }
     this.store.fijarPendiente(venta);
-    if (venta.cobroEnProceso) this.confirmar(venta);
+    if (venta.cobroEnProceso) this.abrirCobro(venta, false);
     else this.enCurso.set(false);
   }
 
-  /** Consulta el resultado del cobro: aprobado, completa la venta; rechazado, habilita otro medio de pago. */
-  private confirmar(venta: VentaDto): void {
-    this.enCurso.set(true);
-    this.api
-      .confirmarCobro(venta.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (actual) => {
-          if (actual.estado !== 'PENDIENTE') {
-            this.finalizar(actual);
-            return;
-          }
-          this.store.fijarPendiente(actual);
-          this.enCurso.set(false);
-        },
-        error: (error: unknown) => {
-          if (codigoDe(error) !== 'VENTA_COBRO_RECHAZADO') {
-            this.alFallar(error);
-            return;
-          }
-          this.store.fijarPendiente({ ...venta, cobroEnProceso: false });
-          this.alRechazar();
-          this.enCurso.set(false);
-        },
-      });
+  /**
+   * Abre el panel del cobro en proceso, que consulta su resultado. Cobrado, completa la venta; rechazado, vencido o
+   * cancelado, habilita otro medio de pago. Si el panel se cierra antes, el cobro sigue en proceso.
+   */
+  private abrirCobro(venta: VentaDto, reapertura: boolean): void {
+    if (this.panelCobro) return;
+    this.enCurso.set(false);
+    this.panelCobro = abrirCobroQr(this.dialogo, { venta, reapertura });
+    this.panelCobro.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((resultado) => {
+      this.panelCobro = null;
+      if (resultado) this.alResolverCobro(resultado);
+    });
+  }
+
+  private alResolverCobro({ resultado, venta }: ResultadoCobroQr): void {
+    if (venta.estado === 'CANCELADA') {
+      // Se canceló desde otro puesto mientras su cobro estaba en proceso
+      this.store.fijarPendiente(null);
+      this.errorCobro.set(
+        `La venta ${venta.numero} fue cancelada. El ticket conserva sus productos.`,
+      );
+      return;
+    }
+    if (resultado === 'RESUELTO') {
+      this.enCurso.set(true);
+      this.finalizar(venta);
+      return;
+    }
+    this.store.fijarPendiente(venta);
+    if (resultado === 'RECHAZADO') this.alRechazar();
+    else this.toasts.exito(`Cobro de la venta ${venta.numero} cancelado.`);
   }
 
   /** Cobro rechazado (CUU1.2, camino 2.a): recuerda el medio rechazado y propone otro medio de pago. */

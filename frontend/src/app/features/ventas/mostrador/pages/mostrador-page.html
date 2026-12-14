@@ -225,7 +225,7 @@
           </app-alerta>
         } @else if (cobroEnProceso() && !enCurso()) {
           <app-alerta tono="info" rol="status" titulo="El cobro está en proceso.">
-            Confirmar el cobro cuando el procesador de pagos informe su resultado.
+            Continuar el cobro para mostrar el código y consultar su resultado.
           </app-alerta>
         }
         @if (errorCobro(); as mensaje) {

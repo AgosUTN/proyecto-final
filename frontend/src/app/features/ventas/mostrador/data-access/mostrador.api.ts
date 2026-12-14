@@ -65,6 +65,17 @@ export class MostradorApi {
       .pipe(map((r) => r.datos));
   }
 
+  /** Cancela el cobro en proceso en el procesador de pagos. La venta sigue pendiente y sin cobro. */
+  cancelarCobro(ventaId: number): Observable<VentaDto> {
+    return this.http
+      .post<Respuesta<VentaDto>>(`ventas/${ventaId}/cancelar-cobro`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  obtener(ventaId: number): Observable<VentaDto> {
+    return this.http.get<Respuesta<VentaDto>>(`ventas/${ventaId}`).pipe(map((r) => r.datos));
+  }
+
   /** Cobra con otro medio una venta pendiente cuyo cobro fue rechazado (CUU1.2, camino 2.a). */
   cambiarMedioPago(ventaId: number, medioPago: MedioPago): Observable<VentaDto> {
     return this.http
