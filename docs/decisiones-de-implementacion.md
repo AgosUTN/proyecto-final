@@ -288,8 +288,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Venta PENDIENTE con cobro en proceso: no descuenta stock; el stock se controla al iniciar el cobro y se descuenta
   cuando el cobro se aprueba (RNS-VMO-01). Si en ese momento el stock no alcanza (RNS-VMO-03), la venta sigue
   PENDIENTE: se cancela, y la cancelación reintegra el cobro aprobado.
-- Mientras el cobro está en proceso no se cambia el medio de pago. Con el cobro rechazado, la referencia del cobro se
-  quita de la cuota (RNS-CUO-05) y la venta admite otro medio.
+- Mientras el cobro está en proceso no se cambia el medio de pago. Con el cobro rechazado, vencido o cancelado, la
+  referencia del cobro se quita de la cuota (RNS-CUO-05) y la venta admite otro medio.
 - Una venta que se completa sin pedido (regla «Venta con envío») pasa a ENTREGADA en el mismo acto (RNS-VENTA-05).
 - Venta de contado: una única cuota por `total_neto`, con vencimiento el día de la venta en la zona horaria de
   Argentina (RNS-CUO-06).
@@ -317,8 +317,10 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Una venta ENTREGADA que lleva pedido (regla «Venta con envío») no se cancela y solo se revierte por devolución.
 - Al cancelarse, todas sus líneas pasan a CANCELADA y sus cuotas se conservan.
 - Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
-  la cuota. Si el procesador no lo reintegra, la venta no se cancela. Mientras el procesador no informa el resultado
-  de un cobro, la venta no se cancela. La referencia del reintegro no se guarda: la conserva el procesador.
+  la cuota. Si el procesador no lo reintegra, la venta no se cancela. La referencia del reintegro no se guarda: la
+  conserva el procesador.
+- Cobro en proceso: la cancelación de la venta cancela primero el cobro. Si el procesador informa que ya se aprobó, lo
+  reintegra. Si no admite su cancelación y tampoco informa el resultado, la venta no se cancela.
 
 ## LINEA_VENTA
 
@@ -357,8 +359,24 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
   verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
   EFECTIVO y TRANSFERENCIA.
-- Procesador de pagos simulado: hasta la integración con Mercado Pago, rechaza los cobros cuyo importe termina en
-  ,99, para poder probar el rechazo. La regla se retira con la integración.
+- Procesador de pagos simulado: sigue disponible para el desarrollo y las pruebas, sin comunicarse con ningún servicio.
+  Rechaza los cobros cuyo importe termina en ,99, para poder probar el rechazo.
+- D04 · Cobro presencial con Mercado Pago: el procesador de pagos es Mercado Pago, con Código QR en el modelo dinámico
+  y sobre la API de Orders. Cada cobro tiene su propio código, de un solo uso.
+    - Point (terminal) no se integra en esta entrega. Usa la misma API y se incorporaría como otro modo del mismo
+      procesador.
+    - DEBITO y CREDITO se cobran con el código QR. El comprador elige con qué paga en la aplicación de Mercado Pago
+      (tarjeta, dinero en cuenta) y el sistema no lo controla: el medio de pago de la venta es el que se seleccionó al
+      registrarla.
+    - El cobro vence a los 10 minutos. Un cobro vencido o cancelado cuenta como rechazado: la venta sigue PENDIENTE y
+      admite otro medio de pago o su cancelación (CUU1.2, camino 2.a).
+    - Un cobro en proceso se cancela a pedido de quien registra ventas, y la venta queda PENDIENTE y sin cobro. Si el
+      comprador ya pagó, el cobro no se cancela: se confirma y la venta se completa, o se cancela la venta, que lo
+      reintegra.
+    - Mercado Pago no avisa el resultado al sistema (sin webhook en esta entrega). El mostrador consulta el estado cada 3
+      segundos mientras el código está en pantalla, y «Confirmar cobro» queda como respaldo.
+    - El reintegro es total o parcial, según el importe. Un reintegro que Mercado Pago informa en proceso cuenta como
+      realizado.
 
 ## CUOTA
 
@@ -380,6 +398,10 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   registrar la venta (anticipo o pago de contado): queda con `fecha_pago` y no consume crédito.
 - Sin cuotas pactadas, la venta mayorista lleva una sola por el total, con vencimiento a `plazo_pago_default` días de
   la venta (RNS-CLI-04). Con el plazo en 0, la venta es de contado y su cuota queda pagada al registrarla (RNS-CUO-06).
+- Atributos nuevos y opcionales `codigo_qr_cobro` (hasta 1000 caracteres) y `vencimiento_cobro`: el contenido del código
+  QR del cobro en proceso y el momento en que vence. El procesador informa el código solo al crear el cobro, y se guarda
+  para volver a mostrarlo. Se borran, junto con `referencia_pago_externa`, cuando el cobro se rechaza, vence o se
+  cancela; con el cobro aprobado se borran y se conserva la referencia.
 
 ## COMPROBANTE
 

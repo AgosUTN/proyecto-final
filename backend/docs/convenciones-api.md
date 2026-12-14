@@ -635,18 +635,56 @@ proveedores) pasan por `archivosService` (`modules/archivos`), que expone una in
 ### 7.7 Pagos
 
 El cobro con los medios de pago que tienen `requiere_procesamiento` pasa por `pagosService` (`modules/pagos`), que
-expone una interfaz única, `ProcesadorPagos`: `crearCobro`, `consultarEstado` y `reintegrar`. Con qué procesador se
-cobra lo decide la variable de entorno `PROCESADOR_PAGOS`:
+expone una interfaz única, `ProcesadorPagos`: `crearCobro`, `consultarEstado`, `cancelarCobro` y `reintegrar`. Con qué
+procesador se cobra lo decide la variable de entorno `PROCESADOR_PAGOS`:
 
-| Valor      | Procesador                                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| `simulado` | Por defecto. No se comunica con ningún servicio: aprueba los cobros, salvo los que terminan en ,99 |
+| Valor          | Procesador                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `simulado`     | Por defecto. No se comunica con ningún servicio: aprueba los cobros, salvo los que terminan en ,99  |
+| `mercado-pago` | Mercado Pago presencial: Código QR en el modelo dinámico, sobre la API de Orders (decisiones, D04)  |
 
-- Para cobrar con otro procesador (Mercado Pago) se agrega una implementación de `ProcesadorPagos` en `modules/pagos`
-  y su valor en `PROCESADOR_PAGOS`. Los módulos que cobran no cambian.
+- Para cobrar con otro procesador se agrega una implementación de `ProcesadorPagos` en `modules/pagos` y su valor en
+  `PROCESADOR_PAGOS`. Los módulos que cobran no cambian.
 - Los importes van en centavos. Un cobro se crea PENDIENTE y su resultado (APROBADO o RECHAZADO) se conoce al
   consultarlo; quien cobra guarda la referencia del cobro en `CUOTA.referencia_pago_externa` (RNS-CUO-05).
-- `modules/pagos` no tiene entidad, rutas ni DTOs: lo usa el servicio de ventas.
+- El cobro creado puede traer `qr`, el contenido del código que escanea el comprador, y `vencimiento`. Quien cobra los
+  guarda con la referencia. El detalle de la venta los devuelve en `cobro` mientras el cobro está en proceso, con el
+  código como imagen PNG en una URL de datos (`qrcode`).
+- `cancelarCobro(referencia)` devuelve `false` si el procesador no lo canceló, por ejemplo porque ya se pagó o venció:
+  quien lo pidió consulta entonces su estado.
+- Si el procesador no responde o informa un error que no es un rechazo, la operación falla con 503
+  `PAGO_PROCESADOR_NO_DISPONIBLE`. El motivo queda en el log, sin credenciales, y no viaja en la respuesta.
+- `modules/pagos` no tiene entidad, rutas ni DTOs: lo usan los servicios de ventas y de devoluciones.
+
+**Mercado Pago.** `procesador-mercado-pago.ts` usa `fetch`, sin el SDK. La referencia del cobro es el id de la order.
+
+| Estado de la order                                                                   | Cobro     |
+| ------------------------------------------------------------------------------------ | --------- |
+| `processed`, también con un reembolso parcial                                        | APROBADO  |
+| `expired`, `canceled`, `failed` y `refunded` (reembolsada por completo)              | RECHAZADO |
+| `created` y cualquier otro: el resultado no es definitivo y se vuelve a consultar    | PENDIENTE |
+
+- Cada creación, cancelación y reembolso lleva su `X-Idempotency-Key`. Si la respuesta no llega o es un error del
+  servidor, la creación y el reembolso se repiten una sola vez con la misma clave, para no duplicar la operación.
+- `external_reference` admite solo letras, números, guiones y guiones bajos, y no se repite entre orders: lleva la
+  descripción de la venta adaptada a ese formato y un sufijo propio de cada cobro (`Venta-V-00412-1f0c9a3e`).
+- Con `mercado-pago`, `MP_ACCESS_TOKEN` y `MP_USER_ID` son obligatorias: si falta una, el servidor no arranca.
+  `MP_EXTERNAL_STORE_ID` y `MP_EXTERNAL_POS_ID` identifican la sucursal y la caja, con letras y números; por defecto,
+  `SUCURSAL01` y `SUCURSAL01CAJA01`.
+- **Sucursal y caja.** Las orders exigen una caja creada en la cuenta de Mercado Pago. Se crea una sola vez por cuenta,
+  con las credenciales cargadas en `.env`:
+
+  ```
+  docker compose up -d backend
+  docker compose exec backend npm run mp:configurar
+  ```
+
+  El script (`src/scripts/configurar-mercado-pago.ts`) busca la sucursal y la caja por su identificador externo y crea
+  solo lo que falta: puede repetirse. La API exige la ubicación de la sucursal y los datos fiscales del negocio no la
+  incluyen: se crea con una ubicación de prueba (`UBICACION_DE_PRUEBA`). Antes de operar con la cuenta real, esa
+  constante se reemplaza por el domicilio y las coordenadas del local, porque Mercado Pago los usa para calcular
+  impuestos y para ubicar el comercio en su mapa.
+- Los tests no se comunican con Mercado Pago: simulan `fetch`.
 
 ### 7.8 Eventos de una venta
 
@@ -784,8 +822,9 @@ servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
   (`express-rate-limit`, sección 6.2).
 - Variables de entorno validadas en `config/env.ts` (por ejemplo, `JWT_SECRET` de al menos 32 caracteres; las
   `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9; las
-  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11); los secretos solo viven en `.env`, que no se
-  versiona.
+  `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11; las `MP_*`, con `PROCESADOR_PAGOS=mercado-pago`,
+  sección 7.7); los secretos solo viven en `.env`, que no se versiona. `.env.example` lista las variables sin valores
+  reales.
 
 ---
 
@@ -811,7 +850,7 @@ servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
 | Validación    | `zod`                                                                                           |
 | Contrato      | `zod-openapi` (o equivalente compatible con la versión de Zod instalada) y `swagger-ui-express` |
 | Sesión        | `jsonwebtoken`, `bcrypt`, `cookie-parser`                                                       |
-| Verificación  | `otplib` (códigos de la aplicación de autenticador) y `qrcode` (código QR de la clave)          |
+| Verificación  | `otplib` (códigos de la aplicación de autenticador) y `qrcode` (código QR de la clave y del cobro) |
 | Correo        | `nodemailer` (envío por SMTP)                                                                   |
 | Seguridad     | `helmet`, `cors`, `express-rate-limit`                                                          |
 | Logs          | `pino`, `pino-http`; `pino-pretty` en desarrollo                                                |
