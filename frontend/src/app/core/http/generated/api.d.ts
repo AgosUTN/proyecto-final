@@ -8147,7 +8147,11 @@ export interface paths {
                  *
                  *     `VENTA_EDICION_CON_DEVOLUCIONES`: La venta tiene devoluciones y no admite modificaciones.
                  *
+                 *     `VENTA_EDICION_DEVOLUCION_EN_CURSO`: La venta tiene una devolución en curso y no admite modificaciones hasta que se resuelva.
+                 *
                  *     `VENTA_EDICION_CON_NOTA_DE_CREDITO`: La venta tiene una nota de crédito y no admite modificaciones.
+                 *
+                 *     `VENTA_EDICION_PEDIDO_DESPACHADO`: El pedido de la venta ya se despachó y la venta no admite modificaciones.
                  *
                  *     `VENTA_EDICION_PEDIDO_ENTREGADO`: El pedido de la venta ya se entregó y la venta no admite modificaciones.
                  *
@@ -9738,7 +9742,7 @@ export interface paths {
         put?: never;
         /**
          * Procesar el reintegro de una devolución
-         * @description CUU10.3: RECIBIDA → PROCESADA. La venta no puede estar pendiente de facturación. El importe cancela primero las cuotas pendientes de la venta, desde la última, y el resto se reintegra con el método elegido; con REINTEGRO_PROCESADOR, a través del procesador de pagos. Emite la nota de crédito por el total (RNS-VMO-02) y marca la línea y la venta con devolución parcial o total.
+         * @description CUU10.3: RECIBIDA → PROCESADA. La venta no puede estar pendiente de facturación. El importe cancela primero las cuotas pendientes de la venta, desde la última, y el resto se reintegra con el método elegido; con REINTEGRO_PROCESADOR, a través del procesador de pagos, después de confirmar la nota: si el procesador no lo concreta, la devolución queda PROCESADA con el reintegro pendiente. Una compra de la tienda online solo admite TIENDA_ONLINE. Emite la nota de crédito por el total (RNS-VMO-02) y marca la línea y la venta con devolución parcial o total.
          *
          *     Permiso requerido: `devoluciones:registrar`.
          */
@@ -9812,6 +9816,126 @@ export interface paths {
                  * @description `DEVOLUCION_NO_PROCESABLE`: Solo se reintegra una devolución recibida.
                  *
                  *     `DEVOLUCION_VENTA_PENDIENTE_FACTURACION`: La venta está pendiente de facturación. Se requiere emitir su factura antes del reintegro.
+                 *
+                 *     `DEVOLUCION_METODO_NO_DISPONIBLE`: El método de reintegro no está disponible para esta venta.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `CUERPO_DEMASIADO_GRANDE`: El cuerpo de la solicitud supera el tamaño máximo permitido. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devoluciones/{id}/reintegrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolver el reintegro pendiente de una devolución
+         * @description Con la devolución PROCESADA y su reintegro pendiente, lo solicita de nuevo al procesador de pagos o registra que se hizo por otro método, con su referencia.
+         *
+         *     Permiso requerido: `devoluciones:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReintegroDevolucion"];
+                };
+            };
+            responses: {
+                /** @description Reintegro registrado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["DevolucionDetalle"];
+                        };
+                    };
+                };
+                /**
+                 * @description `VALIDACION`: Los datos enviados no son válidos.
+                 *
+                 *     `JSON_INVALIDO`: El cuerpo de la solicitud no es un JSON válido.
+                 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `DEVOLUCION_SIN_REINTEGRO_PENDIENTE`: La devolución no tiene un reintegro pendiente.
                  *
                  *     `DEVOLUCION_METODO_NO_DISPONIBLE`: El método de reintegro no está disponible para esta venta.
                  *
@@ -20100,7 +20224,7 @@ export interface components {
         };
         ReintegroDevolucion: {
             /** @enum {string} */
-            metodoDevolucion: "DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR";
+            metodoDevolucion: "DINERO_EFECTIVO" | "TRANSFERENCIA_BANCARIA" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE";
             referencia?: string | null;
         };
         PedidoEdicion: {
@@ -20994,7 +21118,7 @@ export interface components {
         };
         EdicionPosible: {
             editable: boolean;
-            motivo: ("FACTURADA" | "FACTURA_PENDIENTE" | "CANCELADA" | "CON_DEVOLUCIONES" | "CON_NOTA_DE_CREDITO" | "PEDIDO_ENTREGADO" | "COBRO_EN_PROCESO" | "PLAZO_VENCIDO") | null;
+            motivo: ("FACTURADA" | "FACTURA_PENDIENTE" | "CANCELADA" | "CON_DEVOLUCIONES" | "DEVOLUCION_EN_CURSO" | "CON_NOTA_DE_CREDITO" | "PEDIDO_DESPACHADO" | "PEDIDO_ENTREGADO" | "COBRO_EN_PROCESO" | "PLAZO_VENCIDO") | null;
             hasta: string | null;
         };
         EdicionVenta: {
@@ -21158,7 +21282,7 @@ export interface components {
             diasDesdeEntrega: number;
             diasSinMotivo: number;
             /** @enum {string} */
-            metodoInicial: "DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR";
+            metodoInicial: "DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE";
             lineas: {
                 lineaVentaId: number;
                 varianteId: number;
@@ -21170,6 +21294,7 @@ export interface components {
                 cantidad: number;
                 subtotal: number;
                 solicitada: number;
+                devueltasPorNota: number;
                 devolvible: number;
             }[];
         };
@@ -21205,8 +21330,8 @@ export interface components {
             cantidadVendida: number;
             precioUnitarioReembolso: number;
             /** @enum {string} */
-            metodoDevolucion: "DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR";
-            metodosDisponibles: ("DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR")[];
+            metodoDevolucion: "DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE";
+            metodosDisponibles: ("DINERO_EFECTIVO" | "CREDITO_TIENDA" | "TRANSFERENCIA_BANCARIA" | "CUPON" | "MERCADO_LIBRE_REVERSAL" | "REINTEGRO_PROCESADOR" | "TIENDA_ONLINE")[];
             importeImputadoCuotas: number;
             evaluacion: {
                 devolucionAprobada: boolean;
@@ -21217,6 +21342,8 @@ export interface components {
                 evaluador: string;
             } | null;
             reembolsaEnvioPropuesto: boolean;
+            reintegroPendiente: boolean;
+            importeReintegro: number;
             totalEnvioVenta: number;
             aptoReingreso: boolean | null;
             observacionesRecepcion: string | null;
@@ -21384,6 +21511,7 @@ export interface components {
                 tamanio: string | null;
                 cantidad: number;
                 devueltas: number;
+                enTramite: number;
                 importe: number;
                 importeAcreditado: number;
                 alicuotaIva: number;

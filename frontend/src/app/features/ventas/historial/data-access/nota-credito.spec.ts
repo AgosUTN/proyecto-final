@@ -18,6 +18,7 @@ function linea(cambios: Partial<LineaAcreditable> = {}): LineaAcreditable {
     tamanio: null,
     cantidad: 3,
     devueltas: 0,
+    enTramite: 0,
     importe: 100,
     importeAcreditado: 0,
     alicuotaIva: 21,

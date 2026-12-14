@@ -48,6 +48,7 @@ function acreditacion(cambios: Partial<AcreditacionDto> = {}): AcreditacionDto {
         tamanio: null,
         cantidad: 4,
         devueltas: 0,
+        enTramite: 0,
         importe: 40000,
         importeAcreditado: 0,
         alicuotaIva: 21,

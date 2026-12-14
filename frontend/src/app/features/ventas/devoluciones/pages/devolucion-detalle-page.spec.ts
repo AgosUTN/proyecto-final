@@ -56,6 +56,8 @@ function devolucion(cambios: Partial<DevolucionDetalleDto> = {}): DevolucionDeta
     importeImputadoCuotas: 0,
     evaluacion: null,
     reembolsaEnvioPropuesto: false,
+    reintegroPendiente: false,
+    importeReintegro: 0,
     totalEnvioVenta: 0,
     aptoReingreso: null,
     observacionesRecepcion: null,
@@ -198,5 +200,41 @@ describe('DevolucionDetallePage', () => {
     solicitud.flush({ datos: conNota });
     await responder(conNota);
     expect(boton('Emitir nota de crédito')).toBeUndefined();
+  });
+
+  it('el reintegro pendiente del procesador se resuelve con otro método', async () => {
+    const nota = { id: 9, denominacion: 'Nota de crédito A 00001-00000009' };
+    const pendiente = devolucion({
+      estado: 'PROCESADA',
+      notaCredito: nota,
+      reintegroPendiente: true,
+      importeReintegro: 17800,
+      metodoDevolucion: 'REINTEGRO_PROCESADOR',
+      metodosDisponibles: ['REINTEGRO_PROCESADOR', 'DINERO_EFECTIVO', 'TRANSFERENCIA_BANCARIA'],
+    });
+    const { backend, responder, texto, boton, abrirDrawer, cierre } = await crear(pendiente);
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+    expect(texto()).toContain('Reintegro pendiente.');
+    expect(texto()).toContain('$17.800');
+
+    boton('Resolver reintegro')!.click();
+    await esperar();
+    expect(abrirDrawer.mock.calls[0]![1].data).toMatchObject({ pendiente: true });
+    cierre.next({ metodoDevolucion: 'DINERO_EFECTIVO', referencia: null });
+    await esperar();
+    const solicitud = backend.expectOne('devoluciones/12/reintegrar');
+    expect(solicitud.request.body).toEqual({
+      metodoDevolucion: 'DINERO_EFECTIVO',
+      referencia: null,
+    });
+    const resuelta = devolucion({
+      estado: 'PROCESADA',
+      notaCredito: nota,
+      metodoDevolucion: 'DINERO_EFECTIVO',
+    });
+    solicitud.flush({ datos: resuelta });
+    await responder(resuelta);
+    expect(exito).toHaveBeenCalledWith('Reintegro registrado.');
+    expect(boton('Resolver reintegro')).toBeUndefined();
   });
 });

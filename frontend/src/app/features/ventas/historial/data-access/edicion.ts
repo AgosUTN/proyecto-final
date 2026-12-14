@@ -16,7 +16,10 @@ export const TEXTO_NO_EDITABLE: Record<MotivoNoEditable, string> = {
     'La venta tiene una factura pendiente de autorización. Para editarla, anular antes la factura.',
   CANCELADA: 'La venta está cancelada y no admite modificaciones.',
   CON_DEVOLUCIONES: 'La venta tiene devoluciones y no admite modificaciones.',
+  DEVOLUCION_EN_CURSO:
+    'La venta tiene una devolución en curso y no admite modificaciones hasta que se resuelva.',
   CON_NOTA_DE_CREDITO: 'La venta tiene una nota de crédito y no admite modificaciones.',
+  PEDIDO_DESPACHADO: 'El pedido de la venta ya se despachó y la venta no admite modificaciones.',
   PEDIDO_ENTREGADO: 'El pedido de la venta ya se entregó y la venta no admite modificaciones.',
   COBRO_EN_PROCESO:
     'La venta tiene un cobro en proceso. Para editarla, confirmar antes su resultado.',

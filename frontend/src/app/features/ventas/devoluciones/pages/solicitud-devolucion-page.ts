@@ -54,6 +54,8 @@ interface Carga {
 }
 
 const fecha = new FechaPipe();
+/** Canales de las ventas a distancia, con plazo de arrepentimiento (decisiones de implementación, VENTA). */
+const A_DISTANCIA: readonly string[] = ['REDES_SOCIALES', 'ECOMMERCE_PROPIO', 'MERCADO_LIBRE'];
 
 /**
  * Solicitud de devolución (CUU10.1), con el patrón Detalle: la venta se elige con el selector de referencia y queda en
@@ -113,7 +115,7 @@ export default class SolicitudDevolucionPage {
     const venta = this.datos();
     return venta ? ESTADO_VENTA[venta.estado] : null;
   });
-  /** Fuera del plazo de la política, solo los motivos imputables al negocio (RNS-DEV-07). */
+  /** Fuera del plazo de la venta, solo los motivos imputables al negocio (RNS-DEV-07). */
   protected readonly fueraDePlazo = computed(() => {
     const venta = this.datos();
     return !!venta && venta.diasDesdeEntrega > venta.diasSinMotivo;
@@ -145,9 +147,13 @@ export default class SolicitudDevolucionPage {
         ? 'La venta se entregó hoy.'
         : `${dias === 1 ? 'Transcurrió' : 'Transcurrieron'} ${cantidad(dias, 'día', 'días')} desde la entrega.`;
     const plazo = cantidad(venta.diasSinMotivo, 'día', 'días');
+    // La venta a distancia se rige por su plazo de arrepentimiento; las demás, por la política del local
+    const regla = A_DISTANCIA.includes(venta.canal)
+      ? `El plazo de arrepentimiento de la venta es de ${plazo}`
+      : `La política admite ${plazo}`;
     return this.fueraDePlazo()
-      ? `${transcurridos} La política admite ${plazo}: solo se aceptan los motivos imputables al negocio, es decir, defecto de fabricación, producto equivocado o daño en el envío.`
-      : `${transcurridos} La política admite cualquier motivo durante ${plazo}.`;
+      ? `${transcurridos} ${regla}: solo se aceptan los motivos imputables al negocio, es decir, defecto de fabricación, producto equivocado o daño en el envío.`
+      : `${transcurridos} ${regla} para devolver por cualquier motivo.`;
   });
 
   // --- Líneas ---------------------------------------------------------------------------------
@@ -156,7 +162,7 @@ export default class SolicitudDevolucionPage {
     { clave: 'vendida', encabezado: 'Vendida', alinear: 'fin', valor: (l) => l.cantidad },
     {
       clave: 'solicitada',
-      encabezado: 'Ya solicitada',
+      encabezado: 'Ya devuelta o solicitada',
       alinear: 'fin',
       secundaria: true,
       valor: (l) => l.solicitada,

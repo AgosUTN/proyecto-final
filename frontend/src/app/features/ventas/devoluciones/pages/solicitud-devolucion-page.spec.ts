@@ -40,7 +40,15 @@ function venta(cambios: Partial<VentaParaDevolverDto> = {}): VentaParaDevolverDt
     diasSinMotivo: 10,
     metodoInicial: 'DINERO_EFECTIVO',
     lineas: [
-      { lineaVentaId: 31, ...linea, cantidad: 4, subtotal: 35600, solicitada: 1, devolvible: 3 },
+      {
+        lineaVentaId: 31,
+        ...linea,
+        cantidad: 4,
+        subtotal: 35600,
+        solicitada: 1,
+        devueltasPorNota: 0,
+        devolvible: 3,
+      },
       {
         lineaVentaId: 32,
         ...linea,
@@ -52,6 +60,7 @@ function venta(cambios: Partial<VentaParaDevolverDto> = {}): VentaParaDevolverDt
         cantidad: 1,
         subtotal: 4450,
         solicitada: 0,
+        devueltasPorNota: 0,
         devolvible: 1,
       },
     ],

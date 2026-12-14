@@ -23,6 +23,7 @@ const OFRECIDOS: readonly MetodoDevolucion[] = [
   'DINERO_EFECTIVO',
   'TRANSFERENCIA_BANCARIA',
   'REINTEGRO_PROCESADOR',
+  'TIENDA_ONLINE',
 ];
 const ofrecido = (m: MetodoDevolucion): m is MetodoOfrecido => OFRECIDOS.includes(m);
 
@@ -34,18 +35,21 @@ export interface DatosReintegro {
   importeImputadoCuotas: number;
   metodoInicial: MetodoDevolucion;
   metodos: MetodoDevolucion[];
+  /** `true` para resolver el reintegro pendiente de una devolución ya procesada, con su nota emitida. */
+  pendiente?: boolean;
 }
 
 /**
  * Drawer del reintegro de una devolución recibida (CUU10.3): el total cancela primero las cuotas pendientes de la venta
- * y el resto se reintegra con el método elegido. Emite la nota de crédito por el total.
+ * y el resto se reintegra con el método elegido. Emite la nota de crédito por el total. Con `pendiente`, resuelve el
+ * reintegro que el procesador de pagos no concretó: lo solicita de nuevo o registra otro método.
  */
 @Component({
   selector: 'app-procesar-devolucion',
   imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, Boton, Segmentado, Totales],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-drawer [titulo]="'Procesar el reintegro de la devolución ' + datos.numero">
+    <app-drawer [titulo]="titulo">
       <form
         id="form-reintegro"
         class="formulario reintegro"
@@ -57,7 +61,11 @@ export interface DatosReintegro {
           [renglones]="renglones"
           [total]="enDinero"
           etiquetaTotal="A reintegrar"
-          nota="La nota de crédito se emite por el total de la devolución."
+          [nota]="
+            datos.pendiente
+              ? 'La nota de crédito ya está emitida. Resta el reintegro al cliente.'
+              : 'La nota de crédito se emite por el total de la devolución.'
+          "
         />
         @if (aReintegrar > 0) {
           <div class="reintegro__grupo">
@@ -74,11 +82,22 @@ export interface DatosReintegro {
                 El procesador de pagos reintegra el importe al medio con el que se cobró la venta.
               </p>
             }
+            @if (form.controls.metodoDevolucion.value === 'TIENDA_ONLINE') {
+              <p class="t-peq t-sec">
+                La compra se cobró en Tiendanube: el reintegro se realiza desde la administración de
+                la tienda. El sistema registra que se hizo y no ejecuta ninguna operación en
+                Tiendanube.
+              </p>
+            }
           </div>
           @if (form.controls.metodoDevolucion.value !== 'REINTEGRO_PROCESADOR') {
             <app-campo
               etiqueta="Referencia del reintegro"
-              ayuda="Opcional. Número de la transferencia o del comprobante de caja."
+              [ayuda]="
+                form.controls.metodoDevolucion.value === 'TIENDA_ONLINE'
+                  ? 'Opcional. Número de la orden o del reintegro en la tienda.'
+                  : 'Opcional. Número de la transferencia o del comprobante de caja.'
+              "
               [error]="errorReferencia()"
             >
               <input
@@ -99,7 +118,9 @@ export interface DatosReintegro {
       </form>
       <ng-container drawer-pie>
         <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
-        <button appBoton="primario" type="submit" form="form-reintegro">Procesar reintegro</button>
+        <button appBoton="primario" type="submit" form="form-reintegro">
+          {{ datos.pendiente ? 'Registrar reintegro' : 'Procesar reintegro' }}
+        </button>
       </ng-container>
     </app-drawer>
   `,
@@ -124,6 +145,9 @@ export class ProcesarDevolucion {
   protected readonly ref = inject<DialogRef<ReintegroDevolucionDto>>(DialogRef);
   private readonly fb = inject(NonNullableFormBuilder);
 
+  protected readonly titulo = this.datos.pendiente
+    ? `Resolver el reintegro pendiente de la devolución ${this.datos.numero}`
+    : `Procesar el reintegro de la devolución ${this.datos.numero}`;
   private readonly total = this.datos.importeReembolso + this.datos.importeEnvioReembolsado;
   protected readonly aReintegrar =
     Math.round((this.total - this.datos.importeImputadoCuotas) * 100) / 100;
@@ -151,7 +175,7 @@ export class ProcesarDevolucion {
     metodoDevolucion: this.fb.control<MetodoOfrecido>(
       ofrecido(this.datos.metodoInicial) && this.datos.metodos.includes(this.datos.metodoInicial)
         ? this.datos.metodoInicial
-        : 'DINERO_EFECTIVO',
+        : (this.datos.metodos.find(ofrecido) ?? 'DINERO_EFECTIVO'),
     ),
     referencia: ['', Validators.maxLength(100)],
   });
@@ -189,7 +213,9 @@ export function abrirProcesarDevolucion(
   return dialogo
     .abrirDrawer<ProcesarDevolucion, DatosReintegro, ReintegroDevolucionDto>(ProcesarDevolucion, {
       data: datos,
-      etiqueta: `Procesar el reintegro de la devolución ${datos.numero}`,
+      etiqueta: datos.pendiente
+        ? `Resolver el reintegro pendiente de la devolución ${datos.numero}`
+        : `Procesar el reintegro de la devolución ${datos.numero}`,
     })
     .closed.pipe(filter((dto): dto is ReintegroDevolucionDto => dto !== undefined));
 }

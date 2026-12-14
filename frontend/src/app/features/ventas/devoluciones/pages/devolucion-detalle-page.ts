@@ -165,6 +165,14 @@ export default class DevolucionDetallePage {
     const d = this.devolucion();
     return d?.estado === 'RECIBIDA' && d.estadoFacturacion === 'PENDIENTE_FACTURACION';
   });
+  /** El procesador no concretó el reintegro de la devolución procesada (decisiones de implementación, DEVOLUCIÓN). */
+  protected readonly reintegroPendiente = computed(() => {
+    const d = this.devolucion();
+    return d?.estado === 'PROCESADA' && d.reintegroPendiente;
+  });
+  protected readonly puedeResolverReintegro = computed(
+    () => this.reintegroPendiente() && this.auth.puede('devoluciones:registrar'),
+  );
   protected readonly puedeEmitirNota = computed(() => {
     const d = this.devolucion();
     return (
@@ -312,7 +320,36 @@ export default class DevolucionDetallePage {
         switchMap((dto) => this.ejecutar(this.api.procesar(d.id, dto))),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((resultado) => resultado && this.toast.exito('Reintegro procesado.'));
+      .subscribe((resultado) => {
+        if (!resultado) return;
+        if (resultado.reintegroPendiente) {
+          this.toast.error(
+            'La nota de crédito se emitió, pero el procesador de pagos no concretó el reintegro, que quedó pendiente.',
+          );
+        } else {
+          this.toast.exito('Reintegro procesado.');
+        }
+      });
+  }
+
+  protected resolverReintegro(): void {
+    const d = this.devolucion();
+    if (!d || this.enCurso()) return;
+    this.errorAccion.set(null);
+    abrirProcesarDevolucion(this.dialogo, {
+      numero: d.numero,
+      importeReembolso: d.importeReembolso,
+      importeEnvioReembolsado: d.importeEnvioReembolsado,
+      importeImputadoCuotas: d.importeImputadoCuotas,
+      metodoInicial: d.metodoDevolucion,
+      metodos: d.metodosDisponibles,
+      pendiente: true,
+    })
+      .pipe(
+        switchMap((dto) => this.ejecutar(this.api.reintegrar(d.id, dto))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resultado) => resultado && this.toast.exito('Reintegro registrado.'));
   }
 
   protected emitirNota(): void {

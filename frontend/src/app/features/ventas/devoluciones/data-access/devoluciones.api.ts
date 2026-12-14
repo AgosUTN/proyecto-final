@@ -68,6 +68,11 @@ export class DevolucionesApi {
     return this.accion(id, 'procesar', dto);
   }
 
+  /** Resuelve el reintegro pendiente: lo solicita de nuevo al procesador o registra otro método. */
+  reintegrar(id: number, dto: ReintegroDevolucionDto): Observable<DevolucionDetalleDto> {
+    return this.accion(id, 'reintegrar', dto);
+  }
+
   emitirNota(id: number): Observable<DevolucionDetalleDto> {
     return this.accion(id, 'nota-credito', {});
   }

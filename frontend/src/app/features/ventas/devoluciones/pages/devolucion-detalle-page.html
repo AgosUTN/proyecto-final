@@ -47,6 +47,17 @@
           Procesar reintegro
         </button>
       }
+      @if (puedeResolverReintegro()) {
+        <button
+          appBoton="primario"
+          type="button"
+          [cargando]="enCurso()"
+          [disabled]="enCurso()"
+          (click)="resolverReintegro()"
+        >
+          Resolver reintegro
+        </button>
+      }
       @if (puedeEmitirNota()) {
         <button
           appBoton="primario"
@@ -73,6 +84,13 @@
     </app-alerta>
   } @else if (siguientePaso(); as paso) {
     <app-alerta class="devolucion__aviso" tono="info" rol="status">{{ paso }}</app-alerta>
+  }
+  @if (reintegroPendiente()) {
+    <app-alerta class="devolucion__aviso" tono="adv" rol="status" titulo="Reintegro pendiente.">
+      La nota de crédito está emitida, pero el procesador de pagos no concretó el reintegro de
+      {{ d.importeReintegro | ars }}. Solicitarlo nuevamente o registrar el reintegro por otro
+      método.
+    </app-alerta>
   }
   @if (puedeEmitirNota()) {
     <app-alerta
@@ -219,6 +237,12 @@
             <dt>Método</dt>
             <dd>{{ metodo() }}</dd>
           </div>
+          @if (d.reintegroPendiente) {
+            <div>
+              <dt>Estado</dt>
+              <dd><app-sello tono="adv">Reintegro pendiente</app-sello></dd>
+            </div>
+          }
           @if (d.referenciaReintegro) {
             <div>
               <dt>Referencia</dt>

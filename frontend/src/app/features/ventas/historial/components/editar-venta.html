@@ -16,6 +16,17 @@
     situación.
   </app-alerta>
 }
+@if (!mayorista() && venta().entrega) {
+  <app-alerta
+    class="editar__aviso"
+    tono="info"
+    titulo="El pedido de la venta se actualiza con los cambios."
+  >
+    Los datos de entrega pasan al pedido y, si cambia la provincia, se estima de nuevo su entrega.
+    Si cambian los productos de un pedido preparado, vuelve a preparación y sus bultos se cargan de
+    nuevo. Sin entrega, el pedido se cancela.
+  </app-alerta>
+}
 
 <app-secciones-pagina #paginas etiqueta="Secciones de la venta" [secciones]="secciones()" />
 

@@ -179,4 +179,5 @@ export const NOMBRE_METODO_DEVOLUCION: Record<MetodoDevolucion, string> = {
   CREDITO_TIENDA: 'Crédito en la tienda',
   CUPON: 'Cupón',
   MERCADO_LIBRE_REVERSAL: 'Reversión de Mercado Libre',
+  TIENDA_ONLINE: 'Reintegro en la tienda online',
 };

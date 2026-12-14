@@ -64,6 +64,9 @@
                 >{{ l.devueltas }} {{ l.devueltas === 1 ? 'ya devuelta' : 'ya devueltas' }}</span
               >
             }
+            @if (l.enTramite > 0) {
+              <span class="celda-secundaria num">{{ l.enTramite }} en una devolución en curso</span>
+            }
           </ng-template>
           <ng-template appCelda="devueltas" let-l>
             @if (porDevolver(l) === 0) {

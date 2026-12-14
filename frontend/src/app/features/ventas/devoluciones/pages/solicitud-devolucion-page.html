@@ -78,6 +78,11 @@
       <span class="solicitud__error linea-venta__falta-texto t-peq">{{ error }}</span>
     } @else if (l.devolvible === 0) {
       <span class="solicitud__error t-peq t-sec">Sin unidades para devolver</span>
+    } @else if (l.devueltasPorNota > 0) {
+      <span class="solicitud__error t-peq t-sec"
+        >{{ l.devueltasPorNota }} {{ l.devueltasPorNota === 1 ? 'acreditada' : 'acreditadas' }} por
+        nota de crédito</span
+      >
     }
   </ng-template>
 

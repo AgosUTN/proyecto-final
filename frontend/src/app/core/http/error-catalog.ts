@@ -294,11 +294,12 @@ const TEXTOS: Record<string, string> = {
   DEVOLUCION_NO_RECIBIBLE: 'Solo una devolución aprobada registra la recepción de la mercadería.',
   DEVOLUCION_NO_PROCESABLE: 'Solo una devolución recibida admite el reintegro.',
   DEVOLUCION_METODO_NO_DISPONIBLE:
-    'El reintegro al medio de pago requiere que la venta se haya cobrado con el procesador de pagos.',
+    'La venta no admite ese método de reintegro. Una compra de la tienda online se reintegra en la tienda, y el reintegro al medio de pago requiere un cobro del procesador de pagos.',
   DEVOLUCION_VENTA_PENDIENTE_FACTURACION:
     'La venta está pendiente de facturación. Emitir la factura antes de procesar el reintegro.',
   DEVOLUCION_REINTEGRO_RECHAZADO:
     'El procesador de pagos rechazó el reintegro. Reintentar o seleccionar otro método.',
+  DEVOLUCION_SIN_REINTEGRO_PENDIENTE: 'La devolución no tiene un reintegro pendiente.',
   DEVOLUCION_SIN_NOTA_PENDIENTE:
     'Solo una devolución procesada cuya nota de crédito se anuló admite una nueva emisión.',
   DEVOLUCION_EN_CURSO:
@@ -374,6 +375,10 @@ const TEXTOS: Record<string, string> = {
     'La venta tiene una factura pendiente de autorización. Para editarla, anular antes la factura.',
   VENTA_EDICION_CANCELADA: 'La venta está cancelada y no admite modificaciones.',
   VENTA_EDICION_CON_DEVOLUCIONES: 'La venta tiene devoluciones y no admite modificaciones.',
+  VENTA_EDICION_DEVOLUCION_EN_CURSO:
+    'La venta tiene una devolución en curso y no admite modificaciones hasta que se resuelva.',
+  VENTA_EDICION_PEDIDO_DESPACHADO:
+    'El pedido de la venta ya se despachó y la venta no admite modificaciones.',
   VENTA_EDICION_PEDIDO_ENTREGADO:
     'El pedido de la venta ya se entregó y la venta no admite modificaciones.',
   VENTA_EDICION_PLAZO_VENCIDO: 'Venció el plazo de 72 horas para editar la venta.',
