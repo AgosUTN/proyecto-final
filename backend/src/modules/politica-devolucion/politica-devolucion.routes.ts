@@ -40,7 +40,9 @@ export const politicaDevolucionOpenApi: DocRuta[] = [
     metodo: 'put',
     ruta: '/',
     resumen: 'Editar la política de devolución',
-    descripcion: 'Define los días desde la compra en los que se acepta una devolución sin motivo, de 0 a 365.',
+    descripcion:
+      'Define los días en los que se acepta una devolución sin motivo: en las ventas en el local, de 0 a 365; en las ' +
+      'ventas a distancia, de 10 a 365 desde la entrega (Ley 24.240, artículo 34).',
     permiso: 'parametros:editar',
     body: politicaDevolucionEdicionSchema,
     respuesta: {

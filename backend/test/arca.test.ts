@@ -18,7 +18,7 @@ import { TipoDocumento } from '../src/shared/tipo-documento';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
 import { textoDelPdf, tieneImagen } from './apoyo/pdf';
-import { prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
+import { DATOS_DE_FACTURA, cambiarFiscales, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
 
 const RUTA = '/api/comprobantes';
 
@@ -389,6 +389,7 @@ describe('Autorización de comprobantes ante ARCA', () => {
   });
 
   it('el PDF de la factura pendiente lo indica y, una vez autorizada, se genera de nuevo con su CAE y su código QR', async () => {
+    await cambiarFiscales(contexto, DATOS_DE_FACTURA);
     const { body } = await facturar((await venta(4500.98)).id).expect(201);
     const pendiente = await archivo(body.datos.id).expect(200);
     expect(pendiente.headers['cache-control']).toBe('no-store');
@@ -397,7 +398,7 @@ describe('Autorización de comprobantes ante ARCA', () => {
 
     const { body: autorizada } = await autorizar(body.datos.id).expect(200);
     const definitivo = await archivo(body.datos.id).expect(200);
-    expect(definitivo.headers['cache-control']).toBe('private, max-age=86400');
+    expect(definitivo.headers['cache-control']).toBe('private, no-cache');
     const texto = textoDelPdf(definitivo.body as Buffer);
     expect(texto).toContain(`CAE N.º ${autorizada.datos.codigoAutorizacion}`);
     expect(texto).toContain('Fecha de vencimiento del CAE');

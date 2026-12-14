@@ -29,6 +29,11 @@ export interface ColumnaTabla<T> {
   ancho?: string;
   /** Dato complementario: en pantallas angostas, donde las filas se apilan, no se muestra. */
   secundaria?: boolean;
+  /**
+   * Dato que no se muestra en tablet (de 640 a 959 px), para que la tabla entre en el ancho. En teléfono, donde las filas
+   * se apilan, rige `secundaria`.
+   */
+  ocultaEnTablet?: boolean;
   /** Valor por defecto de la celda cuando no hay template con appCelda. */
   valor?: (fila: T) => string | number | null | undefined;
 }
@@ -120,6 +125,8 @@ export class Tabla<T> {
   readonly cargando = input(false, { transform: booleanAttribute });
   readonly seleccionable = input(false, { transform: booleanAttribute });
   readonly densidad = input<'comoda' | 'compacta'>('comoda');
+  /** En teléfono, los datos de cada fila apilada van en dos columnas. Para listados; no para filas editables. */
+  readonly enPares = input(false, { transform: booleanAttribute });
 
   readonly seleccion = model<ClaveFila[]>([]);
   readonly activable = input(false, { transform: booleanAttribute });

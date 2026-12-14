@@ -216,6 +216,27 @@
   }
 }
 
+// Campos breves (una dirección, los datos fiscales): conserva las cuatro columnas en tablet y lleva dos en teléfono
+@include m.hasta(md) {
+  .grilla-campos.grilla-campos--breves {
+    --columnas: 4;
+
+    .ocupa-3 {
+      grid-column: span 3;
+    }
+  }
+}
+
+@include m.hasta(sm) {
+  .grilla-campos.grilla-campos--breves {
+    --columnas: 2;
+
+    .ocupa-3 {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 // Medidas cortas (alto, ancho, largo): tres columnas también en teléfono
 .grilla-campos.grilla-campos--compacta {
   --columnas: 3;

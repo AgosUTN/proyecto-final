@@ -10,7 +10,10 @@ import { canalesVentaOpenApi, canalesVentaRouter } from './canales-venta/canales
 import { ClienteMayorista } from './clientes-mayoristas/cliente-mayorista.entity';
 import { clientesMayoristasOpenApi, clientesMayoristasRouter } from './clientes-mayoristas/clientes-mayoristas.routes';
 import { Comprobante } from './comprobantes/comprobante.entity';
+import { LineaNotaCredito, NotaCredito } from './comprobantes/nota-credito.entity';
 import { comprobantesManejadoresVenta } from './comprobantes/comprobantes.eventos';
+import { Recibo } from './recibos/recibo.entity';
+import { recibosOpenApi, recibosRouter } from './recibos/recibos.routes';
 import { comprobantesOpenApi, comprobantesRouter } from './comprobantes/comprobantes.routes';
 import { Categoria } from './categorias/categoria.entity';
 import { categoriasOpenApi, categoriasRouter } from './categorias/categorias.routes';
@@ -80,10 +83,28 @@ import { MovimientoStock } from './stock/movimiento-stock.entity';
 import { StockDisponible } from './stock/stock-disponible.entity';
 import { stockOpenApi, stockRouter } from './stock/stock.routes';
 import { stockVerificadoresUso } from './stock/stock.uso';
+import { AplicacionTiendanube } from './tiendanube/aplicacion-tiendanube.entity';
+import { SincronizacionTiendanube } from './tiendanube/sincronizacion-tiendanube.entity';
+import { tiendanubeManejadoresProducto, tiendanubeManejadoresStock } from './tiendanube/tiendanube.eventos';
+import { ConexionTiendanube } from './tiendanube/conexion-tiendanube.entity';
+import { CompraTiendanube } from './tiendanube/compra-tiendanube.entity';
+import {
+  CategoriaTiendanube,
+  FotoTiendanube,
+  PublicacionTiendanube,
+  VarianteTiendanube,
+} from './tiendanube/publicacion-tiendanube.entity';
+import {
+  tiendanubeOpenApi,
+  tiendanubeRetornoOpenApi,
+  tiendanubeRetornoRouter,
+  tiendanubeRouter,
+} from './tiendanube/tiendanube.routes';
 import { Usuario } from './usuarios/usuario.entity';
 import { usuariosOpenApi, usuariosRouter } from './usuarios/usuarios.routes';
 import { CodigoVerificacion } from './verificacion/codigo-verificacion.entity';
 import { Cuota } from './ventas/cuota.entity';
+import { EdicionVenta } from './ventas/edicion-venta.entity';
 import { LineaVenta } from './ventas/linea-venta.entity';
 import { Venta } from './ventas/venta.entity';
 import { ventasOpenApi, ventasRouter } from './ventas/ventas.routes';
@@ -95,7 +116,11 @@ export const MODULOS: Modulo[] = [
   { ruta: '/categorias', router: categoriasRouter, openapi: categoriasOpenApi },
   { ruta: '/roles', router: rolesRouter, openapi: rolesOpenApi },
   { ruta: '/usuarios', router: usuariosRouter, openapi: usuariosOpenApi },
-  { ruta: '/proveedores', router: proveedoresRouter, openapi: proveedoresOpenApi },
+  {
+    ruta: '/proveedores',
+    router: proveedoresRouter,
+    openapi: proveedoresOpenApi,
+  },
   {
     ruta: '/productos',
     router: productosRouter,
@@ -132,6 +157,7 @@ export const MODULOS: Modulo[] = [
     openapi: comprobantesOpenApi,
     manejadoresVenta: comprobantesManejadoresVenta,
   },
+  { ruta: '/recibos', router: recibosRouter, openapi: recibosOpenApi },
   { ruta: '/condiciones-de-pago', router: condicionesPagoRouter, openapi: condicionesPagoOpenApi },
   { ruta: '/tolerancias-compra', router: toleranciasCompraRouter, openapi: toleranciasCompraOpenApi },
   {
@@ -166,6 +192,19 @@ export const MODULOS: Modulo[] = [
     verificadoresUso: descuentosVerificadoresUso,
     proveedorDescuentos: descuentosProveedor,
   },
+  {
+    ruta: '/tiendanube',
+    router: tiendanubeRouter,
+    openapi: tiendanubeOpenApi,
+    manejadoresProducto: tiendanubeManejadoresProducto,
+    manejadoresStock: tiendanubeManejadoresStock,
+  },
+  {
+    ruta: '/tiendanube-retorno',
+    router: tiendanubeRetornoRouter,
+    openapi: tiendanubeRetornoOpenApi,
+    publico: true,
+  },
 ];
 
 /** Entidades de MikroORM: una línea por módulo. */
@@ -198,7 +237,11 @@ export const ENTIDADES: EntityClass<object>[] = [
   Venta,
   LineaVenta,
   Cuota,
+  EdicionVenta,
   Comprobante,
+  Recibo,
+  NotaCredito,
+  LineaNotaCredito,
   CondicionPago,
   ToleranciaCompra,
   OrdenCompra,
@@ -213,4 +256,12 @@ export const ENTIDADES: EntityClass<object>[] = [
   Descuento,
   Devolucion,
   Evaluacion,
+  AplicacionTiendanube,
+  ConexionTiendanube,
+  PublicacionTiendanube,
+  VarianteTiendanube,
+  FotoTiendanube,
+  CategoriaTiendanube,
+  SincronizacionTiendanube,
+  CompraTiendanube,
 ];

@@ -11,6 +11,7 @@ const SIN_DATOS: ReceptorDto = {
   condicionIva: null,
   tipoDocumento: null,
   numeroDocumento: null,
+  domicilio: null,
 };
 const FACTURA = { id: 9 } as ComprobanteDto;
 
@@ -86,6 +87,7 @@ describe('EmitirFactura', () => {
 
     await poner('numero', '30-71234567-9');
     await poner('razonSocial', 'Hotel Plaza SA');
+    await poner('domicilio', 'Corrientes 1250, Santa Fe');
     await enviar();
     expect(texto()).toContain('dígito verificador');
     expect(facturar).not.toHaveBeenCalled();
@@ -98,6 +100,7 @@ describe('EmitirFactura', () => {
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: 'Corrientes 1250, Santa Fe',
     });
     expect(close).toHaveBeenCalledWith(FACTURA);
   });
@@ -109,6 +112,7 @@ describe('EmitirFactura', () => {
         razonSocial: 'Ana Ruiz',
         tipoDocumento: 'DNI',
         numeroDocumento: '28456789',
+        domicilio: null,
       },
     });
 
@@ -134,6 +138,7 @@ describe('EmitirFactura', () => {
       condicionIva: 'CONSUMIDOR_FINAL',
       tipoDocumento: 'DNI',
       numeroDocumento: '28456789',
+      domicilio: null,
     });
   });
 

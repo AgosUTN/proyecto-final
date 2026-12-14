@@ -72,6 +72,8 @@ export const receptorSchema = z
       .regex(/^[0-9A-Za-z]+$/)
       .nullable()
       .default(null),
+    /** Domicilio comercial. Lo exige la factura a quien no es consumidor final (RG 1415). */
+    domicilio: z.string().trim().min(1).max(200).nullable().default(null),
   })
   .strict()
   .superRefine((receptor, ctx) => {
@@ -90,6 +92,9 @@ export const receptorSchema = z
     if (receptor.condicionIva && CONDICIONES_CON_FACTURA_A.includes(receptor.condicionIva)) {
       if (!receptor.cuit) requerir('cuit');
       if (!receptor.razonSocial) requerir('razonSocial');
+    }
+    if (receptor.condicionIva && receptor.condicionIva !== CondicionIva.CONSUMIDOR_FINAL && !receptor.domicilio) {
+      requerir('domicilio');
     }
   });
 export type ReceptorDto = z.infer<typeof receptorSchema>;
@@ -192,6 +197,37 @@ export const ventaMayoristaAltaSchema = z
   .meta({ id: 'VentaMayoristaAlta' });
 export type VentaMayoristaAltaDto = z.infer<typeof ventaMayoristaAltaSchema>;
 
+/**
+ * Edición de una venta (decisiones de implementación, VENTA). Reemplaza sus datos por los indicados. En una venta
+ * mayorista, el comprador es el cliente y no hay datos de entrega: `receptor` y `entrega` no se consideran.
+ */
+export const ventaEdicionSchema = z
+  .object({
+    /** La del detalle con el que se cargó la edición (`version`): si la venta se editó después, se rechaza. */
+    version: z.number().int().min(0),
+    motivo: z.string().trim().min(1).max(255),
+    medioPago: z.enum(NombreMedioPago),
+    /**
+     * Todas las líneas de la venta: las que se conservan, modificadas o no, y las nuevas. La variante que no figura se
+     * quita. En una que se conserva, sin precio o sin descuento rigen los registrados.
+     */
+    lineas: z.array(lineaSchema).min(1).max(LINEAS_MAXIMAS),
+    totalEnvio: montoSchema.default(0),
+    entrega: entregaSchema.nullable().default(null),
+    receptor: receptorSchema.nullable().default(null),
+    /**
+     * Solo en una venta mayorista: las cuotas impagas, en orden. Las pagadas no se indican, porque no cambian. Sin
+     * indicarlas, se conservan las registradas. Si el nuevo total es menor que lo cobrado, no se consideran.
+     */
+    cuotas: z.array(cuotaPactadaSchema.omit({ pagada: true })).max(CUOTAS_MAXIMAS).nullable().default(null),
+    /** RNS-CLI-03: autorización expresa si la edición aumenta lo que queda a crédito por encima del disponible. */
+    autorizaExcesoCredito: z.boolean().default(false),
+  })
+  .strict()
+  .superRefine(unaLineaPorVariante)
+  .meta({ id: 'VentaEdicion' });
+export type VentaEdicionDto = z.infer<typeof ventaEdicionSchema>;
+
 /** Cuota de una venta: `/api/ventas/:id/cuotas/:cuotaId`. */
 export const cuotaParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -201,7 +237,13 @@ export type CuotaParamsDto = z.infer<typeof cuotaParamsSchema>;
 
 /** Cobro de una cuota (CUU7.5). Un monto menor que el saldo de la cuota es un cobro parcial. */
 export const cobroCuotaSchema = z
-  .object({ monto: montoPositivoSchema })
+  .object({
+    monto: montoPositivoSchema,
+    /** Los cobros con tarjeta no se registran en la cuenta corriente. */
+    medioPago: z.enum([NombreMedioPago.EFECTIVO, NombreMedioPago.TRANSFERENCIA]),
+    /** Número de la transferencia u otro dato que figura en el recibo. */
+    referencia: z.string().trim().min(1).max(100).nullable().default(null),
+  })
   .strict()
   .meta({ id: 'CuotaCobro' });
 export type CobroCuotaDto = z.infer<typeof cobroCuotaSchema>;

@@ -1,7 +1,40 @@
+@use 'mixins' as m;
+
 .ficha__aviso {
   margin-bottom: var(--esp-3);
 }
 
 .ficha__sello {
   margin-left: var(--esp-2);
+}
+
+.ficha__destacado {
+  font-weight: 600;
+}
+
+.ficha__anulado {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--esp-1);
+}
+
+// Fuera del teléfono, las compras y los cobros comparten un lugar; en teléfono cada uno tiene su pestaña
+.ficha__titulo-telefono {
+  display: none;
+}
+
+@include m.desde(sm) {
+  .ficha__oculta {
+    display: none !important;
+  }
+}
+
+@include m.hasta(sm) {
+  .ficha__historial {
+    display: none;
+  }
+
+  .ficha__titulo-telefono {
+    display: block;
+  }
 }

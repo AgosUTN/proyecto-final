@@ -294,11 +294,12 @@ const TEXTOS: Record<string, string> = {
   DEVOLUCION_NO_RECIBIBLE: 'Solo una devolución aprobada registra la recepción de la mercadería.',
   DEVOLUCION_NO_PROCESABLE: 'Solo una devolución recibida admite el reintegro.',
   DEVOLUCION_METODO_NO_DISPONIBLE:
-    'El reintegro al medio de pago requiere que la venta se haya cobrado con el procesador de pagos.',
+    'La venta no admite ese método de reintegro. Una compra de la tienda online se reintegra en la tienda, y el reintegro al medio de pago requiere un cobro del procesador de pagos.',
   DEVOLUCION_VENTA_PENDIENTE_FACTURACION:
     'La venta está pendiente de facturación. Emitir la factura antes de procesar el reintegro.',
   DEVOLUCION_REINTEGRO_RECHAZADO:
     'El procesador de pagos rechazó el reintegro. Reintentar o seleccionar otro método.',
+  DEVOLUCION_SIN_REINTEGRO_PENDIENTE: 'La devolución no tiene un reintegro pendiente.',
   DEVOLUCION_SIN_NOTA_PENDIENTE:
     'Solo una devolución procesada cuya nota de crédito se anuló admite una nueva emisión.',
   DEVOLUCION_EN_CURSO:
@@ -350,6 +351,8 @@ const TEXTOS: Record<string, string> = {
   VENTA_NO_CANCELABLE: 'La venta ya fue cancelada o tiene devoluciones y no admite cancelación.',
   VENTA_PEDIDO_ENTREGADO:
     'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
+  VENTA_GESTIONADA_EN_LA_TIENDA:
+    'La venta ingresó desde la tienda online. Su cobro y su cancelación se gestionan en Tiendanube.',
   VENTA_REINTEGRO_RECHAZADO:
     'El procesador de pagos no realizó el reintegro del cobro. La venta no fue cancelada.',
   VENTA_CLIENTE_NO_DISPONIBLE: 'El cliente mayorista no existe o está inactivo y no puede comprar.',
@@ -369,6 +372,27 @@ const TEXTOS: Record<string, string> = {
     'La cuota no pertenece a una venta mayorista vigente y no admite el registro de un cobro.',
   VENTA_CUOTA_PAGADA: 'La cuota ya está pagada.',
   VENTA_COBRO_SUPERA_SALDO: 'El monto cobrado supera el saldo pendiente de la cuota.',
+  VENTA_EDICION_FACTURADA: 'La venta está facturada y se corrige con una nota de crédito.',
+  VENTA_EDICION_FACTURA_PENDIENTE:
+    'La venta tiene una factura pendiente de autorización. Para editarla, anular antes la factura.',
+  VENTA_EDICION_CANCELADA: 'La venta está cancelada y no admite modificaciones.',
+  VENTA_EDICION_CON_DEVOLUCIONES: 'La venta tiene devoluciones y no admite modificaciones.',
+  VENTA_EDICION_DEVOLUCION_EN_CURSO:
+    'La venta tiene una devolución en curso y no admite modificaciones hasta que se resuelva.',
+  VENTA_EDICION_PEDIDO_DESPACHADO:
+    'El pedido de la venta ya se despachó y la venta no admite modificaciones.',
+  VENTA_EDICION_PEDIDO_ENTREGADO:
+    'El pedido de la venta ya se entregó y la venta no admite modificaciones.',
+  VENTA_EDICION_PLAZO_VENCIDO: 'Venció el plazo de 72 horas para editar la venta.',
+  VENTA_EDICION_SIN_CAMBIOS: 'La edición no modifica ningún dato de la venta.',
+  VENTA_MODIFICADA:
+    'La venta se modificó durante la edición. Consultar sus datos actuales y repetir los cambios.',
+  VENTA_MEDIO_DE_PAGO_FIJO:
+    'El medio de pago no se modifica porque el cobro no lo confirmó el negocio.',
+  VENTA_MEDIO_REQUIERE_COBRO:
+    'La venta ya está cobrada y no admite un medio de pago que requiere procesar el cobro.',
+  VENTA_CUOTA_MENOR_A_LO_COBRADO:
+    'El importe de la cuota no puede ser menor que lo cobrado de ella.',
 
   // Procesador de pagos
   PAGO_PROCESADOR_NO_DISPONIBLE:
@@ -377,7 +401,8 @@ const TEXTOS: Record<string, string> = {
   // Comprobantes
   COMPROBANTE_VENTA_NO_FACTURABLE: 'El estado de la venta no admite la emisión de una factura.',
   COMPROBANTE_VENTA_YA_FACTURADA: 'La venta ya tiene una factura emitida.',
-  COMPROBANTE_RECEPTOR_INCOMPLETO: 'La factura A requiere el CUIT y la razón social del comprador.',
+  COMPROBANTE_RECEPTOR_INCOMPLETO:
+    'La factura A requiere el CUIT, la razón social y el domicilio comercial del comprador.',
   COMPROBANTE_RECEPTOR_SIN_IDENTIFICAR:
     'El importe de la venta exige identificar al comprador con su CUIT o su documento para facturarla.',
   COMPROBANTE_SIN_ORIGINAL:
@@ -401,7 +426,82 @@ const TEXTOS: Record<string, string> = {
     'ARCA no respondió la consulta del comprobante. Sin esa confirmación, el comprobante no se anula.',
   COMPROBANTE_VENTA_NO_CANCELADA:
     'La nota de crédito por el saldo se emite solo para una venta cancelada.',
+  COMPROBANTE_VENTA_CON_NOTAS:
+    'La venta tiene una nota de crédito sobre su ticket y ya no se factura.',
+  COMPROBANTE_NOTA_VENTA_NO_ADMITE:
+    'Solo se emiten notas de crédito de una venta completada o entregada que no esté cancelada.',
+  COMPROBANTE_NOTA_FACTURA_PENDIENTE:
+    'La factura está pendiente de autorización de ARCA. La nota de crédito requiere una factura autorizada.',
+  COMPROBANTE_NOTA_SIN_FACTURA:
+    'La venta está pendiente de facturación. La nota de crédito se emite sobre su factura.',
+  COMPROBANTE_NOTA_CANTIDAD_INVALIDA:
+    'La cantidad supera las unidades que resta devolver del producto.',
+  COMPROBANTE_NOTA_ENVIO_NO_CORRESPONDE: 'La venta no tiene un envío cobrado o ya se acreditó.',
+  COMPROBANTE_NOTA_SIN_IMPORTE: 'Los productos indicados no tienen un importe para acreditar.',
+  COMPROBANTE_REINTEGRO_REQUERIDO:
+    'La nota de crédito deja un importe a favor del cliente y requiere la forma de reintegro.',
+  COMPROBANTE_REINTEGRO_NO_ADMITIDO: 'La forma de reintegro no corresponde al cobro de la venta.',
+  COMPROBANTE_REINTEGRO_SUPERA_COBRO:
+    'El importe supera lo que cobró el procesador de pagos. El reintegro requiere otra forma.',
+  COMPROBANTE_REINTEGRO_RECHAZADO:
+    'El procesador de pagos no reintegró el importe. El reintegro sigue pendiente.',
+  COMPROBANTE_SIN_REINTEGRO_PENDIENTE: 'La nota de crédito no tiene un reintegro pendiente.',
+  COMPROBANTE_NOTA_REINTEGRADA:
+    'El procesador de pagos ya reintegró el importe de la nota de crédito, que no se anula.',
+  COMPROBANTE_NOTA_SIN_STOCK:
+    'Las unidades que la nota de crédito devolvió al stock ya no están disponibles. La nota no se anula.',
+  VENTA_REINTEGRO_PENDIENTE:
+    'La venta tiene un reintegro pendiente de una nota de crédito, que debe registrarse antes de cancelarla.',
+  VENTA_EDICION_CON_NOTA_DE_CREDITO:
+    'La venta tiene una nota de crédito y no admite modificaciones.',
+  RECIBO_YA_ANULADO: 'El recibo ya está anulado.',
+  RECIBO_VENTA_CANCELADA: 'La venta está cancelada y sus recibos no se anulan.',
+  RECIBO_COBRO_REINTEGRADO:
+    'Una nota de crédito ya reintegró parte de lo cobrado. El recibo no puede anularse.',
+  RECIBO_ARCHIVO_NO_DISPONIBLE:
+    'El recibo requiere la razón social y el CUIT del negocio, que se completan en los datos fiscales.',
   COMPROBANTE_SIN_SALDO: 'El comprobante original ya tiene notas de crédito por todo su importe.',
+
+  // Tienda online en Tiendanube
+  TIENDANUBE_APLICACION_NO_CONFIGURADA:
+    'Los datos de la aplicación de Tiendanube no están configurados. Se configuran en Configuración › Integraciones › Tiendanube.',
+  TIENDANUBE_SECRETO_REQUERIDO:
+    'La clave secreta es obligatoria al configurar la aplicación por primera vez o al cambiar su identificador.',
+  TIENDANUBE_NO_VINCULADA:
+    'La tienda online no está vinculada. La vinculación se realiza en Configuración › Integraciones › Tiendanube.',
+  TIENDANUBE_CREDENCIAL_INVALIDA:
+    'Tiendanube no acepta la credencial de la tienda. Es necesario vincularla nuevamente en Configuración › Integraciones › Tiendanube.',
+  TIENDANUBE_RECHAZO: 'Tiendanube rechazó la solicitud.',
+  TIENDANUBE_PRODUCTO_NO_AGREGADO: 'El producto no está agregado a la integración con Tiendanube.',
+  TIENDANUBE_FRECUENCIA_REQUERIDA:
+    'La frecuencia es obligatoria para activar la sincronización automática.',
+  TIENDANUBE_NO_DISPONIBLE:
+    'Tiendanube no respondió la solicitud. Es posible reintentarla en unos minutos.',
+  TIENDANUBE_PRODUCTO_SERVICIO: 'Los servicios no se publican en la tienda online.',
+  TIENDANUBE_PRODUCTO_INACTIVO:
+    'El producto está inactivo. Para publicarlo es necesario activarlo.',
+  TIENDANUBE_SIN_PRECIO: 'El producto no tiene un precio de venta vigente mayor que cero.',
+  TIENDANUBE_SKU_EXISTENTE:
+    'La tienda online ya tiene un producto con el SKU de una de las variantes. Para no duplicarlo, el producto no se publicó.',
+  TIENDANUBE_PUBLICACION_EN_CURSO:
+    'La publicación del producto está en curso. Es posible reintentarla en unos instantes.',
+  TIENDANUBE_IMPORTAR_DESDE_REQUERIDO:
+    'La fecha desde la que se importan las compras es obligatoria para activar la importación.',
+  TIENDANUBE_IMPORTACION_INACTIVA:
+    'La importación de las compras de la tienda no está activa. Se activa en la configuración de Tiendanube.',
+  TIENDANUBE_SIN_PERMISO_COMPRAS:
+    'La tienda se vinculó sin el permiso de lectura de órdenes. Para importar las compras, agregar el permiso en la aplicación del portal de socios de Tiendanube y volver a vincular la tienda.',
+  TIENDANUBE_COMPRA_SIN_PROBLEMA:
+    'La compra no tiene un problema pendiente. Solo se reintenta o se descarta una compra con problema.',
+  TIENDANUBE_COMPRA_INEXISTENTE: 'La compra ya no existe en Tiendanube.',
+  TIENDANUBE_COMPRA_CON_VENTA:
+    'La compra ya está registrada como venta. El problema se resuelve editando la venta y reintentando la compra.',
+  TIENDANUBE_COMPRA_MODIFICADA:
+    'La compra cambió en Tiendanube después de abrirse este formulario. Consultar sus datos actuales para registrarla.',
+  TIENDANUBE_COMPRA_TOTAL_NO_COINCIDE:
+    'El total cobrado por Tiendanube no coincide con los productos y el envío de la compra. La compra debe corregirse en Tiendanube.',
+  TIENDANUBE_COMPRA_SIN_ENTREGA:
+    'La compra se envía a domicilio. Los datos de la entrega son obligatorios.',
 };
 
 const TEXTO_GENERICO = 'No fue posible completar la operación. Intentar nuevamente.';

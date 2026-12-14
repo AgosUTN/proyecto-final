@@ -436,6 +436,14 @@
         <app-menu-acciones etiqueta="Acciones del registro de ejemplo" [acciones]="accionesMenu" />
       </div>
       <div class="fila">
+        <span class="t-sec">Menú con texto, detalle, estado y marca</span>
+        <app-menu-acciones
+          texto="Agregar a integración"
+          etiqueta="Agregar a integración"
+          [acciones]="accionesIntegracion"
+        />
+      </div>
+      <div class="fila">
         <a appBoton="secundario" routerLink="/sistema/formulario">Ver el formulario de ejemplo</a>
       </div>
     </div>
@@ -468,6 +476,24 @@
     <app-paginador tabla-pie [total]="0" [(pagina)]="pagina" [(tamanio)]="tamanio" />
   </app-tabla>
 
+  <!-- Solo en teléfono: las pestañas reparten los paneles de la página -->
+  <app-secciones-pagina #paginas etiqueta="Secciones de ejemplo" [secciones]="secciones" />
+  <div class="detalle">
+    <app-panel titulo="Panel principal" [appSeccionPagina]="paginas" seccion="principal">
+      <p>
+        En teléfono, cada panel se muestra en su pestaña. En escritorio y tablet, todos a la vista.
+      </p>
+    </app-panel>
+    <app-panel titulo="Panel lateral" sinRelleno [appSeccionPagina]="paginas" seccion="lateral">
+      <dl class="datos datos--en-linea">
+        <div>
+          <dt>Dato en línea</dt>
+          <dd>Valor</dd>
+        </div>
+      </dl>
+    </app-panel>
+  </div>
+
   <div class="listado-detalle">
     <app-tabla
       etiqueta="Listado con detalle"
@@ -475,11 +501,12 @@
       [filas]="filasDetalle"
       [claveFila]="claveFila"
       densidad="compacta"
+      enPares
       [grupoFila]="grupoDetalle"
       activable
       [(activa)]="activa"
     >
-      <div tabla-herramientas class="tabla-herramientas">
+      <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
         <span class="t-panel">Listado con detalle, compacto y agrupado</span>
       </div>
       <ng-template appCeldaGrupo="nombre" let-f let-filas="filas">

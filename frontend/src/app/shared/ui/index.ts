@@ -14,6 +14,7 @@ export * from './toast/toast';
 export * from './menu-acciones/menu-acciones';
 export * from './barra-acciones/barra-acciones';
 export * from './secciones-formulario/secciones-formulario';
+export * from './secciones-pagina/secciones-pagina';
 export * from './panel-detalle/panel-detalle';
 export * from './totales/totales';
 export * from './atajos/atajos';

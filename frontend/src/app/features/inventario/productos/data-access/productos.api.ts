@@ -11,7 +11,12 @@ import {
   ProductoEdicionDto,
   RegistroVigenciaDto,
 } from './models/producto-alta.dto';
-import { HistorialDto, ProductoDetalleDto } from './models/producto-detalle.dto';
+import {
+  HistorialDto,
+  ProductoDetalleDto,
+  PublicacionTiendaDto,
+  ResultadoAgregarDto,
+} from './models/producto-detalle.dto';
 import { ProductoFilaDto } from './models/producto-fila.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from './models/opciones.dto';
 
@@ -142,6 +147,33 @@ export class ProductosApi {
     return this.http.get<Paginado<CategoriaOpcionDto>>('categorias', {
       params: paramsDeConsulta({ pagina, tamanio, orden: 'nombre', q, filtros: { hoja: 'true' } }),
     });
+  }
+
+  /** Publicación del producto en la tienda online, para `httpResource<Respuesta<PublicacionTiendaDto>>`. */
+  publicacionUrl(id: number): string {
+    return `tiendanube/productos/${id}`;
+  }
+
+  /**
+   * Agrega los productos a la integración con Tiendanube, sin enviarlos: se publican al actualizarlos desde
+   * Configuración › Integraciones. Informa los omitidos, como los servicios, con su motivo.
+   */
+  agregarAIntegracion(productoIds: number[]): Observable<ResultadoAgregarDto> {
+    return this.http
+      .post<Respuesta<ResultadoAgregarDto>>('tiendanube/publicaciones', { productoIds })
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Quita el producto de la integración con Tiendanube y lo elimina de la tienda si estaba publicado. */
+  quitarDeIntegracion(id: number): Observable<PublicacionTiendaDto> {
+    return this.http
+      .delete<Respuesta<PublicacionTiendaDto>>(`tiendanube/productos/${id}`)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Estado de la publicación de los productos de una página del listado; sin productos, no consulta. */
+  publicacionesUrl(ids: number[]): HttpResourceRequest | undefined {
+    return ids.length ? { url: 'tiendanube/productos', params: { ids: ids.join(',') } } : undefined;
   }
 
   /** Proveedores activos que coinciden con la búsqueda, por razón social o CUIT (selector de referencia). */

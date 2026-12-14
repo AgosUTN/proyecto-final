@@ -57,6 +57,11 @@ const AUTORIZACIONES: [NonNullable<ComprobanteFilaDto['tipoAutorizacion']>, stri
   ['SIN_AUTORIZACION', 'Pendientes de autorización'],
 ];
 
+/** Una factura autorizada admite notas de crédito mientras conserve un saldo sin acreditar. */
+function admiteNota(c: ComprobanteFilaDto): boolean {
+  return c.tipo === 'FACTURA' && c.tipoAutorizacion !== 'SIN_AUTORIZACION' && !!c.saldo;
+}
+
 function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
 }
@@ -99,7 +104,7 @@ export default class ComprobantesPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly secciones = SECCIONES_FACTURACION;
-  protected readonly query = pageQueryDesdeUrl({ orden: 'fecha', direccion: 'desc' });
+  protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'fecha', direccion: 'desc' });
 
   protected readonly desde = computed(() => this.query().filtros?.['desde'] ?? '');
   protected readonly hasta = computed(() => this.query().filtros?.['hasta'] ?? '');
@@ -175,11 +180,19 @@ export default class ComprobantesPage {
     const anular = this.auth.puede('ventas:cancelar');
     return new Map<number, AccionMenu[]>(
       this.filas()
-        .filter((c) => c.tipoAutorizacion === 'SIN_AUTORIZACION')
         .map((c): [number, AccionMenu[]] => [
           c.id,
           [
-            ...(reintentar
+            ...(anular && admiteNota(c)
+              ? [
+                  {
+                    etiqueta: 'Emitir nota de crédito',
+                    alHacer: () =>
+                      void this.router.navigate(['/ventas', c.ventaId, 'nota-de-credito']),
+                  },
+                ]
+              : []),
+            ...(reintentar && c.tipoAutorizacion === 'SIN_AUTORIZACION'
               ? [
                   {
                     etiqueta: 'Reintentar autorización',
@@ -188,7 +201,7 @@ export default class ComprobantesPage {
                   },
                 ]
               : []),
-            ...(anular
+            ...(anular && c.tipoAutorizacion === 'SIN_AUTORIZACION'
               ? [
                   {
                     etiqueta: 'Anular',

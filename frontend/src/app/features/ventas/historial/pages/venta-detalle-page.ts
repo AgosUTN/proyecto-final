@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -13,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, catchError, filter, map, of, switchMap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import {
+  ESTADO_COMPRA_TIENDA,
   ESTADO_FACTURACION,
   ESTADO_PEDIDO,
   ESTADO_VENTA,
@@ -24,6 +26,7 @@ import {
   NOMBRE_CANAL,
   NOMBRE_CONDICION_IVA,
   NOMBRE_MEDIO,
+  NOMBRE_MOTIVO_NOTA,
   NOMBRE_TIPO_DOCUMENTO,
   NOMBRE_TIPO_MOVIMIENTO,
 } from '@core/estados/nombres';
@@ -38,16 +41,24 @@ import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
+  AccionMenu,
   Alerta,
   Boton,
   Cabecera,
+  CeldaGrupo,
   CeldaTabla,
   ColumnaTabla,
   DialogoService,
   EstadoVacio,
   InputCampo,
+  MenuAcciones,
+  OpcionSegmentado,
   Panel,
   RenglonTotal,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
+  Segmentado,
   Sello,
   Skeleton,
   Tabla,
@@ -55,10 +66,13 @@ import {
   Totales,
 } from '@shared/ui';
 import { abrirEmitirFactura } from '../components/emitir-factura';
+import { TEXTO_NO_EDITABLE } from '../data-access/edicion';
 import {
+  CompraTiendaDto,
   ComprobanteDeVentaDto,
   ComprobanteDto,
   CuotaDto,
+  FormaReintegro,
   LineaVentaDto,
   MovimientoDeVentaDto,
   PedidoDeVentaDto,
@@ -77,21 +91,41 @@ const ESTADO_LINEA: Record<Exclude<LineaVentaDto['estado'], 'VIGENTE'>, Estado> 
   DEVOLUCION_TOTAL: { texto: 'Devolución total', tono: 'neutro' },
 };
 
+type EdicionVenta = VentaDetalleDto['ediciones'][number];
+/** Dato que modificó una edición, con la edición a la que pertenece. */
+type CambioDeEdicion = EdicionVenta['cambios'][number] & { clave: string; edicion: EdicionVenta };
+
 const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
+
+/** Estados de una venta que admite notas de crédito parciales. */
+const ESTADOS_CON_NOTA: VentaDetalleDto['estado'][] = [
+  'COMPLETADA',
+  'ENTREGADA',
+  'DEVOLUCION_PARCIAL',
+  'DEVOLUCION_TOTAL',
+];
 
 /**
  * Detalle de una venta (patrón Detalle, mockup 04): líneas y totales en la columna principal; comprador, comprobantes
- * y pago en la columna lateral. Quien consulta el stock ve, debajo de las líneas, los movimientos que originó la venta. Desde esta pantalla se confirma o se repite el cobro de una venta pendiente, se emite
- * su factura (con los datos del comprador, que se completan en un drawer) y se cancela, según los permisos de la sesión.
+ * y pago en la columna lateral. Debajo de las líneas, el historial: los movimientos que originó la venta, para quien
+ * consulta el stock, y los cambios de cada edición. Desde esta pantalla se confirma o se repite el cobro de una venta
+ * pendiente, se emite su factura (con los datos del comprador, que se completan en un drawer), se edita y se cancela,
+ * según los permisos de la sesión. En teléfono, los paneles se reparten en pestañas.
  */
 @Component({
   selector: 'app-venta-detalle-page',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
+    MenuAcciones,
     Cabecera,
     Panel,
     Tabla,
     CeldaTabla,
+    CeldaGrupo,
+    Segmentado,
+    SeccionesPagina,
+    SeccionDePagina,
     Totales,
     Sello,
     Alerta,
@@ -124,6 +158,19 @@ export default class VentaDetallePage {
   protected readonly venta = computed(() =>
     this.detalle.hasValue() ? this.detalle.value().datos : null,
   );
+  /** Venta que ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube. */
+  protected readonly deLaTienda = computed(() => this.venta()?.canal === 'ECOMMERCE_PROPIO');
+  protected readonly compraTienda = httpResource<Respuesta<CompraTiendaDto | null>>(() => {
+    const venta = this.venta();
+    return venta?.canal === 'ECOMMERCE_PROPIO' ? this.api.compraTiendaUrl(venta.id) : undefined;
+  });
+  protected readonly compra = computed(() =>
+    this.compraTienda.hasValue() ? this.compraTienda.value().datos : null,
+  );
+  protected readonly estadoCompra = computed(() => {
+    const compra = this.compra();
+    return compra ? ESTADO_COMPRA_TIENDA[compra.estado] : null;
+  });
   protected readonly inexistente = computed(
     () => codigoDe(this.detalle.error()) === 'NO_ENCONTRADO',
   );
@@ -148,12 +195,28 @@ export default class VentaDetallePage {
     return venta ? ESTADO_FACTURACION[venta.estadoFacturacion] : null;
   });
 
+  /** Por qué no se ofrece «Editar venta» a quien tiene el permiso. */
+  private readonly motivoNoEditable = computed(() => {
+    const motivo = this.venta()?.edicion.motivo;
+    return motivo && this.auth.puede('ventas:editar') ? ` ${TEXTO_NO_EDITABLE[motivo]}` : '';
+  });
+
   protected readonly bajada = computed(() => {
     const venta = this.venta();
     if (!venta) return null;
-    const fecha = new FechaPipe().transform(venta.fecha, 'hora');
+    const formato = new FechaPipe();
+    const fecha = formato.transform(venta.fecha, 'hora');
+    const ultima = venta.ediciones[0];
+    const edicion = ultima
+      ? ` Editada el ${formato.transform(ultima.fecha, 'hora')} por ${ultima.usuario}.`
+      : '';
+    if (venta.canal === 'ECOMMERCE_PROPIO') {
+      const compra = this.compra();
+      const origen = compra ? `, con la compra n.º ${compra.numero} de Tiendanube` : '';
+      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.${edicion}${this.motivoNoEditable()}`;
+    }
     const vendedor = venta.vendedor ? ` por ${venta.vendedor}` : '';
-    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.`;
+    return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.${edicion}${this.motivoNoEditable()}`;
   });
 
   // --- Líneas y totales ------------------------------------------------------------------------
@@ -180,8 +243,88 @@ export default class VentaDetallePage {
   }
 
   protected estadoDeLinea(linea: LineaVentaDto): Estado | null {
+    if (linea.cantidadDevuelta > 0 && linea.cantidadDevuelta < linea.cantidad) {
+      return {
+        texto: `${linea.cantidadDevuelta} de ${linea.cantidad} ${linea.cantidadDevuelta === 1 ? 'devuelta' : 'devueltas'}`,
+        tono: 'adv',
+      };
+    }
     return linea.estado === 'VIGENTE' ? null : ESTADO_LINEA[linea.estado];
   }
+
+  // --- Notas de crédito y arrepentimiento ------------------------------------------------------
+  /** Comprobantes de la venta, del último al primero: las notas quedan sobre el comprobante que modifican. */
+  protected readonly comprobantes = computed(() =>
+    [...(this.venta()?.comprobantes ?? [])].reverse(),
+  );
+
+  /** Comprobante que una nota parcial modifica y por qué motivo. */
+  protected detalleDeNota(comprobante: ComprobanteDeVentaDto): string | null {
+    const nota = comprobante.notaCredito;
+    if (!nota) return null;
+    const original = this.venta()?.comprobantes.find(
+      (c) => c.id === comprobante.comprobanteOriginalId,
+    );
+    const motivo = nota.motivo === 'OTRO' ? nota.detalle : `${NOMBRE_MOTIVO_NOTA[nota.motivo]}.`;
+    return [original ? `Sobre ${original.denominacion}.` : null, motivo].filter(Boolean).join(' ');
+  }
+
+  /** Se acredita la factura autorizada o, en una venta que no se factura, su ticket. */
+  protected admiteNota(comprobante: ComprobanteDeVentaDto): boolean {
+    const venta = this.venta();
+    if (!venta || !this.auth.puede('ventas:cancelar') || !comprobante.saldo) return false;
+    if (!ESTADOS_CON_NOTA.includes(venta.estado)) return false;
+    return comprobante.tipo === 'FACTURA'
+      ? comprobante.tipoAutorizacion !== 'SIN_AUTORIZACION'
+      : comprobante.tipo === 'TICKET' && venta.estadoFacturacion === 'SIN_FACTURAR';
+  }
+
+  protected readonly reintegros = computed(() =>
+    (this.venta()?.comprobantes ?? []).flatMap(({ id, notaCredito: nota }) =>
+      nota?.fechaReintegro && nota.importeReintegro > 0
+        ? [{ id, fecha: nota.fechaReintegro, importe: nota.importeReintegro }]
+        : [],
+    ),
+  );
+
+  protected accionesDeReintegro(comprobante: ComprobanteDeVentaDto): AccionMenu[] {
+    const accion = (etiqueta: string, forma: FormaReintegro): AccionMenu => ({
+      etiqueta,
+      alHacer: () => this.reintegrar(comprobante, forma),
+    });
+    return [
+      accion('Reintentar el reintegro a la tarjeta', 'REINTEGRO_PROCESADOR'),
+      accion('Registrar la entrega en efectivo', 'DINERO_EFECTIVO'),
+      accion('Registrar la transferencia', 'TRANSFERENCIA_BANCARIA'),
+    ];
+  }
+
+  /** Resuelve el reintegro de una nota que el procesador de pagos no pudo realizar. */
+  private reintegrar(comprobante: ComprobanteDeVentaDto, forma: FormaReintegro): void {
+    if (this.enCurso()) return;
+    this.enCurso.set(true);
+    this.errorAccion.set(null);
+    this.api
+      .reintegrarNota(comprobante.id, forma)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.enCurso.set(false);
+          this.toast.exito('Reintegro registrado.');
+          this.detalle.reload();
+        },
+        error: (error: unknown) => this.alFallar(error),
+      });
+  }
+
+  /** Plazo en el que el comprador de una venta a distancia puede arrepentirse (Ley 24.240, artículo 34). */
+  protected readonly plazoArrepentimiento = computed(() => {
+    const venta = this.venta();
+    const plazo = venta?.arrepentimiento;
+    if (!plazo || venta.estado === 'CANCELADA') return null;
+    if (!plazo.hasta) return `${plazo.dias} días desde la entrega`;
+    return `${plazo.vigente ? 'Hasta el' : 'Venció el'} ${new FechaPipe().transform(plazo.hasta)}`;
+  });
 
   protected readonly renglones = computed<RenglonTotal[]>(() => {
     const venta = this.venta();
@@ -258,6 +401,55 @@ export default class VentaDetallePage {
   protected readonly claveMovimiento = (m: MovimientoDeVentaDto) => m.id;
   protected readonly cantidadConSigno = cantidadConSigno;
 
+  // --- Historial de cambios --------------------------------------------------------------------
+  protected readonly opcionesHistorial: OpcionSegmentado[] = [
+    { valor: 'stock', etiqueta: 'Movimientos de stock' },
+    { valor: 'cambios', etiqueta: 'Historial de cambios' },
+  ];
+  private readonly historialElegido = signal<'stock' | 'cambios' | null>(null);
+  /** Una venta editada abre en sus cambios; sin permiso para consultar el stock, es lo único que se muestra. */
+  protected readonly vistaHistorial = computed(() => {
+    const editada = (this.venta()?.ediciones.length ?? 0) > 0;
+    if (!editada) return 'stock';
+    return this.veMovimientos() ? (this.historialElegido() ?? 'cambios') : 'cambios';
+  });
+
+  /** Un producto o una cuota que se agregó o se quitó no tiene un valor del otro lado; los demás datos, sin informar. */
+  protected sinValor(cambio: CambioDeEdicion): string {
+    return /^(Producto|Cuota) /.test(cambio.dato) ? '—' : 'No informado';
+  }
+
+  protected elegirHistorial(vista: string): void {
+    this.historialElegido.set(vista as 'stock' | 'cambios');
+  }
+
+  protected readonly cambios = computed<CambioDeEdicion[]>(() =>
+    (this.venta()?.ediciones ?? []).flatMap((edicion) =>
+      edicion.cambios.map((cambio, i) => ({ ...cambio, clave: `${edicion.id}-${i}`, edicion })),
+    ),
+  );
+  protected readonly columnasCambios: ColumnaTabla<CambioDeEdicion>[] = [
+    { clave: 'dato', encabezado: 'Dato', principal: true },
+    { clave: 'anterior', encabezado: 'Antes' },
+    { clave: 'nuevo', encabezado: 'Después' },
+  ];
+  protected readonly claveCambio = (c: CambioDeEdicion) => c.clave;
+  protected readonly edicionDe = (c: CambioDeEdicion) => c.edicion.id;
+  protected readonly resumenCambios = computed(() => {
+    const ediciones = this.venta()?.ediciones.length ?? 0;
+    return ediciones === 1 ? '1 edición' : `${ediciones} ediciones`;
+  });
+
+  /** Grupos de paneles que en teléfono se muestran como pestañas. */
+  protected readonly secciones = computed<SeccionPagina[]>(() => [
+    { id: 'productos', etiqueta: 'Productos', cuenta: this.lineas().length },
+    { id: 'comprador', etiqueta: this.venta()?.entrega ? 'Comprador y entrega' : 'Comprador' },
+    { id: 'pago', etiqueta: 'Pago' },
+    ...(this.veMovimientos() || this.cambios().length > 0
+      ? [{ id: 'historial', etiqueta: 'Historial' }]
+      : []),
+  ]);
+
   // --- Comprador -------------------------------------------------------------------------------
   protected readonly condiciones = NOMBRE_CONDICION_IVA;
   protected readonly documentos = NOMBRE_TIPO_DOCUMENTO;
@@ -284,6 +476,11 @@ export default class VentaDetallePage {
   }
 
   // --- Pago ------------------------------------------------------------------------------------
+  /** Lo que resta cobrar (positivo) o devolver (negativo) después de editar una venta cobrada. */
+  protected readonly diferencia = computed(() => this.venta()?.diferenciaDeCobro ?? 0);
+  /** La compra cambió en Tiendanube después de editar la venta: no se actualiza sola. */
+  protected readonly cambioEnTienda = computed(() => this.compra()?.fechaCambioEnTienda ?? null);
+
   protected readonly estadoPago = computed<Estado | null>(() => {
     const venta = this.venta();
     if (!venta) return null;
@@ -316,14 +513,18 @@ export default class VentaDetallePage {
    */
   protected readonly cobroRechazado = computed(() => {
     const venta = this.venta();
-    return venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso;
+    return (
+      venta?.estado === 'PENDIENTE' && !venta.cobroEnProceso && venta.canal !== 'ECOMMERCE_PROPIO'
+    );
   });
 
   private readonly registra = computed(() => this.auth.puede('ventas:registrar'));
+  /** El cobro y la cancelación de una venta de la tienda online se gestionan en Tiendanube. */
+  private readonly gestionaElSistema = computed(() => !!this.venta() && !this.deLaTienda());
 
   /** El cobro pasó al procesador de pagos y todavía no se conoce su resultado. */
   protected readonly puedeConfirmar = computed(
-    () => this.registra() && this.venta()?.cobroEnProceso === true,
+    () => this.registra() && this.gestionaElSistema() && this.venta()?.cobroEnProceso === true,
   );
   /** Con el cobro rechazado, quien registra ventas la cobra con otro medio de pago. */
   protected readonly puedeCobrar = computed(() => this.registra() && this.cobroRechazado());
@@ -357,10 +558,19 @@ export default class VentaDetallePage {
       venta.estadoFacturacion !== 'FACTURADA'
     );
   });
+  /** Solo se edita la venta que lo admite (RNS-VENTA-07); la mayorista exige además administrar sus clientes. */
+  protected readonly puedeEditar = computed(() => {
+    const venta = this.venta();
+    return (
+      !!venta?.edicion.editable &&
+      this.auth.puede('ventas:editar') &&
+      (venta.clienteMayoristaId === null || this.auth.puede('mayoristas:administrar'))
+    );
+  });
   /** La venta sin cobrar la cancela quien la registra; la cobrada exige el permiso de cancelación (RNS-VENTA-16). */
   protected readonly puedeCancelar = computed(() => {
     const venta = this.venta();
-    if (!venta || venta.cobroEnProceso) return false;
+    if (!venta || venta.cobroEnProceso || !this.gestionaElSistema()) return false;
     if (venta.estado === 'PENDIENTE') return this.registra() || this.auth.puede('ventas:cancelar');
     return (
       (venta.estado === 'COMPLETADA' || venta.estado === 'ENTREGADA') &&

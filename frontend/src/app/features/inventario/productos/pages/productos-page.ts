@@ -12,13 +12,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, filter, switchMap } from 'rxjs';
+import { Estado, estadoDePublicacion } from '@core/estados/estados';
 import { AuthStore } from '@core/auth/auth.store';
 import { Can } from '@core/auth/can.directive';
 import { ArsPipe } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError } from '@core/http/error-catalog';
-import { Paginado } from '@shared/data-access/api.types';
+import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
+import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { PageQuery, pageQueryDesdeUrl } from '@shared/data-access/page-query';
 import {
   AccionMenu,
@@ -45,11 +46,15 @@ import {
 import { abrirCambiarCategoria } from '../components/cambiar-categoria';
 import { fuenteCategoriasHoja } from '../data-access/referencias';
 import { AccionMasivaDto } from '../data-access/models/producto-alta.dto';
+import { PublicacionResumenDto } from '../data-access/models/producto-detalle.dto';
 import { CategoriaOpcionDto, ProveedorOpcionDto } from '../data-access/models/opciones.dto';
 import { ProductoFilaDto, TipoProducto } from '../data-access/models/producto-fila.dto';
 import { ProductosApi } from '../data-access/productos.api';
 
 const ESPERA_BUSQUEDA_MS = 300;
+
+/** Listado de la integración con Tiendanube, donde se envían los productos agregados. */
+const RUTA_INTEGRACION = '/config/integraciones/tiendanube';
 
 type Vista = 'todos' | 'activos' | 'inactivos';
 
@@ -156,6 +161,33 @@ export default class ProductosPage {
     this.lista.hasValue() ? this.lista.value().datos : [],
   );
   protected readonly total = computed(() => (this.lista.hasValue() ? this.lista.value().total : 0));
+
+  /** Estado de la publicación en la tienda online de los bienes de la página. Los servicios no se publican. */
+  protected readonly publicaciones = httpResource<Respuesta<PublicacionResumenDto[]>>(() =>
+    this.api.publicacionesUrl(
+      this.filas()
+        .filter((p) => p.tipo === 'BIEN')
+        .map((p) => p.id),
+    ),
+  );
+  private readonly estadosTienda = computed(
+    () =>
+      new Map(
+        (this.publicaciones.hasValue() ? this.publicaciones.value().datos : []).map((p) => [
+          p.productoId,
+          p.estado,
+        ]),
+      ),
+  );
+  /**
+   * Estado en Tiendanube de un producto de la página: `'sin-agregar'` si no está agregado a la integración; `null`
+   * mientras se consulta.
+   */
+  protected estadoTienda(producto: ProductoFilaDto): Estado | 'sin-agregar' | null {
+    if (!this.publicaciones.hasValue()) return null;
+    const estado = this.estadosTienda().get(producto.id);
+    return estado ? estadoDePublicacion(estado) : 'sin-agregar';
+  }
   protected readonly errorCarga = computed(() =>
     this.lista.error() ? textoDeError(codigoDe(this.lista.error())) : null,
   );
@@ -199,6 +231,7 @@ export default class ProductosPage {
     { clave: 'precio', encabezado: 'Precio de venta', alinear: 'fin' },
     { clave: 'stockDisponible', encabezado: 'Stock disponible', alinear: 'fin' },
     { clave: 'estado', encabezado: 'Estado' },
+    { clave: 'tienda', encabezado: 'Tienda online', secundaria: true },
   ];
   protected readonly claveFila = (p: ProductoFilaDto) => p.id;
   protected readonly descripcionFila = (p: ProductoFilaDto) => p.nombre;
@@ -244,6 +277,7 @@ export default class ProductosPage {
                   etiqueta: 'Editar',
                   alHacer: () => void this.router.navigate(['/inventario/productos', p.id]),
                 },
+                ...this.accionTienda(p),
                 { etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(p) },
               ]
             : []),
@@ -251,6 +285,19 @@ export default class ProductosPage {
       ]),
     );
   });
+
+  /** Acción de la fila sobre la integración con Tiendanube: agregar el bien o ir a Integraciones. */
+  private accionTienda(p: ProductoFilaDto): AccionMenu[] {
+    if (p.tipo === 'SERVICIO' || !this.publicaciones.hasValue()) return [];
+    return this.estadosTienda().has(p.id)
+      ? [
+          {
+            etiqueta: 'Ver en Integraciones',
+            alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+          },
+        ]
+      : [{ etiqueta: 'Agregar a Tiendanube', alHacer: () => this.agregarATiendanube([p.id]) }];
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.temporizador));
@@ -312,6 +359,50 @@ export default class ProductosPage {
                 ? 'Categoría cambiada en 1 producto.'
                 : `Categoría cambiada en ${actualizados} productos.`,
           ),
+        error: (error: unknown) => this.fallarMasiva(error),
+      });
+  }
+
+  /** Opciones del menú «Agregar a integración» de la selección (mockup 138). */
+  protected readonly integracionesSeleccion: AccionMenu[] = [
+    {
+      etiqueta: 'Tiendanube',
+      detalle: 'Tienda online: catálogo, precio y stock',
+      alHacer: () => this.agregarATiendanube(this.idsSeleccionados()),
+    },
+  ];
+
+  /**
+   * Agrega los productos a la integración con Tiendanube, sin enviarlos: se publican al actualizarlos desde
+   * Integraciones. Informa los que no se agregaron, como los servicios, con su motivo.
+   */
+  private agregarATiendanube(ids: number[]): void {
+    if (this.procesando() || !ids.length) return;
+    this.errorAccion.set(null);
+    this.procesando.set(true);
+    this.api
+      .agregarAIntegracion(ids)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ agregados, existentes, omitidos }) => {
+          this.procesando.set(false);
+          this.seleccion.set([]);
+          this.publicaciones.reload();
+          if (agregados > 0)
+            this.toasts.exito(
+              `${agregados === 1 ? 'Producto agregado' : `${agregados} productos agregados`} a Tiendanube. Se publican al actualizarlos desde Integraciones.`,
+              {
+                etiqueta: 'Ir a Integraciones',
+                alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+              },
+            );
+          else if (existentes > 0 && !omitidos.length)
+            this.toasts.exito('Los productos seleccionados ya estaban agregados a Tiendanube.');
+          if (omitidos.length)
+            this.errorAccion.set(
+              `${omitidos.length === 1 ? 'Un producto no se agregó' : `${omitidos.length} productos no se agregaron`}. ${omitidos.map((o) => `«${o.nombre}»: ${o.motivo}`).join(' ')}`,
+            );
+        },
         error: (error: unknown) => this.fallarMasiva(error),
       });
   }

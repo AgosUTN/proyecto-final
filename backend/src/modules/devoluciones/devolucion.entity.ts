@@ -34,6 +34,8 @@ export enum MetodoDevolucion {
   CUPON = 'CUPON',
   MERCADO_LIBRE_REVERSAL = 'MERCADO_LIBRE_REVERSAL',
   REINTEGRO_PROCESADOR = 'REINTEGRO_PROCESADOR',
+  /** La compra de la tienda online se reintegra en Tiendanube: el sistema lo indica y registra que se hizo. */
+  TIENDA_ONLINE = 'TIENDA_ONLINE',
 }
 
 /** Motivos imputables al negocio: sin plazo (RNS-DEV-07) y con reembolso del envío propuesto (RNS-DEV-09). */
@@ -105,6 +107,13 @@ export class Devolucion extends BaseEntity {
   /** Referencia del reintegro: la del procesador de pagos o la que informa el empleado (transferencia). */
   @Property({ type: 'string', length: 100, nullable: true })
   referenciaReintegro?: string | null;
+
+  /**
+   * El procesador de pagos no concretó el reintegro de la devolución procesada: se solicita de nuevo o se registra por
+   * otro método (decisiones de implementación, DEVOLUCIÓN). La nota de crédito ya está emitida.
+   */
+  @Property({ type: 'boolean', default: false })
+  reintegroPendiente: boolean & Opt = false;
 
   /** Fecha y hora del reintegro, al quedar PROCESADA. */
   @Property({ type: 'datetime', nullable: true })

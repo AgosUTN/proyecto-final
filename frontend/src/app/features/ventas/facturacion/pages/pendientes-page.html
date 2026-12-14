@@ -1,4 +1,4 @@
-<app-cabecera titulo="Facturación" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Facturación" [bajada]="bajada()" />
 
 <app-pestanas
   class="facturacion__secciones"
@@ -8,6 +8,11 @@
   (seleccionChange)="irA($event)"
 />
 
+@if (avisoPlazo(); as aviso) {
+  <app-alerta class="facturacion__resultado" tono="adv" rol="status" [titulo]="aviso.titulo">
+    La factura se emite hasta el último día del mes de la entrega. {{ aviso.detalle }}
+  </app-alerta>
+}
 @if (errorLote(); as mensaje) {
   <app-alerta
     class="facturacion__resultado"
@@ -57,6 +62,8 @@
 }
 
 <app-tabla
+  densidad="compacta"
+  enPares
   etiqueta="Ventas pendientes de facturación"
   [columnas]="columnas"
   [filas]="filas()"
@@ -68,7 +75,7 @@
   [orden]="orden()"
   (ordenChange)="ordenar($event)"
 >
-  <div tabla-herramientas class="tabla-herramientas">
+  <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
     <label class="sr-only" for="buscar-pendiente"
       >Buscar por número de venta, comprador o CUIT</label
     >
@@ -81,6 +88,14 @@
       autocomplete="off"
       [value]="texto()"
       (input)="buscar($event)"
+    />
+    <app-segmentado
+      class="facturacion__plazo"
+      completo
+      etiqueta="Plazo de facturación"
+      [opciones]="plazos"
+      [valor]="plazo()"
+      (valorChange)="filtrarPlazo($event)"
     />
     <label class="facturacion__fecha">
       <span class="t-peq">Desde</span>
@@ -145,6 +160,13 @@
 
   <ng-template appCelda="total" let-v>
     <span class="num celda-principal">{{ v.totalNeto | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="plazo" let-v>
+    <span class="num">{{ limiteDe(v) | fecha }}</span>
+    @if (vencida(v)) {
+      <app-sello class="facturacion__sello" tono="error">Fuera de plazo</app-sello>
+    }
   </ng-template>
 
   <ng-template appCelda="estado" let-v>

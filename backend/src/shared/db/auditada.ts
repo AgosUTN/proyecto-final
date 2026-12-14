@@ -8,7 +8,9 @@ export const ENTIDADES_AUDITADAS = [
   'CLIENTE_MAYORISTA',
   'COMPROMISO_PAGO',
   'CONDICION_PAGO',
+  'CUOTA',
   'DESCUENTO',
+  'LINEA_VENTA',
   'ORDEN_COMPRA',
   'PEDIDO',
   'PRODUCTO',
@@ -17,6 +19,7 @@ export const ENTIDADES_AUDITADAS = [
   'ROL',
   'TOLERANCIA_COMPRA',
   'USUARIO',
+  'VENTA',
 ] as const;
 export type EntidadAuditada = (typeof ENTIDADES_AUDITADAS)[number];
 
@@ -25,9 +28,11 @@ export interface OpcionesAuditoria {
   sinValores?: string[];
   /** Propiedades que no se auditan, como datos técnicos que el sistema actualiza solo. */
   ignorar?: string[];
+  /** Condición para auditar un cambio. Sin ella, se auditan todos: una venta solo audita lo que modifica su edición. */
+  cuando?: () => boolean;
 }
 
-export interface DefinicionAuditoria extends Required<OpcionesAuditoria> {
+export interface DefinicionAuditoria extends Required<Omit<OpcionesAuditoria, 'cuando'>>, Pick<OpcionesAuditoria, 'cuando'> {
   nombre: EntidadAuditada;
 }
 
@@ -36,7 +41,7 @@ const registro = new Map<Function, DefinicionAuditoria>();
 /** Marca una entidad como auditada: el subscriber de auditoría registra sus altas, modificaciones y bajas. */
 export function Auditada(nombre: EntidadAuditada, opciones: OpcionesAuditoria = {}): ClassDecorator {
   return (clase) => {
-    registro.set(clase, { nombre, sinValores: opciones.sinValores ?? [], ignorar: opciones.ignorar ?? [] });
+    registro.set(clase, { nombre, sinValores: opciones.sinValores ?? [], ignorar: opciones.ignorar ?? [], cuando: opciones.cuando });
   };
 }
 

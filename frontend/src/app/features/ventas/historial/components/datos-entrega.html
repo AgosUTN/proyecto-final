@@ -1,0 +1,120 @@
+<app-panel titulo="Entrega">
+  @if (eligeForma()) {
+    <app-segmentado
+      panel-acciones
+      etiqueta="Forma de entrega"
+      [opciones]="opciones"
+      [valor]="modalidad()"
+      (valorChange)="elegir($event)"
+    />
+  }
+  @if (conEnvio()) {
+    <form class="formulario" [formGroup]="form">
+      <div class="grilla-campos grilla-campos--breves" formGroupName="entrega">
+        <app-campo
+          [class.ocupa-3]="sinCosto()"
+          [class.ocupa-2]="!sinCosto()"
+          etiqueta="Destinatario"
+          obligatorio
+          [error]="errorDe(entrega.controls.nombreDestinatario)"
+        >
+          <input appInput formControlName="nombreDestinatario" maxlength="150" autocomplete="off" />
+        </app-campo>
+        <app-campo
+          etiqueta="Teléfono de contacto"
+          [error]="
+            errorDe(
+              entrega.controls.telefonoContacto,
+              'Ingresar solo dígitos, espacios, paréntesis, guiones y el signo más.'
+            )
+          "
+        >
+          <input
+            appInput
+            type="tel"
+            formControlName="telefonoContacto"
+            maxlength="30"
+            autocomplete="off"
+          />
+        </app-campo>
+        @if (!sinCosto()) {
+          <app-campo
+            etiqueta="Costo de envío"
+            prefijo="$"
+            obligatorio
+            [error]="errorDe(form.controls.totalEnvio)"
+          >
+            <input
+              appInput="num"
+              appImporte
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              [formControl]="form.controls.totalEnvio"
+            />
+          </app-campo>
+        }
+
+        <ng-container formGroupName="direccion">
+          <app-campo
+            class="ocupa-2"
+            etiqueta="Calle"
+            obligatorio
+            [error]="errorDe(direccion.controls.calle)"
+          >
+            <input appInput formControlName="calle" maxlength="100" autocomplete="off" />
+          </app-campo>
+          <app-campo etiqueta="Número" obligatorio [error]="errorDe(direccion.controls.numero)">
+            <input appInput formControlName="numero" maxlength="10" autocomplete="off" />
+          </app-campo>
+          <app-campo etiqueta="Piso" [error]="errorDe(direccion.controls.piso)">
+            <input appInput formControlName="piso" maxlength="10" autocomplete="off" />
+          </app-campo>
+          <app-campo etiqueta="Departamento" [error]="errorDe(direccion.controls.departamento)">
+            <input appInput formControlName="departamento" maxlength="10" autocomplete="off" />
+          </app-campo>
+          <app-campo
+            etiqueta="Código postal"
+            obligatorio
+            [error]="
+              errorDe(
+                direccion.controls.codigoPostal,
+                'Ingresar 4 dígitos o el código postal argentino de 8 caracteres.'
+              )
+            "
+          >
+            <input
+              appInput
+              formControlName="codigoPostal"
+              maxlength="8"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </app-campo>
+          <app-campo
+            etiqueta="Localidad"
+            obligatorio
+            [error]="errorDe(direccion.controls.localidad)"
+          >
+            <input appInput formControlName="localidad" maxlength="100" autocomplete="off" />
+          </app-campo>
+          <app-campo
+            etiqueta="Provincia"
+            obligatorio
+            [ayuda]="ayudaProvincia()"
+            [error]="errorDe(direccion.controls.provincia)"
+          >
+            <select appInput formControlName="provincia">
+              <option [ngValue]="null" disabled>Seleccionar</option>
+              @for (opcion of provincias; track opcion[0]) {
+                <option [ngValue]="opcion[0]">{{ opcion[1] }}</option>
+              }
+            </select>
+          </app-campo>
+        </ng-container>
+      </div>
+    </form>
+  } @else {
+    <p class="entrega__nota">La venta se retira en el local.</p>
+  }
+</app-panel>

@@ -28,6 +28,7 @@ function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
     activo: true,
     disponible: 4,
     reservada: 0,
+    pendientePago: 0,
     pendiente: 0,
     totalProducto: 4,
     stockMinimoProducto: 0,
@@ -45,6 +46,12 @@ function venta(cambios: Partial<VentaDto> = {}): VentaDto {
     estado: 'ENTREGADA',
     totalNeto: 4500,
     cobroEnProceso: false,
+    cobro: null,
+    cobrado: 4500,
+    diferenciaDeCobro: 0,
+    version: 0,
+    edicion: { editable: false, motivo: 'PLAZO_VENCIDO', hasta: null },
+    ediciones: [],
     entrega: null,
     comprobantes: [{ id: 8, tipo: 'TICKET' }],
     ...cambios,
@@ -215,7 +222,7 @@ async function crear(opciones: { requiereEnvio?: boolean } = {}) {
     await cambiar('[formcontrolname="codigoPostal"]', ENTREGA.direccion.codigoPostal);
     await cambiar('[formcontrolname="localidad"]', ENTREGA.direccion.localidad);
     elegir('[formcontrolname="provincia"]', 'Santa Fe');
-    await cambiar('[formcontrolname="totalEnvio"]', costo);
+    await cambiar('[name="totalEnvio"]', costo);
   };
 
   return {
@@ -263,12 +270,12 @@ describe('VentaRedesSocialesPage', () => {
       },
     });
     await esperar();
-    const costo = raiz.querySelector('[formcontrolname="totalEnvio"]') as HTMLInputElement;
+    const costo = raiz.querySelector('[name="totalEnvio"]') as HTMLInputElement;
     expect(costo.value).toBe('2.800');
     expect(texto()).toContain('Tarifa de Santa Fe: $2.800.');
     expect(texto()).toContain('Envío$2.800');
 
-    await cambiar('[formcontrolname="totalEnvio"]', '1000');
+    await cambiar('[name="totalEnvio"]', '1000');
     expect(texto()).toContain('Se informó otro costo.');
     expect(texto()).toContain('Envío$1.000');
   });
@@ -450,6 +457,7 @@ describe('VentaRedesSocialesPage', () => {
 
     await cambiar('[formcontrolname="numero"]', '30-71234567-1');
     await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await cambiar('[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe');
     await pulsar('Registrar venta por $4.500');
     const alta = backend.expectOne('ventas');
     expect(alta.request.body.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
@@ -472,6 +480,7 @@ describe('VentaRedesSocialesPage', () => {
     await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
     await cambiar('[formcontrolname="numero"]', '30-71234567-1');
     await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await cambiar('[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe');
     await pulsar('Registrar venta por $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
     await esperar();
@@ -492,6 +501,7 @@ describe('VentaRedesSocialesPage', () => {
     await cambiar('[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO', 'change');
     await cambiar('[formcontrolname="numero"]', '30-71234567-1');
     await cambiar('[formcontrolname="razonSocial"]', 'Cliente de prueba S.A.');
+    await cambiar('[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe');
     await pulsar('Registrar venta por $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'ENTREGADA', comprobantes: [] }) });
     await esperar();

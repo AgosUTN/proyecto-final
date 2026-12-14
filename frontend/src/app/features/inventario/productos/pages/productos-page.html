@@ -115,6 +115,13 @@
     >
       Desactivar
     </button>
+    <app-menu-acciones
+      texto="Agregar a integración"
+      etiqueta="Agregar los productos seleccionados a una integración"
+      tamanio="sm"
+      [deshabilitado]="procesando()"
+      [acciones]="integracionesSeleccion"
+    />
   </ng-container>
 
   @if (errorAccion(); as mensaje) {
@@ -181,6 +188,19 @@
       <app-sello tono="exito">Activo</app-sello>
     } @else {
       <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appCelda="tienda" let-p>
+    @if (p.tipo === 'SERVICIO') {
+      <span class="t-sec">No se publica</span>
+    } @else if (estadoTienda(p); as estado) {
+      @if (estado === 'sin-agregar') {
+        <span class="t-sec" aria-hidden="true">—</span>
+        <span class="sr-only">Sin agregar a Tiendanube</span>
+      } @else {
+        <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+      }
     }
   </ng-template>
 

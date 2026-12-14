@@ -31,6 +31,7 @@ function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
     activo: true,
     disponible: 4,
     reservada: 0,
+    pendientePago: 0,
     pendiente: 0,
     totalProducto: 4,
     stockMinimoProducto: 0,
@@ -45,6 +46,9 @@ function fiscales(cambios: Partial<DatosFiscalesDto> = {}): DatosFiscalesDto {
   return {
     cuit: '30712345671',
     razonSocial: 'Bazar de prueba S.R.L.',
+    domicilioComercial: null,
+    ingresosBrutos: null,
+    inicioActividades: null,
     condicionIva: 'RESPONSABLE_INSCRIPTO',
     puntoVenta: 1,
     alicuotaIvaGeneral: 21,
@@ -64,6 +68,11 @@ function venta(cambios: Partial<VentaDto> = {}): VentaDto {
     estado: 'ENTREGADA',
     totalNeto: 9000,
     cobroEnProceso: false,
+    cobrado: 9000,
+    diferenciaDeCobro: 0,
+    version: 0,
+    edicion: { editable: false, motivo: 'PLAZO_VENCIDO', hasta: null },
+    ediciones: [],
     comprobantes: [{ id: 8, tipo: 'TICKET' }],
     ...cambios,
   } as VentaDto;
@@ -262,7 +271,11 @@ describe('MostradorPage', () => {
     await esperar();
 
     expect(texto()).toContain('Venta V-00012 registrada por $9.000.');
-    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/8/archivo', '_blank', 'noopener');
+    expect(abrir).toHaveBeenCalledWith(
+      '/api/comprobantes/8/archivo?formato=TIRA',
+      '_blank',
+      'noopener',
+    );
     expect(store.lineas()).toEqual([]);
   });
 
@@ -399,7 +412,11 @@ describe('MostradorPage', () => {
 
     expect(panelDeCobro()).toBeNull();
     expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
-    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/8/archivo', '_blank', 'noopener');
+    expect(abrir).toHaveBeenCalledWith(
+      '/api/comprobantes/8/archivo?formato=TIRA',
+      '_blank',
+      'noopener',
+    );
     expect(store.pendiente()).toBeNull();
   });
 
@@ -486,6 +503,7 @@ describe('MostradorPage', () => {
 
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await cambiar('input[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe', 'input');
     await pulsar('Cobrar $4.500');
     const alta = backend.expectOne('ventas');
     expect(alta.request.body.estadoFacturacion).toBe('PENDIENTE_FACTURACION');
@@ -495,6 +513,7 @@ describe('MostradorPage', () => {
       condicionIva: 'RESPONSABLE_INSCRIPTO',
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: 'Corrientes 1250, Santa Fe',
     });
     alta.flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
     await esperar();
@@ -503,7 +522,11 @@ describe('MostradorPage', () => {
     factura.flush({ datos: { id: 9, tipo: 'FACTURA' } });
     await esperar();
 
-    expect(abrir).toHaveBeenCalledWith('/api/comprobantes/9/archivo', '_blank', 'noopener');
+    expect(abrir).toHaveBeenCalledWith(
+      '/api/comprobantes/9/archivo?formato=TIRA',
+      '_blank',
+      'noopener',
+    );
     expect(texto()).toContain('Venta V-00012 registrada por $4.500.');
   });
 
@@ -514,6 +537,7 @@ describe('MostradorPage', () => {
     await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await cambiar('input[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe', 'input');
     await pulsar('Cobrar $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
     await esperar();
@@ -535,6 +559,7 @@ describe('MostradorPage', () => {
     await cambiar('select[formcontrolname="condicionIva"]', 'RESPONSABLE_INSCRIPTO');
     await cambiar('input[formcontrolname="numero"]', '30-71234567-1', 'input');
     await cambiar('input[formcontrolname="razonSocial"]', 'Del Paraná SRL', 'input');
+    await cambiar('input[formcontrolname="domicilio"]', 'Corrientes 1250, Santa Fe', 'input');
     await pulsar('Cobrar $4.500');
     backend.expectOne('ventas').flush({ datos: venta({ estado: 'COMPLETADA', totalNeto: 4500 }) });
     await esperar();

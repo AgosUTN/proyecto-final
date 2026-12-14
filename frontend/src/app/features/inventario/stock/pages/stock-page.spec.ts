@@ -34,6 +34,7 @@ function fila(cambios: Partial<StockFilaDto> = {}): StockFilaDto {
     activo: true,
     disponible: 4,
     reservada: 0,
+    pendientePago: 0,
     pendiente: 0,
     totalProducto: 9,
     stockMinimoProducto: 12,

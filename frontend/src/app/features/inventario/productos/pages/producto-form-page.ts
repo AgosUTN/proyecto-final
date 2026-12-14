@@ -30,7 +30,8 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { ApiError } from '@core/http/api-error';
-import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from '@core/http/error-catalog';
+import { estadoDePublicacion } from '@core/estados/estados';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
 import { esLectura, selloDeActivo, modoFormulario } from '@shared/forms/lectura';
@@ -48,6 +49,8 @@ import {
   FichaIncrustable,
   Icono,
   InputCampo,
+  MenuAcciones,
+  AccionMenu,
   ModoFormulario,
   OpcionSegmentado,
   SelectorReferencia,
@@ -66,6 +69,7 @@ import { CategoriaOpcionDto, ToleranciasGeneralesDto } from '../data-access/mode
 import {
   FotoDto,
   ProductoDetalleDto,
+  PublicacionTiendaDto,
   VarianteDto,
 } from '../data-access/models/producto-detalle.dto';
 import { TipoProducto } from '../data-access/models/producto-fila.dto';
@@ -144,6 +148,15 @@ function codigoDe(error: unknown): string {
   return error instanceof ApiError ? error.code : '';
 }
 
+function textoDeErrorConDetalleDe(error: unknown): string {
+  return error instanceof ApiError
+    ? textoDeErrorConDetalle(error.code, error.detalle)
+    : textoDeError('');
+}
+
+/** Listado de la integración con Tiendanube, donde se envían los productos agregados. */
+const RUTA_INTEGRACION = '/config/integraciones/tiendanube';
+
 /** Texto vacío como `null`, igual que lo guarda el backend. */
 function textoONulo(valor: string): string | null {
   const limpio = valor.trim();
@@ -184,6 +197,7 @@ function numeroONulo(valor: number | null): number | null {
     Skeleton,
     Sello,
     Segmentado,
+    MenuAcciones,
     ArsPipe,
     FechaPipe,
   ],
@@ -232,6 +246,55 @@ export default class ProductoFormPage implements FichaIncrustable {
   });
   /** Producto en edición. Se reemplaza con la respuesta de cada registro de precio o costo. */
   protected readonly producto = signal<ProductoDetalleDto | null>(null);
+
+  /** Integraciones del producto: solo para un bien guardado, fuera de la ficha en un modal. Los servicios no se publican. */
+  protected readonly muestraTienda = computed(
+    () => this.modo() !== 'ficha' && this.producto()?.tipo === 'BIEN',
+  );
+  private readonly idPublicable = computed(() => (this.muestraTienda() ? this.idProducto() : null));
+  protected readonly publicacion = httpResource<Respuesta<PublicacionTiendaDto>>(() => {
+    const id = this.idPublicable();
+    return id ? this.api.publicacionUrl(id) : undefined;
+  });
+  /** Publicación con su estado (nulo si no está agregado a la integración); `undefined` mientras no se consultó. */
+  protected readonly publicacionTienda = computed(() =>
+    this.publicacion.hasValue() ? this.publicacion.value().datos : undefined,
+  );
+  protected readonly cambiandoIntegracion = signal(false);
+  /** Botón «Agregar a integración»: con permiso de edición, fuera de la ficha en solo lectura. */
+  protected readonly muestraIntegracion = computed(
+    () => this.muestraTienda() && !this.lectura() && this.publicacionTienda() !== undefined,
+  );
+  /** Opciones del menú «Agregar a integración» (mockups 135 a 137). */
+  protected readonly opcionesIntegracion = computed<AccionMenu[]>(() => {
+    const publicacion = this.publicacionTienda();
+    if (!publicacion?.estado)
+      return [
+        {
+          etiqueta: 'Tiendanube',
+          detalle: 'Tienda online: catálogo, precio y stock',
+          marcada: false,
+          alHacer: () => this.agregarATiendanube(),
+        },
+      ];
+    return [
+      {
+        etiqueta: 'Tiendanube',
+        sello: estadoDePublicacion(publicacion.estado, publicacion.pendiente),
+        detalle: publicacion.fechaAgregado
+          ? `Agregado el ${new FechaPipe().transform(publicacion.fechaAgregado)}`
+          : undefined,
+        marcada: true,
+        alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+      },
+      {
+        etiqueta: 'Ver en Integraciones',
+        separada: true,
+        alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+      },
+      { etiqueta: 'Quitar de Tiendanube', peligro: true, alHacer: () => this.quitarDeTiendanube() },
+    ];
+  });
 
   /** Tipo elegido en el alta. En la edición rige el del producto guardado, que no se modifica. */
   private readonly tipoAlta = signal<TipoProducto>('BIEN');
@@ -513,11 +576,35 @@ export default class ProductoFormPage implements FichaIncrustable {
           : 'Ficha en solo lectura.';
         return `Código ${producto.codigoInterno} · ${precio} · ${stock}. ${ficha}`;
       }
-      return `${producto.nombre} · código ${producto.codigoInterno} · ${precio} · ${stock}`;
+      const tienda = this.textoTienda();
+      return `${producto.nombre} · código ${producto.codigoInterno} · ${precio} · ${stock}${tienda ? ` · ${tienda}` : ''}`;
     }
     return this.esServicio()
       ? 'Datos generales, costo y proveedores. El servicio solo se usa en compras y queda inactivo hasta su activación. Los campos con * son obligatorios.'
       : 'Datos generales, precio, costo y al menos una variante. El producto queda inactivo hasta su activación. Los campos con * son obligatorios.';
+  }
+
+  /** Estado del producto en la integración con Tiendanube, para la bajada; `null` si no está agregado. */
+  private textoTienda(): string | null {
+    const publicacion = this.publicacionTienda();
+    switch (publicacion?.estado) {
+      case 'SIN_ENVIAR':
+        return 'en Tiendanube, sin enviar';
+      case 'PUBLICANDO':
+        return 'publicándose en Tiendanube';
+      case 'PUBLICADO':
+        return publicacion.pendiente
+          ? 'en Tiendanube, pendiente de envío'
+          : 'publicado en Tiendanube';
+      case 'OCULTO':
+        return 'oculto en Tiendanube';
+      case 'ERROR':
+        return 'en Tiendanube, con error';
+      case 'DESVINCULADO':
+        return 'desvinculado de Tiendanube';
+      default:
+        return null;
+    }
   }
 
   /** Texto del tipo en la edición y en la ficha, donde ya no se elige. */
@@ -669,6 +756,85 @@ export default class ProductoFormPage implements FichaIncrustable {
       });
   }
 
+  /** Agrega el producto a la integración con Tiendanube: queda «Sin enviar» hasta que se actualiza desde Integraciones. */
+  private agregarATiendanube(): void {
+    const producto = this.producto();
+    if (!producto || this.cambiandoIntegracion()) return;
+    this.cambiandoIntegracion.set(true);
+    this.errorAccion.set(null);
+    this.api
+      .agregarAIntegracion([producto.id])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ omitidos }) => {
+          this.cambiandoIntegracion.set(false);
+          this.publicacion.reload();
+          if (omitidos.length) {
+            this.errorAccion.set(omitidos[0].motivo);
+            return;
+          }
+          this.toasts.exito(
+            'Producto agregado a Tiendanube. Se publica al actualizarlo desde Integraciones.',
+            {
+              etiqueta: 'Ir a Integraciones',
+              alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
+            },
+          );
+        },
+        error: (error: unknown) => {
+          this.cambiandoIntegracion.set(false);
+          this.errorAccion.set(textoDeErrorConDetalleDe(error));
+        },
+      });
+  }
+
+  /** Quita el producto de la integración, después de confirmarlo; si estaba publicado, se elimina de Tiendanube. */
+  private quitarDeTiendanube(): void {
+    const producto = this.producto();
+    const estado = this.publicacionTienda()?.estado;
+    if (!producto || !estado) return;
+    const publicado = estado !== 'SIN_ENVIAR' && estado !== 'DESVINCULADO';
+    this.errorAccion.set(null);
+    this.dialogo
+      .confirmar({
+        titulo: 'Quitar de Tiendanube',
+        mensaje: publicado
+          ? `«${producto.nombre}» deja de sincronizarse y se elimina de la tienda online. El producto se conserva en el sistema y puede agregarse nuevamente.`
+          : `«${producto.nombre}» deja de estar agregado a la integración. El producto se conserva en el sistema y puede agregarse nuevamente.`,
+        accion: 'Quitar de Tiendanube',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.cambiandoIntegracion.set(true);
+          return this.api.quitarDeIntegracion(producto.id);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.cambiandoIntegracion.set(false);
+          this.publicacion.reload();
+          this.toasts.exito('Producto quitado de Tiendanube.');
+        },
+        error: (error: unknown) => {
+          this.cambiandoIntegracion.set(false);
+          this.errorAccion.set(textoDeErrorConDetalleDe(error));
+        },
+      });
+  }
+
+  /**
+   * Activar o desactivar un producto publicado lo publica u oculta en la tienda después de confirmar el cambio, sin
+   * demorarlo: la publicación se consulta de nuevo unos instantes después.
+   */
+  private recargarPublicacion(): void {
+    if (!this.muestraTienda()) return;
+    const temporizador = setTimeout(() => this.publicacion.reload(), 2000);
+    this.destroyRef.onDestroy(() => clearTimeout(temporizador));
+  }
+
   protected activar(): void {
     const producto = this.producto();
     if (!producto) return;
@@ -682,6 +848,7 @@ export default class ProductoFormPage implements FichaIncrustable {
           this.cambiandoEstado.set(false);
           this.producto.set(actualizado);
           this.toasts.exito('Producto activado.');
+          this.recargarPublicacion();
         },
         error: (error: unknown) => {
           this.cambiandoEstado.set(false);
@@ -718,6 +885,7 @@ export default class ProductoFormPage implements FichaIncrustable {
           this.cambiandoEstado.set(false);
           this.producto.set(actualizado);
           this.toasts.exito('Producto desactivado.');
+          this.recargarPublicacion();
         },
         error: (error: unknown) => {
           this.cambiandoEstado.set(false);

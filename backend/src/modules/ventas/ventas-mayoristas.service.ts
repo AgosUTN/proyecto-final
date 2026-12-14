@@ -1,6 +1,7 @@
 import { LockMode } from '@mikro-orm/mysql';
 import { em } from '../../shared/db/orm';
 import { montoACentavos } from '../../shared/dinero';
+import { direccionEnUnaLinea } from '../../shared/direccion';
 import { diaEnArgentina, sumarDias } from '../../shared/fecha';
 import { ApiError, ERRORES_GENERALES } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
@@ -8,6 +9,8 @@ import { CanalVenta, NombreCanalVenta } from '../canales-venta/canal-venta.entit
 import { ClienteMayorista } from '../clientes-mayoristas/cliente-mayorista.entity';
 import { datosFiscalesService } from '../datos-fiscales/datos-fiscales.service';
 import { MedioPago } from '../medios-pago/medio-pago.entity';
+import type { Recibo } from '../recibos/recibo.entity';
+import { recibosService } from '../recibos/recibos.service';
 import { Cuota, saldoDeCuota } from './cuota.entity';
 import { EstadoVenta, type Venta } from './venta.entity';
 import { ERRORES } from './ventas.errors';
@@ -39,7 +42,7 @@ export interface SituacionDeCredito {
  * Calcula la deuda, el crédito disponible y la suspensión de un cliente a partir de sus cuotas (RNS-CLI-05 y
  * RNS-CLI-07). Nada de eso se guarda. `refresh`: se consulta dentro de la transacción que registra una venta.
  */
-async function situacionDeCredito(cliente: ClienteMayorista): Promise<SituacionDeCredito> {
+export async function situacionDeCredito(cliente: ClienteMayorista): Promise<SituacionDeCredito> {
   const cuotasPendientes = await em().find(
     Cuota,
     { fechaPago: null, venta: { clienteMayorista: cliente.id, estado: { $ne: EstadoVenta.CANCELADA } } },
@@ -138,7 +141,7 @@ export const ventasMayoristasService = {
       }
 
       // RNS-VENTA-06: vendedor y cliente mayorista obligatorios. El receptor de la factura es el cliente
-      const venta = crearVenta({
+      const venta = await crearVenta({
         lineas,
         calculo,
         canal,
@@ -150,6 +153,7 @@ export const ventasMayoristasService = {
           condicionIva: cliente.condicionIva,
           tipoDocumento: null,
           numeroDocumento: null,
+          domicilio: cliente.direccionFiscal ? direccionEnUnaLinea(cliente.direccionFiscal).slice(0, 255) : null,
         },
         clienteMayorista: cliente,
       });
@@ -176,8 +180,8 @@ export const ventasMayoristasService = {
    * Registra el cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo es un cobro parcial: se
    * acumula y la cuota sigue impaga (camino 1.a). Al completar el importe, la cuota queda pagada (RNS-CUO-04).
    */
-  async cobrarCuota(ventaId: number, cuotaId: number, dto: CobroCuotaDto): Promise<Venta> {
-    await em().transactional(async () => {
+  async cobrarCuota(ventaId: number, cuotaId: number, dto: CobroCuotaDto): Promise<{ venta: Venta; recibo: Recibo }> {
+    const recibo = await em().transactional(async () => {
       const venta = await bloquear(ventaId);
       const cuota = venta.cuotas.getItems().find((c) => c.id === cuotaId);
       if (!cuota) throw new ApiError(ERRORES_GENERALES.NO_ENCONTRADO);
@@ -189,10 +193,16 @@ export const ventasMayoristasService = {
 
       const monto = montoACentavos(dto.monto);
       if (monto > saldoDeCuota(cuota)) throw new ApiError(ERRORES.COBRO_SUPERA_SALDO, { campo: 'monto' });
+      const emitido = await recibosService.emitir(venta, cuota, {
+        importe: monto,
+        medioPago: dto.medioPago,
+        referencia: dto.referencia,
+      });
       cuota.importeCobrado += monto;
-      if (cuota.importeCobrado === cuota.importe) cuota.fechaPago = new Date();
+      if (saldoDeCuota(cuota) === 0) cuota.fechaPago = new Date();
       await em().flush();
+      return emitido;
     });
-    return ventasService.obtener(ventaId);
+    return { venta: await ventasService.obtener(ventaId), recibo };
   },
 };

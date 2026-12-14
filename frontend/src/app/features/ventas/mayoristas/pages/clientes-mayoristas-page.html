@@ -1,10 +1,12 @@
-<app-cabecera titulo="Clientes mayoristas" [bajada]="bajada()">
+<app-cabecera compacta titulo="Clientes mayoristas" [bajada]="bajada()">
   <a cabecera-acciones appBoton="primario" routerLink="nuevo">
     <app-icono nombre="mas" />Nuevo cliente mayorista
   </a>
 </app-cabecera>
 
 <app-tabla
+  densidad="compacta"
+  enPares
   etiqueta="Clientes mayoristas"
   [columnas]="columnas"
   [filas]="filas()"
@@ -13,7 +15,7 @@
   [orden]="orden()"
   (ordenChange)="ordenar($event)"
 >
-  <div tabla-herramientas class="tabla-herramientas">
+  <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
     <label class="sr-only" for="buscar-mayoristas"
       >Buscar clientes mayoristas por razón social o CUIT</label
     >

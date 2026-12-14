@@ -31,6 +31,18 @@ export class AuthStore {
   }
 
   /**
+   * Vuelve a leer los permisos de la sesión en curso, por ejemplo después de modificar un rol. Si la consulta falla,
+   * conserva los que tenía.
+   */
+  async actualizarPermisos(): Promise<void> {
+    try {
+      this._usuario.set(await firstValueFrom(this.api.sesionActual()));
+    } catch {
+      // La sesión vencida la resuelve el interceptor de errores
+    }
+  }
+
+  /**
    * Inicia la sesión. Si las credenciales no son válidas, rechaza con el `ApiError` del backend. Devuelve `true` si
    * el usuario tiene activa la verificación en dos pasos: la sesión queda a la espera de `verificarInicio`.
    */

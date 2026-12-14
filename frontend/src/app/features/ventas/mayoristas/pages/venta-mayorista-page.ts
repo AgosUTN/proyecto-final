@@ -19,11 +19,14 @@ import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import {
   CANTIDAD_MAXIMA,
-  LineaTicket,
   PRECIO_MAXIMO,
+  AVISO_PENDIENTES,
+  LineaTicket,
   agregarVariante,
   calcularTicket,
   conDosDecimales,
+  textoDeStock,
+  usaPendientes,
 } from '@core/ventas/ticket';
 import { ayudaDeEnvio, proponerEnvio } from '@core/ventas/envio';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
@@ -43,6 +46,9 @@ import {
   RenglonTotal,
   SelectorReferencia,
   Segmentado,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
   Skeleton,
   Tabla,
   ToastService,
@@ -99,6 +105,8 @@ function plural(n: number, singular: string, enPlural: string): string {
     RouterLink,
     Cabecera,
     Panel,
+    SeccionesPagina,
+    SeccionDePagina,
     Tabla,
     CeldaTabla,
     AccionesFila,
@@ -185,6 +193,9 @@ export default class VentaMayoristaPage {
   ];
   protected readonly claveFila = (linea: LineaTicket) => linea.varianteId;
   protected readonly descripcionFila = (linea: LineaTicket) => linea.producto;
+  protected readonly textoDeStock = textoDeStock;
+  protected readonly usaPendientes = usaPendientes;
+  protected readonly avisoPendientes = AVISO_PENDIENTES;
 
   /** Costo de envío de la venta (RNS-VENTA-15): lo propone la tarifa de la provincia de entrega y se puede cambiar. */
   protected readonly envio = signal(0);
@@ -293,6 +304,18 @@ export default class VentaMayoristaPage {
       : `Una cuota a ${plural(plazo, 'día', 'días')}, según el plazo del cliente`;
   });
   protected readonly errorCuotas = signal<string | null>(null);
+  /** Pestaña visible en teléfono. */
+  protected readonly seccion = signal<string | null>(null);
+  protected readonly secciones = computed<SeccionPagina[]>(() => [
+    { id: 'productos', etiqueta: 'Productos', cuenta: this.lineas().length || null },
+    {
+      id: 'cuotas',
+      etiqueta: 'Cuotas',
+      cuenta: this.cuotas().length || null,
+      errores: this.errorCuotas() ? 1 : 0,
+    },
+    { id: 'venta', etiqueta: 'Venta' },
+  ]);
 
   // --- Crédito (RNS-CLI-03) --------------------------------------------------------------------
   protected readonly aCredito = computed(() => importeACredito(this.cuotas()));
@@ -498,7 +521,10 @@ export default class VentaMayoristaPage {
     const medioPago = this.medioPago();
     if (!cliente || !medioPago || this.enCurso() || !this.puedeRegistrar()) return;
     this.errorVenta.set(null);
-    if (!this.validarCuotas()) return;
+    if (!this.validarCuotas()) {
+      this.seccion.set('cuotas');
+      return;
+    }
     // RNS-CLI-03: superar el límite de crédito requiere una autorización expresa
     if (this.excede() && !this.autoriza()) {
       this.errorVenta.set(textoDeError('VENTA_LIMITE_DE_CREDITO_SUPERADO'));
@@ -529,8 +555,10 @@ export default class VentaMayoristaPage {
           this.enCurso.set(false);
           const campos = error instanceof ApiError ? Object.keys(error.campos ?? {}) : [];
           const texto = textoDeError(codigoDe(error));
-          if (campos.some((campo) => campo.startsWith('cuotas'))) this.errorCuotas.set(texto);
-          else this.errorVenta.set(texto);
+          if (campos.some((campo) => campo.startsWith('cuotas'))) {
+            this.errorCuotas.set(texto);
+            this.seccion.set('cuotas');
+          } else this.errorVenta.set(texto);
           // La situación del cliente pudo cambiar desde que se abrió la pantalla
           this.cuenta.reload();
         },

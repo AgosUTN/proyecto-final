@@ -22,6 +22,7 @@ const PERMISOS: Permiso[] = [
   'ventas:registrar',
   'ventas:leer',
   'ventas:cancelar',
+  'ventas:editar',
   'mayoristas:administrar',
   'stock:ajustar',
   'productos:editar',
@@ -53,6 +54,13 @@ export async function cambiarFiscales(contexto: ContextoDePrueba, cambios: Parti
   Object.assign(await fork.findOneOrFail(DatosFiscales, { id: { $gt: 0 } }), cambios);
   await fork.flush();
 }
+
+/** Datos del negocio que figuran en las facturas y sus notas. */
+export const DATOS_DE_FACTURA = {
+  domicilioComercial: 'San Martín 1250, Paraná, Entre Ríos',
+  ingresosBrutos: '901-123456-7',
+  inicioActividades: '1996-03-01',
+};
 
 /** Datos de entrega de una venta con envío (CUU12.1). */
 export const ENTREGA = {

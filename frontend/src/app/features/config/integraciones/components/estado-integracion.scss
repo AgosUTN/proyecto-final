@@ -1,0 +1,34 @@
+@use 'mixins' as m;
+
+.estado-integracion {
+  display: block;
+  margin-bottom: var(--esp-3);
+}
+
+.estado-integracion__datos {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-3) var(--esp-5);
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+
+  @include m.hasta(md) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @include m.hasta(sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--esp-3) var(--esp-4);
+
+    // La tienda y su estado, a todo el ancho; los demás datos, de a dos
+    > div:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

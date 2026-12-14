@@ -21,6 +21,7 @@
   <table
     class="tabla tabla--apilable"
     [class.tabla--compacta]="densidad() === 'compacta'"
+    [class.tabla--pares]="enPares()"
     [attr.aria-busy]="cargando() || null"
   >
     <caption class="sr-only">
@@ -49,6 +50,7 @@
             scope="col"
             [class.tabla__fin]="col.alinear === 'fin'"
             [class.tabla__secundaria]="col.secundaria"
+            [class.tabla__oculta-en-tablet]="col.ocultaEnTablet"
             [style.width]="col.ancho ?? null"
             [attr.aria-sort]="ariaOrden(col.clave)"
           >
@@ -93,6 +95,7 @@
                   [class.tabla__fin]="col.alinear === 'fin'"
                   [class.tabla__principal]="col.principal"
                   [class.tabla__secundaria]="col.secundaria"
+                  [class.tabla__oculta-en-tablet]="col.ocultaEnTablet"
                 >
                   @if (templateGrupoDe(col.clave); as tpl) {
                     <ng-container
@@ -134,6 +137,7 @@
                 [class.tabla__fin]="col.alinear === 'fin'"
                 [class.tabla__principal]="col.principal"
                 [class.tabla__secundaria]="col.secundaria"
+                [class.tabla__oculta-en-tablet]="col.ocultaEnTablet"
                 [attr.data-etiqueta]="col.encabezado"
               >
                 @if (templateDe(col.clave); as tpl) {

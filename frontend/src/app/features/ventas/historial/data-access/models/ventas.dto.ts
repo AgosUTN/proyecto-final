@@ -25,3 +25,35 @@ export type VendedorDto = components['schemas']['Vendedor'];
 /** Movimiento de stock que originó una venta (contrato: `MovimientoStockFila`). */
 export type MovimientoDeVentaDto = components['schemas']['MovimientoStockFila'];
 export type PedidoDeVentaDto = components['schemas']['PedidoFila'];
+
+/** Compra de la tienda online que registró la venta (contrato: `CompraTiendanube`). */
+export type CompraTiendaDto = components['schemas']['CompraTiendanube'];
+
+/** Edición de una venta (contrato: `VentaEdicion`). */
+export type VentaEdicionDto = components['schemas']['VentaEdicion'];
+
+/** Edición guardada, con los datos que modificó (contrato: `EdicionVenta`). */
+export type EdicionDto = components['schemas']['EdicionVenta'];
+
+/** Destinatario y dirección de una venta con envío (contrato: `EntregaAlta`). */
+export type EntregaDto = components['schemas']['EntregaAlta'];
+
+/** Variante con su stock y el precio vigente de su producto (contrato: `StockFila`). */
+export type VarianteDto = components['schemas']['StockFila'];
+
+export type MedioPagoDto = components['schemas']['MedioPagoFila'];
+export type CanalVentaDto = components['schemas']['CanalVentaFila'];
+export type DescuentoVigenteDto = components['schemas']['DescuentoVigente'];
+
+/** Crédito y cuotas impagas de un cliente mayorista (contrato: `CuentaCorrienteMayorista`). */
+export type CuentaCorrienteDto = components['schemas']['CuentaCorrienteMayorista'];
+
+/** Lo que puede acreditarse de una venta con una nota de crédito (contrato: `AcreditacionDeVenta`). */
+export type AcreditacionDto = components['schemas']['AcreditacionDeVenta'];
+export type NotaCreditoAltaDto = components['schemas']['NotaCreditoAlta'];
+export type MotivoNota = NotaCreditoAltaDto['motivo'];
+export type FormaReintegro = AcreditacionDto['formasReintegro'][number];
+
+/** Compra de la tienda online con un problema, con lo que se necesita para registrarla como venta. */
+export type CompraParaCompletarDto = components['schemas']['CompraTiendanubeParaCompletar'];
+export type CompraCompletarDto = components['schemas']['CompraTiendanubeCompletar'];

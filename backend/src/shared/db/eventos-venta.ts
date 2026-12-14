@@ -1,11 +1,11 @@
 /**
- * Manejadores de los eventos de una venta: lo que otros módulos hacen cuando una venta se completa o se cancela, sin
- * que ventas los conozca. Cada módulo declara los suyos en su línea de `modules/index.ts` (`manejadoresVenta`) y
+ * Manejadores de los eventos de una venta: lo que otros módulos hacen cuando una venta se completa, se edita o se
+ * cancela, sin que ventas los conozca. Cada módulo declara los suyos en su línea de `modules/index.ts` (`manejadoresVenta`) y
  * `crearApp` los registra, igual que los verificadores de uso (`shared/db/uso.ts`). Por ejemplo, pedidos crea el pedido
  * de una venta completada y lo cancela si la venta se cancela.
  */
 
-export type EventoVenta = 'COMPLETADA' | 'CANCELADA';
+export type EventoVenta = 'COMPLETADA' | 'EDITADA' | 'CANCELADA';
 
 export interface ManejadorVenta {
   evento: EventoVenta;

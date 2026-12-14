@@ -44,6 +44,7 @@ function comprobante(cambios: Partial<ComprobanteFilaDto> = {}): ComprobanteFila
     ventaId: 412,
     venta: 'V-00412',
     comprobanteOriginalId: null,
+    saldo: null,
     comprobanteOriginal: null,
     tipoAutorizacion: null,
     codigoAutorizacion: null,
@@ -168,7 +169,7 @@ describe('ComprobantesPage', () => {
     expect(factura).toContain('CAE 76451238902217');
     expect(factura).toContain('Vencimiento 24/11/2026');
     expect(nota).toContain('Nota de crédito B 0001-00000003');
-    expect(nota).toContain('Anula Factura B 0001-00000007');
+    expect(nota).toContain('Sobre Factura B 0001-00000007');
     expect(nota).toContain('DNI 30111222');
     expect(nota).toContain('Pendiente de autorización');
     expect(texto()).toContain('3 comprobantes emitidos');

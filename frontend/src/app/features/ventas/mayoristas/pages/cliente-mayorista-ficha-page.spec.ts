@@ -12,6 +12,7 @@ import { DialogoService, ToastService } from '@shared/ui';
 import {
   CuentaCorrienteDto,
   CuotaPendienteDto,
+  ReciboDto,
   VentaFilaDto,
 } from '../data-access/models/ventas-mayoristas.dto';
 import ClienteMayoristaFichaPage from './cliente-mayorista-ficha-page';
@@ -37,6 +38,7 @@ function cuota(cambios: Partial<CuotaPendienteDto> = {}): CuotaPendienteDto {
     cuotasDeLaVenta: 3,
     importe: 40000,
     importeCobrado: 0,
+    importeAcreditado: 0,
     saldo: 40000,
     fechaVencimiento: '2026-12-20',
     vencida: false,
@@ -79,14 +81,38 @@ const COMPRA: VentaFilaDto = {
   motivoRechazoFactura: null,
 };
 
+function recibo(cambios: Partial<ReciboDto> = {}): ReciboDto {
+  return {
+    id: 31,
+    numero: 'R-00031',
+    fecha: '2026-12-10T14:42:00.000Z',
+    ventaId: 412,
+    venta: 'V-00412',
+    numeroCuota: 1,
+    cantidadCuotas: 3,
+    fechaVencimiento: '2026-12-20',
+    saldoAnterior: 40000,
+    importe: 15000,
+    medioPago: 'TRANSFERENCIA',
+    referencia: null,
+    usuario: 'lgomez',
+    fechaAnulacion: null,
+    ...cambios,
+  };
+}
+
 const PERMISOS: Permiso[] = ['mayoristas:administrar', 'ventas:leer'];
 
 async function crear(
   datos: CuentaCorrienteDto | null = cuenta(),
   permisos = PERMISOS,
   monto = 40000,
+  recibos: ReciboDto[] = [],
 ) {
-  const abrirDrawer = vi.fn(() => ({ closed: of(monto) }));
+  const cobro = { monto, medioPago: 'TRANSFERENCIA', referencia: 'Transferencia 0088412' };
+  const abrirDrawer = vi.fn(() => ({ closed: of({ cobro, abrirRecibo: true }) }));
+  const abrirVentana = vi.spyOn(window, 'open').mockReturnValue(null);
+  const confirmar = vi.fn(() => of(true));
   const exito = vi.fn();
   TestBed.configureTestingModule({
     providers: [
@@ -107,7 +133,7 @@ async function crear(
         provide: AuthStore,
         useValue: { puede: (p: Permiso) => permisos.includes(p), limpiar: () => undefined },
       },
-      { provide: DialogoService, useValue: { abrirDrawer } },
+      { provide: DialogoService, useValue: { abrirDrawer, confirmar } },
       { provide: ToastService, useValue: { exito } },
     ],
   });
@@ -136,7 +162,16 @@ async function crear(
     await esperar();
     return solicitudes;
   };
+  const responderRecibos = async (filas: ReciboDto[] = []) => {
+    const solicitudes = backend.match((r) => r.url === 'recibos');
+    for (const req of solicitudes) {
+      req.flush({ datos: filas, total: filas.length, pagina: 1, tamanio: 5 });
+    }
+    await esperar();
+    return solicitudes;
+  };
   await responderCuenta();
+  await responderRecibos(recibos);
 
   const texto = () => raiz.textContent?.replace(/\s+/g, ' ') ?? '';
   const tablas = () => [...raiz.querySelectorAll('app-tabla')] as HTMLElement[];
@@ -152,6 +187,9 @@ async function crear(
     raiz,
     responderCuenta,
     responderCompras,
+    responderRecibos,
+    abrirVentana,
+    confirmar,
     texto,
     tablas,
     filasDe,
@@ -180,7 +218,7 @@ describe('ClienteMayoristaFichaPage', () => {
     expect(texto()).toMatch(/Plazo de pago\s*30 días/);
     expect(texto()).toMatch(/Condición frente al IVA\s*Responsable inscripto/);
 
-    const [cuotas, historial] = tablas();
+    const [cuotas, , historial] = tablas();
     const [primera, segunda] = filasDe(cuotas);
     expect(primera).toContain('V-00412');
     expect(primera).toContain('Cuota 1 de 3');
@@ -230,8 +268,19 @@ describe('ClienteMayoristaFichaPage', () => {
   });
 
   it('CUU7.5: registra el cobro de una cuota y vuelve a consultar la cuenta corriente', async () => {
-    const { backend, responderCompras, responderCuenta, botones, abrirDrawer, exito, texto } =
-      await crear();
+    const {
+      backend,
+      responderCompras,
+      responderRecibos,
+      responderCuenta,
+      botones,
+      abrirDrawer,
+      abrirVentana,
+      exito,
+      texto,
+      tablas,
+      filasDe,
+    } = await crear();
     await responderCompras();
 
     botones('Registrar cobro')[1].click();
@@ -243,11 +292,19 @@ describe('ClienteMayoristaFichaPage', () => {
       }),
     );
     const cobro = backend.expectOne('ventas/412/cuotas/71/cobrar');
-    expect(cobro.request.body).toEqual({ monto: 40000 });
-    cobro.flush({ datos: { cuotas: [{ id: 71, saldo: 0 }] } });
+    expect(cobro.request.body).toEqual({
+      monto: 40000,
+      medioPago: 'TRANSFERENCIA',
+      referencia: 'Transferencia 0088412',
+    });
+    cobro.flush({ datos: { cuotas: [{ id: 71, saldo: 0 }], recibo: { id: 31 } } });
     await esperar();
 
     expect(exito).toHaveBeenCalledWith('Cobro registrado.');
+    expect(abrirVentana).toHaveBeenCalledWith('/api/recibos/31/archivo', '_blank', 'noopener');
+    await responderCompras();
+    await responderRecibos([recibo()]);
+    expect(filasDe(tablas()[1])[0]).toContain('R-00031');
     await responderCuenta(
       cuenta({ deuda: 25000, creditoDisponible: 475000, cuotasPendientes: [] }),
     );
@@ -255,24 +312,59 @@ describe('ClienteMayoristaFichaPage', () => {
   });
 
   it('CUU7.5, camino 1.a: el cobro parcial informa el saldo que conserva la cuota', async () => {
-    const { backend, responderCompras, responderCuenta, botones, exito } = await crear(
-      cuenta(),
-      PERMISOS,
-      10000,
-    );
+    const { backend, responderCompras, responderRecibos, responderCuenta, botones, exito } =
+      await crear(cuenta(), PERMISOS, 10000);
     await responderCompras();
 
     botones('Registrar cobro')[1].click();
     await esperar();
     const cobro = backend.expectOne('ventas/412/cuotas/71/cobrar');
-    expect(cobro.request.body).toEqual({ monto: 10000 });
-    cobro.flush({ datos: { cuotas: [{ id: 71, saldo: 30000 }] } });
+    expect(cobro.request.body.monto).toBe(10000);
+    cobro.flush({ datos: { cuotas: [{ id: 71, saldo: 30000 }], recibo: { id: 32 } } });
     await esperar();
 
     expect(exito).toHaveBeenCalledWith(
       'Cobro parcial registrado. La cuota conserva un saldo de $30.000.',
     );
     await responderCuenta();
+    await responderCompras();
+    await responderRecibos();
+  });
+
+  it('lista los recibos del cliente y anula el seleccionado', async () => {
+    const { backend, responderCuenta, responderCompras, responderRecibos, confirmar, exito, ...p } =
+      await crear(cuenta(), PERMISOS, 40000, [
+        recibo(),
+        recibo({ id: 30, numero: 'R-00030', fechaAnulacion: '2026-12-11T12:00:00.000Z' }),
+      ]);
+    await responderCompras();
+
+    const [vigente, anulado] = p.filasDe(p.tablas()[1]);
+    expect(vigente).toContain('10/12/2026');
+    expect(vigente).toContain('V-00412, cuota 1 de 3');
+    expect(vigente).toContain('Transferencia');
+    expect(vigente).not.toContain('Anulado');
+    expect(anulado).toContain('Anulado');
+    expect(p.enlace('R-00031')?.getAttribute('href')).toBe('/api/recibos/31/archivo');
+
+    (
+      p.raiz.querySelector('button[aria-label="Acciones del recibo R-00031"]') as HTMLButtonElement
+    ).click();
+    await esperar();
+    const anular = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === 'Anular',
+    );
+    anular!.click();
+    await esperar();
+    expect(confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({ titulo: 'Anular el recibo R-00031', peligro: true }),
+    );
+    backend.expectOne('recibos/31/anular').flush({ datos: recibo() });
+    await esperar();
+    expect(exito).toHaveBeenCalledWith('Recibo anulado.');
+    await responderCuenta();
+    await responderCompras();
+    await responderRecibos();
   });
 
   it('informa el motivo si el cobro no se registra', async () => {
@@ -299,7 +391,7 @@ describe('ClienteMayoristaFichaPage', () => {
     const { backend, tablas, texto } = await crear(cuenta(), ['mayoristas:administrar']);
 
     expect(backend.match((r) => r.url === 'ventas')).toHaveLength(0);
-    expect(tablas()).toHaveLength(1);
+    expect(tablas()).toHaveLength(2);
     expect(texto()).not.toContain('Compras');
   });
 

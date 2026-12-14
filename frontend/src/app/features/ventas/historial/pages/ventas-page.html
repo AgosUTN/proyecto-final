@@ -1,6 +1,8 @@
-<app-cabecera titulo="Historial de ventas" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Historial de ventas" [bajada]="bajada()" />
 
 <app-tabla
+  densidad="compacta"
+  enPares
   etiqueta="Ventas registradas"
   [columnas]="columnas"
   [filas]="filas()"
@@ -10,7 +12,7 @@
   [orden]="orden()"
   (ordenChange)="ordenar($event)"
 >
-  <div tabla-herramientas class="tabla-herramientas">
+  <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
     <label class="sr-only" for="buscar-venta">Buscar por número de venta, comprador o CUIT</label>
     <input
       id="buscar-venta"

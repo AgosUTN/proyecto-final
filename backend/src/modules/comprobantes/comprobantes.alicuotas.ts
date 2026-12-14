@@ -1,6 +1,7 @@
 import type { AlicuotaDeComprobante } from '../arca/arca';
+import { ivaContenidoEnCentavos } from '../../shared/dinero';
 import { ALICUOTAS_ADMITIDAS } from '../arca/codigos';
-import type { Venta } from '../ventas/venta.entity';
+import { lineasDe, type Venta } from '../ventas/venta.entity';
 import { ivaDe } from '../ventas/ventas.calculo';
 import type { Comprobante } from './comprobante.entity';
 
@@ -14,6 +15,22 @@ function alicuotaMasCercana(porcentaje: number): number {
   return ALICUOTAS_ADMITIDAS.reduce((mejor, alicuota) =>
     Math.abs(alicuota - porcentaje) < Math.abs(mejor - porcentaje) ? alicuota : mejor,
   );
+}
+
+/** Alícuota del envío, que la venta no guarda: surge del IVA que no corresponde a las líneas. */
+export function alicuotaDeEnvio(venta: Venta): number {
+  const incluyen = preciosIncluyenIva(venta);
+  const ivaDeLineas = lineasDe(venta).reduce(
+    (total, linea) => total + ivaDe(linea.subtotal, linea.alicuotaIva, incluyen),
+    0,
+  );
+  const iva = venta.totalImpuestos - ivaDeLineas;
+  const base = incluyen ? venta.totalEnvio - iva : venta.totalEnvio;
+  return alicuotaMasCercana(base > 0 ? (iva * 100) / base : 0);
+}
+
+function enOrden(grupos: ReadonlyMap<number, { base: number; iva: number }>): AlicuotaDeComprobante[] {
+  return [...grupos].map(([alicuota, grupo]) => ({ alicuota, ...grupo })).sort((a, b) => a.alicuota - b.alicuota);
 }
 
 /**
@@ -38,8 +55,8 @@ function ajustar(grupos: AlicuotaDeComprobante[], neto: number, iva: number): Al
 /**
  * IVA de un comprobante por alícuota, como lo exige ARCA: la base imponible y el impuesto de cada una, en centavos.
  * Sale de las líneas gravadas de la venta y de su envío, que lleva la alícuota general. Las bases suman el importe neto
- * del comprobante y los importes, su IVA (RNS-CMP-04). Un comprobante sin importe gravado no tiene alícuotas. Requiere
- * las líneas de la venta cargadas.
+ * del comprobante y los importes, su IVA (RNS-CMP-04). Un comprobante sin importe gravado no tiene alícuotas. La nota
+ * por una devolución las toma de las líneas que acredita. Requiere las líneas de la venta y las de la nota cargadas.
  */
 export function alicuotasDe(comprobante: Comprobante): AlicuotaDeComprobante[] {
   if (comprobante.importeNeto === 0 && comprobante.importeIva === 0) return [];
@@ -51,8 +68,23 @@ export function alicuotasDe(comprobante: Comprobante): AlicuotaDeComprobante[] {
     grupos.set(alicuota, { base: grupo.base + base, iva: grupo.iva + iva });
   };
 
+  const nota = comprobante.notaCredito;
+  if (nota && nota.lineas.count() > 0) {
+    for (const { importe, lineaVenta } of nota.lineas) {
+      if (lineaVenta.alicuotaIva === 0) continue;
+      const iva = ivaContenidoEnCentavos(importe, lineaVenta.alicuotaIva);
+      sumar(lineaVenta.alicuotaIva, importe - iva, iva);
+    }
+    if (nota.importeEnvio > 0) {
+      const alicuota = alicuotaDeEnvio(venta);
+      const iva = ivaContenidoEnCentavos(nota.importeEnvio, alicuota);
+      sumar(alicuota, nota.importeEnvio - iva, iva);
+    }
+    return ajustar(enOrden(grupos), comprobante.importeNeto, comprobante.importeIva);
+  }
+
   let ivaDeLineas = 0;
-  for (const linea of venta.lineas.getItems()) {
+  for (const linea of lineasDe(venta)) {
     if (linea.alicuotaIva === 0) continue;
     const iva = ivaDe(linea.subtotal, linea.alicuotaIva, incluyen);
     ivaDeLineas += iva;
@@ -60,12 +92,7 @@ export function alicuotasDe(comprobante: Comprobante): AlicuotaDeComprobante[] {
   }
   if (venta.totalEnvio > 0) {
     const iva = venta.totalImpuestos - ivaDeLineas;
-    const base = incluyen ? venta.totalEnvio - iva : venta.totalEnvio;
-    sumar(alicuotaMasCercana(base > 0 ? (iva * 100) / base : 0), base, iva);
+    sumar(alicuotaDeEnvio(venta), incluyen ? venta.totalEnvio - iva : venta.totalEnvio, iva);
   }
-
-  const ordenados = [...grupos]
-    .map(([alicuota, grupo]) => ({ alicuota, ...grupo }))
-    .sort((a, b) => a.alicuota - b.alicuota);
-  return ajustar(ordenados, comprobante.importeNeto, comprobante.importeIva);
+  return ajustar(enOrden(grupos), comprobante.importeNeto, comprobante.importeIva);
 }

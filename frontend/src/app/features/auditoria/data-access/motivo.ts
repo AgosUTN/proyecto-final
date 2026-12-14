@@ -22,6 +22,9 @@ export const TEXTOS_ENTIDAD: Record<EntidadAuditada, string> = {
   TOLERANCIA_COMPRA: 'Tolerancias de compra',
   ORDEN_COMPRA: 'Orden de compra',
   PEDIDO: 'Pedido',
+  VENTA: 'Venta',
+  LINEA_VENTA: 'Línea de venta',
+  CUOTA: 'Cuota de venta',
   COMPROMISO_PAGO: 'Compromiso de pago',
 };
 

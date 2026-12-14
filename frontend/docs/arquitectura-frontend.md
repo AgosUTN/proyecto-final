@@ -66,7 +66,8 @@ externas que figuran en la tabla.** Mercado Pago se detalla en la sección 5.13.
 | Catálogo: categorías, productos, variantes, precios, descuentos | CUU9.1 a 9.5 |
 | Stock: consulta, movimientos, ajustes, sin rotación | CUU1.1, CUU9.5, CUU8.1, CUU8.2 |
 | Ventas: mostrador, redes sociales, mayoristas, cuotas, comprobantes | CUU1.1 a 1.3, CUU12.1, CUU7.1 a 7.5 |
-| Tienda online propia (rutas públicas) y cuenta del cliente | CUU2.1, CUU2.3 |
+| Tienda online en Tiendanube: publicación del catálogo, el precio y el stock | CUU2.1 |
+| Cuenta del cliente | CUU2.3 |
 | Pedidos y envíos | CUU2.2 |
 | Compras: órdenes, recepción, compromisos y pagos a proveedores | CUU4.1 a 4.4, CUU5.1 a 5.3, CUU6.1 a 6.3 |
 | Devoluciones | CUU10.1 a 10.4 |
@@ -76,14 +77,19 @@ externas que figuran en la tabla.** Mercado Pago se detalla en la sección 5.13.
 | Facturación electrónica con ARCA | — |
 | Envíos con Andreani | CUU2.2 |
 
-Integraciones externas dentro del alcance: Mercado Pago (sección 5.13), Mercado Libre, ARCA y Andreani. Mientras
+Integraciones externas dentro del alcance: Mercado Pago (sección 5.13), Mercado Libre, Tiendanube, ARCA y Andreani. Mientras
 una integración no esté implementada, su función se resuelve dentro del sistema (seguimiento de envíos manual) y las
 pantallas quedan preparadas para mostrar sus datos: canal Mercado Libre en las ventas, operador y seguimiento en los
 pedidos. La autorización de comprobantes ante ARCA está implementada: el backend la resuelve con un servicio simulado
 o con los servicios web de ARCA, según su configuración (convenciones de la API, sección 7.11), y las pantallas no
 cambian entre uno y otro.
 
-Fuera de alcance: OCR, Tiendanube, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
+La tienda online es Tiendanube, el canal `ECOMMERCE_PROPIO` (decisiones de implementación, `PUBLICACION_TIENDANUBE`):
+el sistema publica el catálogo, el precio y el stock, y no tiene una tienda propia con rutas públicas. La conexión de
+la tienda y la publicación se resuelven con un servicio simulado o con la API de Tiendanube, según la configuración del
+backend (convenciones de la API, sección 7.12).
+
+Fuera de alcance: OCR, envío de comprobantes y avisos por correo electrónico, y chatbot. Sus funciones se
 resuelven dentro del sistema: documentos cargados a mano y avisos visibles en la aplicación. El correo electrónico se
 usa solo para la seguridad de la cuenta: los códigos de verificación y el aviso de contraseña modificada (sección 5.6).
 
@@ -288,8 +294,8 @@ frontend/src/
       │  ├─ usuarios/          usuarios y roles
       │  ├─ categorias/        árbol de categorías
       │  ├─ descuentos/        promociones y descuentos
-      │  └─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
-      ├─ tienda/               rutas públicas: catálogo, ficha, carrito, checkout
+      │  ├─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
+      │  └─ integraciones/     Tiendanube: productos agregados, envío, precio en la tienda, sincronización y compras
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
       ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
@@ -509,6 +515,7 @@ rol tiene los permisos que le asigna el administrador.
 | `ventas:registrar` (mostrador y redes sociales) | ✔ | ✔ | | |
 | `ventas:leer` | ✔ | ✔ | | ✔ |
 | `ventas:cancelar` | ✔ | | | |
+| `ventas:editar` (venta no facturada y compras de la tienda con un problema) | ✔ | | | |
 | `mayoristas:administrar` (clientes, ventas, cobros) | ✔ | | | |
 | `devoluciones:registrar` (solicitud y reintegro) / `devoluciones:verificar` (recepción) | ✔ | ✔ | ✔ | |
 | `devoluciones:evaluar` (evaluación y rechazo en la recepción) | ✔ | | | |
@@ -740,6 +747,11 @@ location /        { try_files $uri $uri/ /index.html; }
 Al servir todo desde el mismo origen no se requiere configuración de CORS. El `Dockerfile` multi-stage actual se
 mantiene.
 
+En desarrollo, el servidor de Angular atiende por HTTPS (`ng serve --ssl`, con un certificado propio que el navegador
+pide aceptar la primera vez), como en producción: la vinculación con Tiendanube redirige a
+`https://<origen>/api/tiendanube-retorno` (convenciones de la API, sección 7.12), y llevarla a producción solo cambia
+el origen.
+
 ### 5.13 Mercado Pago
 
 - Se usa en el mostrador para débito y crédito (CUU1.2) y en los reintegros de devoluciones cobradas por esa vía
@@ -770,7 +782,14 @@ Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `co
 venta, Medios de pago, Política de devolución, Datos fiscales, Tolerancias de compra, Vencimientos y Tarifas de envío: `/config/parametros`,
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales`,
 `/config/parametros/tolerancias-de-compra`, `/config/parametros/vencimientos` y `/config/parametros/tarifas-de-envio`; las tarifas, una por provincia, y el
-monto mínimo del envío gratuito se editan en un drawer), `auditoria`,
+monto mínimo del envío gratuito se editan en un drawer; la ruta anterior
+`/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (una pestaña por
+integración, hoy Tiendanube: `/config/integraciones/tiendanube`, con el estado de la integración y los productos
+agregados, filtros por estado, envío de los seleccionados o de todos con su avance y precio en la tienda en un drawer;
+`/config/integraciones/tiendanube/compras`, con las compras de la tienda importadas como ventas, filtros por estado y
+entrega, importación en el momento y el reintento o el descarte de las compras con problema; y
+`/config/integraciones/tiendanube/configuracion`, con las secciones Aplicación, Tienda y Sincronización, que incluye la
+verificación de la tienda y la importación de las compras), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; la ficha incluye la cuenta corriente, con los saldos,
 las cuotas por factura y los movimientos, para quien tiene `compras:gestionar`), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
 búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
@@ -789,7 +808,9 @@ filtro por estado; alta, edición y consulta en un drawer, con alcance en toda l
 una variante, porcentaje o importe por unidad, cantidad mínima por línea y vigencia; cancelación desde la fila), `inventario/productos` (listado con filtros, entre ellos el tipo, y acciones masivas; alta de un bien o de un
 servicio, que no se cambia después; edición con variantes, precio y costo con vigencia, fotos por variante, tolerancias
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
-stock, no tiene precio de venta y se activa sin fotos), `inventario/stock`
+stock, no tiene precio de venta y se activa sin fotos; «Agregar a integración» de un bien desde la cabecera del
+formulario, con su estado en Tiendanube y la opción de quitarlo, y desde el listado, con la columna «Tienda online», la
+acción de la fila y la acción masiva; agregarlo no envía nada: la publicación se opera desde `config/integraciones`), `inventario/stock`
 (pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `inventario/sin-rotacion` (variantes con stock y sin ventas en los últimos 30, 60 o 90
 días, con la búsqueda, el filtro por categoría, los días sin venta y el valor inmovilizado al costo vigente, cuyo total
@@ -814,8 +835,8 @@ vencimiento; ficha en `/compras/compromisos/:id/ver` con la factura de origen, l
 para registrar el pago, con el interés a la fecha y el saldo a favor, y para abrir y resolver un reclamo; agenda de las
 cuotas vencidas y por vencer, agrupadas por día; el ítem del menú informa su cantidad con `contador`),
 `ventas/mayoristas` (listado y formulario de alta y edición de clientes mayoristas, este último
-en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras y el cobro total o parcial de
-cuotas en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
+en `/ventas/mayoristas/:id/editar`; ficha del cliente con su cuenta corriente, sus compras, el cobro total o parcial de
+cuotas con su recibo y los cobros registrados, que se anulan desde su fila, en `/ventas/mayoristas/:id`; venta mayorista con precios específicos, costo de envío propuesto por la tarifa de la provincia de entrega y cuotas pactadas en
 `/ventas/mayoristas/:id/venta`),
 `ventas/mostrador` (ticket con búsqueda de variantes y líneas editables, cobro con cualquier medio de pago, panel del
 cobro con código QR para débito y crédito, cobro rechazado, ticket o factura con los datos del comprador y atajos de
@@ -827,11 +848,16 @@ provincia y se puede cambiar, cobro con cualquier medio de
 pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
-emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura, el enlace a su pedido con su estado para quien gestiona los pedidos, «Solicitar devolución» en la venta entregada o con una devolución parcial y «Ver devoluciones» en la que tiene devoluciones procesadas) y
+emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; la venta de la tienda online muestra su compra en Tiendanube y no se cobra
+ni se cancela desde el sistema; nota de crédito parcial, por una devolución de productos o un ajuste, en
+`/ventas/:id/nota-de-credito`, con el reintegro al cliente o el descuento de sus cuotas; saldo sin acreditar, reintegros pendientes y plazo de arrepentimiento en el detalle; edición de una venta no facturada en `/ventas/:id/editar`, con sus líneas, su comprador y su
+entrega o, en la mayorista, sus cuotas y su crédito, el medio de pago y el motivo, y con la diferencia a cobrar o a
+devolver; historial de cambios en el detalle, junto a los movimientos de stock; registro como venta de una compra de la
+tienda con un problema en `/ventas/compras/:id/completar`; el enlace a su pedido con su estado para quien gestiona los pedidos, «Solicitar devolución» en la venta entregada o con una devolución parcial y «Ver devoluciones» en la que tiene devoluciones procesadas) y
 `ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
-y facturación en lote de las ventas seleccionadas, que informa las facturas pendientes de autorización y el motivo del
+y facturación en lote de las ventas seleccionadas, con el plazo para facturar cada una, que informa las facturas pendientes de autorización y el motivo del
 último rechazo de ARCA de cada venta) y `ventas/pedidos` (listado con búsqueda y filtros por estado y operador
 logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados marcados; detalle en
 `/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
@@ -844,7 +870,10 @@ lo que queda por devolver y el motivo, limitado a los imputables al negocio fuer
 `/ventas/devoluciones/:id` con la línea, los importes, lo que cancela de las cuotas pendientes y lo que se reintegra, y
 los paneles de la solicitud, la evaluación, la recepción, el reintegro y la venta; la evaluación, la recepción con la
 aptitud de la mercadería, el rechazo en la recepción y el reintegro con su método y su referencia se registran en
-drawers, cada uno con su permiso, y la nota de crédito anulada se emite nuevamente). El resto muestra
+drawers, cada uno con su permiso, y la nota de crédito anulada se emite nuevamente; si el procesador de pagos no
+concreta el reintegro, la devolución queda procesada con el reintegro pendiente, que se resuelve en el mismo drawer; la
+compra de la tienda online solo admite el reintegro en la tienda; la solicitud y la nota de crédito directa informan las
+unidades que tomó el otro camino, y la edición de una venta con envío avisa que su pedido se actualiza). El resto muestra
 `PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
@@ -861,9 +890,9 @@ sesión no tiene `productos:editar`.
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
 | `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio | CUU12.1 | `ventas:registrar` |
-| `ventas/historial` | `/ventas` | Listado, detalle con comprobante y cuotas (mockup 04), cancelación | — | `ventas:leer`; el detalle, también `ventas:registrar` |
+| `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación, nota de crédito parcial (mockups 175 a 192) y registro de una compra de la tienda con un problema (mockups 162 a 171) | — | `ventas:leer`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`); la nota de crédito, `ventas:cancelar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
-| `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas | CUU7.1 a 7.5 | `mayoristas:administrar` |
+| `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas con recibo (mockups 208 a 215) | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Listado, solicitud sobre una venta entregada, detalle con la evaluación, la recepción, el reintegro y la nota de crédito | CUU10.1 a 10.4 | `devoluciones:*`; la solicitud y el reintegro, `devoluciones:registrar`; la evaluación y el rechazo en la recepción, `devoluciones:evaluar`; la recepción, `devoluciones:verificar` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA, el reintento de la autorización pendiente y la anulación del comprobante pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar`; la anulación, `ventas:cancelar` |
 | `inventario/productos` | `/inventario/productos` | Listado, `form-page`, variantes con fotos, historial de precios | CUU9.1, 9.2, 9.4 | `productos:leer` |
@@ -879,7 +908,7 @@ sesión no tiene `productos:editar`.
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
 | `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
-| `tienda` | `/tienda` | Catálogo, ficha, carrito con reserva, checkout (requiere propuesta visual propia) | CUU2.1 | Público |
+| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda, compras de la tienda importadas como ventas y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar`; descartar una compra, `ventas:cancelar`; completarla o editar su venta, `ventas:editar` |
 | `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |

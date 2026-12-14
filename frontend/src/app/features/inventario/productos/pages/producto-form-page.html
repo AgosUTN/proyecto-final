@@ -6,6 +6,14 @@
       }
     </ng-container>
     <ng-container cabecera-acciones>
+      @if (muestraIntegracion()) {
+        <app-menu-acciones
+          texto="Agregar a integración"
+          etiqueta="Agregar a integración"
+          [deshabilitado]="cambiandoIntegracion()"
+          [acciones]="opcionesIntegracion()"
+        />
+      }
       @if (producto(); as p) {
         @if (!lectura()) {
           @if (p.activo) {

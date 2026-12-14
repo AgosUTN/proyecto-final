@@ -26,6 +26,7 @@ import {
   Identificacion,
   campoConError,
   condicionExigeCuit,
+  condicionExigeDomicilio,
   erroresDeReceptor,
   identificacionesDe,
   receptorDe,
@@ -33,14 +34,17 @@ import {
 } from '@core/ventas/receptor';
 import {
   CANTIDAD_MAXIMA,
-  LineaTicket,
   PRECIO_MAXIMO,
+  AVISO_PENDIENTES,
+  LineaTicket,
   atributosDe,
   calcularTicket,
   conDosDecimales,
   descuentoIndicadoDe,
   precioPuntualDe,
   textoDePromocion,
+  textoDeStock,
+  usaPendientes,
 } from '@core/ventas/ticket';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { verificadorCuitValido } from '@shared/forms/validators/cuit';
@@ -211,6 +215,9 @@ export default class MostradorPage {
   ];
   protected readonly claveFila = (linea: LineaTicket) => linea.varianteId;
   protected readonly descripcionFila = (linea: LineaTicket) => linea.producto;
+  protected readonly textoDeStock = textoDeStock;
+  protected readonly usaPendientes = usaPendientes;
+  protected readonly avisoPendientes = AVISO_PENDIENTES;
 
   protected readonly totales = computed(() => calcularTicket(this.store.lineas(), this.reglas()));
   /** Subtotal de cada línea, por variante. */
@@ -299,12 +306,16 @@ export default class MostradorPage {
     identificacion: 'NINGUNA' as Identificacion,
     numero: '',
     razonSocial: '',
+    domicilio: '',
   });
   private readonly datosComprador = toSignal(this.comprador.valueChanges, {
     initialValue: this.comprador.getRawValue(),
   });
   protected readonly condiciones = Object.entries(NOMBRE_CONDICION_IVA) as [CondicionIva, string][];
   /** La condición lleva factura A: exige CUIT y razón social (RNS-CMP-05). */
+  protected readonly exigeDomicilio = computed(() =>
+    condicionExigeDomicilio(this.datosComprador().condicionIva),
+  );
   protected readonly exigeCuit = computed(() =>
     condicionExigeCuit(this.datosComprador().condicionIva),
   );

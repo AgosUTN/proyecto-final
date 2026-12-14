@@ -12,6 +12,7 @@ import { BreadcrumbService } from '@core/navigation/breadcrumbs';
 import { DialogoService, ToastService } from '@shared/ui';
 import { DatosFactura } from '../components/emitir-factura';
 import {
+  CompraTiendaDto,
   ComprobanteDto,
   MovimientoDeVentaDto,
   VentaDetalleDto,
@@ -51,12 +52,20 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
     preciosIncluyenIva: true,
     cobroEnProceso: false,
     cobro: null,
+    cobrado: 16200,
+    diferenciaDeCobro: 0,
+    version: 0,
+    edicion: { editable: false, motivo: 'PLAZO_VENCIDO', hasta: null },
+    ediciones: [],
+    reintegrado: 0,
+    arrepentimiento: null,
     receptor: {
       cuit: null,
       razonSocial: null,
       condicionIva: null,
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: null,
     },
     clienteMayoristaId: null,
     entrega: null,
@@ -76,6 +85,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         subtotal: 16200,
         alicuotaIva: 21,
         estado: 'VIGENTE',
+        cantidadDevuelta: 0,
       },
     ],
     cuotas: [
@@ -84,6 +94,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         numeroCuota: 1,
         importe: 16200,
         importeCobrado: 16200,
+        importeAcreditado: 0,
         saldo: 0,
         fechaVencimiento: '2026-11-14',
         fechaPago: '2026-11-14T14:42:00.000Z',
@@ -103,6 +114,8 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
         codigoAutorizacion: null,
         motivoRechazoAutorizacion: null,
         comprobanteOriginalId: null,
+        saldo: null,
+        notaCredito: null,
       },
     ],
     ...cambios,
@@ -129,6 +142,8 @@ function facturada(
         codigoAutorizacion: null,
         motivoRechazoAutorizacion: null,
         comprobanteOriginalId: null,
+        saldo: null,
+        notaCredito: null,
         ...factura,
       },
     ],
@@ -247,6 +262,61 @@ async function crear(inicial: VentaDetalleDto | null = venta(), permisos: Permis
 describe('VentaDetallePage', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  it('RNS-VENTA-07: explica por qué la venta no se edita a quien tiene el permiso', async () => {
+    const cancelada = venta({ edicion: { editable: false, motivo: 'CANCELADA', hasta: null } });
+    const { texto } = await crear(cancelada, [...TODOS, 'ventas:editar']);
+    expect(texto()).toContain('La venta está cancelada y no admite modificaciones.');
+    TestBed.resetTestingModule();
+    expect((await crear(cancelada)).texto()).not.toContain('no admite modificaciones');
+  });
+
+  it('RNS-VENTA-07: ofrece editar solo la venta que lo admite, con su permiso', async () => {
+    const editable = venta({ edicion: { editable: true, motivo: null, hasta: null } });
+    const enlace = (raiz: HTMLElement) =>
+      [...raiz.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Editar venta');
+
+    const { raiz } = await crear(editable, [...TODOS, 'ventas:editar']);
+    expect(enlace(raiz)?.getAttribute('href')).toBe('/ventas/412/editar');
+    TestBed.resetTestingModule();
+    expect(enlace((await crear(editable)).raiz)).toBeUndefined();
+    TestBed.resetTestingModule();
+    expect(enlace((await crear(venta(), [...TODOS, 'ventas:editar'])).raiz)).toBeUndefined();
+  });
+
+  it('muestra el historial de cambios y la diferencia de dinero de una venta editada', async () => {
+    const { texto, raiz } = await crear(
+      venta({
+        totalNeto: 10800,
+        diferenciaDeCobro: -5400,
+        version: 1,
+        ediciones: [
+          {
+            id: 1,
+            fecha: '2026-11-14T15:10:00.000Z',
+            usuario: 'rsosa',
+            motivo: 'Se cobró una copa de más.',
+            totalAnterior: 16200,
+            totalNuevo: 10800,
+            cambios: [
+              { dato: 'Cantidad', detalle: 'Copa de vino', anterior: '3', nuevo: '2' },
+              { dato: 'Producto quitado', detalle: 'Jarra', anterior: '1 unidad', nuevo: null },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const historial = raiz.querySelector(
+      'app-tabla[etiqueta="Historial de cambios de la venta"]',
+    ) as HTMLElement;
+    expect(historial.textContent).toContain('rsosa');
+    expect(historial.textContent).toContain('Motivo: Se cobró una copa de más.');
+    expect(historial.textContent).toContain('Cantidad');
+    expect(historial.textContent).toContain('—');
+    expect(historial.textContent).not.toContain('No informado');
+    expect(texto()).toMatch(/A devolver\s*\$5\.400/);
+  });
+
   it('muestra las líneas, los totales, el comprobante y el pago de la venta', async () => {
     const { texto, panel, raiz } = await crear();
 
@@ -287,6 +357,7 @@ describe('VentaDetallePage', () => {
           condicionIva: 'RESPONSABLE_INSCRIPTO',
           tipoDocumento: null,
           numeroDocumento: null,
+          domicilio: null,
         },
         cuotas: [
           {
@@ -294,6 +365,7 @@ describe('VentaDetallePage', () => {
             numeroCuota: 1,
             importe: 8100,
             importeCobrado: 3000,
+            importeAcreditado: 0,
             saldo: 5100,
             fechaVencimiento: '2026-11-20',
             fechaPago: null,
@@ -304,6 +376,7 @@ describe('VentaDetallePage', () => {
             numeroCuota: 2,
             importe: 8100,
             importeCobrado: 0,
+            importeAcreditado: 0,
             saldo: 8100,
             fechaVencimiento: '2026-12-20',
             fechaPago: null,
@@ -354,6 +427,7 @@ describe('VentaDetallePage', () => {
       condicionIva: 'RESPONSABLE_INSCRIPTO' as const,
       tipoDocumento: null,
       numeroDocumento: null,
+      domicilio: null,
     };
     datos.facturar(receptor).subscribe((factura) => cierre.next(factura));
     const solicitud = backend.expectOne('comprobantes/facturar');
@@ -695,6 +769,82 @@ describe('VentaDetallePage', () => {
     expect(raiz.querySelector('#otro-medio')).toBeNull();
   });
 
+  it('muestra la nota de crédito parcial, su reintegro y el plazo de arrepentimiento', async () => {
+    const base = venta();
+    const factura = {
+      ...base.comprobantes[0],
+      id: 8,
+      tipo: 'FACTURA' as const,
+      denominacion: 'Factura B 0001-00000008',
+      importeTotal: 16200,
+      tipoAutorizacion: 'CAE' as const,
+      saldo: 10800,
+    };
+    const { texto, panel, raiz, backend } = await crear(
+      venta({
+        estado: 'DEVOLUCION_PARCIAL',
+        estadoFacturacion: 'FACTURADA',
+        canal: 'REDES_SOCIALES',
+        reintegrado: 0,
+        arrepentimiento: { dias: 10, hasta: '2026-11-24', vigente: true },
+        lineas: [{ ...base.lineas[0], estado: 'DEVOLUCION_PARCIAL', cantidadDevuelta: 1 }],
+        comprobantes: [
+          factura,
+          {
+            ...factura,
+            id: 10,
+            tipo: 'NOTA_CREDITO',
+            denominacion: 'Nota de crédito B 0001-00000001',
+            importeTotal: 5400,
+            saldo: null,
+            comprobanteOriginalId: 8,
+            notaCredito: {
+              clase: 'DEVOLUCION',
+              usuario: 'lgomez',
+              motivo: 'CAMBIO_OPINION',
+              detalle: null,
+              formaReintegro: 'REINTEGRO_PROCESADOR',
+              importeReintegro: 5400,
+              fechaReintegro: null,
+              reintegroPendiente: true,
+            },
+          },
+        ],
+      }),
+      ['ventas:leer', 'ventas:cancelar'],
+    );
+
+    expect(texto()).toContain('1 de 3 devuelta');
+    expect(texto()).toMatch(/Plazo de arrepentimiento\s*Hasta el 24\/11\/2026/);
+    const comprobantes = panel('Comprobantes').textContent!.replace(/\s+/g, ' ');
+    expect(comprobantes).toContain('-$5.400');
+    expect(comprobantes).toContain('Sobre Factura B 0001-00000008. Cambio de opinión.');
+    expect(comprobantes).toContain('Saldo sin acreditar: $10.800');
+    expect(comprobantes).toContain('Reintegro pendiente: $5.400');
+    expect(
+      [...raiz.querySelectorAll('a')]
+        .find((a) => a.textContent?.trim() === 'Emitir nota de crédito')
+        ?.getAttribute('href'),
+    ).toBe('/ventas/412/nota-de-credito');
+
+    (
+      raiz.querySelector(
+        'button[aria-label="Registrar el reintegro de Nota de crédito B 0001-00000001"]',
+      ) as HTMLButtonElement
+    ).click();
+    await esperar();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent?.includes('Registrar la entrega en efectivo'))!
+      .click();
+    await esperar();
+    const reintegro = backend.expectOne('comprobantes/10/reintegrar');
+    expect(reintegro.request.body).toEqual({ formaReintegro: 'DINERO_EFECTIVO' });
+    reintegro.flush({ datos: {} });
+    await esperar();
+    backend.expectOne('ventas/412').flush({ datos: venta() });
+    await esperar();
+  });
+
   it('RNS-MOV-08: muestra los movimientos de stock de la venta a quien consulta el stock', async () => {
     const { responderMovimientos, tablaMovimientos } = await crear(venta(), [
       'ventas:leer',
@@ -705,7 +855,7 @@ describe('VentaDetallePage', () => {
     const params = solicitud.request.params;
     expect(params.get('ventaId')).toBe('412');
     expect(params.get('orden')).toBe('fecha');
-    expect(params.get('direccion')).toBe('asc');
+    expect(params.get('direccion')).toBe('desc');
     const contenido = tablaMovimientos().textContent!.replace(/\s+/g, ' ');
     expect(contenido).toContain('1 movimiento');
     expect(tablaMovimientos().querySelector('a')?.getAttribute('href')).toBe(
@@ -869,5 +1019,66 @@ describe('VentaDetallePage', () => {
     await esperar();
 
     expect(texto()).toContain('La venta no existe');
+  });
+
+  describe('venta de la tienda online', () => {
+    const COMPRA: CompraTiendaDto = {
+      id: 7,
+      idExterno: '900001',
+      numero: '1050',
+      fechaCompra: '2026-12-06T14:05:00.000Z',
+      comprador: 'Luciana Ferreyra',
+      documento: '30123456',
+      entrega: 'ENVIO',
+      medioPago: 'CREDITO',
+      medioInformado: 'Mercado Pago · tarjeta de crédito',
+      total: 110380,
+      diferencia: 0,
+      venta: { id: 412, numero: 'V-00412', estado: 'COMPLETADA' },
+      estado: 'PAGADA',
+      motivo: null,
+      fechaPago: '2026-12-06T14:05:00.000Z',
+      fechaCancelacion: null,
+      descartadaPor: null,
+      fechaImportacion: '2026-12-06T14:07:00.000Z',
+      fechaCambioEnTienda: null,
+      url: 'https://bazar.mitiendanube.com/admin/orders/900001',
+    };
+    const deLaTienda = (cambios: Partial<VentaDetalleDto> = {}) =>
+      venta({ canal: 'ECOMMERCE_PROPIO', vendedor: null, ...cambios });
+
+    it('decisión COMPRA_TIENDANUBE: muestra la compra de Tiendanube y no ofrece cancelar la venta', async () => {
+      const f = await crear(deLaTienda());
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: COMPRA });
+      await esperar();
+      expect(f.texto()).toContain(
+        'con la compra n.º 1050 de Tiendanube. La cancelación se realiza desde Tiendanube.',
+      );
+      const tienda = f.panel('Tienda online').textContent?.replace(/\s+/g, ' ');
+      expect(tienda).toContain('N.º 1050');
+      expect(tienda).toContain('Mercado Pago · tarjeta de crédito');
+      expect(tienda).toContain('Pagada');
+      expect(f.panel('Pago').textContent).toContain('Tiendanube');
+      expect(f.boton('Cancelar venta')).toBeUndefined();
+      expect(f.boton('Emitir factura')).toBeDefined();
+    });
+
+    it('la venta pendiente de pago en la tienda no informa un cobro rechazado ni ofrece cobrarla', async () => {
+      const f = await crear(deLaTienda({ estado: 'PENDIENTE', cobroEnProceso: false }));
+      f.backend
+        .expectOne('tiendanube/compras/venta/412')
+        .flush({ datos: { ...COMPRA, estado: 'PENDIENTE_PAGO', fechaPago: null } });
+      await esperar();
+      expect(f.texto()).not.toContain('El cobro fue rechazado.');
+      expect(f.boton('Cobrar')).toBeUndefined();
+      expect(f.boton('Cancelar venta')).toBeUndefined();
+      expect(f.panel('Tienda online').textContent).toContain('Pendiente');
+    });
+
+    it('las demás ventas no consultan la compra de la tienda', async () => {
+      const f = await crear();
+      f.backend.expectNone('tiendanube/compras/venta/412');
+      expect(f.panel('Tienda online')).toBeUndefined();
+    });
   });
 });

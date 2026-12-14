@@ -59,9 +59,13 @@
   </app-alerta>
 }
 
+<app-secciones-pagina #paginas etiqueta="Secciones de la venta" [secciones]="secciones()" />
+
 <div class="detalle detalle--amplio redes">
   <div class="detalle__principal">
     <app-tabla
+      [appSeccionPagina]="paginas"
+      seccion="productos"
       etiqueta="Productos de la venta"
       [columnas]="columnas"
       [filas]="lineas()"
@@ -85,10 +89,13 @@
         <span class="celda-principal">{{ l.producto }}</span>
         <span class="celda-secundaria num"
           >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
-          <span [class.linea-venta__falta-texto]="!bloqueado() && l.cantidad > l.disponible"
-            >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
-          ></span
+          <span [class.linea-venta__falta-texto]="!bloqueado() && l.cantidad > l.disponible">{{
+            textoDeStock(l)
+          }}</span></span
         >
+        @if (!bloqueado() && usaPendientes(l)) {
+          <span class="celda-secundaria linea-venta__pendiente">{{ avisoPendientes }}</span>
+        }
         @if (textoDePromocion(l); as promocion) {
           <span class="celda-secundaria">{{ promocion }}</span>
         }
@@ -172,25 +179,84 @@
       />
     </app-tabla>
 
-    <app-panel titulo="Entrega">
+    <app-panel titulo="Comprador" [appSeccionPagina]="paginas" seccion="cliente">
+      @if (!bloqueado() && !compradorExigido()) {
+        <button
+          panel-acciones
+          appBoton="terciario"
+          tamanio="sm"
+          type="button"
+          (click)="alternarComprador()"
+        >
+          {{ compradorAbierto() ? 'Quitar datos' : 'Informar datos' }}
+        </button>
+      }
+      @if (compradorVisible()) {
+        <form class="redes__comprador formulario" [formGroup]="comprador">
+          <app-campo etiqueta="Condición frente al IVA">
+            <select appInput formControlName="condicionIva">
+              @for (opcion of condiciones; track opcion[0]) {
+                <option [value]="opcion[0]">{{ opcion[1] }}</option>
+              }
+            </select>
+          </app-campo>
+          <app-campo etiqueta="Identificación" [error]="errores().identificacion ?? null">
+            <select appInput formControlName="identificacion">
+              @for (opcion of identificaciones(); track opcion[0]) {
+                <option [value]="opcion[0]">{{ opcion[1] }}</option>
+              }
+            </select>
+          </app-campo>
+          @if (!sinIdentificar()) {
+            <app-campo etiqueta="Número" obligatorio [error]="errores().numero ?? null">
+              <input appInput="num" formControlName="numero" autocomplete="off" maxlength="20" />
+            </app-campo>
+          }
+          <app-campo
+            [etiqueta]="etiquetaNombre()"
+            [obligatorio]="exigeCuit()"
+            [error]="errores().razonSocial ?? null"
+          >
+            <input appInput formControlName="razonSocial" autocomplete="off" maxlength="150" />
+          </app-campo>
+          @if (exigeDomicilio()) {
+            <app-campo
+              class="ocupa-todo"
+              etiqueta="Domicilio comercial"
+              obligatorio
+              [error]="errores().domicilio ?? null"
+            >
+              <input appInput formControlName="domicilio" autocomplete="off" maxlength="200" />
+            </app-campo>
+          }
+        </form>
+      } @else {
+        <p class="redes__nota">{{ notaComprador() }}</p>
+      }
+    </app-panel>
+
+    <app-panel titulo="Entrega" [appSeccionPagina]="paginas" seccion="cliente">
+      @if (!sinEnvio()) {
+        <app-segmentado
+          panel-acciones
+          etiqueta="Forma de entrega"
+          [opciones]="opcionesEntrega"
+          [valor]="modalidad()"
+          (valorChange)="elegirEntrega($event)"
+        />
+      }
       <div class="redes__entrega formulario" [formGroup]="envio">
         @if (sinEnvio()) {
           <p class="redes__nota">
             La venta se entrega en el local. El envío a domicilio se habilita en Configuración,
             Parámetros, Canales de venta.
           </p>
-        } @else {
-          <app-segmentado
-            class="redes__modalidad"
-            etiqueta="Forma de entrega"
-            [opciones]="opcionesEntrega"
-            [valor]="modalidad()"
-            (valorChange)="elegirEntrega($event)"
-          />
+        } @else if (!conEnvio()) {
+          <p class="redes__nota">La venta se retira en el local.</p>
         }
 
         @if (conEnvio()) {
-          <div class="grilla-campos" formGroupName="entrega">
+          <div class="grilla-campos grilla-campos--breves" formGroupName="entrega">
             <app-campo
               class="ocupa-2"
               etiqueta="Destinatario"
@@ -205,7 +271,6 @@
               />
             </app-campo>
             <app-campo
-              class="ocupa-2"
               etiqueta="Teléfono de contacto"
               [error]="
                 errorDe(
@@ -220,6 +285,24 @@
                 formControlName="telefonoContacto"
                 maxlength="30"
                 autocomplete="off"
+              />
+            </app-campo>
+            <app-campo
+              etiqueta="Costo de envío"
+              prefijo="$"
+              obligatorio
+              [ayuda]="envioPropuesto.ayuda()"
+              [error]="errorDe(envio.controls.totalEnvio)"
+            >
+              <input
+                appInput="num"
+                appImporte
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                name="totalEnvio"
+                [formControl]="envio.controls.totalEnvio"
+                (input)="envioPropuesto.editado.set(true)"
               />
             </app-campo>
             <app-campo
@@ -247,12 +330,10 @@
             <app-campo etiqueta="Número de documento" [error]="errorDocumento('numeroDocumento')">
               <input appInput formControlName="numeroDocumento" maxlength="20" autocomplete="off" />
             </app-campo>
-          </div>
 
-          <div class="grilla-campos" formGroupName="entrega">
             <ng-container formGroupName="direccion">
               <app-campo
-                class="ocupa-3"
+                class="ocupa-2"
                 etiqueta="Calle"
                 obligatorio
                 [error]="errorDe(direccion.controls.calle)"
@@ -269,10 +350,8 @@
                 <input appInput formControlName="departamento" maxlength="10" autocomplete="off" />
               </app-campo>
               <app-campo
-                class="ocupa-2"
                 etiqueta="Código postal"
                 obligatorio
-                ayuda="4 dígitos o CPA."
                 [error]="
                   errorDe(
                     direccion.controls.codigoPostal,
@@ -289,7 +368,6 @@
                 />
               </app-campo>
               <app-campo
-                class="ocupa-2"
                 etiqueta="Localidad"
                 obligatorio
                 [error]="errorDe(direccion.controls.localidad)"
@@ -297,7 +375,6 @@
                 <input appInput formControlName="localidad" maxlength="100" autocomplete="off" />
               </app-campo>
               <app-campo
-                class="ocupa-2"
                 etiqueta="Provincia"
                 obligatorio
                 [error]="errorDe(direccion.controls.provincia)"
@@ -311,33 +388,12 @@
               </app-campo>
             </ng-container>
           </div>
-
-          <div class="grilla-campos">
-            <app-campo
-              class="ocupa-2"
-              etiqueta="Costo de envío"
-              prefijo="$"
-              obligatorio
-              [ayuda]="envioPropuesto.ayuda()"
-              [error]="errorDe(envio.controls.totalEnvio)"
-            >
-              <input
-                appInput="num"
-                appImporte
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                formControlName="totalEnvio"
-                (input)="envioPropuesto.editado.set(true)"
-              />
-            </app-campo>
-          </div>
         }
       </div>
     </app-panel>
   </div>
 
-  <div class="detalle__lateral">
+  <div class="detalle__lateral" [appSeccionPagina]="paginas" seccion="cobro">
     <app-panel titulo="Cobro" [meta]="pendiente() ? 'Venta ' + pendiente()!.numero : resumen()">
       <div class="redes__cobro">
         @if (rechazado()) {
@@ -353,7 +409,7 @@
           <app-alerta tono="error" rol="alert">{{ mensaje }}</app-alerta>
         }
 
-        <div class="redes__grupo">
+        <div class="redes__grupo redes__totales">
           <app-totales [renglones]="renglones()" [total]="total() | ars" [nota]="notaTotales()" />
           @if (superaTicket() && !bloqueado() && comprobante() === 'TICKET') {
             <p class="redes__nota redes__nota--adv">
@@ -385,65 +441,6 @@
               [valor]="comprobante()"
               (valorChange)="elegirComprobante($event)"
             />
-          </div>
-
-          <div class="redes__grupo">
-            <span class="redes__grupo-cab"
-              >Datos del comprador
-              @if (!compradorExigido()) {
-                <button
-                  appBoton="terciario"
-                  tamanio="sm"
-                  type="button"
-                  (click)="alternarComprador()"
-                >
-                  {{ compradorAbierto() ? 'Quitar' : 'Informar' }}
-                </button>
-              }
-            </span>
-            @if (compradorVisible()) {
-              <form class="redes__comprador formulario" [formGroup]="comprador">
-                <app-campo etiqueta="Condición frente al IVA">
-                  <select appInput formControlName="condicionIva">
-                    @for (opcion of condiciones; track opcion[0]) {
-                      <option [value]="opcion[0]">{{ opcion[1] }}</option>
-                    }
-                  </select>
-                </app-campo>
-                <app-campo etiqueta="Identificación" [error]="errores().identificacion ?? null">
-                  <select appInput formControlName="identificacion">
-                    @for (opcion of identificaciones(); track opcion[0]) {
-                      <option [value]="opcion[0]">{{ opcion[1] }}</option>
-                    }
-                  </select>
-                </app-campo>
-                @if (!sinIdentificar()) {
-                  <app-campo etiqueta="Número" obligatorio [error]="errores().numero ?? null">
-                    <input
-                      appInput="num"
-                      formControlName="numero"
-                      autocomplete="off"
-                      maxlength="20"
-                    />
-                  </app-campo>
-                }
-                <app-campo
-                  [class.ocupa-todo]="sinIdentificar()"
-                  [etiqueta]="etiquetaNombre()"
-                  [obligatorio]="exigeCuit()"
-                  [error]="errores().razonSocial ?? null"
-                >
-                  <input
-                    appInput
-                    formControlName="razonSocial"
-                    autocomplete="off"
-                    maxlength="150"
-                  />
-                </app-campo>
-              </form>
-            } @else {
-              <p class="redes__nota">El ticket se emite a un consumidor final sin identificar.</p>
-            }
           </div>
         }
 

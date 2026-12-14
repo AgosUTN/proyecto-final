@@ -46,6 +46,7 @@ function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
     activo: true,
     disponible: 40,
     reservada: 0,
+    pendientePago: 0,
     pendiente: 0,
     totalProducto: 40,
     stockMinimoProducto: 0,
@@ -59,6 +60,9 @@ function variante(cambios: Partial<VarianteDto> = {}): VarianteDto {
 const FISCALES: DatosFiscalesDto = {
   cuit: '30712345671',
   razonSocial: 'Bazar de prueba S.R.L.',
+  domicilioComercial: null,
+  ingresosBrutos: null,
+  inicioActividades: null,
   condicionIva: 'RESPONSABLE_INSCRIPTO',
   puntoVenta: 1,
   alicuotaIvaGeneral: 21,

@@ -21,6 +21,7 @@ import {
   campoConError,
   compradorDe,
   condicionExigeCuit,
+  condicionExigeDomicilio,
   erroresDeReceptor,
   identificacionesDe,
   receptorDe,
@@ -50,6 +51,7 @@ const RECEPTOR_SIN_DATOS: Receptor = {
   condicionIva: null,
   tipoDocumento: null,
   numeroDocumento: null,
+  domicilio: null,
 };
 
 /**
@@ -109,6 +111,15 @@ const RECEPTOR_SIN_DATOS: Receptor = {
         >
           <input appInput formControlName="razonSocial" autocomplete="off" maxlength="150" />
         </app-campo>
+        @if (exigeDomicilio()) {
+          <app-campo
+            etiqueta="Domicilio comercial"
+            obligatorio
+            [error]="errores().domicilio ?? null"
+          >
+            <input appInput formControlName="domicilio" autocomplete="off" maxlength="200" />
+          </app-campo>
+        }
       </form>
       <ng-container drawer-pie>
         <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
@@ -144,6 +155,9 @@ export class EmitirFactura {
     initialValue: this.form.getRawValue(),
   });
   protected readonly exigeCuit = computed(() => condicionExigeCuit(this.comprador().condicionIva));
+  protected readonly exigeDomicilio = computed(() =>
+    condicionExigeDomicilio(this.comprador().condicionIva),
+  );
   protected readonly identificaciones = computed(() =>
     identificacionesDe(this.comprador().condicionIva),
   );

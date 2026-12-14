@@ -2,6 +2,8 @@ import { components } from '@core/http/generated/api';
 
 type Venta = components['schemas']['VentaFila'];
 type Comprobante = components['schemas']['ComprobanteFila'];
+type Publicacion = components['schemas']['PublicacionTiendanube'];
+type CompraTienda = components['schemas']['CompraTiendanube'];
 type OrdenCompra = components['schemas']['OrdenCompraFila'];
 type LineaRecepcion = components['schemas']['LineaRecepcion'];
 type Pedido = components['schemas']['PedidoFila'];
@@ -132,4 +134,39 @@ export function estadoDeAutorizacion(
   return motivoRechazo
     ? { texto: 'Rechazado por ARCA', tono: 'error' }
     : { texto: 'Pendiente de autorización', tono: 'adv' };
+}
+
+/** Compra de la tienda online importada como venta (decisiones de implementación, `COMPRA_TIENDANUBE`). */
+export const ESTADO_COMPRA_TIENDA: Record<CompraTienda['estado'], Estado> = {
+  PENDIENTE_PAGO: { texto: 'Pendiente de pago', tono: 'info' },
+  PAGADA: { texto: 'Pagada', tono: 'exito' },
+  CON_PROBLEMA: { texto: 'Con problema', tono: 'error' },
+  CANCELADA: { texto: 'Cancelada', tono: 'neutro' },
+  DESCARTADA: { texto: 'Descartada', tono: 'neutro' },
+};
+
+/**
+ * Publicación de un producto en la tienda online (decisiones de implementación, `PUBLICACION_TIENDANUBE`). `null`: el
+ * producto no está agregado a la integración.
+ */
+export const ESTADO_PUBLICACION: Record<NonNullable<Publicacion['estado']>, Estado> = {
+  SIN_ENVIAR: { texto: 'Sin enviar', tono: 'neutro' },
+  PUBLICANDO: { texto: 'Publicando', tono: 'info' },
+  PUBLICADO: { texto: 'Publicado', tono: 'exito' },
+  OCULTO: { texto: 'Oculto en la tienda', tono: 'neutro' },
+  ERROR: { texto: 'Con error', tono: 'error' },
+  DESVINCULADO: { texto: 'Desvinculado', tono: 'adv' },
+};
+
+/**
+ * Estado de la publicación de un producto agregado a la integración. Uno publicado con cambios sin enviar está
+ * «Pendiente de envío».
+ */
+export function estadoDePublicacion(
+  estado: NonNullable<Publicacion['estado']>,
+  pendiente = false,
+): Estado {
+  return pendiente && estado === 'PUBLICADO'
+    ? { texto: 'Pendiente de envío', tono: 'info' }
+    : ESTADO_PUBLICACION[estado];
 }

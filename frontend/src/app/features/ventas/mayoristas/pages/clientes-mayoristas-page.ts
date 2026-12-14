@@ -81,7 +81,7 @@ export default class ClientesMayoristasPage {
 
   protected readonly provincias = OPCIONES_PROVINCIA;
 
-  protected readonly query = pageQueryDesdeUrl({ orden: 'razonSocial' });
+  protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'razonSocial' });
   protected readonly lista = httpResource<Paginado<ClienteMayoristaFilaDto>>(() =>
     this.api.listarUrl(this.query()),
   );
@@ -116,6 +116,7 @@ export default class ClientesMayoristasPage {
     {
       clave: 'localidadEntrega',
       encabezado: 'Entrega',
+      secundaria: true,
       valor: (c) => textoDeLocalidad(c.localidadEntrega, c.provinciaEntrega),
     },
     {

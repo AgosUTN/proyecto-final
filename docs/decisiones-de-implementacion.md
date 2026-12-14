@@ -103,6 +103,193 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Al eliminar una foto se reordenan las restantes. Si era la última de la variante principal de un producto activo,
   el producto y sus variantes pasan a inactivos.
 
+## PUBLICACION_TIENDANUBE
+
+Entidades que el modelo de dominio no enumera: el vínculo técnico entre el catálogo del sistema y la tienda online en
+Tiendanube, que es el canal `ECOMMERCE_PROPIO` (sección `CANAL_VENTA y MEDIO_PAGO`), y la configuración de su
+sincronización.
+
+**Tablas técnicas**
+
+- Como `acceso_arca`: `aplicacion_tiendanube` (una sola fila: los datos de la aplicación del negocio en el portal de
+  socios de Tiendanube, con la clave secreta cifrada), `conexion_tiendanube` (una sola fila: la tienda vinculada y su
+  credencial cifrada), `sincronizacion_tiendanube` (una sola fila: la configuración de la sincronización),
+  `publicacion_tiendanube` (una por producto agregado), `variante_tiendanube` (una por variante), `foto_tiendanube`
+  (una por foto) y `categoria_tiendanube` (una por categoría). Guardan el identificador que asigna Tiendanube, como
+  texto. No se auditan.
+- El vínculo de una variante se guarda por su identificador, nunca por el SKU, porque el SKU cambia al editar los
+  atributos.
+
+**Configuración**
+
+- Se administra en Configuración › Integraciones › Tiendanube, con el permiso `parametros:editar`. Parámetros no tiene
+  una pestaña de Tiendanube.
+- Los datos de la aplicación (identificador, clave secreta, nombre y correo electrónico de contacto) se configuran ahí,
+  no en el entorno. Cambiar el identificador desvincula la tienda, porque su credencial la otorgó la aplicación
+  anterior.
+- Las categorías de Tiendanube se importan desde la configuración: cada una se vincula con la categoría del sistema que
+  tiene su nombre bajo la misma categoría superior o, si no existe, se crea con las reglas de las categorías (RNS-CAT).
+  Las que esas reglas impiden crear, como una subcategoría de una categoría con productos (RNS-CAT-06), se informan con
+  su motivo y no se importan. Sin descripción en Tiendanube, se crea con «Categoría importada de Tiendanube.».
+- Los parámetros de la sincronización no tienen valores iniciales: la sincronización automática está desactivada, la
+  frecuencia sin elegir, el stock de seguridad vacío y la hora de la actualización diaria vacía. El sistema no supone
+  ninguno.
+- La frecuencia es obligatoria para activar la sincronización automática (`TIENDANUBE_FRECUENCIA_REQUERIDA`). Es una
+  sola y rige para todo: la importación de las compras y el envío de los productos. Valores admitidos: cada 1, 5, 15 o
+  30 minutos, cada 1, 2, 4 u 8 horas y una vez por día.
+- El stock de seguridad son unidades por variante que no se publican: el stock publicado es el disponible menos el
+  stock de seguridad, nunca menor que 0. Vacío equivale a 0. Cambiarlo deja pendientes todos los productos publicados.
+- Sin hora de actualización diaria, no hay actualización diaria.
+
+**Productos agregados**
+
+- Un producto se agrega a la integración desde su formulario («Agregar a integración», en la cabecera) o desde el
+  listado de productos (acción de la fila y acción masiva), con el permiso `productos:editar`. Agregarlo no envía nada:
+  queda en estado `SIN_ENVIAR`.
+- Un servicio no se agrega (sección `PRODUCTO`): se informa con su motivo, como los demás productos omitidos.
+- La primera publicación es siempre manual, desde Integraciones («Actualizar seleccionados» o «Actualizar todos»).
+  Después, los cambios se envían solos si la sincronización automática está activa; si no, se envían desde
+  Integraciones.
+- Quitar un producto de la integración pide confirmación. Si el producto está en Tiendanube, se elimina de la tienda;
+  si Tiendanube no lo elimina, el producto sigue agregado. Si ya no existía en Tiendanube, solo se quita. El producto se
+  conserva en el sistema.
+- **Precio en la tienda:** cada producto agregado puede tener un precio propio para la tienda, por ejemplo para cubrir
+  la comisión del canal, con el permiso `precios:editar`. Vacío, se publica el precio de venta vigente. No modifica el
+  precio de venta del mostrador ni su historial (sección `PRODUCTO_PRECIO y PRODUCTO_COSTO`), y el descuento vigente se
+  aplica sobre él.
+
+**Qué se publica**
+
+- El sistema es la fuente de los datos que publica: nombre, descripción, categoría, variantes, precio, stock, peso,
+  medidas y fotos. Un cambio de esos datos hecho en el panel de Tiendanube se reemplaza en el siguiente envío.
+- Solo se publican bienes activos con un precio mayor que 0, el de la tienda o el de venta vigente.
+- Se publican las variantes activas. Cada una lleva el precio del producto, con impuestos incluidos; como precio
+  promocional, ese precio con el descuento vigente para una unidad (sección `LINEA_VENTA`), si lo tiene; su stock
+  publicado, el peso del producto y sus medidas. Un producto sin peso o sin medidas se publica, con un aviso.
+- Atributos: Tamaño, Color y Material, en ese orden, solo los que tiene alguna variante del producto. Una variante sin
+  valor en un atributo publicado lo publica como «Único».
+- La descripción se publica como texto, con cada línea en un párrafo.
+- Fotos: primero las de la variante principal y después las de cada variante, en su orden. Cada variante se muestra
+  con su primera foto, o con la de la principal si no tiene propias (RNS-STK-05).
+- Categoría: se publica la del producto. La rama de categorías que falte se crea en Tiendanube, de la raíz a la hoja;
+  una categoría de Tiendanube con el mismo nombre bajo la misma categoría superior se vincula en lugar de crear otra.
+- Antes de publicar un producto por primera vez se busca en Tiendanube por el SKU de sus variantes. Si ya existe un
+  producto con alguno de esos SKU, la publicación se rechaza (`TIENDANUBE_SKU_EXISTENTE`), para no duplicarlo.
+
+**Estados**
+
+- `SIN_ENVIAR` (agregado, nunca enviado), `PUBLICANDO`, `PUBLICADO`, `OCULTO` (el producto se desactivó o se dio de baja
+  en el sistema), `ERROR` (con el motivo que informa Tiendanube) y `DESVINCULADO` (el producto ya no existe en
+  Tiendanube).
+- **Pendiente de envío:** un producto publicado con cambios que todavía no se enviaron. No es un estado propio: se
+  muestra como «Pendiente de envío» y tiene su filtro en Integraciones.
+
+**Sincronización**
+
+- Dejan pendiente un producto publicado: la edición de sus datos, variantes o fotos, el registro de un precio, todo
+  movimiento de stock de sus variantes (ventas, cancelaciones y ajustes, dentro de la misma transacción) y el cambio de
+  su precio en la tienda. Un producto sin enviar no queda pendiente.
+- El envío no se hace al registrar el cambio: un proceso del backend revisa cada 30 segundos los pendientes y los
+  envía de a uno, sin una transacción abierta. Con la sincronización automática, envía los pendientes cuando pasó la
+  frecuencia desde la sincronización automática anterior; sin ella, solo los que se solicitaron desde Integraciones,
+  que no esperan la frecuencia ni postergan la siguiente sincronización automática.
+- Si la importación de las compras está activa (sección `COMPRA_TIENDANUBE`), se realiza antes de todo envío,
+  automático o solicitado, y de la verificación de la tienda, para que el stock publicado descuente lo vendido.
+- Si llega un cambio mientras el producto se envía, queda pendiente para el envío siguiente.
+- Si solo cambiaron el precio o el stock, se actualizan solo las variantes. Un envío sin cambios respecto del anterior
+  no se repite.
+- Ninguna solicitud a Tiendanube se hace con una transacción abierta: el estado se registra antes y después, cada vez
+  en su propia transacción.
+- Un rechazo de Tiendanube deja el producto en `ERROR`, con el motivo, hasta el próximo cambio o envío solicitado. Sin
+  respuesta de Tiendanube, el producto queda en `ERROR` y pendiente, y se reintenta con una espera creciente: 1, 2, 4,
+  8, 16, 32 y, desde entonces, 60 minutos.
+- Desactivar o dar de baja un producto publicado lo oculta en Tiendanube; activarlo de nuevo lo publica con sus datos
+  actuales. Se hace después de confirmar el cambio y sin demorarlo: si Tiendanube no responde, la publicación queda en
+  `ERROR` y enviarla de nuevo reintenta ocultar el producto. Un producto que nunca se envió no genera solicitudes.
+- **Actualización diaria:** a la hora configurada (hora de Argentina), todos los productos publicados quedan pendientes,
+  para que rijan los precios programados y los descuentos del día, y se verifica la tienda.
+- **Verificación de la tienda:** se ejecuta con la actualización diaria o desde la configuración. Recorre los
+  productos de Tiendanube: el producto publicado que ya no existe en la tienda queda `DESVINCULADO`; el que tiene un
+  precio, un precio promocional o un stock distinto del que corresponde se envía de nuevo, porque manda el sistema; y
+  se informan los productos de la tienda sin vínculo con el sistema. Se conserva el resultado de la última
+  verificación.
+
+**Baja**
+
+- Dar de baja en el sistema un producto publicado, lógica o física, lo oculta en Tiendanube y no lo elimina. Las filas
+  de vínculo se eliminan con su producto, variante, foto o categoría.
+- Un producto se elimina de Tiendanube solo al quitarlo de la integración.
+- Un producto eliminado en Tiendanube sigue en el sistema: su publicación pasa a `DESVINCULADO`. Agregarlo de nuevo lo
+  deja sin enviar.
+- Desvincular la tienda elimina la credencial y conserva los vínculos como referencia.
+
+## COMPRA_TIENDANUBE
+
+Entidad técnica que el modelo de dominio no enumera: cada compra de la tienda online en Tiendanube que el sistema
+importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
+
+**Tabla técnica**
+
+- `compra_tiendanube`: una fila por compra importada, con el identificador que asigna Tiendanube (texto), su número, el
+  comprador y su documento, la forma de entrega, el medio de pago, el total, la venta registrada (0..1), el estado, el
+  motivo de un problema y la diferencia de redondeo. No se audita.
+
+**Importación**
+
+- Se activa en Configuración › Integraciones › Tiendanube, con el día desde el que se importan las compras, obligatorio
+  para activarla. Las compras anteriores a ese día no se importan.
+- Requiere la tienda vinculada con el permiso de lectura de órdenes de Tiendanube (`read_orders`). Sin él, la
+  importación no se realiza y la configuración lo advierte.
+- Es parte de la sincronización automática y usa su frecuencia: no tiene una propia. Sin la sincronización automática,
+  las compras se importan al solicitarlo desde su listado y antes de un envío de productos o de la verificación de la
+  tienda. Lee las compras modificadas desde la importación anterior; no se usan notificaciones de Tiendanube.
+- Procesar de nuevo una compra ya importada no registra otra venta: solo aplica su pago o su cancelación.
+
+**Estados**
+
+- PENDIENTE_PAGO: la venta está registrada y PENDIENTE, a la espera del pago.
+- PAGADA: la venta está COMPLETADA o ENTREGADA.
+- CON_PROBLEMA: la compra no se registró o su pago no se aplicó; el motivo lo indica.
+- CANCELADA: la compra se canceló, se anuló o se abandonó en Tiendanube; su venta, si la tenía, se cancela.
+- DESCARTADA: la compra se descartó desde el sistema.
+
+**Reglas**
+
+- La compra se registra como venta PENDIENTE al importarse, sin reservar stock (RNS-VMO-01), y la venta se completa
+  cuando Tiendanube informa el pago (sección `VENTA`).
+- Una compra que llega cancelada o anulada sin haberse registrado no genera una venta.
+- La compra queda CON_PROBLEMA, sin venta, si uno de sus productos no está vinculado con una variante del sistema, si su
+  total no coincide con los productos y el envío, si el documento del comprador no es un DNI ni un CUIT válido o si la
+  dirección de entrega no se reconoce.
+- El total de la compra se separa en productos y envío. El envío es el que pagó el comprador y se registra en
+  `total_envio`. El descuento de la tienda, como el de un medio de pago, se aplica a los productos, con un porcentaje
+  por línea. La factura incluye los dos conceptos y su total es el importe cobrado.
+- Una compra con un retiro personalizado de la tienda se entrega en el local y no exige una dirección. La que se envía a
+  un punto de retiro de un transportista, como la sucursal de un correo, es una venta con envío cuya dirección de entrega
+  es la de ese punto.
+- Si al registrarse el pago el stock no alcanza (RNS-VMO-03) o una variante está inactiva, la venta sigue PENDIENTE y
+  la compra queda CON_PROBLEMA, con el producto en el motivo.
+- Reintentar una compra con problema la lee de nuevo en Tiendanube y la procesa. Se reintenta después de resolver su
+  motivo.
+- Completar una compra con problema que no tiene venta, con el permiso de editar ventas: se indican las variantes del
+  sistema que corresponden a sus productos, y se corrigen los datos del comprador y los de la entrega. La variante se
+  elige solo para esa compra: no vincula el producto con la tienda. La venta se registra con el importe cobrado por la
+  tienda, que no se modifica, y con su pago si Tiendanube ya lo informó.
+- Una compra con problema cuya venta está PENDIENTE se resuelve editando la venta (sección `VENTA`) y reintentando la
+  compra.
+- Una compra que cambia en Tiendanube después de registrarse como venta (productos, importes, comprador o entrega) no
+  modifica la venta: la compra conserva la fecha de ese cambio y lo informa en su listado y en el detalle de la venta. El
+  pago, la cancelación y la anulación se siguen aplicando.
+- Descartar una compra con problema, con el permiso de cancelar ventas, cancela su venta pendiente y deja de procesar la
+  compra. La compra se conserva en Tiendanube, donde se cancela y se reintegra el pago. Es irreversible y registra quién
+  la descartó.
+- El listado de compras se consulta con el permiso `parametros:editar`; el detalle de la venta muestra su compra a quien
+  consulta las ventas.
+
+**Baja**
+
+- No se elimina. Las filas se conservan aunque se desvincule la tienda.
+
 ## PRODUCTO_PRECIO y PRODUCTO_COSTO
 
 **Reglas**
@@ -176,6 +363,9 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - `/cantidad_pendiente` es la suma, por variante, de la cantidad pendiente de sus líneas de órdenes de compra ENVIADA o
   PARCIALMENTE_RECIBIDA: la solicitada menos la recibida (sección `ORDEN_COMPRA`). Las órdenes canceladas, completadas
   o cerradas con faltante no suman.
+- Unidades pendientes de pago: la suma de las cantidades de la variante en ventas PENDIENTE, que todavía no descontaron el
+  stock. Es un dato informativo, que se calcula al consultarlo y acompaña al disponible en la consulta de stock y al
+  cargar una venta. No reserva las unidades ni impide venderlas.
 - Una variante se informa «sin stock» con `cantidad_disponible` en 0, y «stock bajo» cuando la suma de las variantes
   de su producto es menor que `PRODUCTO.stock_minimo`.
 - No se registra la ubicación en depósito: CUU1.1 la devuelve en la consulta de stock, pero no figura en las reglas
@@ -204,11 +394,16 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - El tipo define el signo de la cantidad (RNS-MOV-06): positiva en ENTRADA_COMPRA, DEVOLUCIÓN y REVERSION_VENTA;
   negativa en las ventas y en PÉRDIDA; positiva o negativa, nunca 0, en AJUSTE_INVENTARIO. REVERSION_VENTA revierte
   los movimientos de una venta cancelada.
+- Edición de una venta cobrada (sección `VENTA`): registra un movimiento por la diferencia de cada variante. Las unidades
+  que se agregan llevan el tipo del canal de la venta y las que se quitan, REVERSION_VENTA, con el motivo «Edición de la
+  venta» y su número. Los movimientos anteriores no se modifican, de modo que una línea puede tener más de dos. La
+  edición se rechaza si el stock no alcanza para lo que se agrega (RNS-VMO-03).
 - `motivo` es obligatorio en AJUSTE_INVENTARIO y PÉRDIDA (RNS-MOV-03).
 - El ajuste manual (CUU9.5) registra un AJUSTE_INVENTARIO o una PÉRDIDA. La cantidad se ingresa como diferencia o como
   cantidad contada; en ese caso, el sistema calcula la diferencia con el stock registrado.
 - Registra el usuario que lo generó (RNS-MOV-04): cada movimiento se asocia con 0..1 `USUARIO`, relación que el
-  diagrama no dibuja. Los movimientos automáticos, como las ventas de Mercado Libre, no tienen usuario.
+  diagrama no dibuja. Los movimientos automáticos, como los de las ventas de Mercado Libre y de la tienda online, no
+  tienen usuario, aunque un usuario solicite la importación que los origina.
 - Los movimientos de una venta y los de su cancelación informan la venta que los originó, a través de su línea
   (RNS-MOV-08). El historial de movimientos muestra su número y admite filtrarlos por ella; el detalle de la venta los
   lista para quien consulta el stock.
@@ -275,7 +470,8 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   en cero. Una variante figura en una sola línea.
 - Venta con envío (CUU12.1): en las ventas que registra un vendedor, la venta lleva pedido cuando se registra con sus
   datos de entrega; sin ellos, se retira en el local. `requiere_envio` del canal indica si esos datos se admiten
-  (RNS-CAN-01). En los demás canales, la venta lleva pedido si su canal tiene `requiere_envio`.
+  (RNS-CAN-01). En la tienda online, la venta lleva pedido si la compra se envía a domicilio y se entrega en el local
+  si se retira. En los demás canales, la venta lleva pedido si su canal tiene `requiere_envio`.
 - Atributos nuevos y opcionales `nombre_destinatario` (hasta 150 caracteres), `telefono_contacto` (hasta 30
   caracteres, opcional) y `direccion_destino` (tipo `Direccion`): los datos de entrega de la venta con envío. Llevan
   los nombres de `PEDIDO`, que los copia al crearse cuando la venta se completa. El destinatario y la dirección se
@@ -307,7 +503,74 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   registra la venta, que es quien administra a los clientes mayoristas. La autorización no se guarda: la venta conserva
   a su vendedor.
 - Un cliente suspendido por mora no compra, con o sin autorización (RNS-CLI-05; CUU7.2).
-- Es un evento de negocio: no se audita (RNS-AUD-05).
+- Venta de la tienda online (`ECOMMERCE_PROPIO`): ingresa con la importación de las compras de Tiendanube (sección
+  `COMPRA_TIENDANUBE`). No tiene vendedor y su `fecha_venta` es la de la compra en la tienda. Queda PENDIENTE, sin
+  reservar stock, hasta que Tiendanube informa el pago; entonces descuenta el stock (VENTA_ECOMMERCE), su cuota queda
+  pagada y pasa a COMPLETADA o, si se retira en el local, a ENTREGADA.
+- El cobro de la venta de la tienda online lo hace Tiendanube: el procesador de pagos no interviene, y en el sistema no
+  se confirma el cobro ni se cambia el medio de pago.
+- La venta de la tienda online queda PENDIENTE_FACTURACION. El receptor es consumidor final, identificado con el DNI o
+  el CUIT que informó el comprador en la tienda.
+- Los precios de sus líneas son los que cobró la tienda. Si los precios del negocio no incluyen el IVA
+  (`DATOS_FISCALES`), se registran sin él.
+- Es un evento de negocio: no se audita (RNS-AUD-05), salvo su edición (sección `OBJETO_AUDITORIA`).
+
+**Arrepentimiento**
+
+- Las ventas de redes sociales, de la tienda online y de Mercado Libre son ventas a distancia: el comprador las revoca sin
+  indicar un motivo dentro del plazo de `POLITICA_DEVOLUCION`, contado en días corridos desde la entrega (Ley 24.240,
+  artículo 34). Las ventas mayoristas no son relaciones de consumo y no tienen arrepentimiento.
+- Atributo nuevo `dias_arrepentimiento`: el plazo vigente al registrar la venta, con un mínimo de 10 días. Un cambio
+  posterior de la política no lo modifica.
+- El plazo corre desde el cobro de la venta que se retira en el local. El de una venta con pedido corre desde la
+  `fecha_entrega` del pedido; mientras no se conozca, se considera vigente.
+- Un solo cálculo informa el plazo en el detalle de la venta, en la nota de crédito y en la solicitud de devolución
+  (sección `DEVOLUCIÓN`). El comprobante de una venta con pedido se emite antes de la entrega: informa los días del
+  plazo, sin su último día.
+- La nota de crédito por arrepentimiento acredita también el envío, porque la revocación no tiene costo para el
+  comprador.
+
+**Datos del comprador**
+
+- Atributo nuevo `domicilio_receptor`, de hasta 200 caracteres: domicilio comercial del comprador. Es obligatorio si su
+  condición frente al IVA no es CONSUMIDOR_FINAL, porque la factura debe informarlo (RG 1415). La venta mayorista toma el
+  domicilio fiscal del cliente.
+
+**Edición**
+
+- Reemplaza RNS-VENTA-07, RNS-VENTA-10 y RNS-VENTA-11 en la inmutabilidad de los importes: una venta registrada se
+  edita para corregir lo que se cargó, mientras no esté facturada. Fuera de una edición, sus precios, subtotales y
+  totales siguen congelados.
+- Requiere el permiso `ventas:editar` y un motivo, obligatorio, de hasta 255 caracteres. La edición de una venta
+  mayorista requiere además el permiso de administrar a los clientes mayoristas.
+- Una venta se edita si no está FACTURADA, no está CANCELADA, no tiene devoluciones procesadas ni en curso y su pedido
+  no se despachó: DESPACHADO, NO_ENTREGADO y ENTREGADO lo impiden, porque la mercadería ya salió. Con una factura
+  pendiente de autorización, antes se anula la factura (sección `COMPROBANTE`).
+- Esos impedimentos se informan en el detalle de la venta (`edicion.motivo`: PEDIDO_DESPACHADO, PEDIDO_ENTREGADO,
+  DEVOLUCION_EN_CURSO, CON_DEVOLUCIONES) y se controlan otra vez al guardar, con la venta bloqueada: pedidos y
+  devoluciones rechazan la edición desde su manejador del evento EDITADA.
+- Plazo: una venta PENDIENTE se edita sin límite de tiempo, salvo que tenga un cobro en proceso. Una venta cobrada se
+  edita dentro de las 72 horas desde que se completó, con cualquier medio de pago y en todos los canales. El atributo
+  nuevo `fecha_completada` registra ese momento; en una venta anterior a ese atributo se considera la fecha de su pago
+  o, sin ella, la de la venta.
+- Se modifican los productos, sus cantidades, precios y descuentos, los datos del comprador y los de la entrega. El
+  número, la fecha, el canal, el vendedor y el cliente mayorista no cambian.
+- Medio de pago: se corrige salvo que el cobro lo haya hecho el procesador de pagos o la tienda online. Una venta ya
+  cobrada no pasa a un medio que requiere procesamiento.
+- Los importes se calculan como al registrar la venta. Cada línea que se conserva mantiene su `alicuota_iva`, y la
+  venta, la forma en que se calculó su IVA. Un producto que se inactivó después de la venta se conserva, sin superar la
+  cantidad registrada.
+- Una venta que se edita queda PENDIENTE_FACTURACION si el nuevo total supera `monto_maximo_ticket` o si se informa el
+  CUIT del comprador; en los demás casos conserva su `estado_facturacion`.
+- Al agregar los datos de entrega, la venta cobrada pasa a COMPLETADA y lleva pedido; al quitarlos, pasa a ENTREGADA. El
+  pedido se actualiza con la venta en la misma transacción (sección `PEDIDO`, «Edición de la venta»).
+- Diferencia con lo cobrado: el sistema informa el importe a devolver o a cobrar en el detalle de esa venta y al
+  editarla. No condiciona ninguna operación, no se muestra en otras pantallas y no se registra cómo se resolvió.
+- Dos ediciones simultáneas no se pisan: la que se guarda en segundo lugar se rechaza (`VENTA_MODIFICADA`).
+- Venta de la tienda online: se edita con las mismas reglas. La edición no se informa a Tiendanube y una importación
+  posterior no la modifica (sección `COMPRA_TIENDANUBE`).
+- Historial: la tabla técnica `edicion_venta` guarda de cada edición la venta, el usuario, la fecha, el motivo, el total
+  anterior y el nuevo, y los datos modificados con sus valores. Se consulta en el detalle de la venta.
 
 **Baja**
 
@@ -316,11 +579,15 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   requiere el permiso de cancelar ventas.
 - Una venta ENTREGADA que lleva pedido (regla «Venta con envío») no se cancela y solo se revierte por devolución.
 - Al cancelarse, todas sus líneas pasan a CANCELADA y sus cuotas se conservan.
-- Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por el importe de
-  la cuota. Si el procesador no lo reintegra, la venta no se cancela. La referencia del reintegro no se guarda: la
-  conserva el procesador.
+- Reintegro: si el cobro lo hizo el procesador de pagos y está aprobado, la cancelación lo reintegra por lo
+  efectivamente cobrado, aunque una edición haya modificado el importe de la cuota, menos lo que ya reintegraron sus
+  notas de crédito. Si el procesador no lo reintegra, la venta no se cancela. La referencia del reintegro no se guarda:
+  la conserva el procesador.
 - Cobro en proceso: la cancelación de la venta cancela primero el cobro. Si el procesador informa que ya se aprobó, lo
   reintegra. Si no admite su cancelación y tampoco informa el resultado, la venta no se cancela.
+- La venta de la tienda online no se cancela desde el sistema. Se cancela cuando su compra se cancela o se anula en
+  Tiendanube, o cuando se descarta la compra (sección `COMPRA_TIENDANUBE`). La cancelación revierte el stock
+  descontado y emite la nota de crédito de su comprobante, sin reintegrar el cobro, que se reintegra en Tiendanube.
 
 ## LINEA_VENTA
 
@@ -342,11 +609,19 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   ese módulo no exista, ninguna línea tiene un descuento vigente.
 - Una línea de un servicio se rechaza con `VENTA_VARIANTE_SERVICIO` en el campo `lineas.<i>.varianteId`, en todos los
   canales: un servicio solo se usa en compras (sección `PRODUCTO`). Por lo mismo, no tiene descuento vigente.
+- Edición de la venta (sección `VENTA`): la línea que se conserva cambia su cantidad, su precio o su descuento. La que se
+  quita de una venta PENDIENTE se elimina. La que se quita de una venta cobrada pasa a CANCELADA, con el atributo nuevo
+  `quitada` en verdadero: conserva sus movimientos de stock y no forma parte de los importes, del detalle ni de los
+  comprobantes. Una variante figura en una sola línea que no esté quitada.
 - La línea no guarda qué promoción originó su descuento: `LINEA_VENTA` no tiene una relación con `DESCUENTO` en el
   modelo de dominio.
 - Atributo nuevo `alicuota_iva`: porcentaje de IVA aplicado a la línea, de 0 a 100. Queda congelado al registrar la
   venta, como el precio y el subtotal (RNS-VENTA-10 y RNS-VENTA-11): la factura que se emite más adelante lo toma de
   ahí y discrimina el IVA por alícuota, aunque el producto o los datos fiscales hayan cambiado.
+- Venta de la tienda online: las líneas de una misma variante se registran en una, con el precio unitario promedio. El
+  descuento de la compra (cupones y promociones de Tiendanube) se reparte entre las líneas en proporción a su importe,
+  como el porcentaje de cada una, con dos decimales. La diferencia de redondeo entre lo cobrado por Tiendanube y el
+  total de la venta se informa en la compra (sección `COMPRA_TIENDANUBE`). No se aplican descuentos vigentes.
 
 ## CANAL_VENTA y MEDIO_PAGO
 
@@ -355,10 +630,17 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 - Lista fija: las filas se crean al arrancar y solo se editan. No tienen alta ni baja por la API.
 - Valor inicial de `requiere_envio`: verdadero en MERCADO_LIBRE, ECOMMERCE_PROPIO y REDES_SOCIALES, y falso en
   MOSTRADOR y VENTA_MANUAL_MAYORISTA.
+- ECOMMERCE_PROPIO es la tienda online en Tiendanube, que reemplaza a la tienda online propia (CUU2.1): el catálogo,
+  el precio y el stock se publican desde el sistema (sección `PUBLICACION_TIENDANUBE`) y los pedidos ingresan por la
+  integración (RNS-CAN-02).
 - Reemplaza RNS-MPG-01: los medios de pago son los cuatro del modelo de dominio (EFECTIVO, DEBITO, CREDITO y
   TRANSFERENCIA). El cobro pasa por el procesador de pagos cuando el medio tiene `requiere_procesamiento` en
   verdadero; en los demás, lo confirma el empleado. Valores iniciales: verdadero en DEBITO y CREDITO, y falso en
   EFECTIVO y TRANSFERENCIA.
+- Medio de pago de una venta de la tienda online, según el que informa Tiendanube: tarjeta de crédito, CREDITO; tarjeta
+  de débito, DEBITO; efectivo, Rapipago y Pago Fácil, EFECTIVO; transferencia, incluida la transferencia manual que
+  confirma el negocio, Pix, dinero en cuenta y cualquier otro medio, TRANSFERENCIA. La compra conserva el medio que
+  informó Tiendanube.
 - Procesador de pagos simulado: sigue disponible para el desarrollo y las pruebas, sin comunicarse con ningún servicio.
   Rechaza los cobros cuyo importe termina en ,99, para poder probar el rechazo.
 - D04 · Cobro presencial con Mercado Pago: el procesador de pagos es Mercado Pago, con Código QR en el modelo dinámico
@@ -384,11 +666,21 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
 
 - Atributo nuevo `importe_cobrado`: lo cobrado de la cuota, de 0 a `importe`. Resuelve el cobro parcial de CUU7.5
   (camino 1.a): un cobro por menos del saldo se acumula y la cuota sigue sin `fecha_pago`; cuando lo cobrado alcanza
-  el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`.
-- Saldo de una cuota: `importe` − `importe_cobrado`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
+  el importe, se registra `fecha_pago` y la cuota queda pagada (RNS-CUO-04). En una cuota pagada es igual a `importe`,
+  salvo que la venta se haya editado.
+- Saldo de una cuota: lo que resta cobrar de su `importe`; 0 si tiene `fecha_pago`. La deuda del cliente mayorista
   (RNS-CLI-07) es la suma de los saldos de sus cuotas impagas, de modo que un cobro parcial la reduce.
-- De los cobros parciales se guarda el acumulado, no la fecha ni el importe de cada uno.
+- La cuota guarda el acumulado de lo cobrado. La fecha, el importe y el medio de cada cobro figuran en su recibo
+  (sección `RECIBO`).
 - Un cobro no supera el saldo de la cuota.
+- Atributo nuevo `importe_acreditado`: lo que una nota de crédito descontó de una cuota con saldo, por cualquiera de los
+  dos caminos de devolución (sección `DEVOLUCIÓN`). El saldo de la cuota es `importe` − `importe_cobrado` −
+  `importe_acreditado`; cuando llega a 0, la cuota queda pagada, con la fecha del descuento. Reduce la deuda y libera
+  crédito como un cobro, pero no es un cobro: no entró dinero, de modo que un recibo, la diferencia de cobro de una
+  edición y el reintegro de una cancelación no lo cuentan.
+- Orden del descuento: desde la última cuota hacia la primera, el que usaba el módulo de devoluciones. La nota directa
+  guarda lo descontado de cada cuota para restituirlo si se anula. La cuota no recibe una `referencia_pago_externa`:
+  ese dato identifica el cobro del procesador de pagos, que la cancelación reintegraría.
 - Una cuota con un cobro parcial sigue vencida si pasó su vencimiento (RNS-CUO-04), y el cliente, suspendido
   (RNS-CLI-05).
 - Solo se registran cobros sobre cuotas de ventas mayoristas no canceladas. Las cuotas de las demás ventas se pagan al
@@ -402,6 +694,14 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   QR del cobro en proceso y el momento en que vence. El procesador informa el código solo al crear el cobro, y se guarda
   para volver a mostrarlo. Se borran, junto con `referencia_pago_externa`, cuando el cobro se rechaza, vence o se
   cancela; con el cobro aprobado se borran y se conserva la referencia.
+- Edición de una venta de contado (sección `VENTA`): `importe` toma el nuevo total (RNS-CUO-02) e `importe_cobrado`
+  conserva lo que se cobró. La cuota pagada sigue pagada.
+- Edición de una venta mayorista: las cuotas pagadas no cambian y las impagas se pactan de nuevo, de modo que la suma de
+  todas sea el nuevo total. Una cuota con un cobro parcial no baja de lo cobrado.
+    - Si lo que queda a crédito aumenta, rigen el límite de crédito y la suspensión por mora, con la autorización expresa
+      que admite el registro (RNS-CLI-03 y RNS-CLI-05).
+    - Si el nuevo total es menor que lo cobrado, no quedan cuotas impagas: el total se asigna a las cuotas cobradas, en
+      orden, y la diferencia se informa como importe a devolver.
 
 ## COMPROBANTE
 
@@ -470,15 +770,65 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   validez fiscal, y el archivo del comprobante lo indica.
 - Reglas provisorias del simulador, para probar los demás resultados: rechaza los comprobantes cuyo importe termina
   en ,97 y no responde la primera solicitud de los que terminan en ,98, que el reintento autoriza.
-- Nota de crédito parcial (devolución): sus importes neto, exento e IVA son proporcionales a los del comprobante
-  original. La nota por el saldo lleva lo que resta de cada uno, de modo que las notas suman exactamente el original.
+- Nota de crédito parcial: la emite quien cancela ventas (`ventas:cancelar`) para los casos que se resuelven en el acto.
+  Las devoluciones que requieren una solicitud y su evaluación se registran en el módulo de devoluciones, que emite la
+  nota con el mismo servicio.
+    - La admite una venta COMPLETADA, ENTREGADA o con una devolución anterior, mientras quede saldo sin acreditar. Se
+      emite sobre la factura autorizada. Sobre el TICKET, solo si la venta no debe facturarse (SIN_FACTURAR): una venta
+      PENDIENTE_FACTURACION se factura antes.
+    - Acredita una devolución de productos (unidades de cada línea y, si corresponde, el envío) o un ajuste (descuento,
+      bonificación, diferencia de precio u otro concepto, con su importe y su detalle). Toda nota indica su motivo.
+    - Las unidades devueltas de una línea, entre las notas y las devoluciones en curso o procesadas, no superan las
+      vendidas (RNS-DEV-01 y RNS-DEV-03; sección `DEVOLUCIÓN`). El importe de n unidades es lo que se pagó por la línea
+      por n dividido su cantidad, y la última devolución, por cualquier camino, toma el resto. El envío se acredita una
+      sola vez entre los dos caminos.
+    - El total de las notas no supera el del comprobante original, menos lo comprometido por las devoluciones que
+      todavía no tienen su nota. El IVA de una devolución es el de sus líneas; el de un
+      ajuste, proporcional al del original. La nota por el saldo lleva lo que resta de cada importe, de modo que las notas
+      suman exactamente el original.
+    - De las unidades devueltas se indica cuántas vuelven al stock, con un movimiento DEVOLUCION. Se propone 0 si el
+      motivo es un defecto de fabricación o un daño en el envío.
+    - La línea y la venta pasan a DEVOLUCION_PARCIAL o DEVOLUCION_TOTAL según las unidades devueltas por las notas y por
+      las devoluciones procesadas. Un ajuste no cambia el estado.
+    - Reintegro (RNS-DEV-04): en efectivo, por transferencia, por el procesador de pagos si la venta se cobró con él, o en
+      la tienda online, que cobró sus compras y es el único reintegro de una compra de Tiendanube. En una venta mayorista,
+      la nota descuenta primero las cuotas sin cobrar, desde la última, como una devolución (sección `CUOTA`), y solo se
+      devuelve lo que excede.
+    - El procesador de pagos reintegra cuando la nota está autorizada. Si no lo concreta, la nota se conserva y su
+      reintegro queda pendiente, hasta que se repite o se registra la devolución por otro medio. Una nota cuyo importe ya
+      reintegró el procesador no se anula.
+    - Una venta con una nota de crédito no se edita y, si la nota es sobre su TICKET, tampoco se factura. Su
+      cancelación acredita el saldo restante.
+    - Su detalle (motivo, unidades, forma y fecha de reintegro) se guarda en una tabla técnica, fuera del modelo de
+      dominio.
 - `archivo_pdf`: el archivo se genera la primera vez que se pide y queda guardado. El de un comprobante pendiente se
   genera de nuevo cuando ARCA lo autoriza; el de un comprobante autorizado lleva su CAE, el vencimiento del CAE y el
-  código QR que exige ARCA. El TICKET y sus notas van en tira de 80 mm; las facturas y sus notas, en hoja A4. La letra A muestra los importes sin IVA y lo discrimina al pie; las
-  demás, con el IVA incluido y el IVA contenido al pie.
+  código QR que exige ARCA. El TICKET va en tira de 80 mm; las facturas y todas las notas, en hoja A4. El mostrador
+  imprime la factura en tira de 80 mm, con los mismos datos, para entregarla en el acto.
+- Formato de las facturas y las notas (RG 1415 y RG 4540): la palabra «ORIGINAL»; el negocio con su domicilio comercial,
+  condición frente al IVA, CUIT, Ingresos Brutos e inicio de actividades (sección `DATOS_FISCALES`); la letra con el
+  código de ARCA; la numeración y la fecha; el receptor y la condición de venta.
+    - La letra A muestra los importes sin IVA y lo discrimina por alícuota al pie. La letra B lleva el IVA incluido e
+      informa al pie el «IVA Contenido» y los «Otros Impuestos Nacionales Indirectos», que son siempre 0, con la leyenda
+      del Régimen de Transparencia Fiscal al Consumidor (Ley 27.743).
+    - Una nota informa el comprobante asociado, con su fecha, y el motivo: la anulación total de la venta o una
+      devolución parcial.
+    - La nota de un TICKET lleva la letra X, sin código de ARCA, y la leyenda «DOCUMENTO NO VÁLIDO COMO FACTURA». La X es
+      solo del archivo: la letra registrada es NO APLICA.
+    - El receptor lleva su domicilio comercial (atributo nuevo y opcional `domicilio_receptor`, sección `VENTA`). Un
+      consumidor final sin identificar figura como «A CONSUMIDOR FINAL».
+    - El comprobante de una venta a distancia informa el plazo de arrepentimiento (sección `VENTA`).
+    - Mientras falte un dato del negocio, el archivo se genera en cada pedido y no queda guardado.
+- Plazo para facturar (RG 1415): una venta pendiente de facturación se factura hasta el último día del mes de su entrega.
+  El listado de pendientes informa ese día y advierte las ventas fuera de plazo, que se facturan igual, con la fecha del
+  día de emisión.
 - Una factura B o C por un importe igual o mayor que `monto_identificacion_consumidor_final` exige identificar al
   comprador, según el importe que fija ARCA. Sin CUIT, se lo identifica con los atributos nuevos y opcionales
   `tipo_documento_receptor` y `numero_documento_receptor`, que la factura toma de la venta (sección `VENTA`).
+- Edición de una venta con TICKET (sección `VENTA`): el TICKET conserva su número y su `fecha_emision`, toma los importes
+  y el receptor nuevos y registra la corrección en el atributo nuevo y opcional `fecha_correccion`. Su archivo se genera
+  de nuevo con la leyenda «Corregido el» y esa fecha. No se emite una nota de crédito: es un comprobante interno que no
+  se informa a ARCA.
 - Cancelación de una venta que solo tiene TICKET: se emite una NOTA_CREDITO que referencia el TICKET, con letra NO
   APLICA. Es un comprobante interno y no se informa a ARCA. Si la venta tiene factura, la nota referencia la factura.
 - Cada nota referencia exactamente un comprobante original de la misma venta y lleva su letra; un comprobante
@@ -486,6 +836,22 @@ alcance. Complementan a las reglas de negocio (RNS) de la Entrega 3 y al modelo 
   de dominio).
 - NOTA_DEBITO se conserva como valor de `tipo`, pero el sistema no la emite: ningún caso de uso la genera.
 - El envío de comprobantes por correo electrónico queda fuera del alcance.
+
+## RECIBO
+
+No figura en el modelo de dominio. Documenta cada cobro de una cuota de una venta mayorista.
+
+**Reglas**
+
+- Todo cobro de una cuota registrado desde la cuenta corriente emite un recibo, en la misma operación. El cobro indica
+  el medio de pago, EFECTIVO o TRANSFERENCIA, y admite una referencia de hasta 100 caracteres. Lo cobrado al registrar
+  la venta consta en su comprobante y no lleva recibo.
+- Guarda la fecha, el cliente, la venta, el número de cuota y la cantidad de cuotas, el vencimiento, el saldo anterior,
+  el importe, el medio de pago, la referencia y quien lo registró. Su número es correlativo (`R-00031`).
+- Es un documento interno: lleva la letra X, la leyenda «DOCUMENTO NO VÁLIDO COMO FACTURA» y el importe en letras. No se
+  informa a ARCA. Requiere la razón social y el CUIT del negocio.
+- Anulación: la cuota vuelve a adeudar el importe y el recibo se conserva, con la fecha y el usuario de la anulación. No
+  se anula el de una venta cancelada ni uno cuyo importe ya reintegró una nota de crédito. Un recibo no se edita.
 
 ## DATOS_FISCALES
 
@@ -498,6 +864,9 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   Se crea vacío.
 - `razon_social`: de 1 a 150 caracteres. Se crea vacía.
 - No se registran ventas mientras `cuit` o `razon_social` estén vacíos.
+- `domicilio_comercial` (hasta 150 caracteres), `ingresos_brutos` (hasta 30: el número de inscripción o la condición de
+  no contribuyente) e `inicio_actividades` (fecha sin hora): figuran en las facturas y sus notas. Son opcionales, se
+  crean vacíos y no condicionan el registro de ventas; Parámetros advierte los que faltan.
 - `condicion_iva`: RESPONSABLE_INSCRIPTO, MONOTRIBUTISTA o EXENTO. Define la letra de las facturas (sección
   `COMPROBANTE`). Valor inicial: RESPONSABLE_INSCRIPTO.
 - `punto_venta`: el de los comprobantes que emite el sistema (RNS-CMP-07). Valor inicial: 1.
@@ -519,8 +888,21 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - La registra un empleado con `devoluciones:registrar` (CUU10.1). La solicitud iniciada por el propio cliente queda
   fuera del alcance.
 - Solo se solicita sobre una venta ENTREGADA o en DEVOLUCION_PARCIAL (RNS-DEV-11).
+- Dos caminos: la nota de crédito parcial desde el detalle de la venta (`ventas:cancelar`, sección `COMPROBANTE`) y el
+  circuito de este módulo (`devoluciones:*`). Se conservan los dos, con una sola cuenta de unidades e importes por línea
+  (`ventas-devueltas.ts`): las notas directas, las devoluciones en curso y las procesadas. Las rechazadas no cuentan.
+  La misma unidad, el mismo importe y el mismo envío no se devuelven dos veces por ningún camino.
 - `cantidad_devuelta`: de 1 en adelante. La suma de las cantidades de las devoluciones de la línea, sin contar las
-  RECHAZADA ni las RECHAZADA_EN_RECEPCION, no supera la cantidad vendida (RNS-DEV-01 y RNS-DEV-03).
+  RECHAZADA ni las RECHAZADA_EN_RECEPCION, más las unidades de las notas directas, no supera la cantidad vendida
+  (RNS-DEV-01 y RNS-DEV-03). La devolución que completa la línea lleva lo que no tomaron las demás ni las notas.
+- La nota directa no toma las unidades ni el importe de una devolución en curso, ni siquiera con un ajuste: su saldo
+  descuenta lo comprometido por las devoluciones que todavía no tienen nota.
+- El estado de la línea y de la venta (RNS-VENTA-05) se calcula una sola vez con las unidades de las notas directas y
+  de las devoluciones procesadas, también al anular una nota.
+- Stock: la devolución lo registra en la recepción y la nota directa, al emitirse. Como no comparten unidades, no se
+  registra dos veces.
+- Las dos operaciones bloquean la venta antes que la devolución o la nota, de modo que dos solicitudes simultáneas
+  sobre la misma línea se ordenan.
 - `fecha_devolucion`: la fecha en que se registra la solicitud.
 - El número de la devolución es su identificador, sin atributo propio, y es el código de gestión del trámite
   (CUU10.1). Se muestra con el prefijo «D-» y al menos cinco dígitos: «D-00012».
@@ -528,9 +910,10 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   PRODUCTO_EQUIVOCADO, DANADO_EN_ENVIO, CAMBIO_OPINION y OTRO. Los tres primeros son imputables al negocio
   (RNS-DEV-09, sección `EVALUACION`).
 - Plazo (RNS-DEV-07): DEFECTO_FABRICACION, PRODUCTO_EQUIVOCADO y DANADO_EN_ENVIO no tienen límite. CAMBIO_OPINION y
-  OTRO se solicitan hasta `dias_hasta_sin_motivo` días corridos desde la entrega (sección `POLITICA_DEVOLUCION`). La
-  entrega es la `fecha_entrega` del pedido o, en una venta sin pedido, el día de la venta, en la zona horaria de
-  Argentina.
+  OTRO se solicitan, en una venta a distancia, dentro de su plazo de arrepentimiento (`dias_arrepentimiento`, sección
+  `VENTA`) y, en las demás, la mayorista incluida, hasta `dias_hasta_sin_motivo` días (sección `POLITICA_DEVOLUCION`).
+  Se cuentan en días corridos desde la entrega: la `fecha_entrega` del pedido o, en una venta sin pedido, el día en que
+  se completó, en la zona horaria de Argentina.
 - `estado`, sin valores en el modelo de dominio: los de RNS-DEV-06, con las transiciones de RNS-DEV-08.
     - La solicitud se registra SOLICITADA y pasa a PENDIENTE_APROBACION en el mismo acto, porque toda solicitud se deriva
       a evaluación (CUU10.4).
@@ -551,10 +934,13 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
   pagos al medio de pago original (CUU10.3).
     - Se ofrecen DINERO_EFECTIVO, TRANSFERENCIA_BANCARIA y REINTEGRO_PROCESADOR. MERCADO_LIBRE_REVERSAL se ofrece en las
       ventas del canal MERCADO_LIBRE, desde su integración.
+    - Valor nuevo TIENDA_ONLINE: la compra de la tienda online (canal ECOMMERCE_PROPIO) la cobró Tiendanube, y es el
+      único método que admite, como en la nota directa. El sistema no ejecuta nada en Tiendanube: indica que el reintegro
+      se hace en la tienda y registra que se hizo, con su referencia opcional.
     - CREDITO_TIENDA y CUPON se conservan como valores, pero no se ofrecen: el sistema no registra saldos a favor de los
-      clientes y la tienda online queda fuera del alcance.
-    - Valor inicial: REINTEGRO_PROCESADOR si la venta se cobró por el procesador de pagos y DINERO_EFECTIVO en los demás
-      casos. Se cambia hasta que la devolución queda PROCESADA.
+      clientes.
+    - Valor inicial: TIENDA_ONLINE en una compra de la tienda online, REINTEGRO_PROCESADOR si la venta se cobró por el
+      procesador de pagos y DINERO_EFECTIVO en los demás casos. Se cambia hasta que la devolución queda PROCESADA.
 - Recepción (CUU10.2): quien tiene `devoluciones:verificar` registra la llegada de la mercadería de una devolución
   APROBADA, con los atributos nuevos `apto_reingreso` (si la mercadería vuelve a la venta) y `observaciones_recepcion`
   (opcional, hasta 500 caracteres; obligatorio si no es apta).
@@ -572,19 +958,21 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
     - Una venta PENDIENTE_FACTURACION no se reintegra: se emite antes su factura, para que la nota de crédito la
       referencie y no al ticket.
     - Venta con cuotas pendientes (venta mayorista): el total de la devolución cancela primero el saldo de las cuotas
-      pendientes, desde la última hacia la primera, y solo el sobrante se reintegra en dinero. Cada cuota suma lo
-      imputado a su `importe_cobrado`; la que queda saldada toma la fecha de pago y, como `referencia_pago_externa`,
-      «Devolución D-00012». Atributo nuevo `importe_imputado_cuotas`: lo que la devolución canceló de las cuotas.
+      pendientes, desde la última hacia la primera, y solo el sobrante se reintegra en dinero. Lo cancelado se acredita
+      a cada cuota (`importe_acreditado`, sección `CUOTA`), sin figurar como cobrado; la que queda saldada toma la fecha
+      de pago. Atributo nuevo `importe_imputado_cuotas`: lo que la devolución canceló de las cuotas.
     - Con REINTEGRO_PROCESADOR, el reintegro lo hace el procesador de pagos, y solo se ofrece si la venta se cobró por
       esa vía. Con los demás métodos, lo confirma el empleado.
     - Atributo nuevo `referencia_reintegro`, opcional y de hasta 100 caracteres: el número de la transferencia o del
       comprobante de caja que informa el empleado o, con REINTEGRO_PROCESADOR, la referencia que devuelve el
       procesador.
     - Atributo nuevo `fecha_procesamiento`: el momento en que la devolución queda PROCESADA.
-    - Reintegro aprobado o confirmado: la devolución pasa a PROCESADA, se emite su nota de crédito (RNS-DEV-10) y la
-      venta y la línea actualizan su estado (RNS-VENTA-05, sección `LINEA_VENTA`).
-    - Reintegro rechazado por el procesador (CUU10.3, camino 2.a): la devolución sigue RECIBIDA y el sistema lo informa.
-      Se reintenta o se elige otro método.
+    - Al procesarla, la devolución pasa a PROCESADA, se emite su nota de crédito (RNS-DEV-10) y la venta y la línea
+      actualizan su estado (RNS-VENTA-05, sección `LINEA_VENTA`). Con REINTEGRO_PROCESADOR, el reintegro se pide después
+      de confirmar la nota, como en la nota directa, porque no se revierte.
+    - Reemplaza CUU10.3, camino 2.a: si el procesador no concreta el reintegro, la devolución queda PROCESADA, con su nota
+      y el atributo nuevo `reintegro_pendiente`. Desde su detalle, quien tiene `devoluciones:registrar` lo solicita de
+      nuevo o registra que se hizo por otro método, con su referencia.
 - Nota de crédito (RNS-DEV-10): una por devolución, por `importe_reembolso` más `importe_envio_reembolsado`. Referencia
   el comprobante original de la venta, que es su factura o, si no la tiene, su TICKET (sección `COMPROBANTE`).
   Se emite por el total aunque una parte cancele cuotas pendientes. Si la nota, pendiente de autorización de ARCA, se
@@ -607,11 +995,13 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - `devolucion_aprobada` decide el paso a APROBADA o RECHAZADA (RNS-EVAL-02).
 - `observaciones`: hasta 500 caracteres; obligatorias si la devolución se rechaza (RNS-EVAL-03).
 - `fecha_evaluacion`: el momento en que se registra.
-- `reembolsa_envio` (RNS-DEV-09): se propone verdadero si la devolución se aprueba por un motivo imputable al negocio
-  (sección `DEVOLUCIÓN`) y falso en los demás casos; quien evalúa puede cambiarlo. Es falso si la devolución se rechaza
-  o si la venta no tiene envío.
-- Envío reembolsado: la devolución que reembolsa el envío reintegra todo lo que queda sin reembolsar del `total_envio`
-  de la venta, de modo que entre todas sus devoluciones no lo superan (RNS-DEV-09). Si no queda saldo, reintegra 0.
+- `reembolsa_envio` (RNS-DEV-09): se propone verdadero solo si con la devolución se devuelve toda la compra, por los dos
+  caminos, y su motivo es imputable al negocio (sección `DEVOLUCIÓN`) o la venta es a distancia (arrepentimiento, sección
+  `VENTA`). En los demás casos se propone falso. Quien evalúa puede cambiarlo en los dos sentidos. Es falso si la
+  devolución se rechaza o si la venta no tiene envío.
+- Envío reembolsado: la devolución que reembolsa el envío reintegra todo lo que queda sin devolver del envío de la venta,
+  con su IVA, entre las devoluciones y las notas directas, de modo que entre todas no lo superan (RNS-DEV-09). Si no
+  queda saldo, reintegra 0.
 - Sin una evaluación aprobada no hay movimiento de stock ni reintegro (RNS-EVAL-05).
 - Es un evento de negocio: no se audita (RNS-AUD-05).
 
@@ -624,9 +1014,12 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 **Reglas**
 
 - Registro único: se crea al arrancar con 10 días y solo se edita.
-- `dias_hasta_sin_motivo`: de 0 a 365.
-- `dias_hasta_sin_motivo` es el plazo de los motivos CAMBIO_OPINION y OTRO (sección `DEVOLUCIÓN`). Reemplaza RNS-DEV-07
-  en el máximo: el plazo lo define el negocio dentro del rango de 0 a 365 días, en lugar de un máximo de 30.
+- `dias_hasta_sin_motivo`: plazo de los motivos CAMBIO_OPINION y OTRO en las ventas que no son a distancia, la mayorista
+  incluida, de 0 a 365 días (sección `DEVOLUCIÓN`). Con 0, toda devolución requiere un motivo imputable al negocio.
+  Reemplaza RNS-DEV-07 en el máximo: el plazo lo define el negocio dentro de ese rango, en lugar de un máximo de 30.
+- Atributo nuevo `dias_hasta_sin_motivo_distancia`: plazo de arrepentimiento de las ventas a distancia, de 10 a 365. El
+  mínimo es el de la Ley 24.240 (artículo 34). Valor inicial: 10. Cada venta guarda el vigente al registrarse
+  (`dias_arrepentimiento`, sección `VENTA`), que rige sus devoluciones en lugar de `dias_hasta_sin_motivo`.
 
 ## PEDIDO
 
@@ -664,6 +1057,18 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
 - Reemplaza RNS-ENV-03 y RNS-VENTA-16 con el pedido NO_ENTREGADO: cuando la mercadería vuelve al negocio sin
   entregarse, la venta se cancela con `ventas:cancelar` y el pedido pasa a CANCELADO. Desde DESPACHADO o ENTREGADO, la
   venta sigue sin cancelarse.
+- Edición de la venta (sección `VENTA`, «Edición»): el pedido se actualiza con el evento EDITADA, en la transacción de
+  la edición, después de bloquear la venta.
+    - DESPACHADO, NO_ENTREGADO o ENTREGADO: la edición se rechaza.
+    - La venta deja de llevar envío: el pedido pasa a CANCELADO.
+    - La venta cobrada pasa a llevar envío: se crea el pedido o, si tiene uno CANCELADO, se reactiva, porque hay uno por
+      venta. El reactivado vuelve a PENDIENTE_PREPARACION, sin bultos ni datos del despacho anterior, con los datos de
+      entrega nuevos y la fecha estimada desde el día de la venta.
+    - Se copian el destinatario, el teléfono, el correo electrónico, el documento y la dirección. Si cambia la provincia,
+      `fecha_entrega_estimada` se calcula de nuevo desde el día de la venta, con la tarifa de la nueva provincia.
+    - Si cambian los productos, las cantidades o los precios, el pedido PREPARADO vuelve a PENDIENTE_PREPARACION y sus
+      bultos se eliminan, para cargarlos de nuevo: su valor declarado no puede superar los subtotales nuevos
+      (RNS-ENV-09). Si solo cambian los datos de entrega, conserva su estado y sus bultos.
 - `cantidad_reservada` de `STOCK_DISPONIBLE` cuenta las líneas de las ventas COMPLETADAS cuyo pedido está
   PENDIENTE_PREPARACION o PREPARADO (RNS-MOV-07).
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
@@ -1366,4 +1771,6 @@ usuario para confirmar una operación sobre su cuenta.
   `CLIENTE_MAYORISTA`, `PEDIDO`, `ORDEN_COMPRA` y `COMPROMISO_PAGO`), más `ROL` y `USUARIO`, que registran quién otorga
   qué permisos a quién, y `TOLERANCIA_COMPRA`, que define qué documentos de compra requieren aprobación. Los eventos de
   negocio no se auditan (RNS-AUD-05).
+- Reemplaza RNS-AUD-05 en la edición de una venta: los cambios que una edición hace en `VENTA`, `LINEA_VENTA` y `CUOTA` se
+  auditan, uno por campo. El registro de la venta, su cobro, su facturación y su cancelación siguen sin auditarse.
 - `id_entidad` no es una clave foránea: el registro se conserva aunque el auditado se elimine (baja física).

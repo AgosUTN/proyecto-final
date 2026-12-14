@@ -23,6 +23,12 @@ export const datosFiscalesEdicionSchema = z
     /** Con o sin guiones; se guarda con 11 dígitos. */
     cuit: cuitSchema,
     razonSocial: z.string().trim().min(1).max(150),
+    /** Datos que exigen las facturas y sus notas (RG 1415). Opcionales: sin informarlos, no figuran en el archivo. */
+    domicilioComercial: z.string().trim().min(1).max(150).nullable().default(null),
+    /** Número de inscripción o la condición de no contribuyente, como «Exento». */
+    ingresosBrutos: z.string().trim().min(1).max(30).nullable().default(null),
+    /** Fecha sin hora: `1996-03-01`. */
+    inicioActividades: z.iso.date().nullable().default(null),
     condicionIva: z.enum(CONDICIONES_IVA_NEGOCIO),
     puntoVenta: z.number().int().min(1).max(PUNTO_VENTA_MAXIMO),
     /** De 0 a 100, con hasta dos decimales. */

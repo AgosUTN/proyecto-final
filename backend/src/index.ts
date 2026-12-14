@@ -11,6 +11,7 @@ import { mediosPagoService } from './modules/medios-pago/medios-pago.service';
 import { politicaDevolucionService } from './modules/politica-devolucion/politica-devolucion.service';
 import { toleranciasCompraService } from './modules/tolerancias-compra/tolerancias-compra.service';
 import { tarifasEnvioService } from './modules/tarifas-envio/tarifas-envio.service';
+import { iniciarSincronizador } from './modules/tiendanube/tiendanube.sincronizacion';
 import { usuariosService } from './modules/usuarios/usuarios.service';
 import { configuracionOrm } from './shared/db/mikro-orm.config';
 import { logger } from './shared/logger';
@@ -20,12 +21,18 @@ async function asegurarAdministradorInicial(orm: MikroORM): Promise<void> {
   const { ADMIN_USUARIO, ADMIN_EMAIL, ADMIN_CONTRASENA } = env;
   const datos =
     ADMIN_USUARIO && ADMIN_EMAIL && ADMIN_CONTRASENA
-      ? { nombreUsuario: ADMIN_USUARIO, email: ADMIN_EMAIL, contrasena: ADMIN_CONTRASENA }
+      ? {
+          nombreUsuario: ADMIN_USUARIO,
+          email: ADMIN_EMAIL,
+          contrasena: ADMIN_CONTRASENA,
+        }
       : null;
 
   const resultado = await RequestContext.create(orm.em, () => usuariosService.asegurarAdministradorInicial(datos));
   if (resultado === 'creado') {
-    logger.info(`Se creó el administrador inicial «${ADMIN_USUARIO}» con el rol «Administrador» y los roles de referencia.`);
+    logger.info(
+      `Se creó el administrador inicial «${ADMIN_USUARIO}» con el rol «Administrador» y los roles de referencia.`,
+    );
   } else if (resultado === 'sin-datos') {
     logger.warn(
       'La base no tiene usuarios y faltan ADMIN_USUARIO, ADMIN_EMAIL o ADMIN_CONTRASENA: no se creó el administrador inicial.',
@@ -77,6 +84,7 @@ async function asegurarCatalogosFijos(orm: MikroORM): Promise<void> {
 }
 
 async function main() {
+  logger.info(`Base de datos ${env.BASE_DE_DATOS}: ${env.DB_HOST}`);
   const orm = await MikroORM.init(configuracionOrm(ENTIDADES));
 
   // Crea o actualiza las tablas según las entidades, sin borrar tablas ni columnas (convenciones, sección 7.5).
@@ -92,6 +100,9 @@ async function main() {
   crearApp(orm).listen(env.PORT, () => {
     logger.info(`API de negocio escuchando en el puerto ${env.PORT}`);
   });
+  // Envía a Tiendanube los cambios pendientes (convenciones, sección 7.12)
+  if (env.TIENDANUBE_SINCRONIZACION === 'activa') iniciarSincronizador(orm);
+  else logger.info('TIENDANUBE_SINCRONIZACION está inactiva: la sincronización con la tienda la realiza otro backend.');
 }
 
 main().catch((error: unknown) => {

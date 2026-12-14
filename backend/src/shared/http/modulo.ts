@@ -1,8 +1,10 @@
-import type { Router } from 'express';
-import type { ProveedorDescuentos } from '../db/descuentos';
-import type { ManejadorVenta } from '../db/eventos-venta';
-import type { VerificadorUso } from '../db/uso';
-import type { DocRuta } from '../openapi/tipos';
+import type { Router } from "express";
+import type { ProveedorDescuentos } from "../db/descuentos";
+import type { ManejadorProducto } from "../db/eventos-producto";
+import type { ManejadorStock } from "../db/eventos-stock";
+import type { ManejadorVenta } from "../db/eventos-venta";
+import type { VerificadorUso } from "../db/uso";
+import type { DocRuta } from "../openapi/tipos";
 
 /** Registro de un módulo en `modules/index.ts`. */
 export interface Modulo {
@@ -17,6 +19,10 @@ export interface Modulo {
   verificadoresUso?: VerificadorUso[];
   /** Lo que el módulo hace cuando una venta se completa o se cancela (`shared/db/eventos-venta.ts`). */
   manejadoresVenta?: ManejadorVenta[];
+  /** Lo que el módulo hace cuando un producto cambia (`shared/db/eventos-producto.ts`). */
+  manejadoresProducto?: ManejadorProducto[];
+  /** Lo que el módulo hace cuando cambia el stock de una variante (`shared/db/eventos-stock.ts`). */
+  manejadoresStock?: ManejadorStock[];
   /** Descuentos vigentes de una línea de venta, si el módulo administra las promociones (`shared/db/descuentos.ts`). */
   proveedorDescuentos?: ProveedorDescuentos;
 }

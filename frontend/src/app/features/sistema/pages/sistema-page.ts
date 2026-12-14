@@ -32,6 +32,9 @@ import {
   ToastService,
   Tecla,
   Totales,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
 } from '@shared/ui';
 import { fuenteEjemplo, registroEjemplo } from '../ejemplos';
 
@@ -82,6 +85,8 @@ interface FilaEjemplo {
     Panel,
     PanelDetalle,
     Pestanas,
+    SeccionDePagina,
+    SeccionesPagina,
     Segmentado,
     SelectorReferencia,
     Sello,
@@ -123,6 +128,10 @@ export default class SistemaPage {
     { id: 'c', etiqueta: 'Tercera' },
   ];
   protected readonly pestana = signal('a');
+  protected readonly secciones: SeccionPagina[] = [
+    { id: 'principal', etiqueta: 'Principal' },
+    { id: 'lateral', etiqueta: 'Lateral' },
+  ];
   protected readonly periodos = [
     { valor: 'semana', etiqueta: 'Semana' },
     { valor: 'mes', etiqueta: 'Mes' },
@@ -135,6 +144,27 @@ export default class SistemaPage {
     { valor: 'adv', etiqueta: 'Con atención', cuenta: 23, tono: 'adv' as const },
   ];
   protected readonly nivel = signal('');
+
+  /** Menú con texto: opciones con detalle, sello de estado, marca y separador (agregar a una integración). */
+  protected readonly accionesIntegracion: AccionMenu[] = [
+    {
+      etiqueta: 'Tiendanube',
+      detalle: 'Agregado el 10/12/2026',
+      sello: { texto: 'Publicado', tono: 'exito' },
+      marcada: true,
+      alHacer: () => this.toasts.info('Acción «Tiendanube» seleccionada.'),
+    },
+    {
+      etiqueta: 'Ver en Integraciones',
+      separada: true,
+      alHacer: () => this.toasts.info('Acción «Ver en Integraciones» seleccionada.'),
+    },
+    {
+      etiqueta: 'Quitar de Tiendanube',
+      peligro: true,
+      alHacer: () => this.toasts.info('Acción «Quitar de Tiendanube» seleccionada.'),
+    },
+  ];
 
   protected readonly accionesMenu: AccionMenu[] = [
     { etiqueta: 'Editar', alHacer: () => this.toasts.info('Acción «Editar» seleccionada.') },
@@ -170,6 +200,8 @@ export default class SistemaPage {
     { clave: 'nombre', encabezado: 'Nombre', ordenable: true, principal: true },
     { clave: 'estado', encabezado: 'Estado' },
     { clave: 'importe', encabezado: 'Importe', alinear: 'fin', ordenable: true },
+    // No se muestra en tablet (de 640 a 959 px)
+    { clave: 'grupo', encabezado: 'Grupo', ocultaEnTablet: true, valor: (f) => f.grupo ?? '—' },
   ];
   protected readonly filas: FilaEjemplo[] = [];
   protected readonly claveFila = (f: FilaEjemplo) => f.id;

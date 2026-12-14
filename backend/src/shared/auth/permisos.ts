@@ -10,6 +10,7 @@ export const PERMISOS = [
   'ventas:registrar',
   'ventas:leer',
   'ventas:cancelar',
+  'ventas:editar',
   'mayoristas:administrar',
   'devoluciones:registrar',
   'devoluciones:verificar',

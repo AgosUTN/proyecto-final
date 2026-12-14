@@ -3,14 +3,15 @@ import { denominacionDeComprobante } from '../comprobantes/numero-comprobante';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { numeroDeVenta } from '../ventas/numero-venta';
 import type { Venta } from '../ventas/venta.entity';
-import { type Devolucion, MOTIVOS_IMPUTABLES, MetodoDevolucion, numeroDeDevolucion } from './devolucion.entity';
+import { type Devolucion, numeroDeDevolucion } from './devolucion.entity';
 import type {
   DevolucionDetalleDto,
   DevolucionFilaDto,
   VentaDevolvibleDto,
   VentaParaDevolverDto,
 } from './devoluciones.dto';
-import { saldoPendienteDe, type VentaParaDevolver } from './devoluciones.service';
+import { saldoPendienteDe } from '../ventas/ventas-devolucion.service';
+import { envioPropuestoDe, metodosDisponibles, type VentaParaDevolver } from './devoluciones.service';
 
 function variante(linea: LineaVenta) {
   const v = linea.variante;
@@ -22,17 +23,6 @@ function variante(linea: LineaVenta) {
     material: v.material ?? null,
     tamanio: v.tamanio ?? null,
   };
-}
-
-/** Métodos que admite la venta: el procesador, solo si la cobró (decisiones de implementación, DEVOLUCIÓN). */
-function metodosDe(venta: Venta): MetodoDevolucion[] {
-  const conProcesador =
-    venta.medioPago.requiereProcesamiento && venta.cuotas.getItems().some((cuota) => cuota.referenciaPagoExterna);
-  return [
-    MetodoDevolucion.DINERO_EFECTIVO,
-    MetodoDevolucion.TRANSFERENCIA_BANCARIA,
-    ...(conProcesador ? [MetodoDevolucion.REINTEGRO_PROCESADOR] : []),
-  ];
 }
 
 export const DevolucionMapper = {
@@ -67,7 +57,7 @@ export const DevolucionMapper = {
       cantidadVendida: d.lineaVenta.cantidad,
       precioUnitarioReembolso: centavosAMonto(d.precioUnitarioReembolso),
       metodoDevolucion: d.metodoDevolucion,
-      metodosDisponibles: metodosDe(venta),
+      metodosDisponibles: metodosDisponibles(venta),
       importeImputadoCuotas: centavosAMonto(imputado),
       evaluacion: evaluacion && {
         devolucionAprobada: evaluacion.devolucionAprobada,
@@ -76,7 +66,9 @@ export const DevolucionMapper = {
         fechaEvaluacion: evaluacion.fechaEvaluacion.toISOString(),
         evaluador: evaluacion.usuario.nombreUsuario,
       },
-      reembolsaEnvioPropuesto: venta.totalEnvio > 0 && MOTIVOS_IMPUTABLES.includes(d.motivo),
+      reembolsaEnvioPropuesto: envioPropuestoDe(d),
+      reintegroPendiente: d.reintegroPendiente,
+      importeReintegro: centavosAMonto(total - imputado),
       totalEnvioVenta: centavosAMonto(venta.totalEnvio),
       aptoReingreso: d.aptoReingreso ?? null,
       observacionesRecepcion: d.observacionesRecepcion ?? null,
@@ -110,6 +102,7 @@ export const DevolucionMapper = {
       cantidad: l.linea.cantidad,
       subtotal: centavosAMonto(l.linea.subtotal),
       solicitada: l.solicitada,
+      devueltasPorNota: l.porNotas,
       devolvible: l.devolvible,
     })),
   }),

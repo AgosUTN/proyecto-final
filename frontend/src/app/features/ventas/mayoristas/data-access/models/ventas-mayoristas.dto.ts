@@ -6,6 +6,15 @@ export type CuentaCorrienteDto = components['schemas']['CuentaCorrienteMayorista
 /** Cuota impaga de un cliente, con su venta (contrato: `CuotaPendiente`). */
 export type CuotaPendienteDto = components['schemas']['CuotaPendiente'];
 
+/** Datos del cobro de una cuota (contrato: `CuotaCobro`). */
+export type CuotaCobroDto = components['schemas']['CuotaCobro'];
+
+/** Venta con el recibo del cobro que se registró (contrato: `CuotaCobrada`). */
+export type CuotaCobradaDto = components['schemas']['CuotaCobrada'];
+
+/** Recibo del cobro de una cuota (contrato: `ReciboFila`). */
+export type ReciboDto = components['schemas']['ReciboFila'];
+
 /** Venta del listado (contrato: `VentaFila`). */
 export type VentaFilaDto = components['schemas']['VentaFila'];
 

@@ -6,6 +6,9 @@ import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { paramsDeConsulta } from '@shared/data-access/page-query';
 import { ConsultaReferencia } from '@shared/ui';
 import {
+  CuotaCobradaDto,
+  CuotaCobroDto,
+  ReciboDto,
   VarianteDto,
   VentaDetalleDto,
   VentaMayoristaAltaDto,
@@ -70,13 +73,38 @@ export class VentasMayoristasApi {
       .pipe(map((r) => r.datos));
   }
 
-  /** Registra el cobro de una cuota (CUU7.5). Un monto menor que su saldo es un cobro parcial. */
-  cobrarCuota(ventaId: number, cuotaId: number, monto: number): Observable<VentaDetalleDto> {
+  /** Registra el cobro de una cuota (CUU7.5) y emite su recibo. Un monto menor que su saldo es un cobro parcial. */
+  cobrarCuota(ventaId: number, cuotaId: number, dto: CuotaCobroDto): Observable<CuotaCobradaDto> {
     return this.http
-      .post<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}/cuotas/${cuotaId}/cobrar`, { monto })
+      .post<Respuesta<CuotaCobradaDto>>(`ventas/${ventaId}/cuotas/${cuotaId}/cobrar`, dto)
       .pipe(map((r) => r.datos));
   }
 
+  /** Recibos del cliente, del más reciente al más antiguo, para `httpResource<Paginado<ReciboDto>>`. */
+  recibosUrl(clienteId: number, pagina: number, tamanio: number): HttpResourceRequest {
+    return {
+      url: 'recibos',
+      params: paramsDeConsulta({
+        pagina,
+        tamanio,
+        orden: 'fecha',
+        direccion: 'desc',
+        filtros: { clienteMayoristaId: String(clienteId) },
+      }),
+    };
+  }
+
+  /** Anula el recibo: la cuota vuelve a adeudar el importe cobrado. */
+  anularRecibo(reciboId: number): Observable<ReciboDto> {
+    return this.http
+      .post<Respuesta<ReciboDto>>(`recibos/${reciboId}/anular`, {})
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Dirección del PDF de un recibo, para abrirlo en otra pestaña. */
+  urlDeRecibo(reciboId: number): string {
+    return `/api/recibos/${reciboId}/archivo`;
+  }
   /** Costo de envío que propone la tarifa de la provincia de entrega (decisiones de implementación, TARIFA_ENVIO). */
   propuestaEnvio(consulta: ConsultaEnvio): Observable<PropuestaEnvio> {
     const params = { provincia: consulta.provincia, totalSinEnvio: consulta.totalSinEnvio };

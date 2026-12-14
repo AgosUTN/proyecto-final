@@ -1,5 +1,12 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
@@ -141,7 +148,10 @@ export default class MovimientosPage {
   });
   /** El detalle de una venta lo consulta quien lee las ventas o las registra. */
   protected readonly veVentas = computed(
-    () => this.auth.puede('ventas:leer') || this.auth.puede('ventas:registrar'),
+    () =>
+      this.auth.puede('ventas:leer') ||
+      this.auth.puede('ventas:registrar') ||
+      this.auth.puede('ventas:editar'),
   );
   protected readonly total = computed(() => (this.lista.hasValue() ? this.lista.value().total : 0));
   protected readonly errorCarga = computed(() =>

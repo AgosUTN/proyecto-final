@@ -43,6 +43,8 @@ export const stockFilaDto = z
      * Parcialmente recibida.
      */
     pendiente: z.number().int(),
+    /** Unidades en ventas pendientes de pago: incluidas en `disponible`, porque esas ventas no descontaron el stock. */
+    pendientePago: z.number().int(),
     /** Suma del stock disponible de todas las variantes del producto. */
     totalProducto: z.number().int(),
     stockMinimoProducto: z.number().int(),

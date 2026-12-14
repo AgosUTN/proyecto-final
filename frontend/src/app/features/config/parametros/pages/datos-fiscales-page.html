@@ -1,4 +1,4 @@
-<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Parámetros" [bajada]="bajada()" />
 
 <app-pestanas
   class="secciones"
@@ -40,7 +40,7 @@
           @if (detalle.isLoading() && !datos()) {
             <app-skeleton [anchos]="['80%', '60%', '70%']" />
           } @else {
-            <div class="grilla-campos">
+            <div class="grilla-campos grilla-campos--breves">
               <app-campo
                 class="ocupa-2"
                 etiqueta="Razón social"
@@ -63,6 +63,39 @@
                   autocomplete="off"
                   spellcheck="false"
                 />
+              </app-campo>
+              <app-campo
+                class="ocupa-2"
+                etiqueta="Domicilio comercial"
+                ayuda="Calle, número, localidad y provincia."
+                [error]="errorDe('domicilioComercial')"
+              >
+                <input
+                  appInput
+                  formControlName="domicilioComercial"
+                  maxlength="150"
+                  autocomplete="off"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Ingresos Brutos"
+                ayuda="Número de inscripción o «Exento»."
+                [error]="errorDe('ingresosBrutos')"
+              >
+                <input
+                  appInput
+                  formControlName="ingresosBrutos"
+                  maxlength="30"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </app-campo>
+              <app-campo
+                etiqueta="Inicio de actividades"
+                ayuda="Según la constancia de ARCA."
+                [error]="errorDe('inicioActividades')"
+              >
+                <input appInput="num" type="date" formControlName="inicioActividades" />
               </app-campo>
               <app-campo
                 etiqueta="Condición frente al IVA"
@@ -157,6 +190,16 @@
                   formControlName="montoIdentificacionConsumidorFinal"
                 />
               </app-campo>
+              @if (faltanDatosDeFactura()) {
+                <app-alerta
+                  class="ocupa-todo"
+                  tono="adv"
+                  titulo="Datos obligatorios en las facturas."
+                >
+                  Las facturas y las notas de crédito deben informar el domicilio comercial, los
+                  Ingresos Brutos y el inicio de actividades.
+                </app-alerta>
+              }
               @if (datos(); as d) {
                 <p class="formulario__nota ocupa-todo">
                   Última modificación: {{ d.fechaUltimaModificacion | fecha: 'hora' }}

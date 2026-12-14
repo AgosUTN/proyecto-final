@@ -160,6 +160,30 @@ th[aria-sort='descending'] .tabla__orden {
   border-bottom: 1px solid var(--borde);
 }
 
+// Con varios filtros, en teléfono van de a dos por renglón, con la búsqueda a todo el ancho
+@include m.hasta(sm) {
+  .tabla-herramientas.tabla-herramientas--pares {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :not(.sr-only) {
+      min-width: 0;
+      width: 100%;
+      max-width: none;
+    }
+
+    > [type='search'] {
+      grid-column: 1 / -1;
+    }
+
+    > label:not(.sr-only, .check) {
+      flex-direction: column;
+      gap: 2px;
+      align-items: stretch;
+    }
+  }
+}
+
 // Acciones sobre la selección.
 .tabla-masiva {
   display: flex;
@@ -384,6 +408,15 @@ th[aria-sort='descending'] .tabla__orden {
   }
 }
 
+// Tablet: de 640 a 959 px. En teléfono las filas se apilan y rige .tabla__secundaria.
+@include m.desde(sm) {
+  @include m.hasta(md) {
+    .tabla .tabla__oculta-en-tablet {
+      display: none !important;
+    }
+  }
+}
+
 @include m.hasta(sm) {
   .tabla--apilable {
     .tabla__secundaria {
@@ -440,4 +473,39 @@ th[aria-sort='descending'] .tabla__orden {
 
 .linea-venta__falta-texto {
   color: var(--error);
+}
+
+// Listado apilado con los datos en dos columnas (enPares): cada fila ocupa la mitad del alto. La etiqueta va arriba de
+// su valor y el título de la fila, a todo el ancho.
+@include m.hasta(sm) {
+  .tabla--apilable.tabla--pares {
+    tbody tr:not(.tabla__grupo, [aria-hidden]) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--esp-2) var(--esp-4);
+    }
+
+    tbody tr:not(.tabla__grupo) td:not(.tabla__principal, .tabla__check, .tabla__acciones) {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 0;
+      padding: 0;
+      text-align: left;
+    }
+
+    td.tabla__principal {
+      grid-column: 1 / -1;
+      margin-bottom: 0;
+    }
+
+    td[colspan] {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// La cantidad incluye unidades de ventas pendientes de pago: advierte, no impide la venta
+.linea-venta__pendiente {
+  color: var(--adv);
 }

@@ -16,11 +16,21 @@ function opcional<T extends z.ZodType>(esquema: T) {
 const variables = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']),
   PORT: z.coerce.number().int().positive().default(3000),
+  /** Base con la que opera el sistema: la del servicio `mysql` o una compartida (convenciones, sección 7.5). */
+  BASE_DE_DATOS: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['local', 'compartida']).default('local'),
+  ),
   DB_HOST: z.string().min(1),
   DB_PORT: z.coerce.number().int().positive().default(3306),
   DB_NAME: z.string().min(1),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string(),
+  /**
+   * Certificado de la autoridad (PEM) de una base compartida que exige SSL, en una sola línea con `\n` en lugar de los
+   * saltos de línea. Sin valor, la conexión no usa SSL.
+   */
+  DB_SSL_CA: opcional(z.string().transform((valor) => valor.replaceAll('\\n', '\n'))),
   JWT_SECRET: z.string().min(32),
   /** Duración de la sesión, ya convertida a segundos. */
   JWT_EXPIRES_IN: z
@@ -74,6 +84,24 @@ const variables = z.object({
   /** Certificado y clave privada del negocio ante ARCA: el archivo PEM, codificado en base64. Obligatorios sin el simulador. */
   ARCA_CERTIFICADO: opcional(z.base64().min(1)),
   ARCA_CLAVE_PRIVADA: opcional(z.base64().min(1)),
+  /** Con qué servicio se publica el catálogo en la tienda online de Tiendanube (convenciones, sección 7.12). */
+  SERVICIO_TIENDANUBE: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['simulado', 'api']).default('simulado'),
+  ),
+  /** Versión de la API de Tiendanube. */
+  TIENDANUBE_API_VERSION: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.string().regex(/^(\d{4}-\d{2}|v1)$/).default('2025-03'),
+  ),
+  /**
+   * Si este backend envía los cambios a la tienda online e importa sus compras. Con una base compartida por varios, solo
+   * uno la tiene activa.
+   */
+  TIENDANUBE_SINCRONIZACION: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['activa', 'inactiva']).default('activa'),
+  ),
 });
 
 /**
@@ -103,8 +131,25 @@ const DESCRIPCION_POR_CODIGO: Record<string, string> = {
   custom: 'obligatoria con el servicio configurado',
 };
 
+/**
+ * Con `BASE_DE_DATOS=compartida`, las variables `DB_*` son las de la base compartida. Una que falte queda sin valor, para
+ * que la validación la informe y el servidor no arranque sobre la base local. La base local nunca usa SSL.
+ */
+export function elegirBaseDeDatos(entorno: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (entorno.BASE_DE_DATOS !== 'compartida') return { ...entorno, DB_SSL_CA: undefined };
+  return {
+    ...entorno,
+    DB_HOST: entorno.COMPARTIDA_DB_HOST || undefined,
+    DB_PORT: entorno.COMPARTIDA_DB_PORT || undefined,
+    DB_NAME: entorno.COMPARTIDA_DB_NAME || undefined,
+    DB_USER: entorno.COMPARTIDA_DB_USER || undefined,
+    DB_PASSWORD: entorno.COMPARTIDA_DB_PASSWORD || undefined,
+    DB_SSL_CA: entorno.COMPARTIDA_DB_SSL_CA || undefined,
+  };
+}
+
 function cargarEnv(): Env {
-  const resultado = esquemaEnv.safeParse(process.env);
+  const resultado = esquemaEnv.safeParse(elegirBaseDeDatos(process.env));
   if (resultado.success) return resultado.data;
 
   const detalle = resultado.error.issues

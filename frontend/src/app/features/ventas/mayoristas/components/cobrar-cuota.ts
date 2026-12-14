@@ -2,13 +2,23 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, filter } from 'rxjs';
+import { NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { textoDeValidacion } from '@core/http/error-catalog';
 import { maxDecimales } from '@shared/forms/validators/decimales';
-import { Boton, Campo, DialogoService, Drawer, InputCampo, Sello } from '@shared/ui';
-import { CuotaPendienteDto } from '../data-access/models/ventas-mayoristas.dto';
+import {
+  Boton,
+  Campo,
+  DialogoService,
+  Drawer,
+  InputCampo,
+  OpcionSegmentado,
+  Segmentado,
+  Sello,
+} from '@shared/ui';
+import { CuotaCobroDto, CuotaPendienteDto } from '../data-access/models/ventas-mayoristas.dto';
 
 /** Cuota a cobrar y el cliente que la adeuda. */
 export interface DatosCobroCuota {
@@ -16,9 +26,21 @@ export interface DatosCobroCuota {
   cliente: string;
 }
 
+/** Cobro confirmado en el drawer. */
+export interface CobroDeCuota {
+  cobro: CuotaCobroDto;
+  abrirRecibo: boolean;
+}
+
+/** Las cuotas de un mayorista se cobran en efectivo o por transferencia. */
+const MEDIOS: OpcionSegmentado[] = (['EFECTIVO', 'TRANSFERENCIA'] as const).map((valor) => ({
+  valor,
+  etiqueta: NOMBRE_MEDIO[valor],
+}));
+
 /**
  * Drawer del cobro de una cuota (CUU7.5). Propone el saldo de la cuota; un monto menor se registra como cobro parcial.
- * Cierra con el monto cobrado: quien lo abre llama a la API.
+ * Cierra con los datos del cobro, que emite un recibo: quien lo abre llama a la API.
  */
 @Component({
   selector: 'app-cobrar-cuota',
@@ -29,6 +51,7 @@ export interface DatosCobroCuota {
     InputCampo,
     InputImporte,
     Boton,
+    Segmentado,
     Sello,
     ArsPipe,
     FechaPipe,
@@ -63,14 +86,10 @@ export interface DatosCobroCuota {
               }
             </dd>
           </div>
-          <div>
-            <dt>Importe de la cuota</dt>
-            <dd class="num">{{ cuota.importe | ars }}</dd>
-          </div>
           @if (cuota.importeCobrado > 0) {
             <div>
-              <dt>Cobrado</dt>
-              <dd class="num">{{ cuota.importeCobrado | ars }}</dd>
+              <dt>Cobrado antes</dt>
+              <dd class="num">{{ cuota.importeCobrado | ars }} de {{ cuota.importe | ars }}</dd>
             </div>
           }
           <div>
@@ -82,7 +101,7 @@ export interface DatosCobroCuota {
           etiqueta="Monto cobrado"
           prefijo="$"
           obligatorio
-          ayuda="Un monto menor que el saldo se registra como cobro parcial y la cuota conserva el resto."
+          ayuda="Un monto menor que el saldo se registra como cobro parcial."
           [error]="errorMonto()"
         >
           <input
@@ -94,6 +113,28 @@ export interface DatosCobroCuota {
             formControlName="monto"
           />
         </app-campo>
+        <div class="cobro__medio">
+          <span class="t-etiqueta">Medio de pago</span>
+          <app-segmentado
+            etiqueta="Medio de pago"
+            completo
+            [opciones]="medios"
+            [(valor)]="medioPago"
+          />
+        </div>
+        <app-campo etiqueta="Referencia" ayuda="Opcional. Figura en el recibo.">
+          <input
+            appInput
+            type="text"
+            autocomplete="off"
+            maxlength="100"
+            formControlName="referencia"
+          />
+        </app-campo>
+        <label class="check">
+          <input type="checkbox" formControlName="abrirRecibo" />
+          <span>Abrir el recibo al registrar el cobro</span>
+        </label>
       </form>
       <ng-container drawer-pie>
         <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
@@ -112,11 +153,17 @@ export interface DatosCobroCuota {
       border: 1px solid var(--borde);
       border-radius: var(--r-md);
     }
+
+    .cobro__medio {
+      display: flex;
+      flex-direction: column;
+      gap: var(--esp-1);
+    }
   `,
 })
 export class CobrarCuota {
   protected readonly datos = inject<DatosCobroCuota>(DIALOG_DATA);
-  protected readonly ref = inject<DialogRef<number>>(DialogRef);
+  protected readonly ref = inject<DialogRef<CobroDeCuota>>(DialogRef);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly cuota = this.datos.cuota;
@@ -128,7 +175,11 @@ export class CobrarCuota {
       Validators.max(this.cuota.saldo),
       maxDecimales(2),
     ]),
+    referencia: '',
+    abrirRecibo: true,
   });
+  protected readonly medios = MEDIOS;
+  protected readonly medioPago = signal<string>('EFECTIVO');
 
   protected errorMonto(): string | null {
     const control = this.form.controls.monto;
@@ -141,24 +192,31 @@ export class CobrarCuota {
 
   protected confirmar(): void {
     this.enviado.set(true);
-    const monto = this.form.controls.monto.value;
+    const { monto, referencia, abrirRecibo } = this.form.getRawValue();
     if (this.form.invalid || monto === null) {
       this.form.markAllAsTouched();
       return;
     }
-    this.ref.close(monto);
+    this.ref.close({
+      cobro: {
+        monto,
+        medioPago: this.medioPago() as CuotaCobroDto['medioPago'],
+        referencia: referencia.trim() || null,
+      },
+      abrirRecibo,
+    });
   }
 }
 
-/** Abre el drawer y emite el monto cobrado si se confirma. Si se cancela, no emite. */
+/** Abre el drawer y emite el cobro si se confirma. Si se cancela, no emite. */
 export function abrirCobrarCuota(
   dialogo: DialogoService,
   datos: DatosCobroCuota,
-): Observable<number> {
+): Observable<CobroDeCuota> {
   return dialogo
-    .abrirDrawer<CobrarCuota, DatosCobroCuota, number>(CobrarCuota, {
+    .abrirDrawer<CobrarCuota, DatosCobroCuota, CobroDeCuota>(CobrarCuota, {
       data: datos,
       etiqueta: `Registrar el cobro de la cuota ${datos.cuota.numeroCuota} de la venta ${datos.cuota.venta}`,
     })
-    .closed.pipe(filter((monto): monto is number => monto !== undefined));
+    .closed.pipe(filter((cobro): cobro is CobroDeCuota => cobro !== undefined));
 }

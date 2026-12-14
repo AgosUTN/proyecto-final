@@ -62,11 +62,11 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `58-facturacion-pendientes-escritorio.png` | Listado con acción masiva | Facturación: ventas pendientes de facturación, con selección y emisión en lote |
 | `59-facturacion-telefono.png` | Listado en teléfono | Comprobantes apilados como lista |
 | `60-datos-fiscales-escritorio.png` | Formulario de un registro | Parámetros: datos fiscales del negocio |
-| `61-datos-fiscales-telefono.png` | Formulario de un registro en teléfono | Datos fiscales en teléfono: un campo por renglón y la acción a todo el ancho |
+| `61-datos-fiscales-telefono.png` | Formulario de un registro en teléfono | Datos fiscales en teléfono: dos campos por renglón y la acción a todo el ancho |
 | `62-cuenta-corriente-escritorio.png` | Detalle con columna lateral | Ficha del cliente mayorista: cuotas pendientes de cobro, compras, crédito y datos fiscales |
 | `63-cuenta-corriente-notebook.png` | Detalle con columna lateral | Ficha del cliente mayorista en una notebook de 1366 × 768 |
 | `64-cuenta-corriente-tablet.png` | Detalle amplio | Ficha en tablet: las tablas a todo el ancho y los paneles debajo, en dos columnas |
-| `65-cuenta-corriente-telefono.png` | Detalle en teléfono | Ficha en teléfono: cuotas y compras apiladas como lista |
+| `65-cuenta-corriente-telefono.png` | Detalle en teléfono | Ficha en teléfono: una pestaña para las cuotas, las compras y el crédito |
 | `66-cuenta-corriente-cobro.png` | Drawer de acción | Cobro total o parcial de una cuota (CUU7.5) |
 | `67-venta-mayorista-escritorio.png` | Punto de venta sobre el detalle | Venta mayorista: líneas con precio específico y descuento, cuota según el plazo del cliente, crédito y totales con envío |
 | `68-venta-mayorista-cuotas.png` | Punto de venta sobre el detalle | Venta mayorista con cuotas pactadas: importes, vencimientos y una cuota cobrada al registrar (RNS-CUO-08) |
@@ -74,13 +74,13 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `70-venta-mayorista-tablet.png` | Punto de venta sobre el detalle | Venta mayorista en tablet: líneas y cuotas a todo el ancho, crédito y venta debajo |
 | `71-venta-mayorista-telefono.png` | Punto de venta en teléfono | Venta mayorista en teléfono: una tarjeta por línea |
 | `90-redes-sociales-escritorio.png` | Punto de venta sobre el detalle | Venta por redes sociales con envío a domicilio: líneas con la promoción vigente, destinatario, dirección y costo de envío, y cobro en la columna lateral |
-| `91-redes-sociales-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales en una notebook de 1366 × 768, con retiro en el local, factura y datos del comprador |
+| `91-redes-sociales-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales en una notebook de 1366 × 768, con envío a domicilio y datos del comprador |
 | `92-redes-sociales-tablet.png` | Punto de venta sobre el detalle | Venta por redes sociales en tablet: líneas y entrega a todo el ancho, cobro debajo |
-| `93-redes-sociales-telefono.png` | Punto de venta en teléfono | Venta por redes sociales en teléfono: una tarjeta por línea |
+| `93-redes-sociales-telefono.png` | Punto de venta en teléfono | Venta por redes sociales en teléfono: pestaña Productos, con una tarjeta por línea |
 | `94-redes-sociales-venta-registrada.png` | Punto de venta con confirmación | Venta registrada con envío pendiente de despacho: acceso al comprobante y a la venta |
 | `95-venta-detalle-envio-escritorio.png` | Detalle con columna lateral | Venta por redes sociales: líneas, totales con envío, movimientos de stock, comprador, entrega y factura autorizada por ARCA con su CAE |
 | `96-venta-detalle-rechazo-arca.png` | Detalle con columna lateral | Venta con una factura rechazada por ARCA: motivo informado y reintento de la autorización |
-| `97-venta-detalle-telefono.png` | Detalle en teléfono | Detalle de venta en teléfono: líneas y movimientos apilados, paneles debajo |
+| `97-venta-detalle-telefono.png` | Detalle en teléfono | Detalle de venta en teléfono: los paneles repartidos en pestañas |
 | `98-sesion-codigo-escritorio.png` | Inicio de sesión | Segundo paso del inicio de sesión: código de la aplicación de autenticador |
 | `99-sesion-codigo-correo.png` | Inicio de sesión | Segundo paso con un código enviado por correo electrónico |
 | `100-sesion-codigo-telefono.png` | Inicio de sesión en teléfono | Segundo paso del inicio de sesión en teléfono |
@@ -100,18 +100,134 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `114-usuarios-verificacion-telefono.png` | Listado en teléfono | Usuarios apilados como lista, con el estado de la verificación |
 | `115-perfil-menu-alto.png` | Estructura | Menú lateral completo con el bloque del usuario fijo al pie, acceso al perfil |
 | `116-perfil-menu-telefono.png` | Estructura en teléfono | Menú lateral como drawer en teléfono, con el bloque del usuario al pie |
+| `117-parametros-tiendanube-escritorio.png` | Formulario de parámetros | Parámetros › Tiendanube: datos de la aplicación, dirección de redirección y tienda vinculada |
+| `118-parametros-tiendanube-categorias.png` | Formulario de parámetros | Importación de las categorías de la tienda, con las creadas, las vinculadas y las omitidas con su motivo |
+| `119-parametros-tiendanube-telefono.png` | Formulario en teléfono | Parámetros › Tiendanube en teléfono |
+| `120-productos-tienda-listado.png` | Listado | Productos con la columna del estado de la publicación en Tiendanube |
+| `121-productos-tienda-masiva.png` | Listado con acción masiva | Publicación en Tiendanube de los productos seleccionados, con el motivo de cada uno que no se publicó |
+| `122-producto-tienda-publicado.png` | Formulario con columna principal | Bloque «Tienda online» del producto publicado, con la última sincronización y «Actualizar en la tienda» |
+| `123-producto-tienda-error.png` | Formulario con columna principal | Producto cuya última solicitud a Tiendanube se rechazó, con el motivo informado |
+| `124-producto-tienda-oculto.png` | Formulario con columna principal | Producto inactivo oculto en la tienda |
+| `125-integraciones-tiendanube-escritorio.png` | Listado con estado | Configuración › Integraciones › Tiendanube: estado de la integración, filtros por estado con su cantidad y productos agregados |
+| `126-integraciones-tiendanube-notebook.png` | Listado con estado | Integraciones en notebook (1366 × 768) |
+| `127-integraciones-tiendanube-errores.png` | Listado con estado | Filtro «Con error», con el motivo de cada rechazo de Tiendanube |
+| `128-integraciones-tiendanube-sin-enviar.png` | Listado con estado | Productos agregados que todavía no se enviaron, con «Actualizar seleccionados» |
+| `129-integraciones-tiendanube-actualizar-todos.png` | Diálogo de confirmación | Confirmación de «Actualizar todos» |
+| `130-integraciones-tiendanube-en-curso.png` | Listado con estado | Actualización en curso, con el avance del envío |
+| `131-integraciones-tiendanube-sin-vincular.png` | Estado vacío | Integración sin la tienda vinculada, con «Configurar Tiendanube» |
+| `132-integraciones-tiendanube-configuracion.png` | Formulario que entra en pantalla | Configuración de Tiendanube: aplicación, tienda y sincronización, en escritorio |
+| `133-integraciones-tiendanube-verificacion.png` | Formulario que entra en pantalla | Resultado de la verificación de la tienda: desvinculados, corregidos y sin vínculo |
+| `134-integraciones-tiendanube-telefono.png` | Teléfono | Integraciones en teléfono, con la tabla apilada |
+| `135-producto-agregar-integracion.png` | Formulario con columna principal | Menú «Agregar a integración» de un producto sin agregar |
+| `136-producto-agregado-a-tiendanube.png` | Formulario con columna principal | Producto recién agregado a Tiendanube, con la notificación y «Ir a Integraciones» |
+| `137-producto-integraciones-menu.png` | Formulario con columna principal | Menú de un producto agregado: estado, fecha, «Ver en Integraciones» y «Quitar de Tiendanube» |
+| `138-productos-agregar-integracion.png` | Listado con acción masiva | «Agregar a integración» de los productos seleccionados |
+| `139-integraciones-precio-en-la-tienda.png` | Drawer de acción | Precio en la tienda: precio de venta o precio propio, con la diferencia |
+| `140-integraciones-precio-en-la-tienda-telefono.png` | Drawer en teléfono | Precio en la tienda en teléfono |
+| `141-integraciones-tiendanube-tablet.png` | Listado con estado | Integraciones en tablet |
+| `142-integraciones-tiendanube-configuracion-telefono.png` | Formulario en teléfono | Configuración en teléfono: pestaña Sincronización |
+| `143-integraciones-tiendanube-sin-sincronizacion.png` | Listado con estado | Integración vinculada con la sincronización automática desactivada |
+| `144-integraciones-tiendanube-configuracion-telefono-aplicacion.png` | Formulario en teléfono | Configuración en teléfono: pestaña Aplicación |
+| `145-integraciones-tiendanube-configuracion-telefono-tienda.png` | Formulario en teléfono | Configuración en teléfono: pestaña Tienda |
+| `146-integraciones-tiendanube-configuracion-notebook.png` | Formulario que entra en pantalla | Configuración en notebook (1366 × 768) |
+| `147-integraciones-tiendanube-configuracion-tablet.png` | Formulario que entra en pantalla | Configuración en tablet |
+| `148-tiendanube-compras-escritorio.png` | Listado con estado | Integraciones › Tiendanube › Compras de la tienda: filtros por estado con su cantidad, comprador, entrega, medio de pago, venta registrada y estado con su motivo |
+| `149-tiendanube-compras-notebook.png` | Listado con estado | Compras de la tienda en notebook (1366 × 768) |
+| `150-tiendanube-compras-con-problema.png` | Listado con estado | Compras con problema: aviso y menú de la fila con «Reintentar» y «Descartar compra» |
+| `151-tiendanube-compras-descartar.png` | Listado con estado | Confirmación para descartar una compra con problema |
+| `152-tiendanube-compras-tablet.png` | Listado con estado | Compras de la tienda en tablet |
+| `153-tiendanube-compras-telefono.png` | Teléfono | Compras de la tienda en teléfono |
+| `154-tiendanube-compras-sin-importar.png` | Listado con estado | Importación de compras desactivada: invitación a configurarla |
+| `155-tiendanube-productos-con-pestanas.png` | Listado con estado | Productos agregados con las secciones de Tiendanube |
+| `156-tiendanube-configuracion-compras.png` | Formulario que entra en pantalla | Configuración con el bloque «Compras de la tienda» |
+| `157-tiendanube-configuracion-sin-permiso.png` | Formulario que entra en pantalla | Tienda vinculada sin el permiso de lectura de órdenes |
+| `158-tiendanube-configuracion-compras-telefono.png` | Formulario en teléfono | Configuración en teléfono: pestaña Sincronización con las compras de la tienda |
+| `159-venta-tienda-online-escritorio.png` | Detalle | Venta de la tienda online: compra en Tiendanube, cobro en la tienda y movimientos automáticos, sin «Cancelar venta» |
+| `160-venta-tienda-online-telefono.png` | Detalle | Venta de la tienda online en teléfono |
+| `161-tiendanube-compras-importadas.png` | Listado con estado | Notificación del resultado de la importación de compras |
+| `162-venta-editar-escritorio.png` | Punto de venta sobre el detalle | Edición de una venta no facturada: líneas con la cantidad registrada, comprador, medio de pago, motivo e importe a devolver |
+| `163-venta-editar-notebook.png` | Punto de venta sobre el detalle | Edición de una venta en una notebook de 1366 × 768 |
+| `164-venta-editar-tablet.png` | Punto de venta sobre el detalle | Edición de una venta en tablet |
+| `165-venta-editar-telefono.png` | Punto de venta en teléfono | Edición de una venta en teléfono, con una pestaña por sección |
+| `166-venta-editada-detalle.png` | Detalle con columna lateral | Venta editada: historial de cambios con su motivo y diferencia con lo cobrado |
+| `167-venta-editada-detalle-telefono.png` | Detalle en teléfono | Pestaña Historial de una venta editada |
+| `168-venta-mayorista-editar.png` | Punto de venta sobre el detalle | Edición de una venta mayorista: precios, cuotas impagas y crédito |
+| `169-compra-completar-escritorio.png` | Punto de venta sobre el detalle | Registro como venta de una compra de la tienda con un producto sin vincular |
+| `170-tiendanube-compras-completar.png` | Listado con estado | Menú de una compra con problema, con «Completar compra» |
+| `171-mostrador-pendiente-de-pago.png` | Punto de venta | Aviso de una cantidad que incluye unidades de ventas pendientes de pago |
+| `172-redes-sociales-telefono-entrega.png` | Punto de venta en teléfono | Pestaña Comprador y entrega de la venta por redes sociales |
+| `173-venta-mayorista-editar-telefono.png` | Punto de venta en teléfono | Pestaña Cuotas de la edición de una venta mayorista |
+| `174-compra-completar-telefono.png` | Punto de venta en teléfono | Registro de una compra de la tienda en teléfono |
+| `175-nota-devolucion-escritorio.png` | Nota de crédito | Nota de crédito por la devolución de productos, en escritorio |
+| `176-nota-devolucion-notebook.png` | Nota de crédito | Nota de crédito por la devolución de productos, en una notebook de 1366 × 768 |
+| `177-nota-devolucion-tablet.png` | Nota de crédito | Nota de crédito por la devolución de productos, en tablet |
+| `178-nota-devolucion-telefono.png` | Nota de crédito | Nota de crédito por la devolución de productos, en teléfono |
+| `179-nota-devolucion-importe-telefono.png` | Nota de crédito | Pestaña Importe y reintegro de una devolución |
+| `180-nota-ajuste-escritorio.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en escritorio |
+| `181-nota-ajuste-notebook.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en una notebook de 1366 × 768 |
+| `182-nota-ajuste-tablet.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en tablet |
+| `183-nota-ajuste-telefono.png` | Nota de crédito | Nota de crédito por un descuento o ajuste, en teléfono |
+| `184-nota-mayorista-escritorio.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en escritorio |
+| `185-nota-mayorista-notebook.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en una notebook de 1366 × 768 |
+| `186-nota-mayorista-tablet.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en tablet |
+| `187-nota-mayorista-telefono.png` | Nota de crédito | Nota de crédito de una venta mayorista, con el descuento de sus cuotas, en teléfono |
+| `188-nota-mayorista-cuotas-telefono.png` | Nota de crédito | Pestaña Importe y cuotas de una venta mayorista |
+| `189-venta-con-nota-escritorio.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en escritorio |
+| `190-venta-con-nota-notebook.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en una notebook de 1366 × 768 |
+| `191-venta-con-nota-tablet.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en tablet |
+| `192-venta-con-nota-telefono.png` | Detalle con columna lateral | Venta con una devolución parcial: nota, saldo sin acreditar y reintegro, en teléfono |
+| `193-comprobantes-menu-escritorio.png` | Listado con estado | Menú de una factura autorizada, con «Emitir nota de crédito» |
+| `194-mostrador-factura-escritorio.png` | Punto de venta | Mostrador con factura a un consumidor final, en escritorio |
+| `195-mostrador-factura-notebook.png` | Punto de venta | Mostrador con factura a un consumidor final, en una notebook de 1366 × 768 |
+| `196-mostrador-factura-tablet.png` | Punto de venta | Mostrador con factura a un consumidor final, en tablet |
+| `197-mostrador-factura-a-escritorio.png` | Punto de venta | Mostrador con factura A y el domicilio comercial del comprador, en escritorio |
+| `198-mostrador-factura-a-notebook.png` | Punto de venta | Mostrador con factura A y el domicilio comercial del comprador, en una notebook de 1366 × 768 |
+| `199-mostrador-factura-a-tablet.png` | Punto de venta | Mostrador con factura A y el domicilio comercial del comprador, en tablet |
+| `200-redes-sociales-factura-a-escritorio.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en escritorio |
+| `201-redes-sociales-factura-a-notebook.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en una notebook de 1366 × 768 |
+| `202-redes-sociales-factura-a-tablet.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en tablet |
+| `203-redes-sociales-factura-a-telefono.png` | Punto de venta sobre el detalle | Venta por redes sociales con factura A y el domicilio comercial del comprador, en teléfono |
+| `204-pendientes-plazo-escritorio.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en escritorio |
+| `205-pendientes-plazo-notebook.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en una notebook de 1366 × 768 |
+| `206-pendientes-plazo-tablet.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en tablet |
+| `207-pendientes-plazo-telefono.png` | Listado con filtros | Pendientes de facturación con el plazo de cada venta, en teléfono |
+| `208-mayorista-cobros-escritorio.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en escritorio |
+| `209-mayorista-cobros-notebook.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en una notebook de 1366 × 768 |
+| `210-mayorista-cobros-tablet.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en tablet |
+| `211-mayorista-cobros-telefono.png` | Detalle con columna lateral | Ficha del cliente mayorista con sus cobros y recibos, en teléfono |
+| `212-mayorista-registrar-cobro-escritorio.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en escritorio |
+| `213-mayorista-registrar-cobro-notebook.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en una notebook de 1366 × 768 |
+| `214-mayorista-registrar-cobro-tablet.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en tablet |
+| `215-mayorista-registrar-cobro-telefono.png` | Drawer de acción | Cobro de una cuota con su medio de pago y su recibo, en teléfono |
+| `216-politica-devolucion-escritorio.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en escritorio |
+| `217-politica-devolucion-notebook.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en una notebook de 1366 × 768 |
+| `218-politica-devolucion-tablet.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en tablet |
+| `219-politica-devolucion-telefono.png` | Formulario de un registro | Política de devolución: plazo en el local y a distancia, en teléfono |
+| `220-pdf-nota-de-credito-parcial.png` | Documento | Archivo de una nota de crédito parcial |
+| `221-pdf-factura-b-80mm.png` | Documento | Factura B en tira de 80 mm |
+| `222-pdf-recibo.png` | Documento | Recibo de un cobro |
 
 ## Advertencias
 
 - Los datos son ilustrativos: no se copian como datos de prueba.
 - La búsqueda global, las notificaciones y el bloque de usuario del menú lateral requieren API y autenticación;
   no se implementan hasta que existan.
-- Pantallas sin mockup propio: evaluación de devoluciones y tienda online. Requieren una propuesta visual antes de
-  implementarse.
+- Pantalla sin mockup propio: evaluación de devoluciones. Requiere una propuesta visual antes de implementarse.
 - Los mockups 50 a 54 son la propuesta visual del mostrador, armada con los estilos del sistema. Aprobada el
   08/12/2026.
-- Los mockups 55 a 71 y 90 a 116 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
-  API simulada. Los mockups 55 a 59 se actualizaron con la autorización de ARCA y la venta por redes sociales.
+- Los mockups 55 a 71 y 90 a 124 son capturas de las pantallas implementadas, con datos ilustrativos servidos por una
+  API simulada. Los mockups 55 a 65, 67, 70, 71, 90 a 93, 95, 97 y 101 a 103 se actualizaron con la disposición que
+  reduce el desplazamiento (`../design-system.md`, «Desplazamiento»).
+- Los mockups 162 a 174 son capturas de las pantallas implementadas, sobre la propuesta visual de la edición de ventas
+  aprobada el 12/12/2026.
+- Los mockups 175 a 219 son capturas de las pantallas implementadas, sobre la propuesta visual de la reglamentación de
+  ventas aprobada el 13/12/2026. Los mockups 220 a 222 son la propuesta de sus documentos.
+- En los mockups 68, 69, 96, 109, 110 y 148 a 161, la disposición de los paneles y la cantidad de filas son las
+  anteriores a esa actualización.
+- Los mockups 125 a 147 son la propuesta visual de Configuración › Integraciones, aprobada el 12/12/2026. Reemplazan a
+  117 a 119 (Parámetros › Tiendanube) y a los bloques «Tienda online» del producto de 121 a 124, que se conservan como
+  registro de la primera versión.
+- Los mockups 148 a 161 son la propuesta visual de las compras de la tienda online, aprobada el 12/12/2026.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
   crédito (44, con el tipo «Nota de crédito»); órdenes por recibir en la lista completa del selector de una recepción

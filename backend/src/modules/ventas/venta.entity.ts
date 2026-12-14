@@ -1,6 +1,7 @@
 import { Collection, type Opt } from '@mikro-orm/core';
 import { Embedded, Entity, Enum, Index, ManyToOne, OneToMany, Property } from '@mikro-orm/decorators/legacy';
 import { CondicionIva } from '../../shared/condicion-iva';
+import { Auditada } from '../../shared/db/auditada';
 import { BaseEntity } from '../../shared/db/base.entity';
 import { MontoType } from '../../shared/dinero';
 import { Direccion } from '../../shared/direccion';
@@ -11,6 +12,8 @@ import { Comprobante } from '../comprobantes/comprobante.entity';
 import { MedioPago } from '../medios-pago/medio-pago.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 import { Cuota } from './cuota.entity';
+import { EdicionVenta } from './edicion-venta.entity';
+import { contextoEdicion } from './edicion.contexto';
 import { LineaVenta } from './linea-venta.entity';
 
 /** Estados de una venta y sus transiciones (RNS-VENTA-05). */
@@ -32,14 +35,22 @@ export enum EstadoFacturacion {
 
 /**
  * Transacción de venta (modelo de dominio, VENTA). Es el todo de sus líneas y cuotas. Sus totales quedan congelados al
- * registrarla (RNS-VENTA-07). Como evento de negocio, no se audita (RNS-AUD-05) y no se elimina: se cancela
- * (RNS-VENTA-16). Su número es el identificador. La relación con el pedido se incorpora con ese módulo.
+ * registrarla (RNS-VENTA-07), salvo que se edite. Como evento de negocio, solo se audita su edición (RNS-AUD-05;
+ * decisiones de implementación, OBJETO_AUDITORIA) y no se elimina: se cancela (RNS-VENTA-16). Su número es el identificador. La relación con el pedido se incorpora con ese módulo.
  */
 @Entity()
+@Auditada('VENTA', { cuando: contextoEdicion.enCurso })
 @Index({ properties: ['fechaVenta'] })
 export class Venta extends BaseEntity {
   @Property({ type: 'datetime' })
   fechaVenta: Date & Opt = new Date();
+
+  /**
+   * Momento en que la venta se completó: desde ahí corre el plazo para editarla (decisiones de implementación, VENTA).
+   * Las ventas anteriores al atributo no lo tienen.
+   */
+  @Property({ type: 'datetime', nullable: true })
+  fechaCompletada?: Date | null;
 
   /** Suma de precio por cantidad de las líneas, en centavos (RNS-VENTA-14). */
   @Property({ type: MontoType })
@@ -83,6 +94,17 @@ export class Venta extends BaseEntity {
 
   @Property({ type: 'string', length: 20, nullable: true })
   numeroDocumentoReceptor?: string | null;
+
+  /** Domicilio comercial del comprador, que exige la factura a quien no es consumidor final (RG 1415). */
+  @Property({ type: 'string', length: 255, nullable: true })
+  domicilioReceptor?: string | null;
+
+  /**
+   * Días de arrepentimiento de una venta a distancia, según la política vigente al registrarla (decisiones de
+   * implementación, VENTA). `null` en las demás.
+   */
+  @Property({ type: 'integer', nullable: true })
+  diasArrepentimiento?: number | null;
 
   /**
    * Motivo del último rechazo de ARCA al emitir la factura de la venta, que no consumió número. Se borra al facturarla
@@ -143,4 +165,12 @@ export class Venta extends BaseEntity {
 
   @OneToMany(() => Comprobante, (comprobante) => comprobante.venta)
   comprobantes = new Collection<Comprobante>(this);
+
+  @OneToMany(() => EdicionVenta, (edicion) => edicion.venta)
+  ediciones = new Collection<EdicionVenta>(this);
+}
+
+/** Líneas que forman parte de la venta: las que quitó una edición solo se conservan por sus movimientos de stock. */
+export function lineasDe(venta: Venta): LineaVenta[] {
+  return venta.lineas.getItems().filter((linea) => !linea.quitada);
 }

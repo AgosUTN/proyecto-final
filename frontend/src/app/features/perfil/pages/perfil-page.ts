@@ -18,6 +18,9 @@ import {
   DialogoService,
   EstadoVacio,
   Panel,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
   Sello,
   Skeleton,
   ToastService,
@@ -35,7 +38,17 @@ import { PerfilApi } from '../data-access/perfil.api';
  */
 @Component({
   selector: 'app-perfil-page',
-  imports: [Cabecera, Panel, Sello, Boton, EstadoVacio, Skeleton, FechaPipe],
+  imports: [
+    Cabecera,
+    Panel,
+    Sello,
+    Boton,
+    EstadoVacio,
+    Skeleton,
+    SeccionesPagina,
+    SeccionDePagina,
+    FechaPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './perfil-page.html',
   styleUrl: './perfil-page.scss',
@@ -45,6 +58,13 @@ export default class PerfilPage {
   private readonly dialogo = inject(DialogoService);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Pestañas de la pantalla en teléfono. */
+  protected readonly secciones: SeccionPagina[] = [
+    { id: 'contrasena', etiqueta: 'Contraseña' },
+    { id: 'verificacion', etiqueta: 'Verificación' },
+    { id: 'datos', etiqueta: 'Datos' },
+  ];
 
   protected readonly carga = httpResource<Respuesta<PerfilDto>>(() => this.api.perfilUrl);
   /** Perfil que devolvió la última operación: evita volver a consultarlo. */

@@ -98,6 +98,6 @@ export class MostradorApi {
 
   /** Dirección del PDF de un comprobante, para abrirlo en otra pestaña. */
   urlDeComprobante(comprobanteId: number): string {
-    return `/api/comprobantes/${comprobanteId}/archivo`;
+    return `/api/comprobantes/${comprobanteId}/archivo?formato=TIRA`;
   }
 }

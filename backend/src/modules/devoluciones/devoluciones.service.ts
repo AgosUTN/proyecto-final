@@ -2,9 +2,12 @@ import { type FilterQuery, LockMode } from '@mikro-orm/mysql';
 import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { em } from '../../shared/db/orm';
 import { diaEnArgentina } from '../../shared/fecha';
+import { logger } from '../../shared/logger';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
+import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
+import { importeDeEnvio } from '../comprobantes/notas-credito.calculo';
 import { comprobantesService } from '../comprobantes/comprobantes.service';
 import { pagosService } from '../pagos/pagos.service';
 import { Pedido } from '../pedidos/pedido.entity';
@@ -12,11 +15,14 @@ import { politicaDevolucionService } from '../politica-devolucion/politica-devol
 import { TipoMovimientoStock } from '../stock/movimiento-stock.entity';
 import { stockService } from '../stock/stock.service';
 import { Usuario } from '../usuarios/usuario.entity';
-import { saldoDeCuota } from '../ventas/cuota.entity';
 import { type LineaVenta } from '../ventas/linea-venta.entity';
 import { EstadoFacturacion, EstadoVenta, Venta } from '../ventas/venta.entity';
 import { ivaDe } from '../ventas/ventas.calculo';
-import { bloquear as bloquearVenta, ventasService } from '../ventas/ventas.service';
+import { ERRORES as ERRORES_VENTA } from '../ventas/ventas.errors';
+import { saldoPendienteDe, ventasDevolucionService } from '../ventas/ventas-devolucion.service';
+import { devueltasConfirmadas, ocupadoDe, ocupadoDeVenta, type OcupadoDeVenta, tomado } from '../ventas/ventas-devueltas';
+import { diaDeEntrega as diaDeEntregaDeVenta, diasSinMotivo, esADistancia } from '../ventas/ventas.arrepentimiento';
+import { bloquear as bloquearVenta } from '../ventas/ventas.service';
 import {
   Devolucion,
   ESTADOS_RECHAZADOS,
@@ -53,9 +59,6 @@ const POBLAR = [
 /** Estados desde los que una venta admite una solicitud (RNS-DEV-11). */
 const VENTAS_DEVOLVIBLES: readonly EstadoVenta[] = [EstadoVenta.ENTREGADA, EstadoVenta.DEVOLUCION_PARCIAL];
 
-/** Una devolución rechazada no cuenta para el tope de la línea ni para el envío reembolsado. */
-const vigente = (d: Devolucion) => !ESTADOS_RECHAZADOS.includes(d.estado);
-
 /** Si los precios de la venta contenían el IVA: entonces el total no lo suma (decisiones de implementación, VENTA). */
 function preciosIncluyenIva(venta: Venta): boolean {
   return venta.totalNeto === venta.totalBruto - venta.totalDescuentos + venta.totalEnvio;
@@ -67,10 +70,10 @@ function pagadoPorLinea(linea: LineaVenta): number {
   return preciosIncluyenIva(venta) ? linea.subtotal : linea.subtotal + ivaDe(linea.subtotal, linea.alicuotaIva, false);
 }
 
-/** Día de la entrega: el del pedido o, sin pedido, el de la venta, en Argentina (decisiones de implementación). */
+/** Día de la entrega: el que registró el pedido o, sin pedido, el de la venta (`ventas.arrepentimiento.ts`). */
 async function diaDeEntrega(venta: Venta): Promise<string> {
   const pedido = await em().findOne(Pedido, { venta });
-  return diaEnArgentina(pedido?.fechaEntrega ?? venta.fechaVenta);
+  return diaDeEntregaDeVenta(venta, pedido?.fechaEntrega ?? null) ?? diaEnArgentina(venta.fechaVenta);
 }
 
 /** Referencia del cobro hecho por el procesador de pagos, si la venta se cobró así. */
@@ -79,22 +82,28 @@ function cobroDelProcesador(venta: Venta): string | null {
   return venta.cuotas.getItems().find((cuota) => cuota.referenciaPagoExterna)?.referenciaPagoExterna ?? null;
 }
 
-/** Método inicial (decisiones de implementación, DEVOLUCIÓN): por el procesador si la venta se cobró así. */
+/**
+ * Métodos de reintegro que admite la venta (decisiones de implementación, DEVOLUCIÓN). La compra de la tienda online se
+ * reintegra solo en Tiendanube; el procesador, solo si cobró la venta. El primero es el que se propone.
+ */
+export function metodosDisponibles(venta: Venta): MetodoDevolucion[] {
+  if (venta.canal.nombre === NombreCanalVenta.ECOMMERCE_PROPIO) return [MetodoDevolucion.TIENDA_ONLINE];
+  const directos = [MetodoDevolucion.DINERO_EFECTIVO, MetodoDevolucion.TRANSFERENCIA_BANCARIA];
+  return cobroDelProcesador(venta) ? [MetodoDevolucion.REINTEGRO_PROCESADOR, ...directos] : directos;
+}
+
+/** Método inicial: el primero de los que admite la venta. */
 function metodoInicial(venta: Venta): MetodoDevolucion {
-  return cobroDelProcesador(venta) ? MetodoDevolucion.REINTEGRO_PROCESADOR : MetodoDevolucion.DINERO_EFECTIVO;
+  return metodosDisponibles(venta)[0]!;
 }
 
-/** Devoluciones de las líneas indicadas, con sus estados actuales. */
-async function devolucionesDe(lineas: LineaVenta[]): Promise<Devolucion[]> {
-  if (lineas.length === 0) return [];
-  return em().find(Devolucion, { lineaVenta: { $in: lineas } }, { refresh: true });
-}
-
-/** Línea de una venta con lo que queda por devolver (RNS-DEV-01 y 03). */
+/** Línea de una venta con lo que queda por devolver por cualquiera de los dos caminos (RNS-DEV-01 y 03). */
 export interface LineaDevolvible {
   linea: LineaVenta;
-  /** Cantidad de las devoluciones que no se rechazaron. */
+  /** Unidades de las devoluciones que no se rechazaron y de las notas de crédito emitidas desde la venta. */
   solicitada: number;
+  /** De ellas, las de las notas de crédito. */
+  porNotas: number;
   devolvible: number;
 }
 
@@ -108,15 +117,38 @@ export interface VentaParaDevolver {
   lineas: LineaDevolvible[];
 }
 
-async function lineasDevolvibles(venta: Venta): Promise<LineaDevolvible[]> {
-  const lineas = venta.lineas.getItems();
-  const devoluciones = await devolucionesDe(lineas);
-  return lineas.map((linea) => {
-    const solicitada = devoluciones
-      .filter((d) => d.lineaVenta.id === linea.id && vigente(d))
-      .reduce((total, d) => total + d.cantidadDevuelta, 0);
-    return { linea, solicitada, devolvible: Math.max(linea.cantidad - solicitada, 0) };
+/** Lo que queda por devolver de cada línea, por la cuenta única de los dos caminos (`ventas-devueltas.ts`). */
+function lineasDevolvibles(venta: Venta, ocupado: OcupadoDeVenta): LineaDevolvible[] {
+  return venta.lineas.getItems().map((linea) => {
+    const deLinea = ocupadoDe(ocupado, linea.id);
+    const solicitada = tomado(deLinea).unidades;
+    return { linea, solicitada, porNotas: deLinea.notas.unidades, devolvible: Math.max(linea.cantidad - solicitada, 0) };
   });
+}
+
+/**
+ * Si la evaluación propone reembolsar el envío (RNS-DEV-09; decisiones de implementación, EVALUACION): cuando con esta
+ * devolución se devuelve toda la compra, por un motivo imputable al negocio o, en una venta a distancia, por
+ * arrepentimiento. Quien evalúa puede cambiarlo.
+ */
+function envioPropuesto(devolucion: Devolucion, ocupado: OcupadoDeVenta): boolean {
+  const venta = devolucion.lineaVenta.venta;
+  if (venta.totalEnvio === 0) return false;
+  if (!MOTIVOS_IMPUTABLES.includes(devolucion.motivo) && !esADistancia(venta.canal.nombre)) return false;
+  return venta.lineas.getItems().every((linea) => tomado(ocupadoDe(ocupado, linea.id)).unidades >= linea.cantidad);
+}
+
+/** Lo que la devolución reintegra en dinero, en centavos: el total menos lo que canceló de las cuotas. */
+function enDineroDe(devolucion: Devolucion): number {
+  return devolucion.importeReembolso + devolucion.importeEnvioReembolsado - devolucion.importeImputadoCuotas;
+}
+
+/** Datos calculados del detalle de una devolución, que el mapper informa. */
+const propuestas = new WeakMap<Devolucion, boolean>();
+
+/** Si la evaluación propone reembolsar el envío; sin calcular, `false`. */
+export function envioPropuestoDe(devolucion: Devolucion): boolean {
+  return propuestas.get(devolucion) ?? false;
 }
 
 /** Busca la devolución bloqueada, con su venta bloqueada antes, en el mismo orden que el resto de la venta. */
@@ -180,8 +212,10 @@ export const devolucionesService = {
     );
   },
 
-  obtener(id: number) {
-    return buscarOFallar(Devolucion, id, { populate: [...POBLAR] });
+  async obtener(id: number) {
+    const devolucion = await buscarOFallar(Devolucion, id, { populate: [...POBLAR], refresh: true });
+    propuestas.set(devolucion, envioPropuesto(devolucion, await ocupadoDeVenta(devolucion.lineaVenta.venta.id)));
+    return devolucion;
   },
 
   /** Ventas que admiten una solicitud (RNS-DEV-11), para el selector. Busca por número de venta o cliente. */
@@ -222,24 +256,25 @@ export const devolucionesService = {
       venta,
       entrega,
       diasDesdeEntrega: (Date.parse(diaEnArgentina(ahora)) - Date.parse(entrega)) / DIA_EN_MS,
-      diasSinMotivo: politica.diasHastaSinMotivo,
+      diasSinMotivo: diasSinMotivo(venta, politica.diasHastaSinMotivo),
       metodoInicial: metodoInicial(venta),
-      lineas: await lineasDevolvibles(venta),
+      lineas: lineasDevolvibles(venta, await ocupadoDeVenta(venta.id)),
     };
   },
 
   /**
    * Registra la solicitud (CUU10.1): una devolución por línea, que pasa a PENDIENTE_APROBACION en el mismo acto. Valida
-   * la venta (RNS-DEV-11), el tope de cada línea (RNS-DEV-01 y 03) y el plazo de su motivo (RNS-DEV-07). El importe es
-   * lo pagado por las unidades devueltas; la devolución que completa la línea lleva el resto (RNS-DEV-05).
+   * la venta (RNS-DEV-11), el tope de cada línea por los dos caminos (RNS-DEV-01 y 03) y el plazo de su motivo
+   * (RNS-DEV-07): el de arrepentimiento en una venta a distancia y el de la política en las demás. El importe es lo
+   * pagado por las unidades devueltas; la devolución que completa la línea lleva el resto (RNS-DEV-05).
    */
   async solicitar(dto: SolicitudDto, ahora = new Date()): Promise<Devolucion[]> {
     const ids = await em().transactional(async () => {
       const venta = await bloquearVenta(dto.ventaId);
       if (!VENTAS_DEVOLVIBLES.includes(venta.estado)) throw new ApiError(ERRORES.VENTA_NO_ENTREGADA);
-      const devolvibles = await lineasDevolvibles(venta);
-      const devoluciones = await devolucionesDe(venta.lineas.getItems());
-      const politica = await politicaDevolucionService.obtener();
+      const ocupado = await ocupadoDeVenta(venta.id);
+      const devolvibles = lineasDevolvibles(venta, ocupado);
+      const plazo = diasSinMotivo(venta, (await politicaDevolucionService.obtener()).diasHastaSinMotivo);
       const desdeEntrega = (Date.parse(diaEnArgentina(ahora)) - Date.parse(await diaDeEntrega(venta))) / DIA_EN_MS;
       const metodo = metodoInicial(venta);
 
@@ -250,17 +285,15 @@ export const devolucionesService = {
           throw new ApiError(ERRORES.CANTIDAD_EXCEDIDA, { campo: `lineas.${indice}.cantidad` });
         }
         // RNS-DEV-07: los motivos imputables al negocio no tienen plazo
-        if (!MOTIVOS_IMPUTABLES.includes(pedida.motivo) && desdeEntrega > politica.diasHastaSinMotivo) {
+        if (!MOTIVOS_IMPUTABLES.includes(pedida.motivo) && desdeEntrega > plazo) {
           throw new ApiError(ERRORES.FUERA_DE_PLAZO, { campo: `lineas.${indice}.motivo` });
         }
         const linea = devolvible.linea;
         const pagado = pagadoPorLinea(linea);
+        // La que completa la línea lleva lo que no tomaron las devoluciones ni las notas de crédito
         const importe =
           pedida.cantidad === devolvible.devolvible
-            ? pagado -
-              devoluciones
-                .filter((d) => d.lineaVenta.id === linea.id && vigente(d))
-                .reduce((total, d) => total + d.importeReembolso, 0)
+            ? pagado - tomado(ocupadoDe(ocupado, linea.id)).importe
             : Math.round((pagado * pedida.cantidad) / linea.cantidad);
         return em().create(Devolucion, {
           lineaVenta: linea,
@@ -282,22 +315,21 @@ export const devolucionesService = {
 
   /**
    * Evaluación (CUU10.4; RNS-EVAL-01 a 05): aprueba o rechaza una devolución pendiente. El reembolso del envío se
-   * propone por un motivo imputable al negocio y reintegra lo que queda sin reembolsar del envío (RNS-DEV-09).
+   * propone cuando se devuelve toda la compra (`envioPropuesto`) y reintegra lo que queda sin devolver del envío por los
+   * dos caminos (RNS-DEV-09).
    */
   evaluar(id: number, dto: EvaluacionDto): Promise<Devolucion> {
     return cambiar(id, async (devolucion) => {
       if (devolucion.estado !== EstadoDevolucion.PENDIENTE_APROBACION) throw new ApiError(ERRORES.NO_EVALUABLE);
       const venta = devolucion.lineaVenta.venta;
       const aprobada = dto.devolucionAprobada;
-      const reembolsa =
-        aprobada && venta.totalEnvio > 0 && (dto.reembolsaEnvio ?? MOTIVOS_IMPUTABLES.includes(devolucion.motivo));
+      const ocupado = await ocupadoDeVenta(venta.id);
+      const reembolsa = aprobada && venta.totalEnvio > 0 && (dto.reembolsaEnvio ?? envioPropuesto(devolucion, ocupado));
 
       if (reembolsa) {
-        const otras = await devolucionesDe(venta.lineas.getItems());
-        const reembolsado = otras
-          .filter((d) => d.id !== devolucion.id && vigente(d))
-          .reduce((total, d) => total + d.importeEnvioReembolsado, 0);
-        devolucion.importeEnvioReembolsado = Math.max(venta.totalEnvio - reembolsado, 0);
+        // El envío se devuelve una sola vez entre las devoluciones y las notas de crédito
+        const devuelto = ocupado.envio.notas + ocupado.envio.devoluciones - devolucion.importeEnvioReembolsado;
+        devolucion.importeEnvioReembolsado = Math.max(importeDeEnvio(venta) - devuelto, 0);
       }
       em().create(Evaluacion, {
         devolucion,
@@ -353,47 +385,72 @@ export const devolucionesService = {
   },
 
   /**
-   * Reintegro (CUU10.3): con la devolución RECIBIDA y la venta facturada o sin factura pendiente, imputa primero el
-   * importe a las cuotas pendientes de la venta, emite la nota de crédito (RNS-DEV-10), actualiza la línea y la venta
-   * (RNS-VENTA-05) y reintegra el resto por el método elegido. El reintegro por el procesador es lo último, porque no se
-   * revierte con la transacción; si el procesador lo rechaza, la devolución sigue RECIBIDA (CUU10.3, camino 2.a).
+   * Reintegro (CUU10.3): con la devolución RECIBIDA y la venta facturada o sin factura pendiente, cancela primero las
+   * cuotas con saldo de la venta, desde la última, emite la nota de crédito (RNS-DEV-10) y actualiza la línea y la venta
+   * con lo devuelto por los dos caminos (RNS-VENTA-05). El resto se reintegra por el método elegido. El reintegro por el
+   * procesador se solicita después de confirmar la nota, porque no se revierte: si no se concreta, la devolución queda
+   * PROCESADA con el reintegro pendiente (decisiones de implementación, DEVOLUCIÓN).
    */
-  procesar(id: number, dto: ReintegroDto): Promise<Devolucion> {
-    return cambiar(id, async (devolucion) => {
+  async procesar(id: number, dto: ReintegroDto): Promise<Devolucion> {
+    await em().transactional(async () => {
+      const devolucion = await bloquear(id);
       if (devolucion.estado !== EstadoDevolucion.RECIBIDA) throw new ApiError(ERRORES.NO_PROCESABLE);
-      const linea = devolucion.lineaVenta;
-      const venta = linea.venta;
+      const venta = devolucion.lineaVenta.venta;
       if (venta.estadoFacturacion === EstadoFacturacion.PENDIENTE_FACTURACION) {
         throw new ApiError(ERRORES.VENTA_PENDIENTE_FACTURACION);
       }
-      const cobro = cobroDelProcesador(venta);
-      if (dto.metodoDevolucion === MetodoDevolucion.REINTEGRO_PROCESADOR && !cobro) {
+      if (!metodosDisponibles(venta).includes(dto.metodoDevolucion)) {
         throw new ApiError(ERRORES.METODO_NO_DISPONIBLE, { campo: 'metodoDevolucion' });
       }
 
-      const numero = numeroDeDevolucion(devolucion.id);
       const total = devolucion.importeReembolso + devolucion.importeEnvioReembolsado;
-      devolucion.importeImputadoCuotas = await ventasService.imputarACuotas(venta, total, `Devolución ${numero}`);
-      const nota = await comprobantesService.emitirNotaDeCredito(venta.id, total);
-
-      devolucion.comprobante = nota;
+      const descuentos = await ventasDevolucionService.descontarDeCuotas(venta, Math.min(total, saldoPendienteDe(venta)));
+      devolucion.importeImputadoCuotas = descuentos.reduce((suma, d) => suma + d.importe, 0);
+      devolucion.comprobante = await comprobantesService.emitirNotaDeCredito(venta.id, total);
       devolucion.metodoDevolucion = dto.metodoDevolucion;
       devolucion.referenciaReintegro = dto.referencia;
       devolucion.fechaProcesamiento = new Date();
       devolucion.estado = EstadoDevolucion.PROCESADA;
+      devolucion.reintegroPendiente =
+        dto.metodoDevolucion === MetodoDevolucion.REINTEGRO_PROCESADOR && enDineroDe(devolucion) > 0;
       await em().flush();
+      await ventasDevolucionService.actualizarEstados(venta, devueltasConfirmadas(await ocupadoDeVenta(venta.id)));
+    });
 
-      const procesadas = (await devolucionesDe([linea]))
-        .filter((d) => d.estado === EstadoDevolucion.PROCESADA)
-        .reduce((suma, d) => suma + d.cantidadDevuelta, 0);
-      await ventasService.registrarDevolucion(linea, procesadas);
-
-      const enDinero = total - devolucion.importeImputadoCuotas;
-      if (dto.metodoDevolucion === MetodoDevolucion.REINTEGRO_PROCESADOR && enDinero > 0) {
-        const reintegro = await pagosService.reintegrar(cobro!, enDinero);
-        if (!reintegro) throw new ApiError(ERRORES.REINTEGRO_RECHAZADO);
-        devolucion.referenciaReintegro = reintegro.referencia;
+    const procesada = await em().findOneOrFail(Devolucion, id, { refresh: true });
+    if (procesada.reintegroPendiente) {
+      try {
+        await devolucionesService.reintegrar(id, dto);
+      } catch (error) {
+        // La nota ya está emitida: el reintegro queda pendiente y se resuelve desde el detalle de la devolución
+        logger.warn({ error, devolucion: id }, 'El reintegro de la devolución quedó pendiente.');
       }
+    }
+    return devolucionesService.obtener(id);
+  },
+
+  /**
+   * Resuelve el reintegro pendiente de una devolución procesada: lo solicita de nuevo al procesador de pagos o registra
+   * que se hizo por otro método, con su referencia.
+   */
+  reintegrar(id: number, dto: ReintegroDto): Promise<Devolucion> {
+    return cambiar(id, async (devolucion) => {
+      if (devolucion.estado !== EstadoDevolucion.PROCESADA || !devolucion.reintegroPendiente) {
+        throw new ApiError(ERRORES.SIN_REINTEGRO_PENDIENTE);
+      }
+      const venta = devolucion.lineaVenta.venta;
+      if (!metodosDisponibles(venta).includes(dto.metodoDevolucion)) {
+        throw new ApiError(ERRORES.METODO_NO_DISPONIBLE, { campo: 'metodoDevolucion' });
+      }
+      let referencia = dto.referencia;
+      if (dto.metodoDevolucion === MetodoDevolucion.REINTEGRO_PROCESADOR) {
+        const reintegro = await pagosService.reintegrar(cobroDelProcesador(venta)!, enDineroDe(devolucion));
+        if (!reintegro) throw new ApiError(ERRORES.REINTEGRO_RECHAZADO);
+        referencia = reintegro.referencia;
+      }
+      devolucion.metodoDevolucion = dto.metodoDevolucion;
+      devolucion.referenciaReintegro = referencia;
+      devolucion.reintegroPendiente = false;
     });
   },
 
@@ -422,11 +479,13 @@ export const devolucionesService = {
     });
     if (enCurso > 0) throw new ApiError(ERRORES.VENTA_CON_DEVOLUCIONES);
   },
-};
 
-/** Saldo de las cuotas pendientes de la venta, en centavos: lo que una devolución imputaría antes de reintegrar. */
-export function saldoPendienteDe(venta: Venta): number {
-  return venta.cuotas.isInitialized()
-    ? venta.cuotas.getItems().reduce((total, cuota) => total + saldoDeCuota(cuota), 0)
-    : 0;
-}
+  /** Impide editar una venta con devoluciones en curso (decisiones de implementación, VENTA, «Edición»). */
+  async impedirEdicionConDevoluciones(ventaId: number): Promise<void> {
+    const enCurso = await em().count(Devolucion, {
+      lineaVenta: { venta: ventaId },
+      estado: { $nin: [...ESTADOS_RECHAZADOS, EstadoDevolucion.PROCESADA] },
+    });
+    if (enCurso > 0) throw new ApiError(ERRORES_VENTA.EDICION_DEVOLUCION_EN_CURSO);
+  },
+};

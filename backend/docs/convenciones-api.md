@@ -27,7 +27,7 @@ backend/src/
 │  └─ env.ts                    variables de entorno validadas con Zod; si falta una, el servidor no arranca
 ├─ scripts/                     tareas que se ejecutan a mano con `npm run` (configurar la caja de Mercado Pago, sección 7.7)
 ├─ shared/
-│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts, eventos-venta.ts y descuentos.ts
+│  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts, eventos-venta.ts, eventos-producto.ts, eventos-stock.ts y descuentos.ts
 │  ├─ http/                     api-error.ts, error-handler.ts, validar.ts, paginacion.ts, buscar-o-fallar.ts
 │  ├─ auth/                     autenticar.ts, require-permission.ts, permisos.ts, sesion.ts (JWT y cookies)
 │  ├─ openapi/                  armado del documento y publicación en /api/docs
@@ -572,9 +572,12 @@ servicio no escribe la auditoría a mano.
 
 - Una entidad se marca con `@Auditada('<NOMBRE>')` (`shared/db/auditada.ts`) y su nombre se agrega a
   `ENTIDADES_AUDITADAS`, que alimenta el filtro del listado. Opciones: `sinValores` (propiedades que se registran sin
-  sus valores, como `hashContrasena`) e `ignorar` (propiedades que no se auditan, como `ultimoAcceso`). Hoy se auditan
-  `Categoria`, `ClienteMayorista`, `CompromisoPago`, `CondicionPago`, `Descuento`, `OrdenCompra`, `Pedido`,
-  `Producto`, `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se marca desde su creación.
+  sus valores, como `hashContrasena`), `ignorar` (propiedades que no se auditan, como `ultimoAcceso`) y `cuando` (la
+  entidad se audita solo si la condición se cumple). `Venta`, `LineaVenta` y `Cuota` se auditan únicamente durante la
+  edición de una venta, con `contextoEdicion` (`modules/ventas/edicion.contexto.ts`). Hoy se auditan siempre
+  `Categoria`, `ClienteMayorista`, `CompromisoPago`, `CondicionPago`, `Descuento`, `OrdenCompra`, `Pedido`, `Producto`,
+  `ProductoVariante`, `Proveedor`, `Rol`, `ToleranciaCompra` y `Usuario`; cada maestro nuevo se
+  marca desde su creación.
 - `AuditoriaSubscriber` (`modules/auditoria/auditoria.subscriber.ts`, registrado en la configuración de MikroORM)
   registra un objeto por campo: en el alta, cada campo con su valor inicial (`ALTA_nombre_FROM_NULL_TO_Vajilla`); en
   una modificación, solo los campos que cambiaron; en la baja física, cada campo con su último valor; y el paso de
@@ -593,6 +596,14 @@ servicio no escribe la auditoría a mano.
 - El esquema se sincroniza al arrancar con `orm.schema.update({ safe: true })`: crea tablas y columnas, pero no
   borra. Para sumar una entidad alcanza con registrarla en `ENTIDADES` (sección 2.3).
 - Por ahora no se usan migraciones ni seeders.
+- **Conexión.** `BASE_DE_DATOS`, en `.env`, elige la base con la que opera el sistema. Con `local`, el valor por defecto, es
+  la del servicio `mysql`, con los datos `MYSQL_*`. Con `compartida`, la de otro servidor, con los datos de `DB_HOST`,
+  `DB_PORT` (3306 por defecto), `DB_NAME`, `DB_USER` y `DB_PASSWORD`, que pueden quedar cargados aunque se use la local: si
+  falta uno, el servidor no arranca. Si la base compartida exige SSL, como la de Aiven, `DB_SSL_CA` lleva el certificado de
+  su autoridad (PEM en una sola línea, con `\n` en lugar de los saltos de línea) y la conexión verifica el certificado del
+  servidor; la base local nunca usa SSL. El cambio rige al crear de nuevo el contenedor (`docker compose up -d backend`) y el
+  registro del arranque informa la base en uso. Los tests usan siempre la base de prueba del servicio local (`PRUEBAS_DB_NAME`, `PRUEBAS_DB_USER` y
+  `PRUEBAS_DB_PASSWORD`), porque vacían sus tablas.
 - Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol
   «Administrador» con todos los permisos del catálogo, los roles de referencia de RNS-ROL-01 (Gerente, Vendedor,
   Operario de depósito y Administrativo, `ROLES_DE_REFERENCIA`) cuyo nombre no exista y el usuario definido por
@@ -694,19 +705,23 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
 
 - Cada módulo declara sus manejadores (`{ evento, modulo, manejar(ventaId) }`) y los agrega en su línea de
   `modules/index.ts` (`manejadoresVenta`). `crearApp` los registra al arrancar.
-- Eventos: `COMPLETADA` (el cobro quedó confirmado y el stock, descontado) y `CANCELADA`.
+- Eventos: `COMPLETADA` (el cobro quedó confirmado y el stock, descontado), `EDITADA` (los datos de la venta se
+  modificaron, sección 7.13) y `CANCELADA`.
 - El servicio de ventas llama a `notificarEventoDeVenta(evento, ventaId)` dentro de su transacción: `em()` devuelve el
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación de una venta con devoluciones en
-  curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la venta
-  cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
-  ticket de la venta completada y la nota de crédito de la venta cancelada. Se ejecutan en el orden de
+- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación y la edición de una venta con
+  devoluciones en curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío, lo actualiza
+  con la venta editada (o impide la edición si ya se despachó) y cancela el de la venta cancelada, o impide la
+  cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
+  ticket de la venta completada, corrige el de la venta editada y emite la nota de crédito de la venta cancelada. Se ejecutan en el orden de
   `modules/index.ts`: devoluciones y pedidos van antes, para que su rechazo ocurra antes de emitir la nota.
-- Devoluciones marca la línea y la venta con devolución parcial o total con `ventasService.registrarDevolucion`, e
-  imputa el reintegro a las cuotas pendientes con `ventasService.imputarACuotas`, después de bloquear la venta y luego
-  la devolución.
+- Las dos formas de devolver (la nota de crédito parcial y el módulo de devoluciones) comparten la cuenta de unidades e
+  importes de `ventas/ventas-devueltas.ts`, que lee las tablas dentro de la transacción en curso, y el servicio
+  `ventasDevolucionService` (`ventas-devolucion.service.ts`): marca la línea y la venta con devolución parcial o total
+  (`actualizarEstados`) y descuenta el reintegro de las cuotas con saldo (`descontarDeCuotas`). Las dos bloquean la venta
+  antes que la devolución o la nota.
 - Pedidos devuelve la venta a ENTREGADA con `ventasService.marcarEntregada` cuando registra la entrega (RNS-ENV-16),
   después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
@@ -789,6 +804,142 @@ servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
   respuesta. Los tests reinician ese estado con `reiniciarArcaSimulado` y simulan otras respuestas con
   `vi.spyOn(arcaSimulado, 'autorizar')`.
 
+### 7.12 Tienda online en Tiendanube
+
+La tienda online es Tiendanube (canal `ECOMMERCE_PROPIO`). El sistema publica en ella el catálogo, el precio y el stock
+a través de `modules/tiendanube`, que expone una interfaz única, `TiendaOnline` (`tiendanube.ts`): la autorización de la
+tienda y las operaciones sobre productos, variantes, fotos y categorías. Con qué servicio se opera lo decide la
+variable de entorno `SERVICIO_TIENDANUBE`:
+
+| Valor      | Servicio                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `simulado` | Por defecto. No se comunica con Tiendanube: guarda en memoria lo que se publica                    |
+| `api`      | API de Tiendanube, con la versión de `TIENDANUBE_API_VERSION` (`2025-03` por defecto)              |
+
+- **Aplicación.** Los datos de la aplicación del negocio en el portal de socios de Tiendanube se configuran en
+  Configuración › Integraciones › Tiendanube, no en el entorno: `PUT /api/tiendanube/aplicacion` (`parametros:editar`) guarda el
+  identificador, el nombre y el correo electrónico de contacto (con ellos arma el `User-Agent`, `Nombre (correo)`) y la
+  clave secreta, cifrada en la tabla `aplicacion_tiendanube`. La clave nunca se devuelve; sin ella, se conserva la
+  guardada. Sin aplicación configurada, la vinculación responde 409 `TIENDANUBE_APLICACION_NO_CONFIGURADA`.
+- **Vinculación.** `POST /api/tiendanube/conexion/vincular` (`parametros:editar`) devuelve la dirección de autorización
+  de Tiendanube, con un `state` firmado con `claveDerivada` que vence a los diez minutos. Tiendanube redirige al
+  retorno público `GET /api/tiendanube-retorno` (módulo con `publico: true`, como `auth`), que valida el `state`, canjea
+  el código por el token y redirige a la configuración de la integración con el resultado, con una dirección relativa. La dirección
+  de redirección que se registra en la aplicación es `https://<origen del sistema>/api/tiendanube-retorno`: la abre el
+  navegador, de modo que funciona también en desarrollo, con el frontend en HTTPS (arquitectura del frontend, 5.12). El token no vence; se guarda cifrado en
+  la tabla `conexion_tiendanube` y ninguna respuesta lo devuelve. Con el simulador, la autorización vuelve
+  directamente al retorno.
+- **Productos agregados.** `POST /api/tiendanube/publicaciones` (`productos:editar`) agrega productos a la integración
+  sin enviarlos (estado `SIN_ENVIAR`) e informa los omitidos; `DELETE /api/tiendanube/productos/:id` (`productos:editar`)
+  los quita y elimina de la tienda el que estaba publicado; `PUT /api/tiendanube/productos/:id/precio` (`precios:editar`)
+  guarda el precio propio en la tienda. `GET /api/tiendanube/publicaciones` (`parametros:editar`) lista los agregados,
+  paginados, con filtros por estado (incluido `PENDIENTE`), categoría y texto (nombre, código interno o SKU).
+- **Publicación.** `POST /api/tiendanube/publicaciones/enviar` (`productos:editar`) solicita el envío de los productos
+  indicados, o de todos los agregados, que se hace en segundo plano. `POST /api/tiendanube/productos/:id/publicar`
+  (`productos:editar`) publica el producto o actualiza su publicación en la misma solicitud (decisiones de
+  implementación, `PUBLICACION_TIENDANUBE`). Los identificadores que asigna Tiendanube se
+  guardan como texto en tablas técnicas, fuera del modelo de dominio, y el de cada variante se vincula por su id,
+  nunca por el SKU. Una huella de lo enviado evita repetir una actualización sin cambios.
+- **Cambios de estado del producto.** Desactivar, activar o dar de baja un producto publicado lo oculta o lo vuelve a
+  publicar en Tiendanube. Productos no conoce a la tienda: `tiendanube.eventos.ts` declara un manejador de producto
+  (`shared/db/eventos-producto.ts`, `manejadoresProducto` en `modules/index.ts`), que funciona como los de venta
+  (sección 7.8), con dos diferencias: lee lo que necesita antes del cambio (con la baja física, la publicación se
+  elimina con el producto) y su tarea se ejecuta después de confirmarlo, en segundo plano, con su propio EntityManager;
+  una falla se registra y no revierte el cambio. Los tests esperan esas tareas con `esperarTareasDeProducto`.
+- **Sincronización.** `GET` y `PUT /api/tiendanube/sincronizacion` (`parametros:editar`) informan y guardan la
+  configuración (fila única de `sincronizacion_tiendanube`, sin valores iniciales), con la cantidad de productos en cada
+  estado y el avance del envío en curso; `POST /api/tiendanube/verificar` verifica la tienda. Un cambio del producto
+  (evento `MODIFICADO` de `eventos-producto.ts`) o un movimiento de stock (`shared/db/eventos-stock.ts`,
+  `manejadoresStock` en `modules/index.ts`, que se ejecutan dentro de la transacción del movimiento) solo marca la
+  publicación como pendiente, con la fecha del cambio en milisegundos. El envío lo hace el sincronizador
+  (`tiendanube.sincronizacion.ts`), que `index.ts` arranca con el servidor: revisa cada 30 segundos, ejecuta un ciclo a
+  la vez, envía de a un producto con un EntityManager propio (`emAparte()`) y cierra el pendiente solo si no llegó otro
+  cambio durante el envío. Una solicitud de envío lo despierta sin esperar. Dos huellas (catálogo y variantes) evitan
+  reenviar lo que no cambió y permiten actualizar solo las variantes. Los tests ejecutan los ciclos con
+  `sincronizacionService.ciclo()`.
+- **Estados para el listado.** `GET /api/tiendanube/productos?ids=1,2` devuelve el estado de la publicación de hasta
+  100 productos, para la columna del listado.
+- **Compras de la tienda.** Las compras de Tiendanube se importan como ventas de la tienda online (decisiones de
+  implementación, `COMPRA_TIENDANUBE`). Si la importación está activa (`importarCompras` e `importarDesde` en
+  `PUT /api/tiendanube/sincronizacion`), el sincronizador las importa antes de enviar los productos, con la única
+  frecuencia de la sincronización automática (`frecuenciaMinutos`, contada desde `ultima_automatica`) o al atender un
+  envío solicitado; `POST /api/tiendanube/compras/importar` lo solicita en el momento. Lee las órdenes modificadas desde la importación anterior
+  (`orders?updated_at_min`), con sus envíos (`aggregates=fulfillment_orders`): la versión `2025-03` no informa el costo
+  del envío ni la forma de entrega en la orden. El costo es total − subtotal + descuentos o, si la compra tiene un cupón
+  o una promoción, el del detalle de la orden (`consumer_cost`), que también informa la dirección de un punto de retiro
+  (`pickup_details`). La importación requiere que la
+  tienda se haya vinculado con el permiso `read_orders` (409 `TIENDANUBE_SIN_PERMISO_COMPRAS`). Cada compra se procesa
+  con su propio EntityManager, fuera de la sesión: sus movimientos de stock no tienen usuario. Tiendanube no conoce a
+  ventas: registra, cobra y cancela la venta con `ventasTiendaService` (`ventas-tienda.service.ts`), y la venta de la
+  tienda responde 409 `VENTA_GESTIONADA_EN_LA_TIENDA` a la cancelación, la confirmación y la cancelación del cobro y
+  el cambio de medio de pago. `GET /api/tiendanube/compras` (`parametros:editar`) lista las compras con filtros por estado y entrega;
+  `POST /api/tiendanube/compras/:id/reintentar` (`parametros:editar`) y `POST /api/tiendanube/compras/:id/descartar`
+  (`ventas:cancelar`) resuelven las que tienen un problema; `GET /api/tiendanube/compras/venta/:ventaId` (`ventas:leer`,
+  `ventas:registrar` o `ventas:editar`) informa la compra de una venta, o `null`.
+- **Completar una compra.** `GET /api/tiendanube/compras/:id/para-completar` (`ventas:editar`) lee en Tiendanube una
+  compra con problema sin venta e informa sus productos, con la variante vinculada o la que coincide por su SKU como
+  propuesta, su comprador y su entrega. `POST /api/tiendanube/compras/:id/completar` (`ventas:editar`) la registra como
+  venta con las variantes, el comprador y la entrega indicados. Las cantidades y los precios son los de la compra. Si la
+  compra cambió en Tiendanube desde la consulta (`fechaActualizacion`), responde 409 `TIENDANUBE_COMPRA_MODIFICADA`.
+- **Sincronización en un solo entorno.** `TIENDANUBE_SINCRONIZACION=inactiva` impide que el servidor arranque el
+  sincronizador: con una base compartida (sección 7.5), lo ejecuta un solo entorno.
+- **Categorías.** `POST /api/tiendanube/categorias/importar` (`parametros:editar`) importa las categorías de la tienda:
+  vincula o crea cada una con el servicio de categorías e informa las omitidas con su motivo.
+- **Sin transacciones abiertas.** Ninguna solicitud a Tiendanube se hace dentro de una transacción: el estado de la
+  publicación y cada identificador recibido se guardan con su propio `flush`, de modo que una publicación interrumpida
+  se retoma sin duplicar el producto.
+- **Cliente.** `tiendanube-api.ts` usa `fetch` con una espera máxima de 15 segundos, el header `Authorization: Bearer`
+  y el `User-Agent` de la aplicación. Ante un límite de solicitudes (429) espera lo que informa `x-rate-limit-reset`, y
+  ante un error interno o una falla de la conexión reintenta con una espera creciente, hasta cuatro intentos. Los
+  listados se recorren de a 200 con el header `Link`. Las fotos se suben con su contenido, porque las del sistema no
+  tienen una dirección pública.
+- **Errores.** `tiendaOnline` (`tiendanube.cliente.ts`) registra el motivo de cada falla y lanza `TiendanubeRechazo` (con
+  el status y el motivo de Tiendanube, en texto: de una respuesta JSON, su descripción o los mensajes de cada campo, como
+  `price: is invalid`) o `TiendanubeNoDisponible`. El servicio los responde como 409
+  `TIENDANUBE_RECHAZO`, con el motivo en `detalle` (sección 5.1); 409 `TIENDANUBE_CREDENCIAL_INVALIDA` ante un 401; y 503
+  `TIENDANUBE_NO_DISPONIBLE`.
+- En el simulador, una variante con un precio terminado en ,97 se rechaza y la primera solicitud con uno terminado en
+  ,98 queda sin respuesta, como en ARCA. Los tests reinician la tienda con `reiniciarTiendanubeSimulado`, leen lo
+  publicado con `tiendaSimulada()`, registran o modifican compras de la tienda con `registrarCompraSimulada` y
+  prueban el cliente real con `vi.spyOn(globalThis, 'fetch')`.
+
+### 7.13 Edición de una venta
+
+`PUT /api/ventas/:id` (`ventas:editar`; en una venta mayorista, también `mayoristas:administrar`) reemplaza los datos de
+una venta no facturada (decisiones de implementación, `VENTA`, «Edición»). Lo resuelve `ventas-edicion.service.ts`, con
+las condiciones en `ventas-edicion.reglas.ts` y los datos del historial en `ventas-edicion.cambios.ts`.
+
+- **Versión.** `GET /api/ventas/:id` informa `version` y `edicion` (`editable`, el motivo que la impide y hasta cuándo
+  se admite). La edición envía la versión que leyó: si la venta cambió después, responde 409 `VENTA_MODIFICADA`.
+- **Una transacción.** Los importes, las cuotas, los movimientos de stock por la diferencia, el ticket corregido (evento
+  `EDITADA`), la auditoría y el registro del historial (`edicion_venta`) se confirman o se revierten juntos.
+- **Impedimentos de otros módulos.** El detalle informa en `edicion.motivo` el pedido despachado o entregado y la
+  devolución en curso, que `ventas-edicion.externos.ts` lee de las tablas sin importar esos módulos. Al guardar, los
+  controlan otra vez los manejadores de `EDITADA` de pedidos y devoluciones, con la venta bloqueada; el de pedidos además
+  actualiza el pedido.
+- **Consultas que abre el permiso.** Con `ventas:editar` se consultan el detalle de la venta, los datos fiscales, los
+  medios de pago, los canales, el stock y el descuento vigente, que necesita el formulario.
+- **Stock.** `GET /api/stock` admite `varianteIds=1,2` (hasta 100) e informa `pendientePago`: las unidades de la variante en
+  ventas pendientes de cobro. Es informativo y no impide vender.
+
+### 7.14 Notas de crédito parciales y recibos
+
+- **Nota parcial.** `notasCreditoService` (`notas-credito.service.ts`, con las condiciones en `notas-credito.reglas.ts`
+  y los importes en `notas-credito.calculo.ts`) emite la nota de una parte de la venta (decisiones de implementación,
+  `COMPROBANTE`). El módulo de devoluciones lo usa para la nota de una solicitud aprobada: lo llama fuera de su transacción,
+  porque el reintegro se pide con la nota confirmada.
+- `GET /api/comprobantes/nota-credito/venta/:ventaId` informa lo que resta acreditar, o por qué la venta no admite una
+  nota. `POST /api/comprobantes/nota-credito` la emite, con `clase` `DEVOLUCION` (líneas, unidades que vuelven al stock y
+  envío) o `AJUSTE` (importe y detalle). `POST /api/comprobantes/:id/reintegrar` resuelve un reintegro pendiente. Las
+  tres exigen `ventas:cancelar`.
+- El reintegro del procesador de pagos se pide después de confirmar la transacción de la nota y de su autorización: una
+  falla deja el reintegro pendiente y no revierte la nota.
+- `GET /api/comprobantes/:id/archivo` admite `formato=TIRA`: la factura en tira de 80 mm, que se genera en cada pedido.
+- **Recibos.** `POST /api/ventas/:id/cuotas/:cuotaId/cobrar` recibe `{ monto, medioPago, referencia }` y devuelve la venta
+  con el `recibo` emitido. El módulo `recibos` (`mayoristas:administrar`) los lista por cliente (`GET /api/recibos`),
+  sirve su archivo (`GET /api/recibos/:id/archivo`) y los anula (`POST /api/recibos/:id/anular`).
+- Las piezas que comparten los PDF están en `shared/pdf.ts`, y el importe en letras, en `shared/importe-en-letras.ts`.
+
 ---
 
 ## 8. Contrato OpenAPI
@@ -824,8 +975,8 @@ servicio se autoriza lo decide la variable de entorno `SERVICIO_ARCA`:
 - Variables de entorno validadas en `config/env.ts` (por ejemplo, `JWT_SECRET` de al menos 32 caracteres; las
   `ADMIN_*` son opcionales, sección 7.5; las `SMTP_*` solo se exigen con `SERVICIO_CORREO=smtp`, sección 7.9; las
   `ARCA_*`, con `SERVICIO_ARCA` distinto de `simulado`, sección 7.11; las `MP_*`, con `PROCESADOR_PAGOS=mercado-pago`,
-  sección 7.7); los secretos solo viven en `.env`, que no se versiona. `.env.example` lista las variables sin valores
-  reales.
+  sección 7.7; los datos de Tiendanube, en Configuración › Integraciones, sección 7.12); los secretos solo viven en
+  `.env`, que no se versiona. `.env.example` lista las variables sin valores reales.
 
 ---
 

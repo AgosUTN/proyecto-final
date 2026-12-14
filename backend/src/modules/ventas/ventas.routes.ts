@@ -10,9 +10,11 @@ import {
   cuentaCorrienteDto,
   descuentoVigenteDto,
   vendedorDto,
+  cuotaCobradaDto,
   ventaDetalleDto,
   ventaFilaDto,
 } from './ventas.dto';
+import { ERROR_DE_EDICION } from './ventas-edicion.reglas';
 import { ERRORES } from './ventas.errors';
 import {
   cambioMedioPagoSchema,
@@ -21,6 +23,7 @@ import {
   descuentoVigenteQuerySchema,
   vendedorPaginaSchema,
   ventaAltaSchema,
+  ventaEdicionSchema,
   ventaMayoristaAltaSchema,
   ventaPaginaSchema,
 } from './ventas.schemas';
@@ -37,18 +40,24 @@ ventasRouter.get(
 );
 ventasRouter.get(
   '/descuento-vigente',
-  requirePermission('ventas:registrar'),
+  requirePermission('ventas:registrar', 'ventas:editar'),
   validar({ query: descuentoVigenteQuerySchema }),
   controller.descuentoVigente,
 );
 // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
 ventasRouter.get(
   '/:id',
-  requirePermission('ventas:leer', 'ventas:registrar'),
+  requirePermission('ventas:leer', 'ventas:registrar', 'ventas:editar'),
   validar({ params: idParamsSchema }),
   controller.obtener,
 );
 ventasRouter.post('/', requirePermission('ventas:registrar'), validar({ body: ventaAltaSchema }), controller.crear);
+ventasRouter.put(
+  '/:id',
+  requirePermission('ventas:editar'),
+  validar({ params: idParamsSchema, body: ventaEdicionSchema }),
+  controller.editar,
+);
 ventasRouter.post(
   '/:id/confirmar-cobro',
   requirePermission('ventas:registrar'),
@@ -129,7 +138,7 @@ export const ventasOpenApi: DocRuta[] = [
       'Promoción que rige para una variante y una cantidad: la que aplica la venta si la línea no indica otro ' +
       'descuento. Sin `precioUnitario`, se considera el precio vigente del producto. Responde `descuento: null` si ' +
       'ninguna promoción alcanza a la línea.',
-    permiso: 'ventas:registrar',
+    permiso: ['ventas:registrar', 'ventas:editar'],
     query: descuentoVigenteQuerySchema,
     respuesta: {
       status: 200,
@@ -142,7 +151,7 @@ export const ventasOpenApi: DocRuta[] = [
     ruta: '/:id',
     resumen: 'Obtener una venta',
     descripcion: 'Venta con sus líneas y sus cuotas. También la consulta quien registra ventas (`ventas:registrar`).',
-    permiso: ['ventas:leer', 'ventas:registrar'],
+    permiso: ['ventas:leer', 'ventas:registrar', 'ventas:editar'],
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Detalle de la venta.', esquema: respuestaDatos(ventaDetalleDto) },
   },
@@ -175,6 +184,43 @@ export const ventasOpenApi: DocRuta[] = [
     ],
   },
   {
+    metodo: 'put',
+    ruta: '/:id',
+    resumen: 'Editar una venta',
+    descripcion:
+      'Corrige una venta sin facturar: la pendiente, sin límite de tiempo; la cobrada, dentro de las 72 horas desde ' +
+      'que se completó. Recibe el formulario completo, la `version` del detalle con el que se cargó y el motivo. ' +
+      'Recalcula los importes, registra los movimientos de stock de la diferencia, corrige el ticket y audita los ' +
+      'cambios. La cuota toma el nuevo total y conserva lo cobrado: `diferenciaDeCobro` informa lo que resta cobrar o ' +
+      'devolver. La edición de una venta mayorista requiere además `mayoristas:administrar`.',
+    permiso: 'ventas:editar',
+    params: idParamsSchema,
+    body: ventaEdicionSchema,
+    respuesta: { status: 200, descripcion: 'Venta editada.', esquema: respuestaDatos(ventaDetalleDto) },
+    errores: [
+      ...Object.values(ERROR_DE_EDICION),
+      ERRORES.MODIFICADA,
+      ERRORES.EDICION_SIN_CAMBIOS,
+      ERRORES_FISCALES.INCOMPLETOS,
+      ERRORES.VARIANTE_INACTIVA,
+      ERRORES.VARIANTE_SERVICIO,
+      ERRORES.PRODUCTO_SIN_PRECIO,
+      ERRORES.STOCK_INSUFICIENTE,
+      ERRORES.TOTAL_INVALIDO,
+      ERRORES.ENVIO_NO_CORRESPONDE,
+      ERRORES.ENVIO_SIN_ENTREGA,
+      ERRORES.RECEPTOR_SIN_IDENTIFICAR,
+      ERRORES.MEDIO_DE_PAGO_FIJO,
+      ERRORES.MEDIO_REQUIERE_COBRO,
+      ERRORES.MEDIO_DE_PAGO_NO_ADMITIDO,
+      ERRORES.CUOTAS_NO_COINCIDEN,
+      ERRORES.CUOTA_MENOR_A_LO_COBRADO,
+      ERRORES.VENCIMIENTO_INVALIDO,
+      ERRORES.CLIENTE_SUSPENDIDO,
+      ERRORES.LIMITE_DE_CREDITO_SUPERADO,
+    ],
+  },
+  {
     metodo: 'post',
     ruta: '/:id/confirmar-cobro',
     resumen: 'Confirmar el cobro de una venta pendiente',
@@ -188,6 +234,7 @@ export const ventasOpenApi: DocRuta[] = [
     respuesta: { status: 200, descripcion: 'Venta con el resultado del cobro.', esquema: respuestaDatos(ventaDetalleDto) },
     errores: [
       ERRORES.ESTADO_INVALIDO,
+      ERRORES.GESTIONADA_EN_LA_TIENDA,
       ERRORES.SIN_COBRO_EN_PROCESO,
       ERRORES.COBRO_RECHAZADO,
       ERRORES.STOCK_INSUFICIENTE,
@@ -207,6 +254,7 @@ export const ventasOpenApi: DocRuta[] = [
     respuesta: { status: 200, descripcion: 'Venta pendiente, sin cobro.', esquema: respuestaDatos(ventaDetalleDto) },
     errores: [
       ERRORES.ESTADO_INVALIDO,
+      ERRORES.GESTIONADA_EN_LA_TIENDA,
       ERRORES.SIN_COBRO_EN_PROCESO,
       ERRORES.COBRO_APROBADO,
       ERRORES.COBRO_EN_PROCESO,
@@ -226,6 +274,7 @@ export const ventasOpenApi: DocRuta[] = [
     respuesta: { status: 200, descripcion: 'Venta con su medio de pago nuevo.', esquema: respuestaDatos(ventaDetalleDto) },
     errores: [
       ERRORES.ESTADO_INVALIDO,
+      ERRORES.GESTIONADA_EN_LA_TIENDA,
       ERRORES.COBRO_EN_PROCESO,
       ERRORES.STOCK_INSUFICIENTE,
       ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
@@ -245,6 +294,7 @@ export const ventasOpenApi: DocRuta[] = [
     respuesta: { status: 200, descripcion: 'Venta cancelada.', esquema: respuestaDatos(ventaDetalleDto) },
     errores: [
       ERRORES.NO_CANCELABLE,
+      ERRORES.GESTIONADA_EN_LA_TIENDA,
       ERRORES.PEDIDO_ENTREGADO,
       ERRORES.COBRO_EN_PROCESO,
       ERRORES.REINTEGRO_RECHAZADO,
@@ -301,11 +351,15 @@ export const ventasOpenApi: DocRuta[] = [
     descripcion:
       'Cobro de una cuota de una venta mayorista (CUU7.5). Un monto menor que el saldo de la cuota se registra como ' +
       'cobro parcial: la cuota sigue impaga y la respuesta informa su saldo. Al completar su importe, la cuota queda ' +
-      'pagada con la fecha del cobro (RNS-CUO-04).',
+      'pagada con la fecha del cobro (RNS-CUO-04). Cada cobro emite su recibo.',
     permiso: 'mayoristas:administrar',
     params: cuotaParamsSchema,
     body: cobroCuotaSchema,
-    respuesta: { status: 200, descripcion: 'Venta con la cuota actualizada.', esquema: respuestaDatos(ventaDetalleDto) },
+    respuesta: {
+      status: 200,
+      descripcion: 'Venta con la cuota actualizada y el recibo del cobro.',
+      esquema: respuestaDatos(cuotaCobradaDto),
+    },
     errores: [ERRORES.CUOTA_NO_COBRABLE, ERRORES.CUOTA_PAGADA, ERRORES.COBRO_SUPERA_SALDO],
   },
 ];

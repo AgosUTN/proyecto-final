@@ -15,6 +15,7 @@ function linea(cambios: Partial<LineaTicket> = {}): LineaTicket {
     codigoSku: 'PRO-0001-UNI',
     atributos: '',
     disponible: 10,
+    pendientePago: 0,
     precioLista: 4500,
     precioUnitario: 4500,
     cantidad: 2,

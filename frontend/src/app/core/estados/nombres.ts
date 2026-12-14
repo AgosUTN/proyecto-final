@@ -56,6 +56,28 @@ export const NOMBRE_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
   PASAPORTE: 'Pasaporte',
 };
 
+type NotaCredito = NonNullable<components['schemas']['ComprobanteDeVenta']['notaCredito']>;
+
+/** Motivo por el que se emite una nota de crédito parcial. */
+export const NOMBRE_MOTIVO_NOTA: Record<NotaCredito['motivo'], string> = {
+  CAMBIO_OPINION: 'Cambio de opinión',
+  DEFECTO_FABRICACION: 'Defecto de fabricación',
+  PRODUCTO_EQUIVOCADO: 'Producto equivocado',
+  DANADO_EN_ENVIO: 'Dañado en el envío',
+  DESCUENTO: 'Descuento',
+  BONIFICACION: 'Bonificación',
+  DIFERENCIA_PRECIO: 'Diferencia de precio',
+  OTRO: 'Otro',
+};
+
+/** Cómo se devuelve el importe de una nota de crédito al cliente. */
+export const NOMBRE_FORMA_REINTEGRO: Record<NonNullable<NotaCredito['formaReintegro']>, string> = {
+  DINERO_EFECTIVO: 'Efectivo',
+  TRANSFERENCIA_BANCARIA: 'Transferencia',
+  REINTEGRO_PROCESADOR: 'Tarjeta',
+  TIENDA_ONLINE: 'Tienda online',
+};
+
 /** Texto de cada tipo de comprobante. */
 export const NOMBRE_TIPO_COMPROBANTE: Record<Comprobante['tipo'], string> = {
   FACTURA: 'Factura',
@@ -157,4 +179,5 @@ export const NOMBRE_METODO_DEVOLUCION: Record<MetodoDevolucion, string> = {
   CREDITO_TIENDA: 'Crédito en la tienda',
   CUPON: 'Cupón',
   MERCADO_LIBRE_REVERSAL: 'Reversión de Mercado Libre',
+  TIENDA_ONLINE: 'Reintegro en la tienda online',
 };

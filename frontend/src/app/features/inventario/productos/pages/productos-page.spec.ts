@@ -78,6 +78,11 @@ async function crear() {
     }
     responderOpciones();
     await esperar();
+    // Con las filas a la vista, la página consulta el estado de la publicación de los bienes
+    for (const req of backend.match((r) => r.url === 'tiendanube/productos')) {
+      req.flush({ datos: [] });
+    }
+    await esperar();
   };
   const cortar = async () => {
     for (const req of [
@@ -179,5 +184,55 @@ describe('ProductosPage', () => {
     expect(harness.routeNativeElement?.textContent).toContain(
       'Ningún producto coincide con los filtros',
     );
+  });
+
+  it('decisión PUBLICACION_TIENDANUBE: agrega la selección a Tiendanube sin enviarla e informa las omitidas', async () => {
+    const { responder, raiz, texto, boton, backend } = await crear();
+    await responder();
+    expect(texto()).not.toContain('Sin publicar');
+
+    (
+      raiz.querySelector(
+        '[aria-label="Seleccionar todas las filas de esta página"]',
+      ) as HTMLInputElement
+    ).click();
+    await esperar();
+    boton('Agregar a integración')!.click();
+    await esperar();
+    const opcion = [
+      ...document.querySelectorAll<HTMLButtonElement>('.menu-acciones .lista-flotante__opcion'),
+    ].find((b) => b.textContent?.includes('Tiendanube'))!;
+    expect(opcion.textContent).toContain('Tienda online: catálogo, precio y stock');
+    opcion.click();
+    await esperar();
+
+    const solicitud = backend.expectOne('tiendanube/publicaciones');
+    expect(solicitud.request.method).toBe('POST');
+    expect(solicitud.request.body).toEqual({ productoIds: [7, 8] });
+    solicitud.flush({
+      datos: {
+        agregados: 1,
+        existentes: 0,
+        omitidos: [
+          {
+            productoId: 8,
+            nombre: 'Vaso alto de vidrio',
+            motivo: 'Los servicios no se publican en la tienda online.',
+          },
+        ],
+      },
+    });
+    await esperar();
+    for (const req of backend.match((r) => r.url === 'tiendanube/productos')) {
+      req.flush({ datos: [{ productoId: 7, estado: 'SIN_ENVIAR', url: null }] });
+    }
+    await esperar();
+
+    expect(texto()).toContain('Un producto no se agregó.');
+    expect(texto()).toContain(
+      '«Vaso alto de vidrio»: Los servicios no se publican en la tienda online.',
+    );
+    expect(texto()).toContain('Sin enviar');
+    expect(backend.match((r) => r.url.endsWith('/publicar'))).toHaveLength(0);
   });
 });

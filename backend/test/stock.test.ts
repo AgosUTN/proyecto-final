@@ -31,7 +31,11 @@ describe('Stock', () => {
       'precios:editar',
     ]);
     const em = contexto.orm.em.fork();
-    const categoria = em.create(Categoria, { nombre: 'Cristalería', descripcion: 'Copas y vasos.', padre: null });
+    const categoria = em.create(Categoria, {
+      nombre: 'Cristalería',
+      descripcion: 'Copas y vasos.',
+      padre: null,
+    });
     const proveedor = em.create(Proveedor, {
       razonSocial: 'Cristalería Rigolleau S.A.',
       cuit: '30712345671',
@@ -68,18 +72,40 @@ describe('Stock', () => {
         toleranciaPrecioPorcentaje: null,
         toleranciaCantidadPorcentaje: null,
         variantes: [
-          { color: 'Ámbar', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
-          { color: 'Transparente', material: null, tamanio: '350 ml', altoCm: null, anchoCm: null, largoCm: null },
+          {
+            color: 'Ámbar',
+            material: null,
+            tamanio: '350 ml',
+            altoCm: null,
+            anchoCm: null,
+            largoCm: null,
+          },
+          {
+            color: 'Transparente',
+            material: null,
+            tamanio: '350 ml',
+            altoCm: null,
+            anchoCm: null,
+            largoCm: null,
+          },
         ],
       })
       .expect(201);
-    return { id: body.datos.id as number, variantes: body.datos.variantes as VarianteCreada[] };
+    return {
+      id: body.datos.id as number,
+      variantes: body.datos.variantes as VarianteCreada[],
+    };
   };
 
   const ajustar = (varianteId: number, cuerpo: Record<string, unknown>) =>
     con(request(contexto.app).post(`${RUTA}/${varianteId}/ajustar`)).send(cuerpo);
   const sumar = (varianteId: number, cantidad: number, motivo = 'Conteo inicial del depósito.') =>
-    ajustar(varianteId, { modo: 'DIFERENCIA', tipo: 'AJUSTE_INVENTARIO', cantidad, motivo }).expect(200);
+    ajustar(varianteId, {
+      modo: 'DIFERENCIA',
+      tipo: 'AJUSTE_INVENTARIO',
+      cantidad,
+      motivo,
+    }).expect(200);
   const disponible = async (varianteId: number) =>
     (await contexto.orm.em.fork().findOneOrFail(StockDisponible, { variante: varianteId })).cantidadDisponible;
 
@@ -87,9 +113,19 @@ describe('Stock', () => {
     it('RNS-MOV-01: el ajuste actualiza el stock disponible y registra el movimiento', async () => {
       const { variantes } = await crearProducto();
       const { body } = await sumar(variantes[0]!.id, 7);
-      expect(body.datos).toMatchObject({ varianteId: variantes[0]!.id, disponible: 7, reservada: 0, pendiente: 0 });
+      expect(body.datos).toMatchObject({
+        varianteId: variantes[0]!.id,
+        disponible: 7,
+        reservada: 0,
+        pendientePago: 0,
+        pendiente: 0,
+      });
       expect(body.datos.ultimosMovimientos).toEqual([
-        expect.objectContaining({ tipo: 'AJUSTE_INVENTARIO', cantidad: 7, motivo: 'Conteo inicial del depósito.' }),
+        expect.objectContaining({
+          tipo: 'AJUSTE_INVENTARIO',
+          cantidad: 7,
+          motivo: 'Conteo inicial del depósito.',
+        }),
       ]);
       expect(await disponible(variantes[0]!.id)).toBe(7);
     });
@@ -103,7 +139,10 @@ describe('Stock', () => {
         cantidad: 6,
         motivo: 'Rotura de una caja.',
       }).expect(409);
-      expect(body).toMatchObject({ code: 'STOCK_NEGATIVO', campos: { cantidad: 'STOCK_NEGATIVO' } });
+      expect(body).toMatchObject({
+        code: 'STOCK_NEGATIVO',
+        campos: { cantidad: 'STOCK_NEGATIVO' },
+      });
       expect(await disponible(variantes[0]!.id)).toBe(4);
       expect(await contexto.orm.em.fork().count(MovimientoStock, {})).toBe(1);
     });
@@ -112,7 +151,12 @@ describe('Stock', () => {
       const { variantes } = await crearProducto();
       await sumar(variantes[0]!.id, 5);
       const perdida = () =>
-        ajustar(variantes[0]!.id, { modo: 'DIFERENCIA', tipo: 'PERDIDA', cantidad: 3, motivo: 'Rotura.' });
+        ajustar(variantes[0]!.id, {
+          modo: 'DIFERENCIA',
+          tipo: 'PERDIDA',
+          cantidad: 3,
+          motivo: 'Rotura.',
+        });
       const estados = (await Promise.all([perdida(), perdida()])).map((r) => r.status).sort();
       expect(estados).toEqual([200, 409]);
       expect(await disponible(variantes[0]!.id)).toBe(2);
@@ -140,8 +184,18 @@ describe('Stock', () => {
       const { variantes } = await crearProducto();
       const id = variantes[0]!.id;
       await sumar(id, 10);
-      await ajustar(id, { modo: 'DIFERENCIA', tipo: 'PERDIDA', cantidad: 3, motivo: 'Rotura.' }).expect(200);
-      await ajustar(id, { modo: 'CONTEO', tipo: 'AJUSTE_INVENTARIO', cantidad: 9, motivo: 'Conteo mensual.' }).expect(200);
+      await ajustar(id, {
+        modo: 'DIFERENCIA',
+        tipo: 'PERDIDA',
+        cantidad: 3,
+        motivo: 'Rotura.',
+      }).expect(200);
+      await ajustar(id, {
+        modo: 'CONTEO',
+        tipo: 'AJUSTE_INVENTARIO',
+        cantidad: 9,
+        motivo: 'Conteo mensual.',
+      }).expect(200);
       const movimientos = await contexto.orm.em.fork().find(MovimientoStock, { variante: id });
       expect(movimientos.map((m) => m.cantidad).sort((a, b) => a - b)).toEqual([-3, 2, 10]);
       expect(await disponible(id)).toBe(movimientos.reduce((total, m) => total + m.cantidad, 0));
@@ -157,7 +211,10 @@ describe('Stock', () => {
         motivo: 'Rotura en la reposición.',
       }).expect(200);
       expect(body.datos.disponible).toBe(3);
-      expect(body.datos.ultimosMovimientos[0]).toMatchObject({ tipo: 'PERDIDA', cantidad: -2 });
+      expect(body.datos.ultimosMovimientos[0]).toMatchObject({
+        tipo: 'PERDIDA',
+        cantidad: -2,
+      });
     });
 
     it('RNS-MOV-06: el conteo registra la diferencia con el stock disponible', async () => {
@@ -170,7 +227,10 @@ describe('Stock', () => {
         motivo: 'Conteo mensual.',
       }).expect(200);
       expect(body.datos.disponible).toBe(1);
-      expect(body.datos.ultimosMovimientos[0]).toMatchObject({ tipo: 'AJUSTE_INVENTARIO', cantidad: -3 });
+      expect(body.datos.ultimosMovimientos[0]).toMatchObject({
+        tipo: 'AJUSTE_INVENTARIO',
+        cantidad: -3,
+      });
     });
 
     it('RNS-MOV-06: rechaza un conteo igual al stock disponible', async () => {
@@ -188,12 +248,27 @@ describe('Stock', () => {
     it('RNS-MOV-06: rechaza un ajuste en 0, una pérdida negativa y un conteo de pérdida', async () => {
       const { variantes } = await crearProducto();
       const id = variantes[0]!.id;
-      const cero = await ajustar(id, { modo: 'DIFERENCIA', tipo: 'AJUSTE_INVENTARIO', cantidad: 0, motivo: 'X' });
+      const cero = await ajustar(id, {
+        modo: 'DIFERENCIA',
+        tipo: 'AJUSTE_INVENTARIO',
+        cantidad: 0,
+        motivo: 'X',
+      });
       expect(cero.status).toBe(400);
       expect(cero.body.campos).toEqual({ cantidad: 'FUERA_DE_RANGO' });
-      const negativa = await ajustar(id, { modo: 'DIFERENCIA', tipo: 'PERDIDA', cantidad: -2, motivo: 'X' });
+      const negativa = await ajustar(id, {
+        modo: 'DIFERENCIA',
+        tipo: 'PERDIDA',
+        cantidad: -2,
+        motivo: 'X',
+      });
       expect(negativa.body.campos).toEqual({ cantidad: 'FUERA_DE_RANGO' });
-      const conteo = await ajustar(id, { modo: 'CONTEO', tipo: 'PERDIDA', cantidad: 2, motivo: 'X' });
+      const conteo = await ajustar(id, {
+        modo: 'CONTEO',
+        tipo: 'PERDIDA',
+        cantidad: 2,
+        motivo: 'X',
+      });
       expect(conteo.status).toBe(400);
     });
 
@@ -202,7 +277,11 @@ describe('Stock', () => {
       const variante = await contexto.orm.em.fork().findOneOrFail(ProductoVariante, variantes[0]!.id);
       await expect(
         contexto.enContexto(() =>
-          stockService.registrarMovimiento({ variante, tipo: TipoMovimientoStock.VENTA_MOSTRADOR, cantidad: 2 }),
+          stockService.registrarMovimiento({
+            variante,
+            tipo: TipoMovimientoStock.VENTA_MOSTRADOR,
+            cantidad: 2,
+          }),
         ),
       ).rejects.toThrow('RNS-MOV-06');
     });
@@ -235,6 +314,7 @@ describe('Stock', () => {
         activo: false,
         disponible: 0,
         reservada: 0,
+        pendientePago: 0,
         pendiente: 0,
         totalProducto: 0,
         stockMinimoProducto: 12,
@@ -252,7 +332,10 @@ describe('Stock', () => {
 
       const bajo = await con(request(contexto.app).get(RUTA)).query({ nivel: 'BAJO' }).expect(200);
       expect(bajo.body.datos.map((f: { codigoSku: string }) => f.codigoSku)).toEqual([copa.variantes[0]!.codigoSku]);
-      expect(bajo.body.datos[0]).toMatchObject({ totalProducto: 4, nivel: 'BAJO' });
+      expect(bajo.body.datos[0]).toMatchObject({
+        totalProducto: 4,
+        nivel: 'BAJO',
+      });
 
       const sinStock = await con(request(contexto.app).get(RUTA)).query({ nivel: 'SIN_STOCK' }).expect(200);
       expect(sinStock.body.total).toBe(2);
@@ -280,7 +363,10 @@ describe('Stock', () => {
       const orden = await con(request(contexto.app).get(RUTA))
         .query({ orden: 'disponible', direccion: 'desc' })
         .expect(200);
-      expect(orden.body.datos[0]).toMatchObject({ varianteId: copa.variantes[1]!.id, disponible: 9 });
+      expect(orden.body.datos[0]).toMatchObject({
+        varianteId: copa.variantes[1]!.id,
+        disponible: 9,
+      });
     });
 
     it('rechaza ordenar por una columna fuera de la lista blanca', async () => {
@@ -296,7 +382,12 @@ describe('Stock', () => {
       await sumar(copa.variantes[0]!.id, 4);
       await sumar(vaso.variantes[0]!.id, 6);
       const { body } = await con(request(contexto.app).get(`${RUTA}/resumen`)).expect(200);
-      expect(body.datos).toEqual({ variantes: 4, productos: 2, sinStock: 2, bajoMinimo: 1 });
+      expect(body.datos).toEqual({
+        variantes: 4,
+        productos: 2,
+        sinStock: 2,
+        bajoMinimo: 1,
+      });
     });
   });
 
@@ -308,7 +399,10 @@ describe('Stock', () => {
       const { body } = await con(request(contexto.app).get(`${RUTA}/${id}`)).expect(200);
       expect(body.datos.disponible).toBe(11);
       expect(body.datos.ultimosMovimientos).toHaveLength(10);
-      expect(body.datos.ultimosMovimientos[0]).toMatchObject({ motivo: 'Ingreso 11', usuario: 'prueba' });
+      expect(body.datos.ultimosMovimientos[0]).toMatchObject({
+        motivo: 'Ingreso 11',
+        usuario: 'prueba',
+      });
     });
 
     it('CUU1.1: informa el precio vigente del producto, sin contar un precio programado (RNS-STK-18)', async () => {
@@ -329,14 +423,25 @@ describe('Stock', () => {
       const { variantes } = await crearProducto();
       await sumar(variantes[0]!.id, 5, 'Conteo inicial.');
       await sumar(variantes[1]!.id, 3, 'Conteo inicial.');
-      await ajustar(variantes[0]!.id, { modo: 'DIFERENCIA', tipo: 'PERDIDA', cantidad: 1, motivo: 'Rotura.' }).expect(200);
+      await ajustar(variantes[0]!.id, {
+        modo: 'DIFERENCIA',
+        tipo: 'PERDIDA',
+        cantidad: 1,
+        motivo: 'Rotura.',
+      }).expect(200);
 
       const listar = (query: Record<string, string | number>) =>
-        con(request(contexto.app).get(`${RUTA}/movimientos`)).query(query).expect(200);
+        con(request(contexto.app).get(`${RUTA}/movimientos`))
+          .query(query)
+          .expect(200);
 
       const todos = await listar({});
       expect(todos.body.total).toBe(3);
-      expect(todos.body.datos[0]).toMatchObject({ tipo: 'PERDIDA', cantidad: -1, usuario: 'prueba' });
+      expect(todos.body.datos[0]).toMatchObject({
+        tipo: 'PERDIDA',
+        cantidad: -1,
+        usuario: 'prueba',
+      });
       expect((await listar({ varianteId: variantes[1]!.id })).body.total).toBe(1);
       expect((await listar({ tipo: 'PERDIDA' })).body.total).toBe(1);
       expect((await listar({ q: 'Rotura' })).body.total).toBe(1);
@@ -347,7 +452,10 @@ describe('Stock', () => {
 
     it('valida el rango de fechas', async () => {
       const { body } = await con(request(contexto.app).get(`${RUTA}/movimientos`))
-        .query({ desde: '2026-11-30T03:00:00.000Z', hasta: '2026-11-29T03:00:00.000Z' })
+        .query({
+          desde: '2026-11-30T03:00:00.000Z',
+          hasta: '2026-11-29T03:00:00.000Z',
+        })
         .expect(400);
       expect(body.campos).toEqual({ hasta: 'FORMATO_INVALIDO' });
     });
@@ -401,20 +509,31 @@ describe('Stock', () => {
 
     it('responde 403 SIN_PERMISO al ajustar sin stock:ajustar, pero permite consultar con stock:leer', async () => {
       const { variantes } = await crearProducto();
-      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedor', permisos: ['stock:leer'] });
+      await crearUsuario(contexto.orm, {
+        nombreUsuario: 'vendedor',
+        permisos: ['stock:leer'],
+      });
       const otra = await iniciarSesion(contexto.app, 'vendedor');
       await request(contexto.app).get(RUTA).set('Cookie', otra).expect(200);
       const { body } = await request(contexto.app)
         .post(`${RUTA}/${variantes[0]!.id}/ajustar`)
         .set('Cookie', otra)
-        .send({ modo: 'DIFERENCIA', tipo: 'AJUSTE_INVENTARIO', cantidad: 2, motivo: 'Conteo.' })
+        .send({
+          modo: 'DIFERENCIA',
+          tipo: 'AJUSTE_INVENTARIO',
+          cantidad: 2,
+          motivo: 'Conteo.',
+        })
         .expect(403);
       expect(body.code).toBe('SIN_PERMISO');
     });
 
     it('CUU1.1: permite buscar variantes con ventas:registrar, sin acceso al detalle ni a los movimientos', async () => {
       const { variantes } = await crearProducto();
-      await crearUsuario(contexto.orm, { nombreUsuario: 'vendedor', permisos: ['ventas:registrar'] });
+      await crearUsuario(contexto.orm, {
+        nombreUsuario: 'vendedor',
+        permisos: ['ventas:registrar'],
+      });
       const otra = await iniciarSesion(contexto.app, 'vendedor');
       await request(contexto.app).get(RUTA).set('Cookie', otra).expect(200);
       await request(contexto.app).get(`${RUTA}/${variantes[0]!.id}`).set('Cookie', otra).expect(403);

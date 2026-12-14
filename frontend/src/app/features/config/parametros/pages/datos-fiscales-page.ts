@@ -45,6 +45,9 @@ import { RUTA_SECCION, SECCIONES_PARAMETROS, SeccionParametros } from '../parame
 type CampoFiscal =
   | 'razonSocial'
   | 'cuit'
+  | 'domicilioComercial'
+  | 'ingresosBrutos'
+  | 'inicioActividades'
   | 'condicionIva'
   | 'puntoVenta'
   | 'alicuotaIvaGeneral'
@@ -55,6 +58,9 @@ type CampoFiscal =
 const CAMPOS: readonly CampoFiscal[] = [
   'razonSocial',
   'cuit',
+  'domicilioComercial',
+  'ingresosBrutos',
+  'inicioActividades',
   'condicionIva',
   'puntoVenta',
   'alicuotaIvaGeneral',
@@ -125,6 +131,10 @@ export default class DatosFiscalesPage {
   protected readonly form = this.fb.group({
     razonSocial: ['', [Validators.required, Validators.maxLength(150)]],
     cuit: ['', [Validators.required, Validators.pattern(FORMATO_CUIT), validadorCuit]],
+    // Los exigen las facturas, no el registro de ventas: son opcionales
+    domicilioComercial: ['', Validators.maxLength(150)],
+    ingresosBrutos: ['', Validators.maxLength(30)],
+    inicioActividades: [''],
     condicionIva: this.fb.control<CondicionIvaNegocio>(
       'RESPONSABLE_INSCRIPTO',
       Validators.required,
@@ -170,6 +180,15 @@ export default class DatosFiscalesPage {
     return `${datos.razonSocial} · CUIT ${formatearCuit(datos.cuit)} · ${TEXTO_CONDICION.get(datos.condicionIva)}. ${precios}`;
   });
 
+  /** Faltan datos que debe llevar una factura, con el registro de ventas ya habilitado. */
+  protected readonly faltanDatosDeFactura = computed(() => {
+    const datos = this.datos();
+    return (
+      !!datos?.completos &&
+      !(datos.domicilioComercial && datos.ingresosBrutos && datos.inicioActividades)
+    );
+  });
+
   constructor() {
     effect(() => {
       const datos = this.datos();
@@ -178,6 +197,9 @@ export default class DatosFiscalesPage {
           this.form.reset({
             razonSocial: datos.razonSocial ?? '',
             cuit: datos.cuit ? formatearCuit(datos.cuit) : '',
+            domicilioComercial: datos.domicilioComercial ?? '',
+            ingresosBrutos: datos.ingresosBrutos ?? '',
+            inicioActividades: datos.inicioActividades ?? '',
             condicionIva: datos.condicionIva,
             puntoVenta: datos.puntoVenta,
             alicuotaIvaGeneral: datos.alicuotaIvaGeneral,
@@ -227,6 +249,9 @@ export default class DatosFiscalesPage {
         ...valores,
         razonSocial: valores.razonSocial.trim(),
         cuit: valores.cuit.trim(),
+        domicilioComercial: valores.domicilioComercial.trim() || null,
+        ingresosBrutos: valores.ingresosBrutos.trim() || null,
+        inicioActividades: valores.inicioActividades || null,
         // Los validadores garantizan los campos obligatorios
         puntoVenta: valores.puntoVenta as number,
         alicuotaIvaGeneral: valores.alicuotaIvaGeneral as number,

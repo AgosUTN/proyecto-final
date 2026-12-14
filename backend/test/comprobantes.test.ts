@@ -9,10 +9,10 @@ import { CondicionIva } from '../src/shared/condicion-iva';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
 import { textoDelPdf } from './apoyo/pdf';
-import { cambiarFiscales, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
+import { DATOS_DE_FACTURA, cambiarFiscales, prepararEscenarioDeVentas, type EscenarioDeVentas } from './apoyo/ventas';
 
 const RUTA = '/api/comprobantes';
-const RECEPTOR_INSCRIPTO = { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO' };
+const RECEPTOR_INSCRIPTO = { cuit: '20123456786', razonSocial: 'Juan Pérez', condicionIva: 'RESPONSABLE_INSCRIPTO', domicilio: 'San Martín 1240, Rafaela' };
 
 describe('Letra y número de un comprobante', () => {
   it('la letra de la factura surge de la condición del negocio y la del receptor', () => {
@@ -79,6 +79,8 @@ describe('Comprobantes', () => {
           codigoAutorizacion: null,
           motivoRechazoAutorizacion: null,
           comprobanteOriginalId: null,
+          saldo: 9000,
+          notaCredito: null,
         },
       ]);
 
@@ -185,7 +187,11 @@ describe('Comprobantes', () => {
       });
 
       const invalido = await facturar(venta.datos.id, { condicionIva: 'RESPONSABLE_INSCRIPTO' }).expect(400);
-      expect(invalido.body.campos).toEqual({ 'receptor.cuit': 'REQUERIDO', 'receptor.razonSocial': 'REQUERIDO' });
+      expect(invalido.body.campos).toEqual({
+        'receptor.cuit': 'REQUERIDO',
+        'receptor.razonSocial': 'REQUERIDO',
+        'receptor.domicilio': 'REQUERIDO',
+      });
     });
 
     it('emite la factura C si el negocio es monotributista', async () => {
@@ -355,6 +361,29 @@ describe('Comprobantes', () => {
       }
     });
 
+    it('RG 1415 y RG 5003: la factura en tira lleva su CAE, el domicilio del receptor y la leyenda del monotributista', async () => {
+      const { body: venta } = await e
+        .registrar({ receptor: { ...RECEPTOR_INSCRIPTO, condicionIva: 'MONOTRIBUTISTA' } })
+        .expect(201);
+      const { body: factura } = await facturar(venta.datos.id).expect(201);
+      const tira = await con(request(contexto.app).get(`${RUTA}/${factura.datos.id}/archivo`).query({ formato: 'TIRA' }))
+        .buffer(true)
+        .parse((respuesta, listo) => {
+          const partes: Buffer[] = [];
+          respuesta.on('data', (parte: Buffer) => partes.push(parte));
+          respuesta.on('end', () => listo(null, Buffer.concat(partes)));
+        })
+        .expect(200);
+      const texto = textoDelPdf(tira.body as Buffer).replace(/\s+/g, ' ');
+      expect(texto).toContain('FACTURA A');
+      expect(texto).toContain('San Martín 1240, Rafaela');
+      expect(texto).toContain('El crédito fiscal discriminado');
+      expect(texto).toContain('CAE');
+      // El archivo guardado sigue siendo la hoja A4
+      const hoja = await archivo(factura.datos.id).expect(200);
+      expect((hoja.body as Buffer).length).not.toBe((tira.body as Buffer).length);
+    });
+
     it('el PDF del ticket y de la factura de una venta cancelada conserva las líneas vendidas', async () => {
       const { body: venta } = await e.registrar().expect(201);
       await facturar(venta.datos.id).expect(201);
@@ -366,6 +395,59 @@ describe('Comprobantes', () => {
         const respuesta = await archivo(comprobante.id).expect(200);
         expect(textoDelPdf(respuesta.body as Buffer)).toContain(venta.datos.lineas[0].producto);
       }
+    });
+
+    it('la nota de la cancelación lleva los datos que exige ARCA, el comprobante asociado y el motivo', async () => {
+      await cambiarFiscales(contexto, DATOS_DE_FACTURA);
+      const { body: venta } = await e.registrar().expect(201);
+      const { body: factura } = await facturar(venta.datos.id).expect(201);
+      await con(request(contexto.app).post(`/api/ventas/${venta.datos.id}/cancelar`)).expect(200);
+      const nota = (await comprobantesDe(venta.datos.id)).at(-1)!;
+
+      const texto = textoDelPdf((await archivo(nota.id).expect(200)).body as Buffer);
+      for (const dato of [
+        'ORIGINAL',
+        'Nota de crédito',
+        'Cód. 08',
+        DATOS_DE_FACTURA.domicilioComercial,
+        DATOS_DE_FACTURA.ingresosBrutos,
+        '01/03/1996',
+        'Factura B 00001-00000001',
+        `Anulación total de la venta ${venta.datos.numero}`,
+        'Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)',
+        'IVA Contenido',
+      ]) {
+        expect(texto).toContain(dato);
+      }
+      expect(texto).not.toContain('NO VÁLIDO COMO FACTURA');
+    });
+
+    it('la nota de un ticket es un documento interno en hoja A4, con letra X y sin código de ARCA', async () => {
+      const { body: venta } = await e.registrar().expect(201);
+      await con(request(contexto.app).post(`/api/ventas/${venta.datos.id}/cancelar`)).expect(200);
+      const nota = (await comprobantesDe(venta.datos.id)).at(-1)!;
+      expect(nota).toMatchObject({ tipo: 'NOTA_CREDITO', letra: 'NO_APLICA' });
+
+      const pdf = (await archivo(nota.id).expect(200)).body as Buffer;
+      expect(pdf.toString('latin1')).toContain('/MediaBox [0 0 595.28 841.89]');
+      const texto = textoDelPdf(pdf);
+      expect(texto).toContain('DOCUMENTO NO VÁLIDO COMO FACTURA');
+      expect(texto).toContain('Comprobante asociado: Ticket 00001-00000001');
+      expect(texto).not.toContain('Cód. ');
+      expect(texto).not.toContain('CAE');
+    });
+
+    it('sin los datos del negocio, el archivo de una factura no queda guardado y los toma al completarlos', async () => {
+      const { body: venta } = await e.registrar().expect(201);
+      const { body: factura } = await facturar(venta.datos.id).expect(201);
+      const sinDatos = await archivo(factura.datos.id).expect(200);
+      expect(sinDatos.headers['cache-control']).toBe('no-store');
+      expect(textoDelPdf(sinDatos.body as Buffer)).not.toContain('Domicilio comercial');
+
+      await cambiarFiscales(contexto, DATOS_DE_FACTURA);
+      const completo = await archivo(factura.datos.id).expect(200);
+      expect(completo.headers['cache-control']).toBe('private, no-cache');
+      expect(textoDelPdf(completo.body as Buffer)).toContain(DATOS_DE_FACTURA.domicilioComercial);
     });
 
     it('lo descarga quien registra ventas; sin permisos de ventas responde 403', async () => {

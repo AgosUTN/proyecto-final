@@ -49,6 +49,8 @@ export default [
         data: { breadcrumb: 'Tarifas de envío' },
         loadComponent: () => import('./pages/tarifas-page'),
       },
+      // La configuración de Tiendanube pasó a Configuración › Integraciones
+      { path: 'tiendanube', redirectTo: '/config/integraciones/tiendanube/configuracion' },
     ],
   },
 ] satisfies Routes;

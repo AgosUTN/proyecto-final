@@ -1,4 +1,4 @@
-<app-cabecera titulo="Perfil" [bajada]="bajada()" />
+<app-cabecera compacta titulo="Perfil" [bajada]="bajada()" />
 
 @if (errorCarga(); as mensaje) {
   <app-panel>
@@ -13,9 +13,11 @@
     </app-estado-vacio>
   </app-panel>
 } @else {
+  <app-secciones-pagina #paginas etiqueta="Secciones del perfil" [secciones]="secciones" />
+
   <div class="detalle">
     <div class="detalle__principal">
-      <app-panel titulo="Contraseña">
+      <app-panel titulo="Contraseña" [appSeccionPagina]="paginas" seccion="contrasena">
         <p class="perfil__texto">
           El cambio de contraseña requiere la contraseña actual y un código de verificación, que se
           envía al correo electrónico de la cuenta. Al cambiarla, se cierran las sesiones iniciadas
@@ -33,7 +35,11 @@
         </div>
       </app-panel>
 
-      <app-panel titulo="Verificación en dos pasos">
+      <app-panel
+        titulo="Verificación en dos pasos"
+        [appSeccionPagina]="paginas"
+        seccion="verificacion"
+      >
         @if (perfil()?.autenticadorActivo) {
           <app-sello panel-acciones tono="exito">Activa</app-sello>
         } @else if (perfil()) {
@@ -75,7 +81,7 @@
       </app-panel>
     </div>
 
-    <div class="detalle__lateral">
+    <div class="detalle__lateral" [appSeccionPagina]="paginas" seccion="datos">
       <app-panel titulo="Datos de la cuenta" sinRelleno>
         @if (perfil(); as p) {
           <dl class="datos">

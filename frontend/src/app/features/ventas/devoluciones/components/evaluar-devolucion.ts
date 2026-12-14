@@ -11,7 +11,7 @@ export interface DatosEvaluacion {
   numero: string;
   /** Envío cobrado en la venta; con 0, la evaluación no ofrece reembolsarlo. */
   totalEnvio: number;
-  /** RNS-DEV-09: se propone reembolsar el envío por un motivo imputable al negocio. */
+  /** RNS-DEV-09: se propone reembolsar el envío cuando se devuelve toda la compra, por un motivo imputable o por arrepentimiento. */
   reembolsaEnvioPropuesto: boolean;
 }
 
@@ -52,10 +52,11 @@ type Decision = 'APROBAR' | 'RECHAZAR';
           <p class="t-peq t-sec">
             {{
               datos.reembolsaEnvioPropuesto
-                ? 'Se propone el reembolso porque el motivo es imputable al negocio.'
-                : 'El motivo no es imputable al negocio: el envío no se reembolsa, salvo decisión en contrario.'
+                ? 'Se propone el reembolso porque se devuelve toda la compra por un motivo imputable al negocio o por arrepentimiento.'
+                : 'Se propone no reembolsarlo: no se devuelve toda la compra o el motivo no lo justifica. Puede indicarse lo contrario.'
             }}
-            El envío se reembolsa una sola vez por venta.
+            El envío se reembolsa una sola vez por venta, entre las devoluciones y las notas de
+            crédito.
           </p>
         }
         <app-campo

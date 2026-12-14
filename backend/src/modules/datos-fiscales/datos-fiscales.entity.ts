@@ -18,6 +18,18 @@ export class DatosFiscales extends BaseEntity {
   @Property({ type: 'string', length: 150, nullable: true })
   razonSocial?: string | null;
 
+  /** Domicilio comercial del negocio, como figura en las facturas y sus notas. */
+  @Property({ type: 'string', length: 150, nullable: true })
+  domicilioComercial?: string | null;
+
+  /** Número de inscripción en Ingresos Brutos o la condición de no contribuyente. */
+  @Property({ type: 'string', length: 30, nullable: true })
+  ingresosBrutos?: string | null;
+
+  /** Fecha sin hora, como `1996-03-01`. */
+  @Property({ type: 'date', nullable: true })
+  inicioActividades?: string | null;
+
   /** RESPONSABLE_INSCRIPTO, MONOTRIBUTISTA o EXENTO. Define la letra de las facturas. */
   @Enum({ items: () => CondicionIva })
   condicionIva!: CondicionIva;

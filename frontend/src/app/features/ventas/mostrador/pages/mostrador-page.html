@@ -127,10 +127,13 @@
           <span class="celda-principal">{{ l.producto }}</span>
           <span class="celda-secundaria num"
             >{{ l.codigoSku }}{{ l.atributos ? ' · ' + l.atributos : '' }} ·
-            <span [class.linea-venta__falta-texto]="!bloqueado() && l.cantidad > l.disponible"
-              >{{ l.disponible }} {{ l.disponible === 1 ? 'disponible' : 'disponibles' }}</span
-            ></span
+            <span [class.linea-venta__falta-texto]="!bloqueado() && l.cantidad > l.disponible">{{
+              textoDeStock(l)
+            }}</span></span
           >
+          @if (!bloqueado() && usaPendientes(l)) {
+            <span class="celda-secundaria linea-venta__pendiente">{{ avisoPendientes }}</span>
+          }
           @if (textoDePromocion(l); as promocion) {
             <span class="celda-secundaria">{{ promocion }}</span>
           }
@@ -321,6 +324,21 @@
                     maxlength="150"
                   />
                 </app-campo>
+                @if (exigeDomicilio()) {
+                  <app-campo
+                    class="ocupa-todo"
+                    etiqueta="Domicilio comercial"
+                    obligatorio
+                    [error]="errores().domicilio ?? null"
+                  >
+                    <input
+                      appInput
+                      formControlName="domicilio"
+                      autocomplete="off"
+                      maxlength="200"
+                    />
+                  </app-campo>
+                }
               </form>
             </div>
           }

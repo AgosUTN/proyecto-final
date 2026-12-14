@@ -254,6 +254,8 @@ export default class RolFormPage implements FichaIncrustable {
 
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        // El rol puede ser el de la propia sesión: el menú y las acciones toman los permisos nuevos de inmediato
+        if (id) void this.auth.actualizarPermisos();
         this.toasts.exito(id ? 'Cambios guardados.' : 'Rol creado.');
         void this.router.navigate(['/config/usuarios/roles']);
       },

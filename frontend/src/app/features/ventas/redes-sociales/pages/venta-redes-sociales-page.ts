@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -40,6 +41,7 @@ import {
   Identificacion,
   campoConError,
   condicionExigeCuit,
+  condicionExigeDomicilio,
   erroresDeReceptor,
   identificacionesDe,
   receptorDe,
@@ -47,8 +49,9 @@ import {
 } from '@core/ventas/receptor';
 import {
   CANTIDAD_MAXIMA,
-  LineaTicket,
   PRECIO_MAXIMO,
+  AVISO_PENDIENTES,
+  LineaTicket,
   agregarVariante,
   aplicarPromocion,
   calcularTicket,
@@ -57,6 +60,8 @@ import {
   indicarDescuento,
   precioPuntualDe,
   textoDePromocion,
+  textoDeStock,
+  usaPendientes,
 } from '@core/ventas/ticket';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { applyServerErrors } from '@shared/forms/server-errors';
@@ -79,6 +84,9 @@ import {
   RenglonTotal,
   SelectorReferencia,
   Segmentado,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
   Sello,
   Tabla,
   ToastService,
@@ -159,6 +167,8 @@ function plural(n: number, singular: string, enPlural: string): string {
     RouterLink,
     Cabecera,
     Panel,
+    SeccionesPagina,
+    SeccionDePagina,
     Tabla,
     CeldaTabla,
     AccionesFila,
@@ -187,6 +197,7 @@ export default class VentaRedesSocialesPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly paginas = viewChild.required(SeccionesPagina);
 
   // --- Datos del negocio -----------------------------------------------------------------------
   protected readonly fiscales = httpResource<Respuesta<DatosFiscalesDto>>(
@@ -226,6 +237,9 @@ export default class VentaRedesSocialesPage {
   ];
   protected readonly claveFila = (linea: LineaTicket) => linea.varianteId;
   protected readonly descripcionFila = (linea: LineaTicket) => linea.producto;
+  protected readonly textoDeStock = textoDeStock;
+  protected readonly usaPendientes = usaPendientes;
+  protected readonly avisoPendientes = AVISO_PENDIENTES;
   protected readonly textoDePromocion = textoDePromocion;
 
   // --- Entrega (CUU12.1) -----------------------------------------------------------------------
@@ -403,12 +417,16 @@ export default class VentaRedesSocialesPage {
     identificacion: 'NINGUNA' as Identificacion,
     numero: '',
     razonSocial: '',
+    domicilio: '',
   });
   private readonly datosComprador = toSignal(this.comprador.valueChanges, {
     initialValue: this.comprador.getRawValue(),
   });
   protected readonly condiciones = Object.entries(NOMBRE_CONDICION_IVA) as [CondicionIva, string][];
   /** La condición lleva factura A: exige CUIT y razón social (RNS-CMP-05). */
+  protected readonly exigeDomicilio = computed(() =>
+    condicionExigeDomicilio(this.datosComprador().condicionIva),
+  );
   protected readonly exigeCuit = computed(() =>
     condicionExigeCuit(this.datosComprador().condicionIva),
   );
@@ -443,6 +461,21 @@ export default class VentaRedesSocialesPage {
   protected readonly compradorVisible = computed(
     () => !this.bloqueado() && (this.compradorExigido() || this.compradorAbierto()),
   );
+
+  protected readonly notaComprador = computed(() => {
+    if (!this.bloqueado()) return 'El ticket se emite a un consumidor final sin identificar.';
+    return this.pendiente()?.receptor?.razonSocial ?? 'Consumidor final sin identificar.';
+  });
+  /** Pestañas de la pantalla en teléfono. */
+  protected readonly secciones = computed<SeccionPagina[]>(() => [
+    { id: 'productos', etiqueta: 'Productos', cuenta: this.lineas().length || null },
+    {
+      id: 'cliente',
+      etiqueta: 'Comprador y entrega',
+      errores: Object.keys(this.errores()).length,
+    },
+    { id: 'cobro', etiqueta: 'Cobro' },
+  ]);
 
   constructor() {
     // Con una venta registrada que espera su cobro, la pantalla no admite cambios en sus datos
@@ -602,10 +635,12 @@ export default class VentaRedesSocialesPage {
       return;
     }
     if (!this.validarEntrega()) {
+      this.paginas().irA('cliente');
       this.enfocar('.redes__entrega .ng-invalid:not(div):not(form)');
       return;
     }
     if (!this.validarComprador()) {
+      this.paginas().irA('cliente');
       // El foco va al campo que tiene el error, no al primero del bloque
       this.enfocar(`.redes__comprador [formcontrolname="${campoConError(this.errores())}"]`);
       return;
@@ -807,6 +842,7 @@ export default class VentaRedesSocialesPage {
       this.reiniciar();
       this.rechazado.set(false);
       this.enCurso.set(false);
+      this.paginas().irA('productos');
       this.enfocar('app-selector-referencia input');
     };
     if (this.comprobante() !== 'FACTURA') {
@@ -849,9 +885,11 @@ export default class VentaRedesSocialesPage {
     const errores = erroresDeReceptor(error instanceof ApiError ? error.campos : undefined);
     if (Object.keys(errores).length > 0) {
       this.compradorAbierto.set(true);
+      this.paginas().irA('cliente');
       this.errores.set(errores);
     }
     if (codigoDe(error) === 'VALIDACION' && applyServerErrors(this.envio, error)) {
+      this.paginas().irA('cliente');
       this.enfocar('.redes__entrega .ng-invalid:not(div):not(form)');
     }
     this.errorVenta.set(textoDeError(codigoDe(error)));

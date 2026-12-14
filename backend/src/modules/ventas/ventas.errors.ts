@@ -1,6 +1,11 @@
 import type { DefinicionError } from '../../shared/http/api-error';
 
 export const ERRORES = {
+  REINTEGRO_PENDIENTE: {
+    status: 409,
+    code: 'VENTA_REINTEGRO_PENDIENTE',
+    mensaje: 'La venta tiene un reintegro pendiente de una nota de crédito, que debe registrarse antes de cancelarla.',
+  },
   VARIANTE_INACTIVA: {
     status: 409,
     code: 'VENTA_VARIANTE_INACTIVA',
@@ -75,6 +80,81 @@ export const ERRORES = {
     status: 409,
     code: 'VENTA_PEDIDO_ENTREGADO',
     mensaje: 'La venta tiene un pedido entregado. Solo es posible revertirla con una devolución.',
+  },
+  GESTIONADA_EN_LA_TIENDA: {
+    status: 409,
+    code: 'VENTA_GESTIONADA_EN_LA_TIENDA',
+    mensaje: 'La venta ingresó desde la tienda online: su cobro y su cancelación se gestionan en Tiendanube.',
+  },
+  EDICION_FACTURADA: {
+    status: 409,
+    code: 'VENTA_EDICION_FACTURADA',
+    mensaje: 'La venta está facturada y no admite modificaciones.',
+  },
+  EDICION_FACTURA_PENDIENTE: {
+    status: 409,
+    code: 'VENTA_EDICION_FACTURA_PENDIENTE',
+    mensaje: 'La venta tiene una factura pendiente de autorización. Debe anularse la factura antes de editar la venta.',
+  },
+  EDICION_CANCELADA: {
+    status: 409,
+    code: 'VENTA_EDICION_CANCELADA',
+    mensaje: 'La venta está cancelada y no admite modificaciones.',
+  },
+  EDICION_CON_DEVOLUCIONES: {
+    status: 409,
+    code: 'VENTA_EDICION_CON_DEVOLUCIONES',
+    mensaje: 'La venta tiene devoluciones y no admite modificaciones.',
+  },
+  EDICION_CON_NOTA_DE_CREDITO: {
+    status: 409,
+    code: 'VENTA_EDICION_CON_NOTA_DE_CREDITO',
+    mensaje: 'La venta tiene una nota de crédito y no admite modificaciones.',
+  },
+  EDICION_DEVOLUCION_EN_CURSO: {
+    status: 409,
+    code: 'VENTA_EDICION_DEVOLUCION_EN_CURSO',
+    mensaje: 'La venta tiene una devolución en curso y no admite modificaciones hasta que se resuelva.',
+  },
+  EDICION_PEDIDO_DESPACHADO: {
+    status: 409,
+    code: 'VENTA_EDICION_PEDIDO_DESPACHADO',
+    mensaje: 'El pedido de la venta ya se despachó y la venta no admite modificaciones.',
+  },
+  EDICION_PEDIDO_ENTREGADO: {
+    status: 409,
+    code: 'VENTA_EDICION_PEDIDO_ENTREGADO',
+    mensaje: 'El pedido de la venta ya se entregó y la venta no admite modificaciones.',
+  },
+  EDICION_PLAZO_VENCIDO: {
+    status: 409,
+    code: 'VENTA_EDICION_PLAZO_VENCIDO',
+    mensaje: 'Venció el plazo de 72 horas para editar la venta.',
+  },
+  EDICION_SIN_CAMBIOS: {
+    status: 409,
+    code: 'VENTA_EDICION_SIN_CAMBIOS',
+    mensaje: 'La edición no modifica ningún dato de la venta.',
+  },
+  MODIFICADA: {
+    status: 409,
+    code: 'VENTA_MODIFICADA',
+    mensaje: 'La venta se modificó durante la edición. Deben consultarse sus datos actuales antes de editarla.',
+  },
+  MEDIO_DE_PAGO_FIJO: {
+    status: 409,
+    code: 'VENTA_MEDIO_DE_PAGO_FIJO',
+    mensaje: 'El medio de pago no se modifica porque el cobro no lo confirmó el negocio.',
+  },
+  MEDIO_REQUIERE_COBRO: {
+    status: 409,
+    code: 'VENTA_MEDIO_REQUIERE_COBRO',
+    mensaje: 'La venta ya está cobrada y no admite un medio de pago que requiere procesar el cobro.',
+  },
+  CUOTA_MENOR_A_LO_COBRADO: {
+    status: 409,
+    code: 'VENTA_CUOTA_MENOR_A_LO_COBRADO',
+    mensaje: 'El importe de la cuota no puede ser menor que lo cobrado de ella.',
   },
   REINTEGRO_RECHAZADO: {
     status: 409,

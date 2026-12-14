@@ -1,3 +1,5 @@
+@use 'mixins' as m;
+
 // Estilos compartidos por las dos pestañas de Facturación
 .facturacion__secciones {
   display: block;
@@ -31,4 +33,20 @@
 
 .facturacion__aviso {
   padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.facturacion__sello {
+  margin-left: var(--esp-1);
+}
+
+@include m.hasta(sm) {
+  .facturacion__sello {
+    margin-left: 0;
+  }
+
+  .facturacion__plazo {
+    display: block;
+    grid-column: 1 / -1;
+    flex-basis: 100%;
+  }
 }

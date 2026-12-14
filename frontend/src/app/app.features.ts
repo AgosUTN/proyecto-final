@@ -24,6 +24,7 @@ import { usuariosFeature } from '@features/config/usuarios/usuarios.feature';
 import { categoriasFeature } from '@features/config/categorias/categorias.feature';
 import { descuentosFeature } from '@features/config/descuentos/descuentos.feature';
 import { parametrosFeature } from '@features/config/parametros/parametros.feature';
+import { integracionesFeature } from '@features/config/integraciones/integraciones.feature';
 import { perfilFeature } from '@features/perfil/perfil.feature';
 import { sistemaFeature } from '@features/sistema/sistema.feature';
 
@@ -57,6 +58,7 @@ export const FEATURES_APP: FeatureDef[] = [
   categoriasFeature,
   descuentosFeature,
   parametrosFeature,
+  integracionesFeature,
   perfilFeature,
   ...(isDevMode() ? [sistemaFeature] : []),
 ];
