@@ -672,14 +672,17 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   EntityManager de la venta, y lo que escriba el manejador se confirma o se revierte con ella.
 - Si un manejador lanza un error, la operación sobre la venta no se realiza. Sirve para impedirla con un `ApiError`
   propio (por ejemplo, un pedido despachado impide la cancelación, RNS-VENTA-16).
-- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación de una venta con devoluciones en
-  curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío y cancela el de la venta
-  cancelada, o impide la cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
+- Hoy los declaran `devoluciones` (`devoluciones.eventos.ts`): impide la cancelación y la edición de una venta con
+  devoluciones en curso; `pedidos` (`pedidos.eventos.ts`): crea el pedido de la venta completada con envío, lo actualiza
+  con la venta editada (o impide la edición si ya se despachó) y cancela el de la venta cancelada, o impide la
+  cancelación si el pedido ya se despachó; y `comprobantes` (`comprobantes.eventos.ts`): emite el
   ticket de la venta completada, corrige el de la venta editada y emite la nota de crédito de la venta cancelada. Se ejecutan en el orden de
   `modules/index.ts`: devoluciones y pedidos van antes, para que su rechazo ocurra antes de emitir la nota.
-- Devoluciones marca la línea y la venta con devolución parcial o total con `ventasService.registrarDevolucion`, e
-  imputa el reintegro a las cuotas pendientes con `ventasService.imputarACuotas`, después de bloquear la venta y luego
-  la devolución.
+- Las dos formas de devolver (la nota de crédito parcial y el módulo de devoluciones) comparten la cuenta de unidades e
+  importes de `ventas/ventas-devueltas.ts`, que lee las tablas dentro de la transacción en curso, y el servicio
+  `ventasDevolucionService` (`ventas-devolucion.service.ts`): marca la línea y la venta con devolución parcial o total
+  (`actualizarEstados`) y descuenta el reintegro de las cuotas con saldo (`descontarDeCuotas`). Las dos bloquean la venta
+  antes que la devolución o la nota.
 - Pedidos devuelve la venta a ENTREGADA con `ventasService.marcarEntregada` cuando registra la entrega (RNS-ENV-16),
   después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
@@ -871,6 +874,10 @@ las condiciones en `ventas-edicion.reglas.ts` y los datos del historial en `vent
   se admite). La edición envía la versión que leyó: si la venta cambió después, responde 409 `VENTA_MODIFICADA`.
 - **Una transacción.** Los importes, las cuotas, los movimientos de stock por la diferencia, el ticket corregido (evento
   `EDITADA`), la auditoría y el registro del historial (`edicion_venta`) se confirman o se revierten juntos.
+- **Impedimentos de otros módulos.** El detalle informa en `edicion.motivo` el pedido despachado o entregado y la
+  devolución en curso, que `ventas-edicion.externos.ts` lee de las tablas sin importar esos módulos. Al guardar, los
+  controlan otra vez los manejadores de `EDITADA` de pedidos y devoluciones, con la venta bloqueada; el de pedidos además
+  actualiza el pedido.
 - **Consultas que abre el permiso.** Con `ventas:editar` se consultan el detalle de la venta, los datos fiscales, los
   medios de pago, los canales, el stock y el descuento vigente, que necesita el formulario.
 - **Stock.** `GET /api/stock` admite `varianteIds=1,2` (hasta 100) e informa `pendientePago`: las unidades de la variante en

@@ -861,7 +861,10 @@ lo que queda por devolver y el motivo, limitado a los imputables al negocio fuer
 `/ventas/devoluciones/:id` con la línea, los importes, lo que cancela de las cuotas pendientes y lo que se reintegra, y
 los paneles de la solicitud, la evaluación, la recepción, el reintegro y la venta; la evaluación, la recepción con la
 aptitud de la mercadería, el rechazo en la recepción y el reintegro con su método y su referencia se registran en
-drawers, cada uno con su permiso, y la nota de crédito anulada se emite nuevamente). El resto muestra
+drawers, cada uno con su permiso, y la nota de crédito anulada se emite nuevamente; si el procesador de pagos no
+concreta el reintegro, la devolución queda procesada con el reintegro pendiente, que se resuelve en el mismo drawer; la
+compra de la tienda online solo admite el reintegro en la tienda; la solicitud y la nota de crédito directa informan las
+unidades que tomó el otro camino, y la edición de una venta con envío avisa que su pedido se actualiza). El resto muestra
 `PaginaPendiente` hasta que se implementa.
 
 Los maestros con página propia (categorías, usuarios, roles, proveedores, productos y clientes mayoristas) tienen
