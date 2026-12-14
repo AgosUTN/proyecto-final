@@ -4,6 +4,12 @@ import { ObjetoAuditoria } from '../src/modules/auditoria/objeto-auditoria.entit
 import { NombreCanalVenta } from '../src/modules/canales-venta/canal-venta.entity';
 import { Comprobante } from '../src/modules/comprobantes/comprobante.entity';
 import { pagosService } from '../src/modules/pagos/pagos.service';
+import { Bulto } from '../src/modules/pedidos/bulto.entity';
+import { EstadoPedido, Pedido } from '../src/modules/pedidos/pedido.entity';
+import { PoliticaDevolucion } from '../src/modules/politica-devolucion/politica-devolucion.entity';
+import { politicaDevolucionService } from '../src/modules/politica-devolucion/politica-devolucion.service';
+import { TarifaEnvio } from '../src/modules/tarifas-envio/tarifa-envio.entity';
+import { tarifasEnvioService } from '../src/modules/tarifas-envio/tarifas-envio.service';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
 import { MovimientoStock } from '../src/modules/stock/movimiento-stock.entity';
 import { LineaVenta } from '../src/modules/ventas/linea-venta.entity';
@@ -391,6 +397,105 @@ describe('Edición de ventas', () => {
       expect((await editar(venta.id, una(1)).expect(409)).body.code).toBe('PEDIDO_DESPACHADO');
       expect((await e.obtener(venta.id)).body.datos).toMatchObject({ unidades: 2, ediciones: [] });
       expect(await e.disponible(e.variantes[0]!)).toBe(8);
+    });
+  });
+
+  describe('Pedido de la venta editada', () => {
+    const pedidoDe = (ventaId: number) =>
+      contexto.orm.em.fork().findOneOrFail(Pedido, { venta: ventaId }, { populate: ['bultos'], refresh: true });
+    const conEnvio = () => registrar({ canal: 'REDES_SOCIALES', entrega: ENTREGA, totalEnvio: 1500 });
+    const cambiarPedido = (ventaId: number, cambios: object) =>
+      contexto.orm.em.fork().nativeUpdate(Pedido, { venta: ventaId }, cambios);
+    const otraDireccion = { ...ENTREGA.direccion, calle: 'Córdoba', numero: '980', piso: null, departamento: null };
+
+    it('cambiar la dirección en la edición cambia la del pedido y la provincia estima de nuevo la entrega', async () => {
+      await contexto.enContexto(() => tarifasEnvioService.asegurarCatalogo());
+      await contexto.orm.em.fork().nativeUpdate(TarifaEnvio, { provincia: 'CORDOBA' as never }, { diasEntrega: 9 });
+      const { id } = await conEnvio();
+      const antes = await pedidoDe(id);
+      expect(antes.estado).toBe(EstadoPedido.PENDIENTE_PREPARACION);
+
+      await editar(id, { entrega: { ...ENTREGA, direccion: otraDireccion }, totalEnvio: 1500 }).expect(200);
+      const despues = await pedidoDe(id);
+      expect(despues.direccionDestino).toMatchObject({ calle: 'Córdoba', numero: '980', piso: null });
+      expect(despues.fechaEntregaEstimada).toBe(antes.fechaEntregaEstimada);
+
+      const entrega = { ...ENTREGA, nombreDestinatario: 'Ana Ríos', direccion: { ...otraDireccion, provincia: 'CORDOBA' } };
+      await editar(id, { entrega, totalEnvio: 1500, version: 1 }).expect(200);
+      const otraProvincia = await pedidoDe(id);
+      expect(otraProvincia).toMatchObject({ nombreDestinatario: 'Ana Ríos' });
+      const venta = await contexto.orm.em.fork().findOneOrFail(Venta, id);
+      expect(otraProvincia.fechaEntregaEstimada).toBe(sumarDias(diaEnArgentina(venta.fechaCreacion), 9));
+    });
+
+    it('con el pedido despachado o no entregado, la venta no se edita y el detalle informa el motivo', async () => {
+      const { id } = await conEnvio();
+      for (const estado of [EstadoPedido.DESPACHADO, EstadoPedido.NO_ENTREGADO]) {
+        await cambiarPedido(id, { estado });
+        const { body } = await editar(id, { ...una(1), entrega: ENTREGA, totalEnvio: 1500 }).expect(409);
+        expect(body.code).toBe('VENTA_EDICION_PEDIDO_DESPACHADO');
+        const sinEnvio = await editar(id, una(2)).expect(409);
+        expect(sinEnvio.body.code).toBe('VENTA_EDICION_PEDIDO_DESPACHADO');
+        expect((await e.obtener(id)).body.datos.edicion).toMatchObject({ editable: false, motivo: 'PEDIDO_DESPACHADO' });
+      }
+      expect((await pedidoDe(id)).estado).toBe(EstadoPedido.NO_ENTREGADO);
+      expect((await e.obtener(id)).body.datos).toMatchObject({ unidades: 2, totalEnvio: 1500 });
+    });
+
+    it('agregar el envío crea el pedido; quitarlo lo cancela y volver a agregarlo lo reactiva', async () => {
+      const { id } = await registrar({ canal: 'REDES_SOCIALES' });
+      const conPedido = (await editar(id, { entrega: ENTREGA, totalEnvio: 1500 }).expect(200)).body.datos;
+      expect(conPedido.estado).toBe('COMPLETADA');
+      const creado = await pedidoDe(id);
+      expect(creado.estado).toBe(EstadoPedido.PENDIENTE_PREPARACION);
+
+      await editar(id, { version: 1 }).expect(200);
+      expect((await pedidoDe(id)).estado).toBe(EstadoPedido.CANCELADO);
+
+      await editar(id, { entrega: { ...ENTREGA, direccion: otraDireccion }, totalEnvio: 1500, version: 2 }).expect(200);
+      const reactivado = await pedidoDe(id);
+      expect(reactivado).toMatchObject({ id: creado.id, estado: EstadoPedido.PENDIENTE_PREPARACION });
+      expect(reactivado.direccionDestino.calle).toBe('Córdoba');
+      expect(await contexto.orm.em.fork().count(Pedido, { venta: id })).toBe(1);
+    });
+
+    it('pedido preparado: cambiar las líneas lo vuelve a preparación sin bultos; cambiar la entrega lo conserva', async () => {
+      const { id } = await conEnvio();
+      const pedido = await pedidoDe(id);
+      const prepararlo = async () => {
+        const em = contexto.orm.em.fork();
+        em.create(Bulto, { pedido: em.getReference(Pedido, pedido.id), pesoKg: 1, largoCm: 20, anchoCm: 20, altoCm: 20, valorDeclarado: 5000 });
+        await em.flush();
+        await cambiarPedido(id, { estado: EstadoPedido.PREPARADO, fechaFinPreparacion: new Date() });
+      };
+      await prepararlo();
+
+      const entrega = { ...ENTREGA, telefonoContacto: '341 555-0199' };
+      await editar(id, { entrega, totalEnvio: 1500 }).expect(200);
+      const soloEntrega = await pedidoDe(id);
+      expect(soloEntrega).toMatchObject({ estado: EstadoPedido.PREPARADO, telefonoContacto: '341 555-0199' });
+      expect(soloEntrega.bultos).toHaveLength(1);
+
+      await editar(id, { ...una(1), entrega, totalEnvio: 1500, version: 1 }).expect(200);
+      const otrasLineas = await pedidoDe(id);
+      expect(otrasLineas).toMatchObject({ estado: EstadoPedido.PENDIENTE_PREPARACION, fechaFinPreparacion: null });
+      expect(otrasLineas.bultos).toHaveLength(0);
+    });
+
+    it('con una devolución en curso, la venta no se edita hasta que se resuelva', async () => {
+      await contexto.enContexto(() => politicaDevolucionService.asegurarRegistro());
+      await contexto.orm.em.fork().nativeUpdate(PoliticaDevolucion, { id: { $gt: 0 } }, { diasHastaSinMotivo: 10 });
+      const venta = (await e.registrar().expect(201)).body.datos;
+      await con(request(contexto.app).post('/api/devoluciones'))
+        .send({ ventaId: venta.id, lineas: [{ lineaVentaId: venta.lineas[0].id, cantidad: 2, motivo: 'DEFECTO_FABRICACION' }] })
+        .expect(201);
+
+      for (const cambios of [una(1), { lineas: [{ varianteId: e.variantes[1], cantidad: 1 }] }]) {
+        const { body } = await editar(venta.id, cambios).expect(409);
+        expect(body.code).toBe('VENTA_EDICION_DEVOLUCION_EN_CURSO');
+      }
+      expect((await e.obtener(venta.id)).body.datos.edicion.motivo).toBe('DEVOLUCION_EN_CURSO');
+      expect((await e.obtener(venta.id)).body.datos.unidades).toBe(2);
     });
   });
 

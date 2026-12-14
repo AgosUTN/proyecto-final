@@ -9,10 +9,11 @@ import { TipoMovimientoStock } from '../stock/movimiento-stock.entity';
 import { ERRORES as ERRORES_STOCK } from '../stock/stock.errors';
 import { stockService } from '../stock/stock.service';
 import { Usuario } from '../usuarios/usuario.entity';
-import { saldoDeCuota } from '../ventas/cuota.entity';
 import { numeroDeVenta } from '../ventas/numero-venta';
 import { EstadoVenta, Venta } from '../ventas/venta.entity';
-import { cuotasPorDescontar, ventasDevolucionService } from '../ventas/ventas-devolucion.service';
+import { saldoPendienteDe, ventasDevolucionService } from '../ventas/ventas-devolucion.service';
+import { cargarImpedimentos } from '../ventas/ventas-edicion.externos';
+import { devueltasConfirmadas, ocupadoDeVenta, type OcupadoDeVenta } from '../ventas/ventas-devueltas';
 import { bloquear, TIPO_MOVIMIENTO } from '../ventas/ventas.service';
 import { Comprobante } from './comprobante.entity';
 import { ERRORES } from './comprobantes.errors';
@@ -33,14 +34,14 @@ import {
   type ComponentesDeNota,
   type LineaAcreditable,
 } from './notas-credito.calculo';
-import { devueltasPorLinea, notasDeVenta } from './notas-credito.consultas';
+import { notasDeVenta } from './notas-credito.consultas';
 import {
   cobroDelProcesador,
   comprobanteOriginalDe,
   ERROR_SIN_NOTA,
   formasDeReintegro,
   motivoSinNota,
-  type MotivoSinNota,
+  MotivoSinNota,
   saldoDe,
 } from './notas-credito.reglas';
 import { denominacionDeComprobante } from './numero-comprobante';
@@ -68,24 +69,31 @@ export interface Acreditacion {
   formasReintegro: FormaReintegro[];
   /** Lo que el procesador de pagos todavía puede reintegrar; `null` si no cobró la venta. */
   reintegrable: number | null;
+  /** Lo devuelto por los dos caminos (decisiones de implementación, DEVOLUCIÓN). */
+  ocupado: OcupadoDeVenta;
 }
 
 async function acreditacionDe(venta: Venta): Promise<Acreditacion> {
   const comprobantes = venta.comprobantes.getItems();
   const notas = await notasDeVenta(venta.id);
+  const ocupado = await ocupadoDeVenta(venta.id);
   const original = comprobanteOriginalDe(comprobantes);
+  // Lo que las devoluciones sin nota ya comprometieron no puede acreditarse, ni con un ajuste
+  const saldo = original ? Math.max(saldoDe(original, comprobantes) - ocupado.comprometido, 0) : 0;
   return {
     venta,
-    motivo: motivoSinNota(venta),
+    motivo: motivoSinNota(venta) ?? (saldo > 0 ? null : MotivoSinNota.SIN_SALDO),
     original,
-    saldo: original ? saldoDe(original, comprobantes) : 0,
-    lineas: lineasAcreditables(venta, notas),
+    saldo,
+    lineas: lineasAcreditables(venta, ocupado),
     envio: {
       importe: importeDeEnvio(venta),
-      acreditado: notas.reduce((total, nota) => total + nota.importeEnvio, 0),
+      // El envío se devuelve una sola vez, por cualquiera de los dos caminos
+      acreditado: ocupado.envio.notas + ocupado.envio.devoluciones,
     },
     formasReintegro: formasDeReintegro(venta),
     reintegrable: cobroDelProcesador(venta, notas)?.disponible ?? null,
+    ocupado,
   };
 }
 
@@ -179,17 +187,17 @@ async function aplicar(dto: NotaCreditoAltaDto): Promise<number> {
   if (acreditacion.motivo) throw new ApiError(ERROR_SIN_NOTA[acreditacion.motivo]);
 
   const { lineas, importeEnvio, componentes, total } = importesDeNota(dto, acreditacion);
-  // La venta mayorista descuenta primero lo que el cliente adeuda; se le devuelve lo que excede
-  const adeudado = cuotasPorDescontar(venta).reduce((suma, cuota) => suma + saldoDeCuota(cuota), 0);
-  const aDescontar = Math.min(total, adeudado);
+  // La nota cancela primero lo que el cliente adeuda, desde la última cuota; se le devuelve lo que excede
+  const aDescontar = Math.min(total, saldoPendienteDe(venta));
   const importeReintegro = total - aDescontar;
   const formaReintegro = formaPara(importeReintegro, dto.formaReintegro, acreditacion);
 
   const cuotas = aDescontar > 0 ? await ventasDevolucionService.descontarDeCuotas(venta, aDescontar) : [];
   if (lineas.length > 0) {
-    const devueltas = new Map(acreditacion.lineas.map((l) => [l.linea.id, l.devueltas]));
+    // Las de las notas y las de las devoluciones procesadas, más las de esta nota
+    const devueltas = devueltasConfirmadas(acreditacion.ocupado);
     for (const { acreditable, cantidad } of lineas) {
-      devueltas.set(acreditable.linea.id, acreditable.devueltas + cantidad);
+      devueltas.set(acreditable.linea.id, (devueltas.get(acreditable.linea.id) ?? 0) + cantidad);
     }
     await ventasDevolucionService.actualizarEstados(venta, devueltas);
     await devolverAlStock(venta, lineas);
@@ -233,7 +241,10 @@ async function notaBloqueada(comprobanteId: number): Promise<{ nota: NotaCredito
 export const notasCreditoService = {
   /** Lo que resta acreditar de una venta: sus productos, su envío y el saldo de su comprobante. */
   async acreditacion(ventaId: number): Promise<Acreditacion> {
-    return acreditacionDe(await buscarOFallar(Venta, ventaId, { populate: [...POBLAR_VENTA], refresh: true }));
+    const venta = await buscarOFallar(Venta, ventaId, { populate: [...POBLAR_VENTA], refresh: true });
+    // El plazo de arrepentimiento corre desde la entrega del pedido
+    await cargarImpedimentos(venta);
+    return acreditacionDe(venta);
   },
 
   /**
@@ -310,8 +321,14 @@ export const notasCreditoService = {
         }
       }
       await ventasDevolucionService.restituirCuotas(venta, nota.cuotas);
-      const otras = (await notasDeVenta(venta.id)).filter((otra) => otra.id !== nota.id);
-      if (nota.lineas.count() > 0) await ventasDevolucionService.actualizarEstados(venta, devueltasPorLinea(otras));
+      if (nota.lineas.count() > 0) {
+        // Lo devuelto por los dos caminos, sin las unidades de esta nota
+        const devueltas = devueltasConfirmadas(await ocupadoDeVenta(venta.id));
+        for (const { lineaVenta, cantidad } of nota.lineas) {
+          devueltas.set(lineaVenta.id, (devueltas.get(lineaVenta.id) ?? 0) - cantidad);
+        }
+        await ventasDevolucionService.actualizarEstados(venta, devueltas);
+      }
     }
     for (const linea of nota.lineas.getItems()) em().remove(linea);
     comprobante.notaCredito = null;

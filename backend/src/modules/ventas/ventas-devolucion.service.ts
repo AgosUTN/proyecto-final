@@ -5,28 +5,36 @@ import { EstadoVenta, lineasDe, type Venta } from './venta.entity';
 import { llevaPedido } from './ventas.entrega';
 
 /** Importe que una nota de crédito descuenta de una cuota, en centavos. */
-interface DescuentoDeCuota {
+export interface DescuentoDeCuota {
   cuotaId: number;
   importe: number;
 }
 
-/** Cuotas sin cobrar de una venta mayorista, en el orden en que una nota las descuenta: la que vence primero, antes. */
+/**
+ * Cuotas con saldo de una venta, en el orden en que una nota de crédito las cancela: desde la última (decisiones de
+ * implementación, CUOTA).
+ */
 export function cuotasPorDescontar(venta: Venta): Cuota[] {
-  if (!venta.clienteMayorista) return [];
   return venta.cuotas
     .getItems()
     .filter((cuota) => saldoDeCuota(cuota) > 0)
-    .sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento) || a.numeroCuota - b.numeroCuota);
+    .sort((a, b) => b.numeroCuota - a.numeroCuota);
+}
+
+/** Lo que el cliente adeuda de la venta, en centavos: lo que una nota cancela antes de reintegrar dinero. */
+export function saldoPendienteDe(venta: Venta): number {
+  return venta.cuotas.isInitialized() ? cuotasPorDescontar(venta).reduce((total, c) => total + saldoDeCuota(c), 0) : 0;
 }
 
 /**
- * Lo que una nota de crédito parcial modifica de su venta (decisiones de implementación, VENTA y CUOTA). Lo usa
- * comprobantes al emitirla o anularla, dentro de su transacción y con la venta bloqueada.
+ * Lo que una devolución modifica de su venta, por cualquiera de sus dos caminos: la nota de crédito parcial y el módulo
+ * de devoluciones (decisiones de implementación, VENTA, CUOTA y DEVOLUCIÓN). Lo usan comprobantes y devoluciones dentro
+ * de su transacción y con la venta bloqueada.
  */
 export const ventasDevolucionService = {
   /**
-   * Deja las líneas y la venta en el estado que corresponde a las unidades devueltas de cada línea (RNS-VENTA-05). Sin
-   * ninguna, la venta vuelve al estado en que se completó.
+   * Deja las líneas y la venta en el estado que corresponde a las unidades devueltas de cada línea (RNS-VENTA-05): las de
+   * las notas directas y las de las devoluciones procesadas. Sin ninguna, la venta vuelve al estado en que se completó.
    */
   async actualizarEstados(venta: Venta, devueltas: ReadonlyMap<number, number>): Promise<void> {
     const lineas = lineasDe(venta);
@@ -47,8 +55,9 @@ export const ventasDevolucionService = {
   },
 
   /**
-   * Descuenta un importe de las cuotas sin cobrar de una venta mayorista, de la que vence primero a la última, y
-   * devuelve lo descontado de cada una. La cuota que queda sin saldo deja de estar impaga.
+   * Cancela un importe de las cuotas con saldo de la venta, desde la última, y devuelve lo descontado de cada una para
+   * poder revertirlo. Lo descontado se acredita a la cuota (`importe_acreditado`) sin figurar como cobrado: no entró
+   * dinero. La cuota que queda sin saldo queda pagada, con la fecha del descuento (decisiones de implementación, CUOTA).
    */
   async descontarDeCuotas(venta: Venta, importe: number): Promise<DescuentoDeCuota[]> {
     const descuentos: DescuentoDeCuota[] = [];

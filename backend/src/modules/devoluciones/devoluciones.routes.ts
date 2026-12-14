@@ -41,6 +41,7 @@ devolucionesRouter.post(
   controller.rechazarEnRecepcion,
 );
 devolucionesRouter.post('/:id/procesar', registrar, conIdYCuerpo(reintegroSchema), controller.procesar);
+devolucionesRouter.post('/:id/reintegrar', registrar, conIdYCuerpo(reintegroSchema), controller.reintegrar);
 devolucionesRouter.post('/:id/nota-credito', registrar, conId, controller.emitirNota);
 
 const detalle = (descripcion: string) => ({ status: 200, descripcion, esquema: respuestaDatos(devolucionDetalleDto) });
@@ -155,18 +156,28 @@ export const devolucionesOpenApi: DocRuta[] = [
     descripcion:
       'CUU10.3: RECIBIDA → PROCESADA. La venta no puede estar pendiente de facturación. El importe cancela primero ' +
       'las cuotas pendientes de la venta, desde la última, y el resto se reintegra con el método elegido; con ' +
-      'REINTEGRO_PROCESADOR, a través del procesador de pagos. Emite la nota de crédito por el total (RNS-VMO-02) y ' +
-      'marca la línea y la venta con devolución parcial o total.',
+      'REINTEGRO_PROCESADOR, a través del procesador de pagos, después de confirmar la nota: si el procesador no lo ' +
+      'concreta, la devolución queda PROCESADA con el reintegro pendiente. Una compra de la tienda online solo admite ' +
+      'TIENDA_ONLINE. Emite la nota de crédito por el total (RNS-VMO-02) y marca la línea y la venta con devolución ' +
+      'parcial o total.',
     permiso: 'devoluciones:registrar',
     params: idParamsSchema,
     body: reintegroSchema,
     respuesta: detalle('Devolución procesada.'),
-    errores: [
-      ERRORES.NO_PROCESABLE,
-      ERRORES.VENTA_PENDIENTE_FACTURACION,
-      ERRORES.METODO_NO_DISPONIBLE,
-      ERRORES.REINTEGRO_RECHAZADO,
-    ],
+    errores: [ERRORES.NO_PROCESABLE, ERRORES.VENTA_PENDIENTE_FACTURACION, ERRORES.METODO_NO_DISPONIBLE],
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/reintegrar',
+    resumen: 'Resolver el reintegro pendiente de una devolución',
+    descripcion:
+      'Con la devolución PROCESADA y su reintegro pendiente, lo solicita de nuevo al procesador de pagos o registra ' +
+      'que se hizo por otro método, con su referencia.',
+    permiso: 'devoluciones:registrar',
+    params: idParamsSchema,
+    body: reintegroSchema,
+    respuesta: detalle('Reintegro registrado.'),
+    errores: [ERRORES.SIN_REINTEGRO_PENDIENTE, ERRORES.METODO_NO_DISPONIBLE, ERRORES.REINTEGRO_RECHAZADO],
   },
   {
     metodo: 'post',

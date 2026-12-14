@@ -83,8 +83,10 @@ export const acreditacionDto = z
         material: z.string().nullable(),
         tamanio: z.string().nullable(),
         cantidad: z.number().int(),
-        /** Unidades que ya se devolvieron. */
+        /** Unidades que ya no pueden devolverse: las de las notas y las de las devoluciones en curso o procesadas. */
         devueltas: z.number().int(),
+        /** De ellas, las de devoluciones en curso, que todavía no tienen su nota de crédito. */
+        enTramite: z.number().int(),
         /** Lo que pagó el cliente por la línea, con su descuento. */
         importe: z.number(),
         /** Lo que ya se acreditó de ella. */

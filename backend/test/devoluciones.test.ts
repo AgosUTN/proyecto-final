@@ -1,8 +1,9 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NombreCanalVenta } from '../src/modules/canales-venta/canal-venta.entity';
+import { CanalVenta, NombreCanalVenta } from '../src/modules/canales-venta/canal-venta.entity';
 import { Comprobante, TipoComprobante } from '../src/modules/comprobantes/comprobante.entity';
 import { Devolucion } from '../src/modules/devoluciones/devolucion.entity';
+import { Pedido } from '../src/modules/pedidos/pedido.entity';
 import { PoliticaDevolucion } from '../src/modules/politica-devolucion/politica-devolucion.entity';
 import { politicaDevolucionService } from '../src/modules/politica-devolucion/politica-devolucion.service';
 import { MovimientoStock, TipoMovimientoStock } from '../src/modules/stock/movimiento-stock.entity';
@@ -74,8 +75,10 @@ describe('Devoluciones', () => {
     return ids;
   };
   /** Deja la venta como entregada hace los días indicados. */
-  const entregadaHace = (ventaId: number, dias: number) =>
-    fork().nativeUpdate(Venta, { id: ventaId }, { fechaVenta: new Date(Date.now() - dias * 24 * 60 * 60 * 1000) });
+  const entregadaHace = (ventaId: number, dias: number) => {
+    const fecha = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
+    return fork().nativeUpdate(Venta, { id: ventaId }, { fechaVenta: fecha, fechaCompletada: fecha });
+  };
 
   describe('POST /api/devoluciones', () => {
     it('CUU10.1 y RNS-DEV-05: registra una devolución por línea, pendiente de aprobación, con lo pagado por las unidades', async () => {
@@ -233,30 +236,45 @@ describe('Devoluciones', () => {
       await accion(id, 'evaluar', { devolucionAprobada: true, observaciones: null }, vendedor).expect(403);
     });
 
-    it('RNS-DEV-09: reembolsa el envío por un motivo imputable, una sola vez por venta, salvo otra indicación', async () => {
+    it('RNS-DEV-09: propone el envío solo si se devuelve toda la compra, y lo reembolsa una sola vez por venta', async () => {
       const ids = await ventaConEnvio();
       const { body } = await solicitar(ids.ventaId, [
         { lineaVentaId: ids.lineaId, cantidad: 1, motivo: 'DANADO_EN_ENVIO' },
       ]).expect(201);
       const primera = body.datos[0].id;
       const { body: detalle } = await con(api().get(`${RUTA}/${primera}`)).expect(200);
-      expect(detalle.datos).toMatchObject({ reembolsaEnvioPropuesto: true, totalEnvioVenta: 1500 });
-      expect((await aprobar(primera)).body.datos).toMatchObject({
+      expect(detalle.datos).toMatchObject({ reembolsaEnvioPropuesto: false, totalEnvioVenta: 1500 });
+      // Quien evalúa puede reembolsarlo igual
+      expect((await aprobar(primera, { reembolsaEnvio: true })).body.datos).toMatchObject({
         importeEnvioReembolsado: 1500,
         evaluacion: { reembolsaEnvio: true },
       });
 
+      // La segunda completa la compra: se propone, pero el envío ya se reembolsó
       const { body: otra } = await solicitar(ids.ventaId, [
         { lineaVentaId: ids.lineaId, cantidad: 1, motivo: 'DEFECTO_FABRICACION' },
       ]).expect(201);
+      const segunda = (await con(api().get(`${RUTA}/${otra.datos[0].id}`)).expect(200)).body.datos;
+      expect(segunda.reembolsaEnvioPropuesto).toBe(true);
       expect((await aprobar(otra.datos[0].id)).body.datos.importeEnvioReembolsado).toBe(0);
+    });
+
+    it('RNS-DEV-09: en una venta a distancia, el arrepentimiento de toda la compra propone el envío', async () => {
+      const ids = await ventaConEnvio();
+      const { body } = await solicitar(ids.ventaId, [
+        { lineaVentaId: ids.lineaId, cantidad: 2, motivo: 'CAMBIO_OPINION' },
+      ]).expect(201);
+      const id = body.datos[0].id;
+      expect((await con(api().get(`${RUTA}/${id}`)).expect(200)).body.datos.reembolsaEnvioPropuesto).toBe(true);
+      expect((await aprobar(id)).body.datos.importeEnvioReembolsado).toBe(1500);
     });
 
     it('RNS-DEV-09: la evaluación puede no reembolsar el envío de un motivo imputable', async () => {
       const ids = await ventaConEnvio();
       const { body } = await solicitar(ids.ventaId, [
-        { lineaVentaId: ids.lineaId, cantidad: 1, motivo: 'DEFECTO_FABRICACION' },
+        { lineaVentaId: ids.lineaId, cantidad: 2, motivo: 'DEFECTO_FABRICACION' },
       ]).expect(201);
+      // Toda la compra por un motivo imputable: se propone, y quien evalúa lo cambia
       const evaluada = await aprobar(body.datos[0].id, { reembolsaEnvio: false });
       expect(evaluada.body.datos).toMatchObject({ importeEnvioReembolsado: 0, evaluacion: { reembolsaEnvio: false } });
     });
@@ -349,10 +367,11 @@ describe('Devoluciones', () => {
       const { body: detalle } = await recibir(id);
       expect(detalle.datos).toMatchObject({
         metodoDevolucion: 'REINTEGRO_PROCESADOR',
-        metodosDisponibles: ['DINERO_EFECTIVO', 'TRANSFERENCIA_BANCARIA', 'REINTEGRO_PROCESADOR'],
+        metodosDisponibles: ['REINTEGRO_PROCESADOR', 'DINERO_EFECTIVO', 'TRANSFERENCIA_BANCARIA'],
       });
       const { body: procesada } = await procesar(id, { metodoDevolucion: 'REINTEGRO_PROCESADOR' }).expect(200);
       expect(procesada.datos.referenciaReintegro).toMatch(/^SIM-R-/);
+      expect(procesada.datos.reintegroPendiente).toBe(false);
     });
 
     it('sin cobro del procesador no se reintegra por esa vía', async () => {
@@ -364,7 +383,7 @@ describe('Devoluciones', () => {
       });
     });
 
-    it('un reintegro que el procesador rechaza deja la devolución recibida y sin nota de crédito', async () => {
+    it('un reintegro que el procesador rechaza deja la devolución procesada, con su nota y el reintegro pendiente', async () => {
       const { body: pendiente } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
       await con(api().post(`/api/ventas/${pendiente.datos.id}/confirmar-cobro`)).expect(200);
       const { body } = await solicitar(pendiente.datos.id, [
@@ -374,16 +393,78 @@ describe('Devoluciones', () => {
       await aprobar(id);
       await recibir(id);
       // El simulador no reintegra un cobro que figura rechazado (importe terminado en ,99)
+      const cobro = (await fork().findOneOrFail(Cuota, { venta: pendiente.datos.id })).referenciaPagoExterna;
       await fork().nativeUpdate(
         Cuota,
         { venta: pendiente.datos.id },
         { referenciaPagoExterna: 'SIM-99-00000000-0000-0000-0000-000000000000' },
       );
-      expect((await procesar(id, { metodoDevolucion: 'REINTEGRO_PROCESADOR' }).expect(409)).body.code).toBe(
-        'DEVOLUCION_REINTEGRO_RECHAZADO',
+      const { body: procesada } = await procesar(id, { metodoDevolucion: 'REINTEGRO_PROCESADOR' }).expect(200);
+      expect(procesada.datos).toMatchObject({ estado: 'PROCESADA', reintegroPendiente: true, importeReintegro: 4500 });
+      expect(procesada.datos.notaCredito).not.toBeNull();
+      expect(await fork().count(Comprobante, { tipo: TipoComprobante.NOTA_CREDITO })).toBe(1);
+
+      // Reintentarlo vuelve a fallar; otro pedido al procesador, con el cobro aprobado, lo concreta
+      const rechazo = await accion(id, 'reintegrar', { metodoDevolucion: 'REINTEGRO_PROCESADOR', referencia: null });
+      expect(rechazo.status).toBe(409);
+      expect(rechazo.body.code).toBe('DEVOLUCION_REINTEGRO_RECHAZADO');
+      await fork().nativeUpdate(Cuota, { venta: pendiente.datos.id }, { referenciaPagoExterna: cobro });
+      const { body: resuelta } = await accion(id, 'reintegrar', {
+        metodoDevolucion: 'REINTEGRO_PROCESADOR',
+        referencia: null,
+      }).expect(200);
+      expect(resuelta.datos).toMatchObject({ reintegroPendiente: false, referenciaReintegro: expect.stringMatching(/^SIM-R-/) });
+      const otra = await accion(id, 'reintegrar', { metodoDevolucion: 'DINERO_EFECTIVO', referencia: null });
+      expect(otra.body.code).toBe('DEVOLUCION_SIN_REINTEGRO_PENDIENTE');
+    });
+
+    it('el reintegro pendiente se registra por otro método, con su referencia', async () => {
+      const { body: pendiente } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
+      await con(api().post(`/api/ventas/${pendiente.datos.id}/confirmar-cobro`)).expect(200);
+      const { body } = await solicitar(pendiente.datos.id, [
+        { lineaVentaId: pendiente.datos.lineas[0].id, cantidad: 1, motivo: 'DEFECTO_FABRICACION' },
+      ]).expect(201);
+      const id = body.datos[0].id;
+      await aprobar(id);
+      await recibir(id);
+      await fork().nativeUpdate(
+        Cuota,
+        { venta: pendiente.datos.id },
+        { referenciaPagoExterna: 'SIM-99-00000000-0000-0000-0000-000000000000' },
       );
-      expect((await fork().findOneOrFail(Devolucion, id)).estado).toBe('RECIBIDA');
-      expect(await fork().count(Comprobante, { tipo: TipoComprobante.NOTA_CREDITO })).toBe(0);
+      await procesar(id, { metodoDevolucion: 'REINTEGRO_PROCESADOR' }).expect(200);
+      const { body: resuelta } = await accion(id, 'reintegrar', {
+        metodoDevolucion: 'TRANSFERENCIA_BANCARIA',
+        referencia: 'TRF-2201',
+      }).expect(200);
+      expect(resuelta.datos).toMatchObject({
+        reintegroPendiente: false,
+        metodoDevolucion: 'TRANSFERENCIA_BANCARIA',
+        referenciaReintegro: 'TRF-2201',
+      });
+    });
+
+    it('la compra de la tienda online solo se reintegra en la tienda, que el sistema registra', async () => {
+      await cambiarCanal(contexto, NombreCanalVenta.ECOMMERCE_PROPIO, { activo: true });
+      const { ventaId, lineaId } = await venta();
+      await fork().nativeUpdate(Venta, { id: ventaId }, {
+        canal: (await fork().findOneOrFail(CanalVenta, { nombre: NombreCanalVenta.ECOMMERCE_PROPIO })).id as never,
+      });
+      const { body: datos } = await con(api().get(`${RUTA}/ventas/${ventaId}`)).expect(200);
+      expect(datos.datos.metodoInicial).toBe('TIENDA_ONLINE');
+      const { body } = await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 1, motivo: 'DEFECTO_FABRICACION' }]);
+      const id = body.datos[0].id;
+      await aprobar(id);
+      const { body: recibidaBody } = await recibir(id);
+      expect(recibidaBody.datos.metodosDisponibles).toEqual(['TIENDA_ONLINE']);
+      expect((await procesar(id).expect(409)).body.code).toBe('DEVOLUCION_METODO_NO_DISPONIBLE');
+      const { body: procesada } = await procesar(id, { metodoDevolucion: 'TIENDA_ONLINE', referencia: 'Orden 1043' }).expect(200);
+      expect(procesada.datos).toMatchObject({
+        estado: 'PROCESADA',
+        metodoDevolucion: 'TIENDA_ONLINE',
+        referenciaReintegro: 'Orden 1043',
+        reintegroPendiente: false,
+      });
     });
   });
 
@@ -451,8 +532,14 @@ describe('Devoluciones', () => {
       const { body: procesada } = await procesar(id).expect(200);
       expect(procesada.datos).toMatchObject({ estado: 'PROCESADA', importeImputadoCuotas: 10000 });
       const cuotas = await fork().find(Cuota, { venta: ventaId }, { orderBy: { numeroCuota: 'asc' } });
-      expect(cuotas.map((c) => c.importeCobrado)).toEqual([600000, 500000, 500000]);
-      expect(cuotas[2]!.referenciaPagoExterna).toBe(`Devolución D-${String(id).padStart(5, '0')}`);
+      // Lo cancelado se acredita a la cuota sin figurar como cobrado: no entró dinero
+      expect(cuotas.map((c) => [c.importeCobrado, c.importeAcreditado, c.fechaPago !== null])).toEqual([
+        [600000, 0, true],
+        [0, 500000, true],
+        [0, 500000, true],
+      ]);
+      // La referencia de la devolución no se toma como un cobro del procesador
+      expect(cuotas.map((c) => c.referenciaPagoExterna ?? null)).toEqual([null, null, null]);
     });
 
     it('una devolución menor que la última cuota la cancela en parte', async () => {
@@ -464,11 +551,125 @@ describe('Devoluciones', () => {
       await recibir(id);
       await procesar(id).expect(200);
       const cuotas = await fork().find(Cuota, { venta: ventaId }, { orderBy: { numeroCuota: 'asc' } });
-      expect(cuotas.map((c) => [c.importeCobrado, c.fechaPago !== null])).toEqual([
-        [600000, true],
-        [0, false],
-        [400000, false],
+      expect(cuotas.map((c) => [c.importeCobrado, c.importeAcreditado, c.fechaPago !== null])).toEqual([
+        [600000, 0, true],
+        [0, 0, false],
+        [0, 400000, false],
       ]);
+    });
+  });
+
+  describe('Cruce con la nota de crédito directa (decisiones de implementación, DEVOLUCIÓN)', () => {
+    const notaDirecta = (ventaId: number, lineaId: number, cantidad: number, cambios: Record<string, unknown> = {}) =>
+      con(api().post('/api/comprobantes/nota-credito')).send({
+        ventaId,
+        clase: 'DEVOLUCION',
+        motivo: 'CAMBIO_OPINION',
+        lineas: [{ lineaVentaId: lineaId, cantidad, cantidadAlStock: cantidad }],
+        formaReintegro: 'DINERO_EFECTIVO',
+        ...cambios,
+      });
+    const notas = (ventaId: number) =>
+      fork().find(Comprobante, { venta: ventaId, tipo: TipoComprobante.NOTA_CREDITO }, { orderBy: { id: 'asc' } });
+
+    it('RNS-DEV-03: las unidades acreditadas por una nota directa no se solicitan de nuevo ni vuelven dos veces al stock', async () => {
+      const { ventaId, lineaId } = await venta();
+      await notaDirecta(ventaId, lineaId, 2).expect(201);
+      expect(await e.disponible(e.variantes[0]!)).toBe(10);
+      // La venta quedó con devolución total: ya no admite solicitudes
+      expect((await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 1, motivo: 'DEFECTO_FABRICACION' }]).expect(409))
+        .body.code).toBe('DEVOLUCION_VENTA_NO_ENTREGADA');
+      expect(await e.disponible(e.variantes[0]!)).toBe(10);
+      expect((await notas(ventaId)).map((n) => n.importeTotal)).toEqual([900000]);
+    });
+
+    it('RNS-DEV-03: una nota directa por una unidad deja solicitar solo la otra, que completa la línea y la venta', async () => {
+      const { ventaId, lineaId } = await venta();
+      await notaDirecta(ventaId, lineaId, 1).expect(201);
+      const { body: datos } = await con(api().get(`${RUTA}/ventas/${ventaId}`)).expect(200);
+      expect(datos.datos.lineas[0]).toMatchObject({ solicitada: 1, devueltasPorNota: 1, devolvible: 1 });
+      const excedida = await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 2, motivo: 'DEFECTO_FABRICACION' }]);
+      expect(excedida.body.code).toBe('DEVOLUCION_CANTIDAD_EXCEDIDA');
+
+      const { body } = await solicitar(ventaId, [
+        { lineaVentaId: lineaId, cantidad: 1, motivo: 'DEFECTO_FABRICACION' },
+      ]).expect(201);
+      expect(body.datos[0].importeReembolso).toBe(4500);
+      const id = body.datos[0].id;
+      await aprobar(id);
+      await recibir(id);
+      await procesar(id).expect(200);
+
+      expect(await e.disponible(e.variantes[0]!)).toBe(10);
+      expect((await notas(ventaId)).reduce((total, n) => total + n.importeTotal, 0)).toBe(900000);
+      const { body: detalle } = await e.obtener(ventaId).expect(200);
+      expect(detalle.datos.estado).toBe('DEVOLUCION_TOTAL');
+      expect(detalle.datos.lineas[0]).toMatchObject({ estado: 'DEVOLUCION_TOTAL', cantidadDevuelta: 2 });
+    });
+
+    it('RNS-DEV-03: con una solicitud en curso, la nota directa no toma sus unidades ni su importe', async () => {
+      const { ventaId, lineaId } = await venta();
+      await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 2, motivo: 'DEFECTO_FABRICACION' }]).expect(201);
+
+      const acreditacion = (await con(api().get(`/api/comprobantes/nota-credito/venta/${ventaId}`)).expect(200)).body.datos;
+      expect(acreditacion.lineas[0]).toMatchObject({ devueltas: 2, enTramite: 2 });
+      expect(acreditacion).toMatchObject({ saldo: 0, motivo: 'SIN_SALDO' });
+      const unidades = await notaDirecta(ventaId, lineaId, 1);
+      expect(unidades.status).toBe(409);
+      const ajuste = await con(api().post('/api/comprobantes/nota-credito')).send({
+        ventaId,
+        clase: 'AJUSTE',
+        motivo: 'DESCUENTO',
+        detalle: 'Bonificación por demora.',
+        importe: 100,
+        formaReintegro: 'DINERO_EFECTIVO',
+      });
+      expect(ajuste.status).toBe(409);
+      expect(await notas(ventaId)).toHaveLength(0);
+    });
+
+    it('RNS-DEV-09: el envío acreditado por una nota directa no se reembolsa de nuevo en la devolución', async () => {
+      const ids = await ventaConEnvio();
+      await notaDirecta(ids.ventaId, ids.lineaId, 1, { acreditaEnvio: true }).expect(201);
+      const { body } = await solicitar(ids.ventaId, [
+        { lineaVentaId: ids.lineaId, cantidad: 1, motivo: 'DANADO_EN_ENVIO' },
+      ]).expect(201);
+      const evaluada = await aprobar(body.datos[0].id, { reembolsaEnvio: true });
+      expect(evaluada.body.datos.importeEnvioReembolsado).toBe(0);
+    });
+  });
+
+  describe('Plazo de arrepentimiento (decisiones de implementación, POLITICA_DEVOLUCION)', () => {
+    it('RNS-DEV-07: una venta a distancia admite el arrepentimiento en su plazo, aunque la política del local sea 0', async () => {
+      await fork().nativeUpdate(PoliticaDevolucion, { id: { $gt: 0 } }, { diasHastaSinMotivo: 0 });
+      await cambiarCanal(contexto, NombreCanalVenta.REDES_SOCIALES, { requiereEnvio: true });
+      const { ventaId, lineaId } = await venta({ canal: 'REDES_SOCIALES' });
+      await fork().nativeUpdate(Venta, { id: ventaId }, { diasArrepentimiento: 10 });
+      await entregadaHace(ventaId, 5);
+      const { body: datos } = await con(api().get(`${RUTA}/ventas/${ventaId}`)).expect(200);
+      expect(datos.datos.diasSinMotivo).toBe(10);
+      await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 1, motivo: 'CAMBIO_OPINION' }]).expect(201);
+
+      await entregadaHace(ventaId, 11);
+      const fuera = await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 1, motivo: 'CAMBIO_OPINION' }]);
+      expect(fuera.body.code).toBe('DEVOLUCION_FUERA_DE_PLAZO');
+      // Los motivos imputables al negocio no tienen plazo
+      await solicitar(ventaId, [{ lineaVentaId: lineaId, cantidad: 1, motivo: 'PRODUCTO_EQUIVOCADO' }]).expect(201);
+    });
+
+    it('RNS-DEV-07: con pedido, el plazo corre desde su entrega y no desde la venta', async () => {
+      const ids = await ventaConEnvio();
+      await fork().nativeUpdate(Venta, { id: ids.ventaId }, { diasArrepentimiento: 10 });
+      await entregadaHace(ids.ventaId, 30);
+      await fork().nativeUpdate(Pedido, { venta: ids.ventaId }, {
+        estado: 'ENTREGADO' as never,
+        fechaEntrega: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+      });
+      const { body: datos } = await con(api().get(`${RUTA}/ventas/${ids.ventaId}`)).expect(200);
+      expect(datos.datos).toMatchObject({ diasDesdeEntrega: 3, diasSinMotivo: 10 });
+      await solicitar(ids.ventaId, [{ lineaVentaId: ids.lineaId, cantidad: 1, motivo: 'CAMBIO_OPINION' }]).expect(201);
+      const { body: venta } = await e.obtener(ids.ventaId).expect(200);
+      expect(venta.datos.arrepentimiento).toMatchObject({ dias: 10, vigente: true, hasta: expect.any(String) });
     });
   });
 

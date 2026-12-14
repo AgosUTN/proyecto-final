@@ -8,7 +8,9 @@ import { ApiError } from '../../shared/http/api-error';
 import { escaparLike, paginar } from '../../shared/http/paginacion';
 import { tarifasEnvioService } from '../tarifas-envio/tarifas-envio.service';
 import { Usuario } from '../usuarios/usuario.entity';
-import { Venta } from '../ventas/venta.entity';
+import { EdicionVenta } from '../ventas/edicion-venta.entity';
+import { EstadoVenta, Venta } from '../ventas/venta.entity';
+import { ERRORES as ERRORES_VENTA } from '../ventas/ventas.errors';
 import { llevaPedido } from '../ventas/ventas.entrega';
 import { bloquear as bloquearVenta, ventasService } from '../ventas/ventas.service';
 import { Bulto } from './bulto.entity';
@@ -24,6 +26,31 @@ const POBLAR_DETALLE = ['venta.canal', 'venta.lineas.variante.producto', 'bultos
 const CERRADOS: readonly EstadoPedido[] = [EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO];
 /** Estados anteriores al despacho. */
 const ANTES_DEL_DESPACHO: readonly EstadoPedido[] = [EstadoPedido.PENDIENTE_PREPARACION, EstadoPedido.PREPARADO];
+/** Estados en los que el pedido ya salió del negocio: su venta no se edita (decisiones de implementación, VENTA). */
+const SALIDOS: readonly EstadoPedido[] = [EstadoPedido.DESPACHADO, EstadoPedido.NO_ENTREGADO, EstadoPedido.ENTREGADO];
+
+/** Copia al pedido los datos de entrega de la venta (RNS-ENV-04 a RNS-ENV-06). */
+function copiarEntrega(pedido: Pedido, venta: Venta): void {
+  pedido.nombreDestinatario = venta.nombreDestinatario!;
+  if (pedido.direccionDestino) Object.assign(pedido.direccionDestino, venta.direccionDestino!);
+  else pedido.direccionDestino = Object.assign(new Direccion(), venta.direccionDestino!);
+  pedido.telefonoContacto = venta.telefonoContacto ?? null;
+  pedido.emailDestinatario = venta.emailDestinatario ?? null;
+  pedido.tipoDocumento = venta.tipoDocumentoDestinatario ?? null;
+  pedido.numeroDocumento = venta.numeroDocumentoDestinatario ?? null;
+}
+
+/** Día de la venta más los días de entrega de la tarifa de la provincia de destino. */
+async function entregaEstimada(venta: Venta): Promise<string> {
+  const dias = await tarifasEnvioService.diasEntrega(venta.direccionDestino!.provincia);
+  return sumarDias(diaEnArgentina(venta.fechaCreacion), dias);
+}
+
+/** Si la última edición de la venta cambió sus productos, sus cantidades o sus precios. */
+async function cambiaronLasLineas(ventaId: number): Promise<boolean> {
+  const ultima = await em().findOne(EdicionVenta, { venta: ventaId }, { orderBy: { id: 'desc' } });
+  return !!ultima?.cambios.some((cambio) => cambio.detalle !== null);
+}
 
 /** Bloquea el pedido para cambiar su estado y lo carga con lo que muestra su detalle. */
 async function bloquear(id: number): Promise<Pedido> {
@@ -65,7 +92,6 @@ export const pedidosService = {
     const existente = await em().findOne(Pedido, { venta: ventaId });
     if (existente) return existente;
 
-    const dias = await tarifasEnvioService.diasEntrega(venta.direccionDestino.provincia);
     const pedido = em().create(Pedido, {
       venta,
       estado: EstadoPedido.PENDIENTE_PREPARACION,
@@ -75,10 +101,68 @@ export const pedidosService = {
       emailDestinatario: venta.emailDestinatario ?? null,
       tipoDocumento: venta.tipoDocumentoDestinatario ?? null,
       numeroDocumento: venta.numeroDocumentoDestinatario ?? null,
-      fechaEntregaEstimada: sumarDias(diaEnArgentina(venta.fechaCreacion), dias),
+      fechaEntregaEstimada: await entregaEstimada(venta),
     });
     await em().flush();
     return pedido;
+  },
+
+  /**
+   * Actualiza el pedido de una venta editada (decisiones de implementación, PEDIDO). Lo llama el manejador del evento
+   * EDITADA, dentro de la transacción de la edición, con la venta ya bloqueada.
+   * - Un pedido despachado, no entregado o entregado impide la edición.
+   * - La venta que deja de llevar envío cancela su pedido.
+   * - La venta cobrada que pasa a llevarlo crea su pedido o reactiva el que se había cancelado (RNS-ENV-01).
+   * - Se copian los datos de entrega y, si cambia la provincia, se estima de nuevo la entrega desde el día de la venta.
+   * - Si cambian las líneas, el pedido vuelve a PENDIENTE_PREPARACION sin sus bultos, que se cargan de nuevo: la suma de
+   *   sus valores declarados no puede superar los subtotales nuevos (RNS-ENV-09). Si solo cambia la entrega, conserva
+   *   su estado.
+   */
+  async actualizarDeVenta(ventaId: number): Promise<void> {
+    const venta = await em().findOneOrFail(Venta, { id: ventaId }, { populate: ['canal'] });
+    const pedido = await em().findOne(
+      Pedido,
+      { venta: ventaId },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, populate: ['bultos'] },
+    );
+    if (pedido && SALIDOS.includes(pedido.estado)) {
+      throw new ApiError(
+        pedido.estado === EstadoPedido.ENTREGADO ? ERRORES_VENTA.EDICION_PEDIDO_ENTREGADO : ERRORES_VENTA.EDICION_PEDIDO_DESPACHADO,
+      );
+    }
+    const lleva = llevaPedido(venta) && !!venta.nombreDestinatario && !!venta.direccionDestino;
+    if (!lleva) {
+      if (pedido && pedido.estado !== EstadoPedido.CANCELADO) {
+        pedido.estado = EstadoPedido.CANCELADO;
+        await em().flush();
+      }
+      return;
+    }
+    // La venta pendiente de cobro crea su pedido al completarse
+    if (venta.estado === EstadoVenta.PENDIENTE) return;
+    if (!pedido) {
+      await pedidosService.crearDeVenta(ventaId);
+      return;
+    }
+
+    const reactivado = pedido.estado === EstadoPedido.CANCELADO;
+    const cambiaProvincia = pedido.direccionDestino.provincia !== venta.direccionDestino!.provincia;
+    copiarEntrega(pedido, venta);
+    if (reactivado || cambiaProvincia) pedido.fechaEntregaEstimada = await entregaEstimada(venta);
+    if (reactivado || (await cambiaronLasLineas(ventaId))) {
+      pedido.estado = EstadoPedido.PENDIENTE_PREPARACION;
+      pedido.bultos.removeAll();
+      pedido.fechaFinPreparacion = null;
+      pedido.preparadoPor = null;
+    }
+    if (reactivado) {
+      pedido.operadorLogistico = null;
+      pedido.codigoSeguimiento = null;
+      pedido.costoEnvioOperador = null;
+      pedido.fechaDespacho = null;
+      pedido.fechaEntrega = null;
+    }
+    await em().flush();
   },
 
   /**

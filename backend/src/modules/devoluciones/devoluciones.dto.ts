@@ -58,6 +58,10 @@ export const devolucionDetalleDto = devolucionFilaDto
       .nullable(),
     /** Propuesta para la evaluación (RNS-DEV-09): si el motivo es imputable y la venta tiene envío. */
     reembolsaEnvioPropuesto: z.boolean(),
+    /** La nota de crédito está emitida y el reintegro del procesador de pagos no se concretó. */
+    reintegroPendiente: z.boolean(),
+    /** Lo que se reintegra en dinero: el total menos lo que cancela de las cuotas. */
+    importeReintegro: z.number(),
     totalEnvioVenta: z.number(),
     aptoReingreso: z.boolean().nullable(),
     observacionesRecepcion: z.string().nullable(),
@@ -100,7 +104,10 @@ export const ventaParaDevolverDto = ventaDevolvibleDto
         cantidad: z.number().int(),
         subtotal: z.number(),
         /** Cantidad en devoluciones no rechazadas. */
+        /** Unidades que ya no pueden devolverse: las de las devoluciones vigentes y las de las notas de crédito. */
         solicitada: z.number().int(),
+        /** De ellas, las que acreditaron notas de crédito emitidas desde el detalle de la venta. */
+        devueltasPorNota: z.number().int(),
         devolvible: z.number().int(),
       }),
     ),

@@ -1,6 +1,7 @@
 import { centavosAMonto } from '../../shared/dinero';
 import { numeroDeVenta } from '../ventas/numero-venta';
 import { saldoDeCuota } from '../ventas/cuota.entity';
+import { impedimentosDe } from '../ventas/ventas-edicion.externos';
 import { arrepentimientoDe } from '../ventas/ventas.arrepentimiento';
 import { cuotasPorDescontar } from '../ventas/ventas-devolucion.service';
 import { TipoComprobante, type Comprobante } from './comprobante.entity';
@@ -58,8 +59,8 @@ export const ComprobanteMapper = {
       numeroDocumentoReceptor: a.original.numeroDocumentoReceptor ?? null,
     },
     saldo: centavosAMonto(a.saldo),
-    arrepentimiento: arrepentimientoDe(a.venta),
-    lineas: a.lineas.map(({ linea, importe, devueltas, importeAcreditado }) => ({
+    arrepentimiento: arrepentimientoDe(a.venta, impedimentosDe(a.venta).entregaDelPedido),
+    lineas: a.lineas.map(({ linea, importe, devueltas, enTramite, importeAcreditado }) => ({
       lineaVentaId: linea.id,
       producto: linea.variante.producto.nombre,
       codigoSku: linea.variante.codigoSku,
@@ -68,6 +69,7 @@ export const ComprobanteMapper = {
       tamanio: linea.variante.tamanio ?? null,
       cantidad: linea.cantidad,
       devueltas,
+      enTramite,
       importe: centavosAMonto(importe),
       importeAcreditado: centavosAMonto(importeAcreditado),
       alicuotaIva: linea.alicuotaIva,

@@ -2,16 +2,21 @@ import { ivaContenidoEnCentavos } from '../../shared/dinero';
 import type { LineaVenta } from '../ventas/linea-venta.entity';
 import { lineasDe, type Venta } from '../ventas/venta.entity';
 import { ivaDe } from '../ventas/ventas.calculo';
+import { ocupadoDe, type OcupadoDeVenta, tomado } from '../ventas/ventas-devueltas';
 import { alicuotaDeEnvio, preciosIncluyenIva } from './comprobantes.alicuotas';
-import type { LineaNotaCredito, NotaCredito } from './nota-credito.entity';
 
-/** Línea de una venta con lo que sus notas de crédito ya acreditaron. Importes en centavos, con el IVA. */
+/**
+ * Línea de una venta con lo que ya se devolvió por los dos caminos: las notas de crédito parciales y las devoluciones que
+ * no se rechazaron (decisiones de implementación, DEVOLUCIÓN). Importes en centavos, con el IVA.
+ */
 export interface LineaAcreditable {
   linea: LineaVenta;
   /** Lo que pagó el cliente por la línea. */
   importe: number;
-  /** Unidades que ya se devolvieron. */
+  /** Unidades que ya no pueden devolverse: las de las notas y las de las devoluciones en curso o procesadas. */
   devueltas: number;
+  /** De ellas, las de devoluciones en curso, que todavía no tienen su nota. */
+  enTramite: number;
   importeAcreditado: number;
 }
 
@@ -27,17 +32,17 @@ export function importeDeEnvio(venta: Venta): number {
   return venta.totalNeto - lineasDe(venta).reduce((total, linea) => total + importeDeLinea(venta, linea), 0);
 }
 
-/** Líneas de la venta con lo que ya acreditaron sus notas. */
-export function lineasAcreditables(venta: Venta, notas: readonly NotaCredito[]): LineaAcreditable[] {
-  const anteriores = notas.flatMap((nota) => nota.lineas.getItems());
+/** Líneas de la venta con lo que ya se devolvió de cada una, por la cuenta única de los dos caminos. */
+export function lineasAcreditables(venta: Venta, ocupado: OcupadoDeVenta): LineaAcreditable[] {
   return lineasDe(venta).map((linea) => {
-    const propias = anteriores.filter((anterior) => anterior.lineaVenta.id === linea.id);
-    const sumar = (campo: 'cantidad' | 'importe') => propias.reduce((total, l: LineaNotaCredito) => total + l[campo], 0);
+    const deLinea = ocupadoDe(ocupado, linea.id);
+    const { unidades, importe } = tomado(deLinea);
     return {
       linea,
       importe: importeDeLinea(venta, linea),
-      devueltas: sumar('cantidad'),
-      importeAcreditado: sumar('importe'),
+      devueltas: unidades,
+      enTramite: deLinea.enCurso.unidades,
+      importeAcreditado: importe,
     };
   });
 }

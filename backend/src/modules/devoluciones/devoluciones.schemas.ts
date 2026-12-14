@@ -20,6 +20,7 @@ export const METODOS_OFRECIDOS = [
   MetodoDevolucion.DINERO_EFECTIVO,
   MetodoDevolucion.TRANSFERENCIA_BANCARIA,
   MetodoDevolucion.REINTEGRO_PROCESADOR,
+  MetodoDevolucion.TIENDA_ONLINE,
 ] as const;
 
 /**

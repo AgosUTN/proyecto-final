@@ -51,6 +51,11 @@ export const ERRORES = {
     code: 'DEVOLUCION_REINTEGRO_RECHAZADO',
     mensaje: 'El procesador de pagos rechazó el reintegro. Se puede reintentar o elegir otro método.',
   },
+  SIN_REINTEGRO_PENDIENTE: {
+    status: 409,
+    code: 'DEVOLUCION_SIN_REINTEGRO_PENDIENTE',
+    mensaje: 'La devolución no tiene un reintegro pendiente.',
+  },
   SIN_NOTA_PENDIENTE: {
     status: 409,
     code: 'DEVOLUCION_SIN_NOTA_PENDIENTE',

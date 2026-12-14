@@ -51,5 +51,6 @@ export const controller = {
   recibir: accion((id, dto) => service.recibir(id, dto)),
   rechazarEnRecepcion: accion((id, dto) => service.rechazarEnRecepcion(id, dto)),
   procesar: accion((id, dto) => service.procesar(id, dto)),
+  reintegrar: accion((id, dto) => service.reintegrar(id, dto)),
   emitirNota: accion((id) => service.emitirNota(id)),
 };

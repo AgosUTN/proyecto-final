@@ -23,6 +23,7 @@ import { EstadoLineaVenta, LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoFacturacion, EstadoVenta, lineasDe, type Venta } from './venta.entity';
 import { cambiosEntre, fotografiar } from './ventas-edicion.cambios';
+import { cargarImpedimentos } from './ventas-edicion.externos';
 import { ERROR_DE_EDICION, situacionDeEdicion } from './ventas-edicion.reglas';
 import { situacionDeCredito, type SituacionDeCredito } from './ventas-mayoristas.service';
 import { llevaPedido } from './ventas.entrega';
@@ -276,7 +277,7 @@ async function aplicar(id: number, dto: VentaEdicionDto, permisos: { administraM
   await em().populate(venta, [...POBLAR_EDICION], { refresh: true });
 
   if (venta.clienteMayorista && !permisos.administraMayoristas) throw new ApiError(ERRORES_GENERALES.SIN_PERMISO);
-  const situacion = situacionDeEdicion(venta);
+  const situacion = situacionDeEdicion(venta, new Date(), await cargarImpedimentos(venta));
   if (situacion.motivo) throw new ApiError(ERROR_DE_EDICION[situacion.motivo]);
   if (dto.version !== venta.ediciones.count()) throw new ApiError(ERRORES.MODIFICADA);
 
@@ -351,8 +352,8 @@ async function aplicar(id: number, dto: VentaEdicionDto, permisos: { administraM
 export const ventasEdicionService = {
   /**
    * Reemplaza los datos de una venta por los de la edición: recalcula sus importes, mueve el stock por la diferencia,
-   * actualiza sus cuotas y guarda el historial. Avisa a los módulos que reaccionan a la edición (ticket, pedido), que
-   * pueden impedirla. Lo que modifica queda auditado.
+   * actualiza sus cuotas y guarda el historial. Avisa a los módulos que reaccionan a la edición (ticket, pedido,
+   * devoluciones), que pueden impedirla. Lo que modifica queda auditado.
    */
   async editar(id: number, dto: VentaEdicionDto, permisos: { administraMayoristas: boolean }): Promise<Venta> {
     await contextoEdicion.ejecutar(() => em().transactional(() => aplicar(id, dto, permisos)));

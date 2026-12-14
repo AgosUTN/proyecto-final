@@ -13,6 +13,7 @@ import type { EdicionVenta } from './edicion-venta.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoVenta, lineasDe, type Venta } from './venta.entity';
+import { impedimentosDe } from './ventas-edicion.externos';
 import { arrepentimientoDe } from './ventas.arrepentimiento';
 import { diferenciaDeCobro, situacionDeEdicion } from './ventas-edicion.reglas';
 import type { SituacionDeCredito } from './ventas-mayoristas.service';
@@ -163,7 +164,8 @@ export const VentaMapper = {
     const situacion = situacionDeEdicion(v);
     const comprobantes = [...v.comprobantes.getItems()].sort((a, b) => a.id - b.id);
     const notas = comprobantes.flatMap((c) => (c.notaCredito ? [c.notaCredito] : []));
-    const devueltas = devueltasPorLinea(notas);
+    // Las de los dos caminos: notas directas y devoluciones procesadas
+    const devueltas = impedimentosDe(v).devueltas ?? devueltasPorLinea(notas);
     return {
       ...VentaMapper.fila(v),
       totalBruto: centavosAMonto(v.totalBruto),
@@ -192,7 +194,7 @@ export const VentaMapper = {
               numeroDocumento: v.numeroDocumentoDestinatario ?? null,
             }
           : null,
-      arrepentimiento: arrepentimientoDe(v),
+      arrepentimiento: arrepentimientoDe(v, impedimentosDe(v).entregaDelPedido),
       clienteMayoristaId: v.clienteMayorista?.id ?? null,
       lineas: lineasDe(v).map((l) => linea(l, devueltas.get(l.id) ?? 0)),
       cuotas: [...cuotas].sort((a, b) => a.numeroCuota - b.numeroCuota).map((c) => cuota(c, hoy)),

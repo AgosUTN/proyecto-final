@@ -106,6 +106,16 @@ export const ERRORES = {
     code: 'VENTA_EDICION_CON_NOTA_DE_CREDITO',
     mensaje: 'La venta tiene una nota de crédito y no admite modificaciones.',
   },
+  EDICION_DEVOLUCION_EN_CURSO: {
+    status: 409,
+    code: 'VENTA_EDICION_DEVOLUCION_EN_CURSO',
+    mensaje: 'La venta tiene una devolución en curso y no admite modificaciones hasta que se resuelva.',
+  },
+  EDICION_PEDIDO_DESPACHADO: {
+    status: 409,
+    code: 'VENTA_EDICION_PEDIDO_DESPACHADO',
+    mensaje: 'El pedido de la venta ya se despachó y la venta no admite modificaciones.',
+  },
   EDICION_PEDIDO_ENTREGADO: {
     status: 409,
     code: 'VENTA_EDICION_PEDIDO_ENTREGADO',
