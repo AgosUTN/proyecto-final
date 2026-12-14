@@ -104,7 +104,7 @@ export default class CompromisoFichaPage implements FichaIncrustable {
   });
 
   protected readonly nombreMetodo = NOMBRE_METODO_PAGO;
-  protected readonly textoHecho = TEXTO_HECHO;
+  protected readonly textoHecho = (m: MovimientoDto) => TEXTO_HECHO[m.hecho];
   protected readonly cantidad = cantidad;
 
   private readonly idCompromiso = computed(() => {

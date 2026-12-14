@@ -110,7 +110,7 @@
       <app-seccion-formulario seccion="pago" [titulo]="c?.pago ? 'Pago' : 'Pendiente a hoy'">
         @if (!c) {
           <app-skeleton [anchos]="['60%', '50%']" />
-        } @else if (c.pago; as p) {
+        } @else if (c?.pago; as p) {
           <div class="grilla-campos grilla-campos--2">
             <app-campo etiqueta="Fecha de pago" lecturaTexto [valorLectura]="p.fechaPago | fecha" />
             <app-campo etiqueta="Registrado por" lecturaTexto [valorLectura]="p.registrador" />
@@ -174,7 +174,7 @@
             densidad="compacta"
           >
             <ng-template appCelda="hecho" let-m>
-              <span class="celda-principal">{{ textoHecho[m.hecho] }}</span>
+              <span class="celda-principal">{{ textoHecho(m) }}</span>
               @if (m.motivo) {
                 <span class="celda-secundaria">{{ m.motivo }}</span>
               }
