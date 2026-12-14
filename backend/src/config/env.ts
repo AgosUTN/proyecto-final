@@ -26,6 +26,11 @@ const variables = z.object({
   DB_NAME: z.string().min(1),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string(),
+  /**
+   * Certificado de la autoridad (PEM) de una base compartida que exige SSL, en una sola línea con `\n` en lugar de los
+   * saltos de línea. Sin valor, la conexión no usa SSL.
+   */
+  DB_SSL_CA: opcional(z.string().transform((valor) => valor.replaceAll('\\n', '\n'))),
   JWT_SECRET: z.string().min(32),
   /** Duración de la sesión, ya convertida a segundos. */
   JWT_EXPIRES_IN: z
@@ -112,10 +117,10 @@ const DESCRIPCION_POR_CODIGO: Record<string, string> = {
 
 /**
  * Con `BASE_DE_DATOS=compartida`, las variables `DB_*` son las de la base compartida. Una que falte queda sin valor, para
- * que la validación la informe y el servidor no arranque sobre la base local.
+ * que la validación la informe y el servidor no arranque sobre la base local. La base local nunca usa SSL.
  */
 export function elegirBaseDeDatos(entorno: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  if (entorno.BASE_DE_DATOS !== 'compartida') return entorno;
+  if (entorno.BASE_DE_DATOS !== 'compartida') return { ...entorno, DB_SSL_CA: undefined };
   return {
     ...entorno,
     DB_HOST: entorno.COMPARTIDA_DB_HOST || undefined,
@@ -123,6 +128,7 @@ export function elegirBaseDeDatos(entorno: NodeJS.ProcessEnv): NodeJS.ProcessEnv
     DB_NAME: entorno.COMPARTIDA_DB_NAME || undefined,
     DB_USER: entorno.COMPARTIDA_DB_USER || undefined,
     DB_PASSWORD: entorno.COMPARTIDA_DB_PASSWORD || undefined,
+    DB_SSL_CA: entorno.COMPARTIDA_DB_SSL_CA || undefined,
   };
 }
 

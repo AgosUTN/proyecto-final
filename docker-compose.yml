@@ -44,6 +44,8 @@ services:
       COMPARTIDA_DB_NAME: ${DB_NAME:-}
       COMPARTIDA_DB_USER: ${DB_USER:-}
       COMPARTIDA_DB_PASSWORD: ${DB_PASSWORD:-}
+      # Certificado de la autoridad de la base compartida (PEM en una sola línea, con \n): activa la conexión con SSL
+      COMPARTIDA_DB_SSL_CA: ${DB_SSL_CA:-}
       # Los tests usan siempre la base de prueba del servicio mysql, nunca la compartida
       PRUEBAS_DB_NAME: ${MYSQL_DATABASE}_test
       PRUEBAS_DB_USER: ${MYSQL_USER}

@@ -18,6 +18,8 @@ export function configuracionOrm(entidades: EntityClass<object>[]) {
     user: env.DB_USER,
     password: env.DB_PASSWORD,
     dbName: env.DB_NAME,
+    // Base compartida que exige SSL: se verifica el certificado del servidor con su autoridad (convenciones, sección 7.5)
+    ...(env.DB_SSL_CA && { driverOptions: { ssl: { ca: env.DB_SSL_CA, rejectUnauthorized: true } } }),
 
     // Decoradores legacy + reflect-metadata (los tipos los emite tsc, o oxc en los tests)
     metadataProvider: ReflectMetadataProvider,

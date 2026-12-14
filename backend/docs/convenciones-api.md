@@ -598,7 +598,9 @@ servicio no escribe la auditoría a mano.
 - **Conexión.** `BASE_DE_DATOS`, en `.env`, elige la base con la que opera el sistema. Con `local`, el valor por defecto, es
   la del servicio `mysql`, con los datos `MYSQL_*`. Con `compartida`, la de otro servidor, con los datos de `DB_HOST`,
   `DB_PORT` (3306 por defecto), `DB_NAME`, `DB_USER` y `DB_PASSWORD`, que pueden quedar cargados aunque se use la local: si
-  falta uno, el servidor no arranca. El cambio rige al crear de nuevo el contenedor (`docker compose up -d backend`) y el
+  falta uno, el servidor no arranca. Si la base compartida exige SSL, como la de Aiven, `DB_SSL_CA` lleva el certificado de
+  su autoridad (PEM en una sola línea, con `\n` en lugar de los saltos de línea) y la conexión verifica el certificado del
+  servidor; la base local nunca usa SSL. El cambio rige al crear de nuevo el contenedor (`docker compose up -d backend`) y el
   registro del arranque informa la base en uso. Los tests usan siempre la base de prueba del servicio local (`PRUEBAS_DB_NAME`, `PRUEBAS_DB_USER` y
   `PRUEBAS_DB_PASSWORD`), porque vacían sus tablas.
 - Excepción: el **administrador inicial**: al arrancar, si la tabla `usuario` está vacía, el backend crea el rol

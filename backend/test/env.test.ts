@@ -8,6 +8,7 @@ const COMPARTIDA = {
   COMPARTIDA_DB_NAME: 'compartida',
   COMPARTIDA_DB_USER: 'equipo',
   COMPARTIDA_DB_PASSWORD: 'otra',
+  COMPARTIDA_DB_SSL_CA: 'certificado',
 };
 
 describe('elección de la base de datos', () => {
@@ -22,7 +23,12 @@ describe('elección de la base de datos', () => {
       DB_NAME: 'compartida',
       DB_USER: 'equipo',
       DB_PASSWORD: 'otra',
+      DB_SSL_CA: 'certificado',
     });
+  });
+
+  it('la base local no usa SSL, aunque el entorno traiga un certificado', () => {
+    expect(elegirBaseDeDatos({ ...LOCAL, ...COMPARTIDA, DB_SSL_CA: 'certificado' }).DB_SSL_CA).toBeUndefined();
   });
 
   it('con «compartida» incompleta no recurre a los datos de la local', () => {
