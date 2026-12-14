@@ -50,6 +50,7 @@ function venta(cambios: Partial<VentaDetalleDto> = {}): VentaDetalleDto {
     totalEnvio: 0,
     preciosIncluyenIva: true,
     cobroEnProceso: false,
+    cobro: null,
     receptor: {
       cuit: null,
       razonSocial: null,

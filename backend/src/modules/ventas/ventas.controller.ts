@@ -36,35 +36,40 @@ export const controller = {
 
   async obtener(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
-    res.json({ datos: VentaMapper.detalle(await service.obtener(id)) });
+    res.json({ datos: await VentaMapper.detalle(await service.obtener(id)) });
   },
 
   async crear(_req: Request, res: Response) {
     const dto: VentaAltaDto = res.locals.validado.body;
-    res.status(201).json({ datos: VentaMapper.detalle(await service.registrar(dto)) });
+    res.status(201).json({ datos: await VentaMapper.detalle(await service.registrar(dto)) });
   },
 
   async confirmarCobro(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
-    res.json({ datos: VentaMapper.detalle(await service.confirmarCobro(id)) });
+    res.json({ datos: await VentaMapper.detalle(await service.confirmarCobro(id)) });
+  },
+
+  async cancelarCobro(_req: Request, res: Response) {
+    const { id }: IdParamsDto = res.locals.validado.params;
+    res.json({ datos: await VentaMapper.detalle(await service.cancelarCobro(id)) });
   },
 
   async cancelar(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     const permisos = permisosDeRol(res.locals.usuario.rol);
     const venta = await service.cancelar(id, { cancelaVentasCobradas: permisos.includes('ventas:cancelar') });
-    res.json({ datos: VentaMapper.detalle(venta) });
+    res.json({ datos: await VentaMapper.detalle(venta) });
   },
 
   async cambiarMedioPago(_req: Request, res: Response) {
     const { id }: IdParamsDto = res.locals.validado.params;
     const dto: CambioMedioPagoDto = res.locals.validado.body;
-    res.json({ datos: VentaMapper.detalle(await service.cambiarMedioPago(id, dto)) });
+    res.json({ datos: await VentaMapper.detalle(await service.cambiarMedioPago(id, dto)) });
   },
 
   async crearMayorista(_req: Request, res: Response) {
     const dto: VentaMayoristaAltaDto = res.locals.validado.body;
-    res.status(201).json({ datos: VentaMapper.detalle(await mayoristas.registrar(dto)) });
+    res.status(201).json({ datos: await VentaMapper.detalle(await mayoristas.registrar(dto)) });
   },
 
   async cuentaCorriente(_req: Request, res: Response) {
@@ -75,6 +80,6 @@ export const controller = {
   async cobrarCuota(_req: Request, res: Response) {
     const { id, cuotaId }: CuotaParamsDto = res.locals.validado.params;
     const dto: CobroCuotaDto = res.locals.validado.body;
-    res.json({ datos: VentaMapper.detalle(await mayoristas.cobrarCuota(id, cuotaId, dto)) });
+    res.json({ datos: await VentaMapper.detalle(await mayoristas.cobrarCuota(id, cuotaId, dto)) });
   },
 };

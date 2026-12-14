@@ -3,6 +3,7 @@ import { requirePermission } from '../../shared/auth/require-permission';
 import { idParamsSchema, validar } from '../../shared/http/validar';
 import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
+import { ERRORES as ERRORES_PAGOS } from '../pagos/pagos.errors';
 import { controller } from './devoluciones.controller';
 import { devolucionDetalleDto, devolucionFilaDto, ventaDevolvibleDto, ventaParaDevolverDto } from './devoluciones.dto';
 import { ERRORES } from './devoluciones.errors';
@@ -166,6 +167,7 @@ export const devolucionesOpenApi: DocRuta[] = [
       ERRORES.VENTA_PENDIENTE_FACTURACION,
       ERRORES.METODO_NO_DISPONIBLE,
       ERRORES.REINTEGRO_RECHAZADO,
+      ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
     ],
   },
   {

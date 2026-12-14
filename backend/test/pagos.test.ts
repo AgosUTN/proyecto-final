@@ -18,6 +18,18 @@ describe('Procesador de pagos simulado', () => {
     expect((await pagosService.crearCobro(solicitud(1500))).referencia).not.toBe(cobro.referencia);
   });
 
+  it('el cobro creado trae un código QR de prueba y su vencimiento', async () => {
+    const cobro = await pagosService.crearCobro(solicitud(1500));
+    expect(cobro.qr).toContain(cobro.referencia);
+    expect(cobro.vencimiento!.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('cancela un cobro propio', async () => {
+    const { referencia } = await pagosService.crearCobro(solicitud(1500));
+    expect(await pagosService.cancelarCobro(referencia)).toBe(true);
+    expect(await pagosService.cancelarCobro('MP-123456')).toBe(false);
+  });
+
   it('aprueba el cobro al consultarlo', async () => {
     const { referencia } = await pagosService.crearCobro(solicitud(900000));
     expect(await pagosService.consultarEstado(referencia)).toEqual({

@@ -38,7 +38,22 @@ const variables = z.object({
     z.enum(['base-de-datos']).default('base-de-datos'),
   ),
   /** Con qué procesador se cobran los medios de pago que lo requieren (convenciones, sección 7.7). */
-  PROCESADOR_PAGOS: z.preprocess((valor) => (valor === '' ? undefined : valor), z.enum(['simulado']).default('simulado')),
+  PROCESADOR_PAGOS: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.enum(['simulado', 'mercado-pago']).default('simulado'),
+  ),
+  /** Credencial y cuenta de Mercado Pago que recibe los cobros. Obligatorias con `PROCESADOR_PAGOS=mercado-pago`. */
+  MP_ACCESS_TOKEN: opcional(z.string().trim().min(1)),
+  MP_USER_ID: opcional(z.string().trim().regex(/^\d+$/)),
+  /** Identificadores externos de la sucursal y la caja, que crea `npm run mp:configurar`. Solo letras y números. */
+  MP_EXTERNAL_STORE_ID: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.string().regex(/^[A-Za-z0-9]{1,60}$/).default('SUCURSAL01'),
+  ),
+  MP_EXTERNAL_POS_ID: z.preprocess(
+    (valor) => (valor === '' ? undefined : valor),
+    z.string().regex(/^[A-Za-z0-9]{1,40}$/).default('SUCURSAL01CAJA01'),
+  ),
   /** Con qué servicio se envían los correos electrónicos (convenciones, sección 7.9). */
   SERVICIO_CORREO: z.preprocess(
     (valor) => (valor === '' ? undefined : valor),
@@ -63,12 +78,13 @@ const variables = z.object({
 
 /**
  * Con `SERVICIO_CORREO=smtp`, el servidor, el puerto y el remitente son obligatorios. Con `SERVICIO_ARCA` distinto de
- * `simulado`, el certificado y la clave privada.
+ * `simulado`, el certificado y la clave privada. Con `PROCESADOR_PAGOS=mercado-pago`, la credencial y la cuenta.
  */
-const esquemaEnv = variables.superRefine((valores, contexto) => {
+export const esquemaEnv = variables.superRefine((valores, contexto) => {
   const obligatorias: (keyof typeof valores)[] = [
     ...(valores.SERVICIO_CORREO === 'smtp' ? (['SMTP_HOST', 'SMTP_PORT', 'CORREO_REMITENTE'] as const) : []),
     ...(valores.SERVICIO_ARCA !== 'simulado' ? (['ARCA_CERTIFICADO', 'ARCA_CLAVE_PRIVADA'] as const) : []),
+    ...(valores.PROCESADOR_PAGOS === 'mercado-pago' ? (['MP_ACCESS_TOKEN', 'MP_USER_ID'] as const) : []),
   ];
   for (const variable of obligatorias) {
     if (valores[variable] === undefined) {

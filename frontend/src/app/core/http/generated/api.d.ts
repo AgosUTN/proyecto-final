@@ -7702,7 +7702,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar una venta
-         * @description Venta de mostrador o de redes sociales (CUU1.1 a 1.3, CUU12.1). El precio de cada línea es el vigente del producto, salvo que se indique un precio puntual; los precios, subtotales y totales quedan congelados (RNS-VENTA-07/10/11). Con un medio de pago sin procesamiento, la venta se completa en el acto: descuenta el stock (RNS-VMO-01/03), registra el pago de su cuota (RNS-CUO-06) y, si el canal no requiere envío, queda entregada. Con un medio con procesamiento, queda pendiente con el cobro en proceso (`cobroEnProceso`) hasta confirmarlo. Sin `estadoFacturacion`, el sistema lo propone: pendiente de facturación si el total supera el importe máximo del ticket o si se informa el CUIT del receptor.
+         * @description Venta de mostrador o de redes sociales (CUU1.1 a 1.3, CUU12.1). El precio de cada línea es el vigente del producto, salvo que se indique un precio puntual; los precios, subtotales y totales quedan congelados (RNS-VENTA-07/10/11). Con un medio de pago sin procesamiento, la venta se completa en el acto: descuenta el stock (RNS-VMO-01/03), registra el pago de su cuota (RNS-CUO-06) y, si el canal no requiere envío, queda entregada. Con un medio con procesamiento, queda pendiente con el cobro en proceso (`cobroEnProceso`), cuyo código QR y vencimiento informa `cobro`, hasta confirmarlo. Sin `estadoFacturacion`, el sistema lo propone: pendiente de facturación si el total supera el importe máximo del ticket o si se informa el CUIT del receptor.
          *
          *     Permiso requerido: `ventas:registrar`.
          */
@@ -7797,6 +7797,15 @@ export interface paths {
                 };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PAGO_PROCESADOR_NO_DISPONIBLE`: El procesador de pagos no está disponible y la operación no se completó. Es posible reintentarla en unos minutos. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8084,7 +8093,7 @@ export interface paths {
         put?: never;
         /**
          * Confirmar el cobro de una venta pendiente
-         * @description Consulta el resultado del cobro en el procesador de pagos. Aprobado, la venta se completa. Si sigue en proceso, la venta se devuelve sin cambios. Rechazado, responde `VENTA_COBRO_RECHAZADO` y la venta queda pendiente y sin cobro, a la espera de otro medio de pago (CUU1.2, camino 2.a).
+         * @description Consulta el resultado del cobro en el procesador de pagos. Aprobado, la venta se completa. Si sigue en proceso, la venta se devuelve sin cambios. Rechazado, responde `VENTA_COBRO_RECHAZADO` y la venta queda pendiente y sin cobro, a la espera de otro medio de pago (CUU1.2, camino 2.a). Un cobro vencido cuenta como rechazado.
          *
          *     Permiso requerido: `ventas:registrar`.
          */
@@ -8165,6 +8174,131 @@ export interface paths {
                 };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PAGO_PROCESADOR_NO_DISPONIBLE`: El procesador de pagos no está disponible y la operación no se completó. Es posible reintentarla en unos minutos. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ventas/{id}/cancelar-cobro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar el cobro en proceso de una venta pendiente
+         * @description Cancela el cobro en el procesador de pagos. La venta queda pendiente y sin cobro, a la espera de otro medio de pago o de su cancelación. Si el comprador ya pagó, responde `VENTA_COBRO_APROBADO` y el cobro se confirma con `confirmar-cobro`.
+         *
+         *     Permiso requerido: `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Venta pendiente, sin cobro. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["VentaDetalle"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `VENTA_ESTADO_INVALIDO`: El estado de la venta no admite la operación.
+                 *
+                 *     `VENTA_SIN_COBRO_EN_PROCESO`: La venta no tiene un cobro en proceso. Debe seleccionarse un medio de pago o cancelarse la venta.
+                 *
+                 *     `VENTA_COBRO_APROBADO`: El cobro ya fue aprobado y no puede cancelarse. Debe confirmarse para completar la venta.
+                 *
+                 *     `VENTA_COBRO_EN_PROCESO`: La venta tiene un cobro en proceso. Debe confirmarse su resultado antes de continuar.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PAGO_PROCESADOR_NO_DISPONIBLE`: El procesador de pagos no está disponible y la operación no se completó. Es posible reintentarla en unos minutos. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8294,6 +8428,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description `PAGO_PROCESADOR_NO_DISPONIBLE`: El procesador de pagos no está disponible y la operación no se completó. Es posible reintentarla en unos minutos. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -8313,7 +8456,7 @@ export interface paths {
         put?: never;
         /**
          * Cancelar una venta
-         * @description Cancela una venta pendiente, completada o, si no tiene pedido, entregada (RNS-VENTA-05 y RNS-VENTA-16). Si ya estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04), emite la nota de crédito de su comprobante y reintegra el cobro hecho por el procesador de pagos. La venta pendiente también la cancela quien registra ventas; la ya cobrada exige `ventas:cancelar`.
+         * @description Cancela una venta pendiente, completada o, si no tiene pedido, entregada (RNS-VENTA-05 y RNS-VENTA-16). Si ya estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04), emite la nota de crédito de su comprobante y reintegra el cobro hecho por el procesador de pagos. Un cobro en proceso se cancela antes. La venta pendiente también la cancela quien registra ventas; la ya cobrada exige `ventas:cancelar`.
          *
          *     Permiso requerido: uno de `ventas:cancelar`, `ventas:registrar`.
          */
@@ -8394,6 +8537,15 @@ export interface paths {
                 };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PAGO_PROCESADOR_NO_DISPONIBLE`: El procesador de pagos no está disponible y la operación no se completó. Es posible reintentarla en unos minutos. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9675,6 +9827,15 @@ export interface paths {
                 };
                 /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `PAGO_PROCESADOR_NO_DISPONIBLE`: El procesador de pagos no está disponible y la operación no se completó. Es posible reintentarla en unos minutos. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -17627,12 +17788,17 @@ export interface components {
             totalEnvio: number;
             preciosIncluyenIva: boolean;
             cobroEnProceso: boolean;
+            cobro: components["schemas"]["CobroEnProceso"] | null;
             receptor: components["schemas"]["ReceptorVenta"];
             entrega: components["schemas"]["EntregaDeVenta"] | null;
             clienteMayoristaId: number | null;
             lineas: components["schemas"]["LineaVenta"][];
             cuotas: components["schemas"]["Cuota"][];
             comprobantes: components["schemas"]["ComprobanteDeVenta"][];
+        };
+        CobroEnProceso: {
+            qr: string | null;
+            vencimiento: string | null;
         };
         ReceptorVenta: {
             cuit: string | null;

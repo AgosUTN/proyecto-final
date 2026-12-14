@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObjetoAuditoria } from '../src/modules/auditoria/objeto-auditoria.entity';
 import { CanalVenta, NombreCanalVenta } from '../src/modules/canales-venta/canal-venta.entity';
 import { canalesVentaService } from '../src/modules/canales-venta/canales-venta.service';
@@ -7,6 +7,9 @@ import { Categoria } from '../src/modules/categorias/categoria.entity';
 import { DatosFiscales } from '../src/modules/datos-fiscales/datos-fiscales.entity';
 import { datosFiscalesService } from '../src/modules/datos-fiscales/datos-fiscales.service';
 import { mediosPagoService } from '../src/modules/medios-pago/medios-pago.service';
+import { ERRORES as ERRORES_PAGOS } from '../src/modules/pagos/pagos.errors';
+import { pagosService } from '../src/modules/pagos/pagos.service';
+import { EstadoCobro } from '../src/modules/pagos/procesador-pagos';
 import { ProductoPrecio } from '../src/modules/productos/producto-precio.entity';
 import { ProductoVariante } from '../src/modules/productos/producto-variante.entity';
 import { Producto } from '../src/modules/productos/producto.entity';
@@ -21,6 +24,7 @@ import { proponerFacturacion } from '../src/modules/ventas/ventas.service';
 import { registrarProveedorDeDescuentos, type ConsultaDescuento } from '../src/shared/db/descuentos';
 import { registrarManejadorDeVenta } from '../src/shared/db/eventos-venta';
 import { diaEnArgentina } from '../src/shared/fecha';
+import { ApiError } from '../src/shared/http/api-error';
 import { usarContextoDePrueba } from './apoyo/contexto';
 import { crearUsuario, iniciarSesion } from './apoyo/datos';
 import { ENTREGA } from './apoyo/ventas';
@@ -631,6 +635,99 @@ describe('Ventas', () => {
       const { body: consulta } = await obtener(pendiente.datos.id).expect(200);
       expect(consulta.datos).toMatchObject({ estado: 'PENDIENTE', cobroEnProceso: true });
       expect(await disponible(variantes[1]!)).toBe(1);
+    });
+  });
+
+  describe('Código QR y cancelación del cobro (D04)', () => {
+    const cancelarCobro = (id: number, cookies = cookie) =>
+      request(contexto.app).post(`${RUTA}/${id}/cancelar-cobro`).set('Cookie', cookies);
+    const cuotaDe = (ventaId: number) => contexto.orm.em.fork().findOneOrFail(Cuota, { venta: ventaId });
+    const pendiente = async () => (await registrar({ medioPago: 'DEBITO' }).expect(201)).body.datos;
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('la venta con el cobro en proceso devuelve el código QR como imagen y su vencimiento, también al consultarla', async () => {
+      const venta = await pendiente();
+      expect(venta.cobro).toEqual({
+        qr: expect.stringMatching(/^data:image\/png;base64,/),
+        vencimiento: expect.any(String),
+      });
+      const { body } = await obtener(venta.id).expect(200);
+      expect(body.datos.cobro.qr).toBe(venta.cobro.qr);
+      expect((await registrar().expect(201)).body.datos.cobro).toBeNull();
+    });
+
+    it('con el cobro aprobado, la cuota conserva la referencia y no el código', async () => {
+      const venta = await pendiente();
+      const { body } = await confirmar(venta.id).expect(200);
+      expect(body.datos.cobro).toBeNull();
+      const cuota = await cuotaDe(venta.id);
+      expect(cuota).toMatchObject({ codigoQrCobro: null, vencimientoCobro: null });
+      expect(cuota.referenciaPagoExterna).toMatch(/^SIM-/);
+    });
+
+    it('mientras el cobro no se resuelve, confirmar devuelve la venta sin cambios', async () => {
+      const venta = await pendiente();
+      vi.spyOn(pagosService, 'consultarEstado').mockImplementation(async (referencia) => ({
+        referencia,
+        estado: EstadoCobro.PENDIENTE,
+        importe: 900_000,
+      }));
+      const { body } = await confirmar(venta.id).expect(200);
+      expect(body.datos).toMatchObject({ estado: 'PENDIENTE', cobroEnProceso: true, cobro: venta.cobro });
+    });
+
+    it('cancela el cobro y la venta sigue pendiente, a la espera de otro medio de pago', async () => {
+      const venta = await pendiente();
+      const { body } = await cancelarCobro(venta.id).expect(200);
+      expect(body.datos).toMatchObject({ estado: 'PENDIENTE', cobroEnProceso: false, cobro: null });
+      expect(await cuotaDe(venta.id)).toMatchObject({ referenciaPagoExterna: null, codigoQrCobro: null });
+      expect((await cancelarCobro(venta.id).expect(409)).body.code).toBe('VENTA_SIN_COBRO_EN_PROCESO');
+      expect((await cambiarMedio(venta.id, 'EFECTIVO').expect(200)).body.datos.estado).toBe('ENTREGADA');
+    });
+
+    it('no cancela un cobro que el comprador ya pagó: se confirma', async () => {
+      const venta = await pendiente();
+      vi.spyOn(pagosService, 'cancelarCobro').mockResolvedValue(false);
+      expect((await cancelarCobro(venta.id).expect(409)).body.code).toBe('VENTA_COBRO_APROBADO');
+      expect((await confirmar(venta.id).expect(200)).body.datos.estado).toBe('ENTREGADA');
+    });
+
+    it('un cobro que venció antes de cancelarse deja la venta sin cobro', async () => {
+      const venta = await pendiente();
+      vi.spyOn(pagosService, 'cancelarCobro').mockResolvedValue(false);
+      const informar = (estado: EstadoCobro) =>
+        vi.spyOn(pagosService, 'consultarEstado').mockImplementation(async (referencia) => ({
+          referencia,
+          estado,
+          importe: 900_000,
+        }));
+      informar(EstadoCobro.PENDIENTE);
+      expect((await cancelarCobro(venta.id).expect(409)).body.code).toBe('VENTA_COBRO_EN_PROCESO');
+      informar(EstadoCobro.RECHAZADO);
+      expect((await cancelarCobro(venta.id).expect(200)).body.datos.cobroEnProceso).toBe(false);
+    });
+
+    it('si el procesador no está disponible, la venta no se registra y el cobro en proceso no cambia', async () => {
+      const venta = await pendiente();
+      const error = new ApiError(ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE);
+      vi.spyOn(pagosService, 'crearCobro').mockRejectedValue(error);
+      vi.spyOn(pagosService, 'consultarEstado').mockRejectedValue(error);
+      expect((await registrar({ medioPago: 'DEBITO' }).expect(503)).body.code).toBe('PAGO_PROCESADOR_NO_DISPONIBLE');
+      expect(await contexto.orm.em.fork().count(Venta)).toBe(1);
+      await confirmar(venta.id).expect(503);
+      expect((await obtener(venta.id).expect(200)).body.datos.cobroEnProceso).toBe(true);
+    });
+
+    it('requiere el permiso de registrar ventas y una venta pendiente', async () => {
+      const { body: cobrada } = await registrar().expect(201);
+      expect((await cancelarCobro(cobrada.datos.id).expect(409)).body.code).toBe('VENTA_ESTADO_INVALIDO');
+      await cancelarCobro(999_999).expect(404);
+      const venta = await pendiente();
+      await crearUsuario(contexto.orm, { nombreUsuario: 'consulta', permisos: ['ventas:leer'] });
+      await cancelarCobro(venta.id, await iniciarSesion(contexto.app, 'consulta')).expect(403);
     });
   });
 

@@ -4,6 +4,9 @@ import { EstadoCobro, type Cobro, type ProcesadorPagos, type Reintegro, type Sol
 /** Referencia de un cobro simulado: `SIM-<centavos>-<identificador>`. Lleva el importe para resolverlo sin guardarlo. */
 const FORMATO_REFERENCIA = /^SIM-(\d{1,15})-[0-9a-f-]{36}$/;
 
+/** Vigencia informada de un cobro simulado, en milisegundos: la misma que la de Mercado Pago. No se controla. */
+const VIGENCIA = 10 * 60_000;
+
 /** Centavos con los que termina el importe de un cobro que el simulador rechaza. */
 const CENTAVOS_DE_RECHAZO = 99;
 
@@ -15,7 +18,7 @@ function importeDe(referencia: string): number | null {
 
 /**
  * Si el simulador rechaza un cobro de ese importe: los que terminan en ,99 (decisiones de implementación, CANAL_VENTA y
- * MEDIO_PAGO). Es una regla provisoria para probar el rechazo: se retira con la integración de Mercado Pago.
+ * MEDIO_PAGO), para poder probar el rechazo.
  */
 export function rechazaElSimulador(centavos: number): boolean {
   return centavos % 100 === CENTAVOS_DE_RECHAZO;
@@ -23,18 +26,21 @@ export function rechazaElSimulador(centavos: number): boolean {
 
 /**
  * Procesador de pagos simulado: no se comunica con ningún servicio y no guarda nada. El cobro queda PENDIENTE al
- * crearse y se resuelve al consultarlo: APROBADO, o RECHAZADO si su importe termina en ,99. Un cobro aprobado se
- * reintegra siempre.
+ * crearse, con un código QR de prueba, y se resuelve al consultarlo: APROBADO, o RECHAZADO si su importe termina en
+ * ,99. Un cobro que no llegó a consultarse se cancela, y uno aprobado se reintegra siempre.
  */
 export const procesadorSimulado: ProcesadorPagos = {
   async crearCobro(solicitud: SolicitudCobro): Promise<Cobro> {
     if (!Number.isSafeInteger(solicitud.importe) || solicitud.importe <= 0) {
       throw new RangeError(`El importe de ${solicitud.importe} centavos no es válido para un cobro.`);
     }
+    const referencia = `SIM-${solicitud.importe}-${randomUUID()}`;
     return {
-      referencia: `SIM-${solicitud.importe}-${randomUUID()}`,
+      referencia,
       estado: EstadoCobro.PENDIENTE,
       importe: solicitud.importe,
+      qr: `Cobro simulado ${referencia}`,
+      vencimiento: new Date(Date.now() + VIGENCIA),
     };
   },
 
@@ -46,6 +52,10 @@ export const procesadorSimulado: ProcesadorPagos = {
       estado: rechazaElSimulador(importe) ? EstadoCobro.RECHAZADO : EstadoCobro.APROBADO,
       importe,
     };
+  },
+
+  async cancelarCobro(referencia: string): Promise<boolean> {
+    return importeDe(referencia) !== null;
   },
 
   async reintegrar(referencia: string, importe: number): Promise<Reintegro | null> {

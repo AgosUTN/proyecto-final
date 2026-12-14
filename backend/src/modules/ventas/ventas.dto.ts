@@ -144,6 +144,16 @@ export const entregaDto = z
   })
   .meta({ id: 'EntregaDeVenta' });
 
+/** Cobro en proceso de una venta pendiente. */
+export const cobroDto = z
+  .object({
+    /** Código QR que escanea el comprador: imagen PNG en una URL de datos. `null` si el cobro no tiene uno. */
+    qr: z.string().nullable(),
+    /** Momento en que vence el cobro sin pagar (ISO 8601, UTC). */
+    vencimiento: z.iso.datetime().nullable(),
+  })
+  .meta({ id: 'CobroEnProceso' });
+
 export const ventaDetalleDto = ventaFilaDto
   .extend({
     /** Suma de precio por cantidad de las líneas (RNS-VENTA-14). */
@@ -156,6 +166,8 @@ export const ventaDetalleDto = ventaFilaDto
     preciosIncluyenIva: z.boolean(),
     /** La venta está pendiente y su cobro espera la respuesta del procesador de pagos. */
     cobroEnProceso: z.boolean(),
+    /** Datos del cobro en proceso, para que el comprador lo pague; `null` si no hay uno. */
+    cobro: cobroDto.nullable(),
     receptor: receptorDto,
     /** Destinatario y dirección de una venta con envío; `null` si se retira en el local o no lleva pedido. */
     entrega: entregaDto.nullable(),

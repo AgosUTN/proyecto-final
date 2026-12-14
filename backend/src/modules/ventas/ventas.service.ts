@@ -164,7 +164,29 @@ async function cobrar(venta: Venta): Promise<void> {
   });
   // RNS-CUO-05
   cuota.referenciaPagoExterna = cobro.referencia;
+  cuota.codigoQrCobro = cobro.qr ?? null;
+  cuota.vencimientoCobro = cobro.vencimiento ?? null;
   await em().flush();
+}
+
+/** Borra el código QR de un cobro que ya se resolvió. La cuota conserva su referencia (RNS-CUO-05). */
+function quitarCodigoQr(cuota: Cuota): void {
+  cuota.codigoQrCobro = null;
+  cuota.vencimientoCobro = null;
+}
+
+/** Deja la cuota sin cobro, porque se rechazó, venció o se canceló: la venta admite otro medio de pago o su cancelación. */
+function quitarCobro(cuota: Cuota): void {
+  cuota.referenciaPagoExterna = null;
+  quitarCodigoQr(cuota);
+}
+
+/** Cuota de una venta pendiente con su cobro en proceso. Falla si la venta no está pendiente o no lo tiene. */
+function cobroEnProceso(venta: Venta): { cuota: Cuota; referencia: string } {
+  if (venta.estado !== EstadoVenta.PENDIENTE) throw new ApiError(ERRORES.ESTADO_INVALIDO);
+  const cuota = venta.cuotas.getItems().find((c) => c.referenciaPagoExterna);
+  if (!cuota?.referenciaPagoExterna) throw new ApiError(ERRORES.SIN_COBRO_EN_PROCESO);
+  return { cuota, referencia: cuota.referenciaPagoExterna };
 }
 
 /**
@@ -182,14 +204,23 @@ const ESTADOS_CANCELABLES: readonly EstadoVenta[] = [EstadoVenta.PENDIENTE, Esta
 
 /**
  * Reintegra el cobro de una venta que se cancela, si lo cobró el procesador de pagos (decisiones de implementación,
- * VENTA). Un cobro que el procesador todavía no resolvió impide la cancelación; uno rechazado no tiene nada que
- * reintegrar. Es lo último que hace la cancelación, porque no se revierte con la transacción.
+ * VENTA). Un cobro en proceso se cancela; si en el momento de cancelarlo ya se había aprobado, se reintegra. Uno
+ * rechazado no tiene nada que reintegrar. Es lo último que hace la cancelación, porque no se revierte con la transacción.
  */
 async function reintegrarCobro(venta: Venta): Promise<void> {
   for (const cuota of venta.cuotas) {
     if (!cuota.referenciaPagoExterna) continue;
-    const cobro = await pagosService.consultarEstado(cuota.referenciaPagoExterna);
-    if (cobro?.estado === EstadoCobro.PENDIENTE) throw new ApiError(ERRORES.COBRO_EN_PROCESO);
+    let cobro = await pagosService.consultarEstado(cuota.referenciaPagoExterna);
+    if (cobro?.estado === EstadoCobro.PENDIENTE) {
+      if (await pagosService.cancelarCobro(cuota.referenciaPagoExterna)) {
+        quitarCobro(cuota);
+        continue;
+      }
+      // El comprador pagó, o el cobro venció, entre la consulta y la cancelación
+      cobro = await pagosService.consultarEstado(cuota.referenciaPagoExterna);
+      if (cobro?.estado === EstadoCobro.PENDIENTE) throw new ApiError(ERRORES.COBRO_EN_PROCESO);
+    }
+    quitarCodigoQr(cuota);
     if (cobro?.estado !== EstadoCobro.APROBADO) continue;
     const reintegro = await pagosService.reintegrar(cuota.referenciaPagoExterna, cuota.importe);
     if (!reintegro) throw new ApiError(ERRORES.REINTEGRO_RECHAZADO);
@@ -599,17 +630,18 @@ export const ventasService = {
   async confirmarCobro(id: number): Promise<Venta> {
     const estado = await em().transactional(async () => {
       const venta = await bloquear(id);
-      if (venta.estado !== EstadoVenta.PENDIENTE) throw new ApiError(ERRORES.ESTADO_INVALIDO);
-      const cuota = venta.cuotas.getItems().find((c) => c.referenciaPagoExterna);
-      if (!cuota?.referenciaPagoExterna) throw new ApiError(ERRORES.SIN_COBRO_EN_PROCESO);
+      const { cuota, referencia } = cobroEnProceso(venta);
 
-      const cobro = await pagosService.consultarEstado(cuota.referenciaPagoExterna);
+      const cobro = await pagosService.consultarEstado(referencia);
       if (!cobro || cobro.estado === EstadoCobro.RECHAZADO) {
         // La venta sigue pendiente y sin cobro: admite otro medio de pago o la cancelación
-        cuota.referenciaPagoExterna = null;
+        quitarCobro(cuota);
         return EstadoCobro.RECHAZADO;
       }
-      if (cobro.estado === EstadoCobro.APROBADO) await completar(venta);
+      if (cobro.estado === EstadoCobro.APROBADO) {
+        quitarCodigoQr(cuota);
+        await completar(venta);
+      }
       return cobro.estado;
     });
     if (estado === EstadoCobro.RECHAZADO) throw new ApiError(ERRORES.COBRO_RECHAZADO);
@@ -617,8 +649,26 @@ export const ventasService = {
   },
 
   /**
-   * Reemplaza el medio de pago de una venta pendiente cuyo cobro fue rechazado (RNS-VENTA-03; CUU1.2, camino 2.a) y la
-   * cobra con el nuevo medio.
+   * Cancela en el procesador de pagos el cobro en proceso de una venta pendiente, que sigue pendiente y sin cobro: admite
+   * otro medio de pago o su cancelación. Si el comprador ya pagó, el cobro no se cancela y responde
+   * `VENTA_COBRO_APROBADO`: se confirma, y la venta se completa.
+   */
+  async cancelarCobro(id: number): Promise<Venta> {
+    await em().transactional(async () => {
+      const { cuota, referencia } = cobroEnProceso(await bloquear(id));
+      if (!(await pagosService.cancelarCobro(referencia))) {
+        const cobro = await pagosService.consultarEstado(referencia);
+        if (cobro?.estado === EstadoCobro.APROBADO) throw new ApiError(ERRORES.COBRO_APROBADO);
+        if (cobro?.estado === EstadoCobro.PENDIENTE) throw new ApiError(ERRORES.COBRO_EN_PROCESO);
+      }
+      quitarCobro(cuota);
+    });
+    return ventasService.obtener(id);
+  },
+
+  /**
+   * Reemplaza el medio de pago de una venta pendiente sin cobro en proceso, porque se rechazó, venció o se canceló
+   * (RNS-VENTA-03; CUU1.2, camino 2.a), y la cobra con el nuevo medio.
    */
   async cambiarMedioPago(id: number, dto: CambioMedioPagoDto): Promise<Venta> {
     await em().transactional(async () => {

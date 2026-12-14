@@ -50,6 +50,13 @@ services:
       SMTP_USUARIO: ${SMTP_USUARIO:-}
       SMTP_CONTRASENA: ${SMTP_CONTRASENA:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+      # Pagos: «simulado» (por defecto) aprueba los cobros sin comunicarse con ningún servicio; «mercado-pago» cobra con
+      # código QR y requiere la credencial, la cuenta y la caja creada con «npm run mp:configurar»
+      PROCESADOR_PAGOS: ${PROCESADOR_PAGOS:-}
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_USER_ID: ${MP_USER_ID:-}
+      MP_EXTERNAL_STORE_ID: ${MP_EXTERNAL_STORE_ID:-}
+      MP_EXTERNAL_POS_ID: ${MP_EXTERNAL_POS_ID:-}
       # ARCA: «simulado» (por defecto) otorga códigos de prueba; «homologacion» y «produccion» usan sus servicios,
       # con el certificado y la clave privada del negocio (archivo PEM codificado en base64)
       SERVICIO_ARCA: ${SERVICIO_ARCA:-}

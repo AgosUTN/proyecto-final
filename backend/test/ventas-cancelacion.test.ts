@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NombreCanalVenta } from '../src/modules/canales-venta/canal-venta.entity';
 import { Comprobante } from '../src/modules/comprobantes/comprobante.entity';
+import { ERRORES as ERRORES_PAGOS } from '../src/modules/pagos/pagos.errors';
 import { pagosService } from '../src/modules/pagos/pagos.service';
 import { EstadoCobro } from '../src/modules/pagos/procesador-pagos';
 import { MovimientoStock, TipoMovimientoStock } from '../src/modules/stock/movimiento-stock.entity';
@@ -216,15 +217,51 @@ describe('Cancelación de ventas', () => {
       expect(reintegrar).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^SIM-900000-/), 900_000);
     });
 
-    it('no se cancela mientras el procesador no resolvió el cobro', async () => {
-      const { body: venta } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
+    /** El procesador informa los estados indicados, uno por consulta; el último se repite. */
+    const informar = (...estados: EstadoCobro[]) =>
       vi.spyOn(pagosService, 'consultarEstado').mockImplementation(async (referencia) => ({
         referencia,
-        estado: EstadoCobro.PENDIENTE,
+        estado: estados.length > 1 ? estados.shift()! : estados[0]!,
         importe: 900_000,
       }));
+
+    it('D04: cancela primero el cobro en proceso, sin reintegro', async () => {
+      const { body: venta } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
+      informar(EstadoCobro.PENDIENTE);
+      const cancelarCobro = vi.spyOn(pagosService, 'cancelarCobro');
+      const reintegrar = vi.spyOn(pagosService, 'reintegrar');
+      const { body } = await cancelar(venta.datos.id).expect(200);
+      expect(body.datos).toMatchObject({ estado: 'CANCELADA', cobroEnProceso: false, cobro: null });
+      expect(cancelarCobro).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^SIM-900000-/));
+      expect(reintegrar).not.toHaveBeenCalled();
+      const cuota = await contexto.orm.em.fork().findOneOrFail(Cuota, { venta: venta.datos.id });
+      expect(cuota).toMatchObject({ referenciaPagoExterna: null, codigoQrCobro: null, vencimientoCobro: null });
+    });
+
+    it('D04: si el comprador pagó mientras se cancelaba el cobro, lo reintegra', async () => {
+      const { body: venta } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
+      informar(EstadoCobro.PENDIENTE, EstadoCobro.APROBADO);
+      vi.spyOn(pagosService, 'cancelarCobro').mockResolvedValue(false);
+      const reintegrar = vi.spyOn(pagosService, 'reintegrar').mockResolvedValue({ referencia: 'REF1', importe: 900_000 });
+      const { body } = await cancelar(venta.datos.id).expect(200);
+      expect(body.datos.estado).toBe('CANCELADA');
+      expect(reintegrar).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^SIM-900000-/), 900_000);
+    });
+
+    it('no se cancela si el procesador no cancela el cobro ni informa su resultado', async () => {
+      const { body: venta } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
+      informar(EstadoCobro.PENDIENTE);
+      vi.spyOn(pagosService, 'cancelarCobro').mockResolvedValue(false);
       const { body } = await cancelar(venta.datos.id).expect(409);
       expect(body.code).toBe('VENTA_COBRO_EN_PROCESO');
+      expect(await estadoDe(venta.datos.id)).toBe('PENDIENTE');
+    });
+
+    it('no se cancela si el procesador no está disponible', async () => {
+      const { body: venta } = await e.registrar({ medioPago: 'CREDITO' }).expect(201);
+      vi.spyOn(pagosService, 'consultarEstado').mockRejectedValue(new ApiError(ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE));
+      const { body } = await cancelar(venta.datos.id).expect(503);
+      expect(body.code).toBe('PAGO_PROCESADOR_NO_DISPONIBLE');
       expect(await estadoDe(venta.datos.id)).toBe('PENDIENTE');
     });
   });

@@ -9,6 +9,7 @@ import { saldoDeCuota, type Cuota } from './cuota.entity';
 import type { LineaVenta } from './linea-venta.entity';
 import { numeroDeVenta } from './numero-venta';
 import { EstadoVenta, type Venta } from './venta.entity';
+import { imagenDelCobro } from './ventas.qr';
 import type { SituacionDeCredito } from './ventas-mayoristas.service';
 import type {
   CuentaCorrienteDto,
@@ -121,9 +122,12 @@ export const VentaMapper = {
     motivoRechazoFactura: v.motivoRechazoFactura ?? null,
   }),
 
-  detalle: (v: Venta): VentaDetalleDto => {
+  /** Asíncrono porque genera la imagen del código QR del cobro en proceso. */
+  detalle: async (v: Venta): Promise<VentaDetalleDto> => {
     const hoy = diaEnArgentina();
     const cuotas = v.cuotas.getItems();
+    const enCobro =
+      v.estado === EstadoVenta.PENDIENTE ? cuotas.find((c) => !!c.referenciaPagoExterna && !c.fechaPago) : undefined;
     return {
       ...VentaMapper.fila(v),
       totalBruto: centavosAMonto(v.totalBruto),
@@ -132,7 +136,13 @@ export const VentaMapper = {
       totalEnvio: centavosAMonto(v.totalEnvio),
       // Con precios que incluyen el IVA, el total no lo suma (decisiones de implementación, VENTA)
       preciosIncluyenIva: v.totalNeto === v.totalBruto - v.totalDescuentos + v.totalEnvio,
-      cobroEnProceso: v.estado === EstadoVenta.PENDIENTE && cuotas.some((c) => !!c.referenciaPagoExterna && !c.fechaPago),
+      cobroEnProceso: !!enCobro,
+      cobro: enCobro
+        ? {
+            qr: enCobro.codigoQrCobro ? await imagenDelCobro(enCobro.codigoQrCobro) : null,
+            vencimiento: enCobro.vencimientoCobro?.toISOString() ?? null,
+          }
+        : null,
       receptor: {
         cuit: v.cuitReceptor ?? null,
         razonSocial: v.razonSocialReceptor ?? null,

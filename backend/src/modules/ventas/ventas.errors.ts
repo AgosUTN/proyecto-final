@@ -61,6 +61,11 @@ export const ERRORES = {
     code: 'VENTA_COBRO_RECHAZADO',
     mensaje: 'El procesador de pagos rechazó el cobro. Debe seleccionarse otro medio de pago o cancelarse la venta.',
   },
+  COBRO_APROBADO: {
+    status: 409,
+    code: 'VENTA_COBRO_APROBADO',
+    mensaje: 'El cobro ya fue aprobado y no puede cancelarse. Debe confirmarse para completar la venta.',
+  },
   NO_CANCELABLE: {
     status: 409,
     code: 'VENTA_NO_CANCELABLE',

@@ -4,6 +4,7 @@ import { idParamsSchema, validar } from '../../shared/http/validar';
 import { respuestaDatos, respuestaPagina } from '../../shared/openapi/esquemas';
 import type { DocRuta } from '../../shared/openapi/tipos';
 import { ERRORES as ERRORES_FISCALES } from '../datos-fiscales/datos-fiscales.errors';
+import { ERRORES as ERRORES_PAGOS } from '../pagos/pagos.errors';
 import { controller } from './ventas.controller';
 import {
   cuentaCorrienteDto,
@@ -53,6 +54,12 @@ ventasRouter.post(
   requirePermission('ventas:registrar'),
   validar({ params: idParamsSchema }),
   controller.confirmarCobro,
+);
+ventasRouter.post(
+  '/:id/cancelar-cobro',
+  requirePermission('ventas:registrar'),
+  validar({ params: idParamsSchema }),
+  controller.cancelarCobro,
 );
 ventasRouter.post(
   '/:id/cambiar-medio-de-pago',
@@ -148,7 +155,8 @@ export const ventasOpenApi: DocRuta[] = [
       'producto, salvo que se indique un precio puntual; los precios, subtotales y totales quedan congelados ' +
       '(RNS-VENTA-07/10/11). Con un medio de pago sin procesamiento, la venta se completa en el acto: descuenta el ' +
       'stock (RNS-VMO-01/03), registra el pago de su cuota (RNS-CUO-06) y, si el canal no requiere envío, queda ' +
-      'entregada. Con un medio con procesamiento, queda pendiente con el cobro en proceso (`cobroEnProceso`) hasta ' +
+      'entregada. Con un medio con procesamiento, queda pendiente con el cobro en proceso (`cobroEnProceso`), cuyo ' +
+      'código QR y vencimiento informa `cobro`, hasta ' +
       'confirmarlo. Sin `estadoFacturacion`, el sistema lo propone: pendiente de facturación si el total supera el ' +
       'importe máximo del ticket o si se informa el CUIT del receptor.',
     permiso: 'ventas:registrar',
@@ -163,6 +171,7 @@ export const ventasOpenApi: DocRuta[] = [
       ERRORES.TOTAL_INVALIDO,
       ERRORES.ENVIO_NO_CORRESPONDE,
       ERRORES.RECEPTOR_SIN_IDENTIFICAR,
+      ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
     ],
   },
   {
@@ -172,11 +181,37 @@ export const ventasOpenApi: DocRuta[] = [
     descripcion:
       'Consulta el resultado del cobro en el procesador de pagos. Aprobado, la venta se completa. Si sigue en ' +
       'proceso, la venta se devuelve sin cambios. Rechazado, responde `VENTA_COBRO_RECHAZADO` y la venta queda ' +
-      'pendiente y sin cobro, a la espera de otro medio de pago (CUU1.2, camino 2.a).',
+      'pendiente y sin cobro, a la espera de otro medio de pago (CUU1.2, camino 2.a). Un cobro vencido cuenta como ' +
+      'rechazado.',
     permiso: 'ventas:registrar',
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Venta con el resultado del cobro.', esquema: respuestaDatos(ventaDetalleDto) },
-    errores: [ERRORES.ESTADO_INVALIDO, ERRORES.SIN_COBRO_EN_PROCESO, ERRORES.COBRO_RECHAZADO, ERRORES.STOCK_INSUFICIENTE],
+    errores: [
+      ERRORES.ESTADO_INVALIDO,
+      ERRORES.SIN_COBRO_EN_PROCESO,
+      ERRORES.COBRO_RECHAZADO,
+      ERRORES.STOCK_INSUFICIENTE,
+      ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
+    ],
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/cancelar-cobro',
+    resumen: 'Cancelar el cobro en proceso de una venta pendiente',
+    descripcion:
+      'Cancela el cobro en el procesador de pagos. La venta queda pendiente y sin cobro, a la espera de otro medio de ' +
+      'pago o de su cancelación. Si el comprador ya pagó, responde `VENTA_COBRO_APROBADO` y el cobro se confirma con ' +
+      '`confirmar-cobro`.',
+    permiso: 'ventas:registrar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Venta pendiente, sin cobro.', esquema: respuestaDatos(ventaDetalleDto) },
+    errores: [
+      ERRORES.ESTADO_INVALIDO,
+      ERRORES.SIN_COBRO_EN_PROCESO,
+      ERRORES.COBRO_APROBADO,
+      ERRORES.COBRO_EN_PROCESO,
+      ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
+    ],
   },
   {
     metodo: 'post',
@@ -189,7 +224,12 @@ export const ventasOpenApi: DocRuta[] = [
     params: idParamsSchema,
     body: cambioMedioPagoSchema,
     respuesta: { status: 200, descripcion: 'Venta con su medio de pago nuevo.', esquema: respuestaDatos(ventaDetalleDto) },
-    errores: [ERRORES.ESTADO_INVALIDO, ERRORES.COBRO_EN_PROCESO, ERRORES.STOCK_INSUFICIENTE],
+    errores: [
+      ERRORES.ESTADO_INVALIDO,
+      ERRORES.COBRO_EN_PROCESO,
+      ERRORES.STOCK_INSUFICIENTE,
+      ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
+    ],
   },
   {
     metodo: 'post',
@@ -198,12 +238,18 @@ export const ventasOpenApi: DocRuta[] = [
     descripcion:
       'Cancela una venta pendiente, completada o, si no tiene pedido, entregada (RNS-VENTA-05 y RNS-VENTA-16). Si ya ' +
       'estaba cobrada, reversa sus movimientos de stock (RNS-VMO-04), emite la nota de crédito de su comprobante y ' +
-      'reintegra el cobro hecho por el procesador de pagos. La venta pendiente también la cancela quien registra ' +
+      'reintegra el cobro hecho por el procesador de pagos. Un cobro en proceso se cancela antes. La venta pendiente también la cancela quien registra ' +
       'ventas; la ya cobrada exige `ventas:cancelar`.',
     permiso: ['ventas:cancelar', 'ventas:registrar'],
     params: idParamsSchema,
     respuesta: { status: 200, descripcion: 'Venta cancelada.', esquema: respuestaDatos(ventaDetalleDto) },
-    errores: [ERRORES.NO_CANCELABLE, ERRORES.PEDIDO_ENTREGADO, ERRORES.COBRO_EN_PROCESO, ERRORES.REINTEGRO_RECHAZADO],
+    errores: [
+      ERRORES.NO_CANCELABLE,
+      ERRORES.PEDIDO_ENTREGADO,
+      ERRORES.COBRO_EN_PROCESO,
+      ERRORES.REINTEGRO_RECHAZADO,
+      ERRORES_PAGOS.PROCESADOR_NO_DISPONIBLE,
+    ],
   },
   {
     metodo: 'post',

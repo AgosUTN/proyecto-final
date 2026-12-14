@@ -40,6 +40,17 @@ export class Cuota extends BaseEntity {
   /** Referencia de la transacción informada por el procesador de pagos (RNS-CUO-05). */
   @Property({ type: 'string', length: 100, nullable: true })
   referenciaPagoExterna?: string | null;
+
+  /**
+   * Contenido del código QR del cobro en proceso, para volver a mostrarlo: el procesador de pagos lo informa solo al
+   * crear el cobro (decisiones de implementación, CUOTA). Se borra cuando el cobro se resuelve.
+   */
+  @Property({ type: 'string', length: 1000, nullable: true })
+  codigoQrCobro?: string | null;
+
+  /** Momento en que vence el cobro en proceso. Se borra junto con su código. */
+  @Property({ type: 'datetime', nullable: true })
+  vencimientoCobro?: Date | null;
 }
 
 /**

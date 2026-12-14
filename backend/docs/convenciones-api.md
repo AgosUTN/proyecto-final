@@ -25,6 +25,7 @@ backend/src/
 ├─ app.ts                       crea la app de Express (separada de index.ts para testearla con Supertest)
 ├─ config/
 │  └─ env.ts                    variables de entorno validadas con Zod; si falta una, el servidor no arranca
+├─ scripts/                     tareas que se ejecutan a mano con `npm run` (configurar la caja de Mercado Pago, sección 7.7)
 ├─ shared/
 │  ├─ db/                       base.entity.ts, configuración de MikroORM, em(), uso.ts, eventos-venta.ts y descuentos.ts
 │  ├─ http/                     api-error.ts, error-handler.ts, validar.ts, paginacion.ts, buscar-o-fallar.ts
@@ -665,7 +666,7 @@ procesador se cobra lo decide la variable de entorno `PROCESADOR_PAGOS`:
 | `created` y cualquier otro: el resultado no es definitivo y se vuelve a consultar    | PENDIENTE |
 
 - Cada creación, cancelación y reembolso lleva su `X-Idempotency-Key`. Si la respuesta no llega o es un error del
-  servidor, la creación y el reembolso se repiten una sola vez con la misma clave, para no duplicar la operación.
+  servidor, la operación se repite una sola vez con la misma clave, para no duplicarla.
 - `external_reference` admite solo letras, números, guiones y guiones bajos, y no se repite entre orders: lleva la
   descripción de la venta adaptada a ese formato y un sufijo propio de cada cobro (`Venta-V-00412-1f0c9a3e`).
 - Con `mercado-pago`, `MP_ACCESS_TOKEN` y `MP_USER_ID` son obligatorias: si falta una, el servidor no arranca.

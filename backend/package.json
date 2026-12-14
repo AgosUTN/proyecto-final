@@ -29,7 +29,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "mp:configurar": "node dist/scripts/configurar-mercado-pago.js"
   },
   "keywords": [],
   "author": "",
