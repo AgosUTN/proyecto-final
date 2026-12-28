@@ -1,0 +1,24 @@
+.facturas__buscar {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+
+.facturas__selector {
+  flex: 0 1 180px;
+}
+
+// El filtro de proveedores necesita más ancho para mostrar las razones sociales
+.facturas__selector--ancho {
+  flex-basis: 240px;
+}
+
+.facturas__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.facturas__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}

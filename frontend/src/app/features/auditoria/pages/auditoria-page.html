@@ -1,0 +1,163 @@
+<app-cabecera titulo="Auditoría" [bajada]="bajada()" />
+
+<app-tabla
+  etiqueta="Cambios auditados"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-auditoria">Buscar en los valores modificados</label>
+    <input
+      id="buscar-auditoria"
+      class="auditoria__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar en los valores modificados"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-entidad">Filtrar por entidad</label>
+    <select
+      id="filtro-entidad"
+      class="auditoria__selector"
+      appInput
+      [value]="entidad()"
+      (change)="filtrar('entidad', $event)"
+    >
+      <option value="">Todas las entidades</option>
+      @for (opcion of opcionesEntidad; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="entidad() === opcion[0]">{{ opcion[1] }}</option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-accion">Filtrar por acción</label>
+    <select
+      id="filtro-accion"
+      class="auditoria__selector"
+      appInput
+      [value]="accion()"
+      (change)="filtrar('accion', $event)"
+    >
+      <option value="">Todas las acciones</option>
+      @for (opcion of opcionesAccion; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="accion() === opcion[0]">{{ opcion[1] }}</option>
+      }
+    </select>
+    @if (filtraPorUsuario()) {
+      <label class="sr-only" for="filtro-usuario">Filtrar por usuario</label>
+      <select
+        id="filtro-usuario"
+        class="auditoria__selector"
+        appInput
+        [value]="usuarioId()"
+        (change)="filtrar('usuarioId', $event)"
+      >
+        <option value="">Todos los usuarios</option>
+        @for (usuario of opcionesUsuario(); track usuario.id) {
+          <option [value]="usuario.id" [selected]="usuarioId() === '' + usuario.id">
+            {{ usuario.nombreUsuario }}
+          </option>
+        }
+      </select>
+    }
+    <label class="auditoria__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        appInput
+        type="date"
+        [value]="desde()"
+        [max]="hasta()"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="auditoria__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        appInput
+        type="date"
+        [value]="hasta()"
+        [min]="desde()"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="auditoria__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="fechaHora" let-f>
+    <span class="num">{{ f.fechaHora | fecha: 'hora' }}</span>
+  </ng-template>
+
+  <ng-template appCelda="registro" let-f>
+    <span class="celda-principal">{{ f.textoEntidad }}</span>
+    <span class="celda-secundaria">N.º {{ f.idEntidad }}</span>
+  </ng-template>
+
+  <ng-template appCelda="campo" let-f>
+    {{ f.cambio?.campo ?? f.motivoSistema }}
+  </ng-template>
+
+  <ng-template appCelda="anterior" let-f>
+    @if (f.cambio && f.cambio.anterior !== null) {
+      <span class="auditoria__valor">{{ f.cambio.anterior }}</span>
+    } @else {
+      <span class="t-sec">No registrado</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="nuevo" let-f>
+    @if (f.cambio && f.cambio.nuevo !== null) {
+      <span class="auditoria__valor">{{ f.cambio.nuevo }}</span>
+    } @else {
+      <span class="t-sec">No registrado</span>
+    }
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar la auditoría"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún cambio coincide con los filtros"
+      texto="Ajustar la búsqueda, la entidad, la acción o las fechas, o quitar los filtros para ver todos los cambios."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin cambios auditados"
+      texto="Cada alta, modificación y baja de los datos maestros queda registrada con su autor y su fecha."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

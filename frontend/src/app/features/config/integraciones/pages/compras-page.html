@@ -1,0 +1,275 @@
+<app-cabecera compacta titulo="Integraciones" [bajada]="bajada()">
+  <ng-container cabecera-acciones>
+    @if (vinculada()) {
+      <a appBoton="secundario" routerLink="/config/integraciones/tiendanube/configuracion"
+        >Configurar</a
+      >
+    }
+    @if (vinculada() && importa()) {
+      <button
+        appBoton="primario"
+        type="button"
+        [cargando]="importando()"
+        [disabled]="importando()"
+        (click)="importar()"
+      >
+        Importar compras
+      </button>
+    }
+  </ng-container>
+</app-cabecera>
+
+<app-pestanas
+  class="integracion__pestanas"
+  etiqueta="Integraciones"
+  controla="integracion-tiendanube"
+  [opciones]="pestanas"
+  [seleccion]="'tiendanube'"
+/>
+
+<div id="integracion-tiendanube">
+  @if (errorCarga() && !datos()) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la integración con Tiendanube"
+        [texto]="errorCarga()"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="recargar()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else if (!datosConexion() || !datos()) {
+    <div class="panel"><app-skeleton [anchos]="['60%', '80%', '40%']" /></div>
+  } @else if (!vinculada()) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="bandeja"
+        titulo="La tienda online no está vinculada"
+        texto="Configurar la aplicación de Tiendanube y vincular la tienda para publicar el catálogo e importar las compras."
+      >
+        <a
+          vacio-acciones
+          appBoton="primario"
+          routerLink="/config/integraciones/tiendanube/configuracion"
+          >Configurar Tiendanube</a
+        >
+      </app-estado-vacio>
+    </div>
+  } @else {
+    <app-estado-integracion [conexion]="datosConexion()!" [sincronizacion]="datos()!" />
+
+    <app-pestanas
+      class="integracion__secciones"
+      etiqueta="Secciones de Tiendanube"
+      [opciones]="secciones"
+      seleccion="compras"
+      (seleccionChange)="irA($event)"
+    />
+
+    @if (!conListado()) {
+      <div class="panel">
+        <app-estado-vacio
+          icono="bandeja"
+          titulo="Las compras de la tienda no se importan"
+          texto="Activar la importación en la configuración de Tiendanube para registrar como ventas las compras realizadas en la tienda."
+        >
+          <a
+            vacio-acciones
+            appBoton="primario"
+            routerLink="/config/integraciones/tiendanube/configuracion"
+            fragment="compras"
+            >Configurar la importación</a
+          >
+        </app-estado-vacio>
+      </div>
+    } @else {
+      @if (filtro() === 'CON_PROBLEMA' && conProblema() > 0) {
+        <div class="integracion__aviso">
+          <app-alerta
+            tono="error"
+            [titulo]="
+              conProblema() === 1
+                ? '1 compra requiere atención.'
+                : conProblema().toLocaleString('es-AR') + ' compras requieren atención.'
+            "
+          >
+            Reintentar una compra después de resolver su motivo, o descartarla si no corresponde
+            registrarla.
+          </app-alerta>
+        </div>
+      }
+
+      <div class="integracion__filtros">
+        <app-segmentado
+          etiqueta="Estado de la compra"
+          [opciones]="opcionesFiltro()"
+          [valor]="filtro()"
+          (valorChange)="cambiarFiltro($event)"
+        />
+      </div>
+
+      <app-tabla
+        densidad="compacta"
+        enPares
+        etiqueta="Compras de la tienda"
+        [columnas]="columnas"
+        [filas]="filas()"
+        [claveFila]="claveFila"
+        [descripcionFila]="descripcionFila"
+        [cargando]="lista.isLoading() && !lista.hasValue()"
+        [orden]="orden()"
+        (ordenChange)="ordenar($event)"
+      >
+        <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
+          <label class="sr-only" for="buscar-compras"
+            >Buscar compras por número de compra o comprador</label
+          >
+          <input
+            id="buscar-compras"
+            class="integracion__buscar"
+            appInput
+            type="search"
+            placeholder="Buscar por número de compra o comprador"
+            autocomplete="off"
+            [value]="texto()"
+            (input)="buscar($event)"
+          />
+          <label class="sr-only" for="filtro-entrega-compras">Filtrar por entrega</label>
+          <select
+            id="filtro-entrega-compras"
+            class="integracion__categoria"
+            appInput
+            [value]="filtroEntrega()"
+            (change)="filtrarEntrega($event)"
+          >
+            <option value="">Todas las entregas</option>
+            <option value="ENVIO" [selected]="filtroEntrega() === 'ENVIO'">
+              {{ entrega.ENVIO }}
+            </option>
+            <option value="RETIRO" [selected]="filtroEntrega() === 'RETIRO'">
+              {{ entrega.RETIRO }}
+            </option>
+          </select>
+        </div>
+
+        @if (errorAccion(); as mensaje) {
+          <div tabla-herramientas class="integracion__aviso-tabla">
+            <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+              mensaje
+            }}</app-alerta>
+          </div>
+        }
+
+        <ng-template appCelda="fecha" let-c>
+          <span class="integracion__textos">
+            @if (c.url) {
+              <a
+                class="celda-principal integracion__nombre"
+                [href]="c.url"
+                target="_blank"
+                rel="noopener"
+                >N.º {{ c.numero }}</a
+              >
+            } @else {
+              <span class="celda-principal">N.º {{ c.numero }}</span>
+            }
+            <span class="celda-secundaria num">{{ fecha(c.fechaCompra) }}</span>
+          </span>
+        </ng-template>
+
+        <ng-template appCelda="comprador" let-c>
+          <span class="integracion__textos">
+            <span>{{ c.comprador }}</span>
+            @if (documento(c.documento); as doc) {
+              <span class="celda-secundaria num sin-corte">{{ doc }}</span>
+            }
+          </span>
+        </ng-template>
+
+        <ng-template appCelda="entrega" let-c>
+          <span class="integracion__categoria-celda">{{ textoEntrega(c) }}</span>
+        </ng-template>
+
+        <ng-template appCelda="total" let-c>
+          <span class="num">{{ c.total | ars }}</span>
+        </ng-template>
+
+        <ng-template appCelda="venta" let-c>
+          @if (c.venta) {
+            <a class="integracion__nombre num" [routerLink]="['/ventas', c.venta.id]">{{
+              c.venta.numero
+            }}</a>
+          } @else {
+            <span class="t-sec" aria-hidden="true">—</span>
+            <span class="sr-only">Sin venta registrada</span>
+          }
+        </ng-template>
+
+        <ng-template appCelda="estado" let-c>
+          <div class="integracion__estado-celda integracion__estado-compra">
+            <app-sello [tono]="estadoDe(c).tono">{{ estadoDe(c).texto }}</app-sello>
+            @if (detalleDe(c); as detalle) {
+              <span
+                [class]="c.estado === 'CON_PROBLEMA' ? 'integracion__motivo' : 'celda-secundaria'"
+                >{{ detalle }}</span
+              >
+            }
+          </div>
+        </ng-template>
+
+        <ng-template appAccionesFila let-c>
+          <app-menu-acciones
+            [etiqueta]="'Acciones de la compra n.º ' + c.numero"
+            [acciones]="acciones().get(c.id) ?? []"
+          />
+        </ng-template>
+
+        @if (lista.error()) {
+          <app-estado-vacio
+            tabla-vacia
+            icono="alerta"
+            titulo="No fue posible cargar las compras"
+            [texto]="errorCarga()"
+          >
+            <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+              Reintentar
+            </button>
+          </app-estado-vacio>
+        } @else if (filtrado()) {
+          <app-estado-vacio
+            tabla-vacia
+            titulo="Ninguna compra coincide con los filtros"
+            texto="Ajustar la búsqueda o la entrega, o quitarlas para ver todas las compras."
+          >
+            <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+              Quitar filtros
+            </button>
+          </app-estado-vacio>
+        } @else if (filtro()) {
+          <app-estado-vacio
+            tabla-vacia
+            titulo="Ninguna compra en este estado"
+            texto="Elegir otro estado o «Todas» para ver las compras importadas."
+          />
+        } @else {
+          <app-estado-vacio
+            tabla-vacia
+            titulo="Ninguna compra importada"
+            texto="Las compras realizadas en la tienda desde el día configurado se registran como ventas en la próxima importación."
+          />
+        }
+
+        <app-paginador
+          tabla-pie
+          [total]="total()"
+          [pagina]="query().pagina"
+          (paginaChange)="query.actualizar({ pagina: $event })"
+          [tamanio]="query().tamanio"
+          (tamanioChange)="query.actualizar({ tamanio: $event })"
+        />
+      </app-tabla>
+    }
+  }
+</div>

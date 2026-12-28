@@ -1,0 +1,40 @@
+.compromisos__buscar {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+
+.compromisos__selector {
+  flex: 0 1 180px;
+}
+
+// El filtro de proveedores necesita más ancho para mostrar las razones sociales
+.compromisos__selector--ancho {
+  flex-basis: 240px;
+}
+
+.compromisos__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.compromisos__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.compromisos__secciones,
+.compromisos__error {
+  display: block;
+  margin-bottom: var(--esp-4);
+}
+
+.compromisos__estados {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+}
+
+.compromisos__atraso {
+  color: var(--error);
+}

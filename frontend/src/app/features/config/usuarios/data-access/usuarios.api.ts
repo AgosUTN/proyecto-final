@@ -41,4 +41,11 @@ export class UsuariosApi {
       .post<Respuesta<UsuarioDetalleDto>>(`usuarios/${id}/restablecer-contrasena`, dto)
       .pipe(map((r) => r.datos));
   }
+
+  /** Desactiva la verificación en dos pasos del usuario (teléfono perdido o reemplazado). */
+  desactivarAutenticador(id: number): Observable<UsuarioDetalleDto> {
+    return this.http
+      .post<Respuesta<UsuarioDetalleDto>>(`usuarios/${id}/desactivar-autenticador`, {})
+      .pipe(map((r) => r.datos));
+  }
 }

@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthStore } from '@core/auth/auth.store';
 import { Router } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
@@ -64,6 +65,7 @@ function codigoDe(error: unknown): string {
 export default class MediosPage {
   private readonly api = inject(MediosPagoApi);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthStore);
   private readonly dialogo = inject(DialogoService);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -107,7 +109,13 @@ export default class MediosPage {
   protected readonly acciones = computed(
     () =>
       new Map<number, AccionMenu[]>(
-        this.filas().map((m) => [m.id, [{ etiqueta: 'Editar', alHacer: () => this.editar(m) }]]),
+        this.filas().map((m) => [
+          m.id,
+          [
+            { etiqueta: 'Ver', alHacer: () => this.editar(m, true) },
+            { etiqueta: 'Editar', alHacer: () => this.editar(m) },
+          ],
+        ]),
       ),
   );
 
@@ -120,9 +128,13 @@ export default class MediosPage {
     void this.router.navigate([RUTA_SECCION[seccion as SeccionParametros]]);
   }
 
-  private editar(medio: MedioPagoFilaDto): void {
+  /** Con `lectura`, abre el drawer en solo lectura («Ver»); desde ahí, «Editar» pasa a la edición. */
+  private editar(medio: MedioPagoFilaDto, lectura = false): void {
     this.errorAccion.set(null);
-    abrirEditarMedio(this.dialogo, medio)
+    abrirEditarMedio(this.dialogo, medio, {
+      lectura,
+      puedeEditar: this.auth.puede('parametros:editar'),
+    })
       .pipe(
         switchMap((dto) => this.api.actualizar(medio.id, dto)),
         takeUntilDestroyed(this.destroyRef),

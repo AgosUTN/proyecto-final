@@ -1,10 +1,19 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, Signal, Type } from '@angular/core';
 import { Routes } from '@angular/router';
-import { Permiso } from '@core/auth/permisos';
+import { PermisoExigido } from '@core/auth/permisos';
+import { FichaIncrustable } from '@shared/ui';
 
 /** Grupos del menú lateral, en el orden en que se muestran. */
 export const GRUPOS_NAV = ['Ventas', 'Inventario', 'Compras', 'Análisis', 'Configuración'] as const;
 export type GrupoNav = (typeof GRUPOS_NAV)[number];
+
+/** Aviso de un ítem del menú: cuántos registros requieren atención. */
+export interface ContadorNav {
+  cantidad: number;
+  /** Qué cuenta, para lectores de pantalla y como texto de ayuda: «3 cuotas vencidas y 2 por vencer». */
+  descripcion: string;
+  tono: 'error' | 'adv';
+}
 
 /**
  * Ítem del menú lateral. Sin ícono: la navegación del sistema de diseño es solo texto
@@ -15,14 +24,39 @@ export interface NavItem {
   etiqueta: string;
   /** Sin grupo: ítem suelto al comienzo del menú (Panel). */
   grupo?: GrupoNav;
-  permiso: Permiso;
+  /** Con varios, alcanza con tener uno (una pantalla con pestañas de distinto permiso). */
+  permiso: PermisoExigido;
   orden: number;
+  /**
+   * Aviso que acompaña a la etiqueta; `null` cuando no hay registros que informar. Se invoca una vez, en un contexto de
+   * inyección y solo si el usuario ve el ítem.
+   */
+  contador?: () => Signal<ContadorNav | null>;
 }
 
 /**
- * Descripción de una feature en un único archivo: rutas y menú (arquitectura-frontend.md, sección 5.4, registro
- * distribuido). Los permisos que exige se declaran en cada `NavItem` y en el `permissionGuard` de sus rutas; qué
- * permisos tiene cada rol no se define en el frontend.
+ * Ficha de una entidad de la feature, para los «Ver» de los selectores de referencia de cualquier formulario: el mismo
+ * formulario de la página en modo `ficha` (design-system.md, «Referencias a otros registros»).
+ */
+export interface FichaDef {
+  /** Clave que usan las fuentes de los selectores (`ficha: 'proveedor'`). */
+  clave: string;
+  /** Entidad en singular, sobre el título del modal: «Proveedor». */
+  entidad: string;
+  /**
+   * Permiso para ver la entidad; con varios, alcanza con tener uno. Sin permiso, cualquier sesión la ve (solo la guía
+   * `/sistema`).
+   */
+  permiso?: PermisoExigido;
+  componente: () => Promise<Type<FichaIncrustable>>;
+  /** Pantalla donde se modifica. Por defecto, el grupo y la etiqueta del primer ítem de menú: «Compras › Proveedores». */
+  ubicacion?: string;
+}
+
+/**
+ * Descripción de una feature en un único archivo: rutas, menú y fichas de sus entidades (arquitectura-frontend.md,
+ * sección 5.4, registro distribuido). Los permisos que exige se declaran en cada `NavItem`, en el `permissionGuard`
+ * de sus rutas y en cada `FichaDef`; qué permisos tiene cada rol no se define en el frontend.
  */
 export interface FeatureDef {
   /** Segmento base de URL: 'inventario/stock'. */
@@ -32,6 +66,8 @@ export interface FeatureDef {
   nav?: NavItem[];
   /** true en la tienda: usa el shell público. */
   publica?: boolean;
+  /** Fichas de sus entidades que otras features abren con «Ver». */
+  fichas?: FichaDef[];
 }
 
 /** Lista de features de la aplicación. Se provee en app.config.ts desde app.features.ts. */

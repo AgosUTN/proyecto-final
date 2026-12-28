@@ -1,0 +1,125 @@
+<app-cabecera titulo="Proveedores" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="primario" routerLink="nuevo">
+    <app-icono nombre="mas" />Nuevo proveedor
+  </a>
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Proveedores"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-proveedores"
+      >Buscar proveedores por razón social o CUIT</label
+    >
+    <input
+      id="buscar-proveedores"
+      class="proveedores__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por razón social o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-condicion">Filtrar por condición tributaria</label>
+    <select
+      id="filtro-condicion"
+      class="proveedores__condicion"
+      appInput
+      [value]="condicion()"
+      (change)="filtrarCondicion($event)"
+    >
+      <option value="">Todas las condiciones</option>
+      @for (opcion of condiciones; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="condicion() === opcion[0]">{{ opcion[1] }}</option>
+      }
+    </select>
+    <label class="check proveedores__inactivos">
+      <input type="checkbox" [checked]="incluirInactivos()" (change)="alternarInactivos($event)" />
+      <span>Incluir inactivos</span>
+    </label>
+  </div>
+
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="proveedores__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="cuit" let-p>
+    <span class="num">{{ p.cuit | cuit }}</span>
+  </ng-template>
+
+  <ng-template appCelda="montoMinimoCompra" let-p>
+    @if (p.montoMinimoCompra === 0) {
+      <span class="t-sec">Sin mínimo</span>
+    } @else {
+      {{ p.montoMinimoCompra | ars }}
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-p>
+    @if (p.activo) {
+      <app-sello tono="exito">Activo</app-sello>
+    } @else {
+      <app-sello tono="neutro">Inactivo</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-p>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + p.razonSocial"
+      [acciones]="acciones().get(p.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los proveedores"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún proveedor coincide con los filtros"
+      texto="Ajustar la búsqueda o la condición tributaria, o quitar los filtros para ver todos los proveedores."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Dar de alta el primer proveedor"
+      texto="Cada proveedor registra sus datos fiscales, su contacto y las condiciones comerciales de las órdenes de compra."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="nuevo">
+        <app-icono nombre="mas" />Nuevo proveedor
+      </a>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

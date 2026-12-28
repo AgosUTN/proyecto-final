@@ -77,9 +77,24 @@ export function paramsDeConsulta(consulta: PageQuery): Record<string, string | n
   return params;
 }
 
+/** Dos consultas son iguales si coinciden sus valores, sin importar el orden de los filtros en la URL. */
+export function mismaConsulta(a: PageQuery, b: PageQuery): boolean {
+  const filtros = (c: PageQuery) =>
+    JSON.stringify(Object.entries(c.filtros ?? {}).sort(([x], [y]) => x.localeCompare(y)));
+  return (
+    a.pagina === b.pagina &&
+    a.tamanio === b.tamanio &&
+    a.orden === b.orden &&
+    a.direccion === b.direccion &&
+    a.q === b.q &&
+    filtros(a) === filtros(b)
+  );
+}
+
 /**
  * Consulta de un listado sincronizada con la URL: recargar la página o compartir el enlace conserva la búsqueda, el
- * orden y la página. Se llama en el contexto de inyección de una page.
+ * orden y la página. Se llama en el contexto de inyección de una page. La consulta solo cambia cuando cambian sus
+ * valores: una navegación que no los modifica no vuelve a pedir el listado.
  *
  * readonly query = pageQueryDesdeUrl({ tamanio: 25, orden: 'nombre' });
  * readonly lista = httpResource<Paginado<Fila>>(() => this.api.listarUrl(this.query()));
@@ -88,7 +103,7 @@ export function pageQueryDesdeUrl(defaults: Partial<PageQuery> = {}): PageQueryS
   const ruta = inject(ActivatedRoute);
   const router = inject(Router);
   const params = toSignal(ruta.queryParamMap, { initialValue: ruta.snapshot.queryParamMap });
-  const consulta = computed(() => consultaDesdeParams(params(), defaults));
+  const consulta = computed(() => consultaDesdeParams(params(), defaults), { equal: mismaConsulta });
 
   // Consulta pedida cuya navegación todavía no terminó. Dos cambios seguidos (el paginador emite el tamaño y luego
   // la página 1) se acumulan sobre ella y no sobre la URL anterior.

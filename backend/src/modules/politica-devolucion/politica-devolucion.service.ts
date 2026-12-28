@@ -1,6 +1,6 @@
 import { em } from '../../shared/db/orm';
 import { PoliticaDevolucion } from './politica-devolucion.entity';
-import type { PoliticaDevolucionEdicionDto } from './politica-devolucion.schemas';
+import { DIAS_MINIMOS_A_DISTANCIA, type PoliticaDevolucionEdicionDto } from './politica-devolucion.schemas';
 
 /**
  * Días sin motivo con los que se crea la política al arrancar: los 10 días corridos del derecho de arrepentimiento de
@@ -18,8 +18,15 @@ export const politicaDevolucionService = {
   async actualizar(dto: PoliticaDevolucionEdicionDto): Promise<PoliticaDevolucion> {
     const politica = await this.obtener();
     politica.diasHastaSinMotivo = dto.diasHastaSinMotivo;
+    politica.diasHastaSinMotivoDistancia = dto.diasHastaSinMotivoDistancia;
     await em().flush();
     return politica;
+  },
+
+  /** Días de arrepentimiento con los que se registra una venta a distancia. Sin política, los que otorga la ley. */
+  async diasADistancia(): Promise<number> {
+    const politica = await em().findOne(PoliticaDevolucion, { id: { $gt: 0 } }, { orderBy: { id: 'asc' } });
+    return politica?.diasHastaSinMotivoDistancia ?? DIAS_MINIMOS_A_DISTANCIA;
   },
 
   /** Crea la política al arrancar si no existe. Devuelve si la creó. */

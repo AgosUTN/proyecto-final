@@ -28,55 +28,154 @@
   <app-panel
     titulo="Campos"
     variante="seccion"
-    descripcion="Etiqueta siempre visible, ayuda y error."
+    descripcion="Etiqueta visible, ayuda y error; la etiqueta se oculta solo cuando el título del bloque ya nombra el campo (etiquetaOculta). Dentro de .formulario, controles de 32 px (44 px en teléfono) y grilla de cuatro columnas."
   >
-    <div class="form-grilla">
-      <app-campo etiqueta="Obligatorio" obligatorio ayuda="Texto de ayuda.">
-        <input appInput placeholder="Placeholder" />
-      </app-campo>
-      <app-campo
-        etiqueta="Con error"
-        obligatorio
-        error="Descripción del error y del paso siguiente."
-      >
-        <input appInput value="Valor inválido" />
-      </app-campo>
-      <app-campo etiqueta="Importe" prefijo="$">
-        <input appInput="num" inputmode="decimal" value="0" />
-      </app-campo>
-      <app-campo etiqueta="Deshabilitado">
-        <input appInput value="Sin edición" disabled />
-      </app-campo>
-      <app-campo etiqueta="Solo lectura" ayuda="Se calcula solo.">
-        <input appInput="num" value="0" readonly />
-      </app-campo>
-      <app-campo etiqueta="Lista">
-        <select appInput>
-          <option>Primera opción</option>
-          <option>Segunda opción</option>
-        </select>
-      </app-campo>
-      <app-campo
-        etiqueta="Autocompletar"
-        ayuda="Las opciones provienen del componente que lo utiliza."
-      >
-        <app-autocompletar
-          [formControl]="controlAuto"
-          [opciones]="opcionesAuto()"
-          (busqueda)="filtrar($event)"
-          permitirCrear
+    <div class="formulario">
+      <div class="grilla-campos">
+        <app-campo etiqueta="Obligatorio" obligatorio ayuda="Texto de ayuda.">
+          <input appInput placeholder="Placeholder" />
+        </app-campo>
+        <app-campo
+          etiqueta="Con error"
+          obligatorio
+          error="Descripción del error y del paso siguiente."
+        >
+          <input appInput value="Valor inválido" />
+        </app-campo>
+        <app-campo etiqueta="Importe" prefijo="$">
+          <input appInput="num" inputmode="decimal" value="0" />
+        </app-campo>
+        <app-campo etiqueta="Deshabilitado">
+          <input appInput value="Sin edición" disabled />
+        </app-campo>
+        <app-campo etiqueta="Solo lectura" ayuda="Se calcula solo.">
+          <input appInput="num" value="0" readonly />
+        </app-campo>
+        <app-campo
+          etiqueta="Buscar proveedor"
+          etiquetaOculta
+          ayuda="Etiqueta oculta: la nombra el título del bloque."
+        >
+          <input appInput placeholder="Razón social o CUIT" />
+        </app-campo>
+        <app-campo etiqueta="Lista">
+          <select appInput>
+            <option>Primera opción</option>
+            <option>Segunda opción</option>
+          </select>
+        </app-campo>
+        <app-campo
+          etiqueta="Autocompletar"
+          ayuda="Las opciones provienen del componente que lo utiliza."
+        >
+          <app-autocompletar
+            [formControl]="controlAuto"
+            [opciones]="opcionesAuto()"
+            (busqueda)="filtrar($event)"
+            permitirCrear
+          />
+        </app-campo>
+        <app-campo etiqueta="Texto largo">
+          <textarea
+            appInput
+            rows="4"
+            maxlength="2000"
+            placeholder="Hasta 2.000 caracteres."
+          ></textarea>
+        </app-campo>
+        <div class="columna">
+          <span class="t-etiqueta">Casillas</span>
+          <label class="check"><input type="checkbox" checked /><span>Activa</span></label>
+          <label class="check">
+            <input type="checkbox" disabled />
+            <span>Deshabilitada<span class="check__detalle">Con detalle debajo.</span></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </app-panel>
+
+  <app-panel titulo="Selector de referencia">
+    <div class="columna">
+      <p class="t-sec">
+        Campo que elige un registro de otra entidad: autocompletado por código o nombre, lupa con la
+        lista completa y «Ver» con la ficha en solo lectura. El formulario de ejemplo muestra la
+        ficha en su página y en un modal.
+        <a routerLink="/sistema/formulario">Abrir el formulario de ejemplo</a>
+      </p>
+      <div class="grilla-campos">
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Registro"
+          obligatorio
+          ayuda="Con un valor elegido, «Ver» abre su ficha."
+          [fuente]="fuenteSimple"
+          [actual]="actualReferencia"
+          [formControl]="controlReferencia"
         />
-      </app-campo>
-      <app-campo etiqueta="Texto largo">
-        <textarea appInput placeholder="Hasta 2.000 caracteres."></textarea>
-      </app-campo>
-      <div class="columna">
-        <span class="t-etiqueta">Casillas</span>
-        <label class="check"><input type="checkbox" checked /><span>Activa</span></label>
-        <label class="check">
-          <input type="checkbox" disabled />
-          <span>Deshabilitada<span class="check__detalle">Con detalle debajo.</span></span>
-        </label>
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Con filas deshabilitadas y paginación"
+          ayuda="El segundo registro no se puede elegir."
+          [fuente]="fuenteRestringida"
+          [formControl]="controlRestringido"
+        />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Varios registros"
+          ayuda="Hasta tres, como chips debajo del campo."
+          multiple
+          [maximo]="3"
+          [fuente]="fuenteSimple"
+          [actual]="actualesMultiples"
+          [formControl]="controlMultiple"
+        />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Solo lectura"
+          soloLectura
+          [fuente]="fuenteSimple"
+          [actual]="actualReferencia"
+          [formControl]="controlLectura"
+        />
+        <app-selector-referencia
+          class="ocupa-2"
+          etiqueta="Varios registros en solo lectura"
+          ayuda="Solo los chips: sin búsqueda ni cruz para quitarlos."
+          multiple
+          soloLectura
+          [fuente]="fuenteSimple"
+          [actual]="actualesMultiples"
+          [formControl]="controlMultipleLectura"
+        />
+        <div class="ocupa-2">
+          <span class="t-etiqueta">Tamaño chico con la etiqueta oculta (filas de líneas)</span>
+          <app-selector-referencia
+            etiqueta="Registro de la línea"
+            etiquetaOculta
+            tamanio="sm"
+            [fuente]="fuenteSimple"
+            [actual]="actualReferencia"
+            [formControl]="controlChico"
+          />
+        </div>
+        <app-campo
+          class="ocupa-2"
+          etiqueta="Cifra en solo lectura"
+          prefijo="$"
+          valorLectura="$150.000"
+        >
+          <input appInput="num" type="number" />
+        </app-campo>
+        <app-campo
+          class="ocupa-2"
+          etiqueta="Texto en solo lectura"
+          ayuda="Con lecturaTexto, el valor se alinea a la izquierda, como un texto."
+          valorLectura="Bienes"
+          lecturaTexto
+        >
+          <input appInput type="text" />
+        </app-campo>
       </div>
     </div>
   </app-panel>
@@ -86,6 +185,7 @@
       <app-pestanas etiqueta="Ejemplo de pestañas" [opciones]="pestanas" [(seleccion)]="pestana" />
       <div class="fila">
         <app-segmentado etiqueta="Período" [opciones]="periodos" [(valor)]="periodo" />
+        <app-segmentado etiqueta="Nivel con cantidades" [opciones]="niveles" [(valor)]="nivel" />
         <button class="filtro" type="button">
           <span class="filtro__nombre">Filtro</span>Todos<app-icono nombre="chevron-abajo" />
         </button>
@@ -122,20 +222,230 @@
   </app-panel>
 
   <app-panel
+    titulo="Totales y atajos de teclado"
+    variante="seccion"
+    descripcion="Totales de una operación, con los renglones que componen el importe. Los atajos se informan junto al control que accionan y en la leyenda de la pantalla."
+  >
+    <div class="columna">
+      <app-totales
+        style="max-width: 320px"
+        [renglones]="[
+          { etiqueta: 'Subtotal', valor: '$10.000' },
+          { etiqueta: 'Descuentos', valor: '-$1.000' },
+        ]"
+        total="$9.000"
+        nota="Precios con IVA incluido."
+      />
+      <div class="fila">
+        <button appBoton="primario" type="button">Confirmar <app-tecla>F12</app-tecla></button>
+        <span class="t-sec">Tecla junto a un control <app-tecla>F8</app-tecla></span>
+      </div>
+      <app-atajos
+        [atajos]="[
+          { tecla: 'F2', accion: 'Buscar' },
+          { tecla: 'F12', accion: 'Confirmar' },
+          { tecla: 'Esc', accion: 'Quitar el último registro' },
+        ]"
+      />
+    </div>
+  </app-panel>
+
+  <app-panel
+    titulo="Línea editable de una venta"
+    variante="seccion"
+    descripcion="Campos de cantidad, precio unitario, descuento y fecha de una fila editable, dentro de una tabla compacta (mostrador, venta mayorista). El borde de error indica una cantidad mayor que el stock disponible."
+  >
+    <div class="fila">
+      <input
+        class="linea-venta__cantidad"
+        appInput="num"
+        tamanio="sm"
+        type="text"
+        aria-label="Cantidad"
+        value="2"
+      />
+      <span class="campo__control campo__control--prefijo">
+        <span class="campo__prefijo" aria-hidden="true">$</span>
+        <input
+          class="linea-venta__precio"
+          appInput="num"
+          tamanio="sm"
+          type="text"
+          aria-label="Precio unitario"
+          value="4.500"
+        />
+      </span>
+      <span class="campo__control campo__control--sufijo">
+        <input
+          class="linea-venta__descuento"
+          appInput="num"
+          tamanio="sm"
+          type="text"
+          aria-label="Porcentaje de descuento"
+          value="10"
+        />
+        <span class="campo__sufijo" aria-hidden="true">%</span>
+      </span>
+      <input
+        class="linea-venta__fecha"
+        appInput="num"
+        tamanio="sm"
+        type="date"
+        aria-label="Vencimiento"
+        value="2026-12-20"
+      />
+      <span class="linea-venta__falta">
+        <input
+          class="linea-venta__cantidad"
+          appInput="num"
+          tamanio="sm"
+          type="text"
+          aria-label="Cantidad mayor que el stock disponible"
+          value="12"
+        />
+      </span>
+    </div>
+  </app-panel>
+
+  <app-panel
+    titulo="Líneas de un documento"
+    variante="seccion"
+    descripcion="Una fila editable por línea, con controles de 32 px y las etiquetas solo para lectores de pantalla. Cuando el contenedor mide menos de 640 px, cada línea pasa a una tarjeta con sus etiquetas visibles. Al pie, «Agregar línea» a la izquierda y los totales a la derecha (orden de compra). Las líneas que pertenecen a otro registro van bajo una fila de grupo, y la que requiere atención lleva su aviso debajo (recepción)."
+  >
+    <div
+      class="lineas"
+      style="--lineas-columnas: 32px minmax(0, 1fr) 104px 168px 120px 32px"
+    >
+      <div class="lineas__tabla">
+        <div class="lineas__encabezado" aria-hidden="true">
+          <span class="lineas__num">N.º</span>
+          <span>Registro</span>
+          <span class="lineas__num">Cantidad</span>
+          <span class="lineas__num">Precio unitario</span>
+          <span class="lineas__num">Subtotal</span>
+          <span></span>
+        </div>
+        @for (linea of [controlLineaUno, controlLineaDos]; track $index; let i = $index) {
+          <div class="lineas__grupo">
+            <span class="lineas__grupo-titulo">Registro {{ i + 1 }}</span>
+            <span class="lineas__grupo-meta">Emitido el 02/12/2026; 1 línea pendiente</span>
+          </div>
+          <div
+            class="lineas__fila"
+            [class.lineas__fila--adv]="i === 1"
+            role="group"
+            [attr.aria-label]="'Línea ' + (i + 1)"
+          >
+            <span class="lineas__numero">{{ i + 1 }}</span>
+            <app-selector-referencia
+              class="lineas__celda--ancha"
+              [etiqueta]="'Registro de la línea ' + (i + 1)"
+              etiquetaOculta
+              tamanio="sm"
+              [fuente]="fuenteSimple"
+              [actual]="i === 0 ? actualReferencia : actualLinea"
+              [formControl]="linea"
+            />
+            <app-campo etiqueta="Cantidad">
+              <input appInput="num" type="number" [value]="i === 0 ? 24 : 0" />
+            </app-campo>
+            <app-campo
+              etiqueta="Precio unitario"
+              prefijo="$"
+              [error]="i === 1 ? 'Debe ser mayor que 0.' : null"
+            >
+              <input appInput="num" type="text" value="4.950" />
+            </app-campo>
+            <span class="lineas__cifra">
+              <span class="lineas__etiqueta">Subtotal</span>
+              <span>{{ i === 0 ? '$118.800' : '—' }}</span>
+            </span>
+            <span class="lineas__quitar">
+              <button
+                appBoton="neutro"
+                tamanio="sm"
+                soloIcono
+                type="button"
+                [attr.aria-label]="'Quitar la línea ' + (i + 1)"
+              >
+                <app-icono nombre="eliminar" [tamanio]="16" />
+              </button>
+            </span>
+            @if (i === 1) {
+              <p class="lineas__aviso t-peq">Para resolver</p>
+            }
+          </div>
+        }
+      </div>
+      <div class="lineas__pie">
+        <div class="lineas__agregar">
+          <button appBoton="terciario" tamanio="sm" type="button">
+            <app-icono nombre="mas" />Agregar línea
+          </button>
+          <p class="formulario__nota">Qué registros se pueden agregar y cuántas líneas admite el documento.</p>
+        </div>
+        <div class="lineas__totales">
+          <app-totales
+            [renglones]="[{ etiqueta: 'Unidades', valor: '24' }]"
+            etiquetaTotal="Total del documento"
+            total="$118.800"
+            nota="Una cuota de $118.800."
+          />
+        </div>
+      </div>
+    </div>
+  </app-panel>
+
+  <app-panel
+    titulo="Detalle con columna lateral"
+    variante="seccion"
+    descripcion="Pantalla de un registro: el contenido principal a la izquierda y, a la derecha, paneles de datos con sus pares de etiqueta y valor. Debajo de 960 px la columna lateral pasa debajo."
+  >
+    <div class="detalle">
+      <div class="detalle__principal">
+        <app-panel titulo="Contenido principal" meta="3 registros">
+          <p class="t-sec">Tabla, líneas o historial del registro.</p>
+        </app-panel>
+      </div>
+      <div class="detalle__lateral">
+        <app-panel titulo="Datos" sinRelleno>
+          <app-sello panel-acciones tono="exito">Activo</app-sello>
+          <dl class="datos">
+            <div>
+              <dt>Nombre o razón social</dt>
+              <dd>Bazar del Centro SRL</dd>
+            </div>
+            <div>
+              <dt>Condición frente al IVA</dt>
+              <dd>Responsable inscripto</dd>
+            </div>
+          </dl>
+        </app-panel>
+      </div>
+    </div>
+  </app-panel>
+
+  <app-panel
     titulo="Acciones de fila y de formulario"
     variante="seccion"
-    descripcion="Menú de acciones por fila y barra fija al pie del formulario."
+    descripcion="Menú de acciones por fila. El formulario completo, con cabecera compacta, pestañas por sección y barra de acciones fija al pie, tiene su propia página."
   >
     <div class="columna">
       <div class="fila">
         <span class="t-sec">Menú de acciones por fila</span>
         <app-menu-acciones etiqueta="Acciones del registro de ejemplo" [acciones]="accionesMenu" />
       </div>
-      <app-barra-acciones aviso="1 campo requiere corrección en Datos generales.">
-        <button appBoton="terciario" type="button">Cancelar</button>
-        <button appBoton="secundario" type="button">Acción secundaria</button>
-        <button appBoton="primario" type="button">Guardar cambios</button>
-      </app-barra-acciones>
+      <div class="fila">
+        <span class="t-sec">Menú con texto, detalle, estado y marca</span>
+        <app-menu-acciones
+          texto="Agregar a integración"
+          etiqueta="Agregar a integración"
+          [acciones]="accionesIntegracion"
+        />
+      </div>
+      <div class="fila">
+        <a appBoton="secundario" routerLink="/sistema/formulario">Ver el formulario de ejemplo</a>
+      </div>
     </div>
   </app-panel>
 
@@ -165,6 +475,65 @@
     </app-estado-vacio>
     <app-paginador tabla-pie [total]="0" [(pagina)]="pagina" [(tamanio)]="tamanio" />
   </app-tabla>
+
+  <!-- Solo en teléfono: las pestañas reparten los paneles de la página -->
+  <app-secciones-pagina #paginas etiqueta="Secciones de ejemplo" [secciones]="secciones" />
+  <div class="detalle">
+    <app-panel titulo="Panel principal" [appSeccionPagina]="paginas" seccion="principal">
+      <p>
+        En teléfono, cada panel se muestra en su pestaña. En escritorio y tablet, todos a la vista.
+      </p>
+    </app-panel>
+    <app-panel titulo="Panel lateral" sinRelleno [appSeccionPagina]="paginas" seccion="lateral">
+      <dl class="datos datos--en-linea">
+        <div>
+          <dt>Dato en línea</dt>
+          <dd>Valor</dd>
+        </div>
+      </dl>
+    </app-panel>
+  </div>
+
+  <div class="listado-detalle">
+    <app-tabla
+      etiqueta="Listado con detalle"
+      [columnas]="columnasDetalle"
+      [filas]="filasDetalle"
+      [claveFila]="claveFila"
+      densidad="compacta"
+      enPares
+      [grupoFila]="grupoDetalle"
+      activable
+      [(activa)]="activa"
+    >
+      <div tabla-herramientas class="tabla-herramientas tabla-herramientas--pares">
+        <span class="t-panel">Listado con detalle, compacto y agrupado</span>
+      </div>
+      <ng-template appCeldaGrupo="nombre" let-f let-filas="filas">
+        <span class="celda-principal">{{ f.grupo }}</span>
+        <span class="celda-secundaria">{{ filas.length }} registros</span>
+      </ng-template>
+      <ng-template appCeldaGrupo="importe" let-filas="filas">
+        <span class="num">{{ totalGrupo(filas) }}</span>
+      </ng-template>
+    </app-tabla>
+    @if (registroActivo(); as r) {
+      <app-panel-detalle
+        [titulo]="r.nombre ?? ''"
+        subtitulo="Registro de ejemplo"
+        (cerrar)="activa.set(null)"
+      >
+        <div class="panel-detalle__seccion">
+          <dl class="datos-par">
+            <dt>Estado</dt>
+            <dd>{{ r.estado }}</dd>
+            <dt>Cantidad</dt>
+            <dd class="num">{{ r.importe }}</dd>
+          </dl>
+        </div>
+      </app-panel-detalle>
+    }
+  </div>
 
   <app-panel titulo="Skeleton"><app-skeleton /></app-panel>
 </div>

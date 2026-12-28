@@ -1,0 +1,724 @@
+@if (venta(); as v) {
+  <app-cabecera compacta [titulo]="'Venta ' + v.numero" [bajada]="bajada()">
+    @if (estado(); as e) {
+      <app-sello cabecera-junto [tono]="e.tono">{{ e.texto }}</app-sello>
+    }
+    @if (puedeConfirmar()) {
+      <button
+        cabecera-acciones
+        appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="confirmarCobro()"
+      >
+        Confirmar cobro
+      </button>
+    }
+    @if (puedeFacturar()) {
+      <button
+        cabecera-acciones
+        appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="emitirFactura()"
+      >
+        Emitir factura
+      </button>
+    }
+    @if (puedeEmitirNota()) {
+      <button
+        cabecera-acciones
+        appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="emitirNota()"
+      >
+        Emitir nota de crédito
+      </button>
+    }
+    @if (puedeEditar()) {
+      <a cabecera-acciones appBoton="secundario" [routerLink]="['/ventas', v.id, 'editar']"
+        >Editar venta</a
+      >
+    }
+    @if (veDevoluciones()) {
+      <a
+        cabecera-acciones
+        appBoton="terciario"
+        routerLink="/ventas/devoluciones"
+        [queryParams]="{ ventaId: v.id }"
+        >Ver devoluciones</a
+      >
+    }
+    @if (puedeSolicitarDevolucion()) {
+      <a
+        cabecera-acciones
+        appBoton="secundario"
+        routerLink="/ventas/devoluciones/nueva"
+        [queryParams]="{ venta: v.id }"
+        >Solicitar devolución</a
+      >
+    }
+    @if (puedeCancelar()) {
+      <button
+        cabecera-acciones
+        appBoton="peligro"
+        type="button"
+        [disabled]="enCurso()"
+        (click)="cancelar()"
+      >
+        Cancelar venta
+      </button>
+    }
+  </app-cabecera>
+
+  @if (cobroRechazado()) {
+    <app-alerta
+      class="venta__aviso"
+      tono="error"
+      titulo="El cobro fue rechazado."
+      [rol]="rechazado() ? 'alert' : 'status'"
+    >
+      @if (puedeCobrar()) {
+        Seleccionar otro medio de pago en el panel Pago o cancelar la venta.
+      } @else {
+        La venta continúa pendiente de cobro.
+      }
+    </app-alerta>
+  } @else if (v.cobroEnProceso) {
+    <app-alerta class="venta__aviso" tono="info" rol="status" titulo="El cobro está en proceso.">
+      Confirmar el cobro cuando el procesador de pagos informe su resultado.
+    </app-alerta>
+  }
+  @if (rechazoFactura(); as motivo) {
+    <app-alerta
+      class="venta__aviso"
+      tono="error"
+      rol="status"
+      titulo="ARCA rechazó la última solicitud de la factura."
+    >
+      {{ motivo }}
+      @if (puedeFacturar()) {
+        La factura se solicita de nuevo con «Emitir factura», con los datos corregidos si
+        corresponde.
+      }
+    </app-alerta>
+  }
+  @if (errorAccion(); as mensaje) {
+    <app-alerta class="venta__aviso" tono="error" rol="alert">{{ mensaje }}</app-alerta>
+  }
+
+  @if (cambioEnTienda(); as fecha) {
+    <app-alerta
+      class="venta__aviso"
+      tono="info"
+      rol="status"
+      titulo="La compra cambió en Tiendanube después de editar la venta."
+    >
+      El cambio es del {{ fecha | fecha: 'hora' }} y la venta conserva los datos de la edición.
+      Verificar que se correspondan.
+    </app-alerta>
+  }
+
+  <app-secciones-pagina #paginas etiqueta="Secciones de la venta" [secciones]="secciones()" />
+
+  <div class="detalle">
+    <div class="detalle__principal">
+      <app-tabla
+        [appSeccionPagina]="paginas"
+        seccion="productos"
+        densidad="compacta"
+        enPares
+        etiqueta="Líneas de la venta"
+        [columnas]="columnas"
+        [filas]="lineas()"
+        [claveFila]="claveLinea"
+      >
+        <div tabla-herramientas class="panel__cab">
+          <h2 class="panel__titulo">Líneas de la venta</h2>
+          <span class="panel__meta">{{ resumenLineas() }}</span>
+        </div>
+
+        <ng-template appCelda="producto" let-l>
+          <span class="celda-principal">{{ l.producto }}</span>
+          <span class="celda-secundaria num"
+            >{{ l.codigoSku }}{{ atributosDe(l) ? ' · ' + atributosDe(l) : '' }}</span
+          >
+          @if (estadoDeLinea(l); as e) {
+            <app-sello class="venta__sello-linea" [tono]="e.tono">{{ e.texto }}</app-sello>
+          }
+        </ng-template>
+
+        <ng-template appCelda="precio" let-l>
+          <span class="num">{{ l.precioUnitarioVendido | ars }}</span>
+        </ng-template>
+
+        <ng-template appCelda="descuento" let-l>
+          @if (l.descuentoAplicado > 0) {
+            <span class="num">{{ l.descuentoAplicado | porcentaje: 2 }}</span>
+          } @else {
+            <span class="t-sec">Sin descuento</span>
+          }
+        </ng-template>
+
+        <ng-template appCelda="subtotal" let-l>
+          <span class="num celda-principal">{{ l.subtotal | ars }}</span>
+        </ng-template>
+
+        <div tabla-pie class="venta__totales">
+          <app-totales
+            [renglones]="renglones()"
+            [total]="v.totalNeto | ars"
+            [nota]="notaTotales()"
+          />
+        </div>
+      </app-tabla>
+
+      <ng-template #cabeceraHistorial>
+        @if (veMovimientos() && v.ediciones.length > 0) {
+          <app-segmentado
+            etiqueta="Historial de la venta"
+            [opciones]="opcionesHistorial"
+            [valor]="vistaHistorial()"
+            (valorChange)="elegirHistorial($event)"
+          />
+        } @else {
+          <h2 class="panel__titulo">
+            {{ vistaHistorial() === 'cambios' ? 'Historial de cambios' : 'Movimientos de stock' }}
+          </h2>
+        }
+      </ng-template>
+
+      @if (vistaHistorial() === 'cambios') {
+        <app-tabla
+          [appSeccionPagina]="paginas"
+          seccion="historial"
+          etiqueta="Historial de cambios de la venta"
+          densidad="compacta"
+          [columnas]="columnasCambios"
+          [filas]="cambios()"
+          [claveFila]="claveCambio"
+          [grupoFila]="edicionDe"
+        >
+          <div tabla-herramientas class="panel__cab">
+            <ng-container [ngTemplateOutlet]="cabeceraHistorial" />
+            <span class="panel__meta">{{ resumenCambios() }}</span>
+          </div>
+
+          <ng-template appCeldaGrupo="dato" let-c>
+            <span class="celda-principal num"
+              >{{ c.edicion.fecha | fecha: 'hora' }}, {{ c.edicion.usuario }}</span
+            >
+            <span class="celda-secundaria">Motivo: {{ c.edicion.motivo }}</span>
+          </ng-template>
+
+          <ng-template appCelda="dato" let-c>
+            {{ c.dato }}
+            @if (c.detalle) {
+              <span class="celda-secundaria">{{ c.detalle }}</span>
+            }
+          </ng-template>
+          <ng-template appCelda="anterior" let-c>
+            <span class="num t-sec">{{ c.anterior ?? sinValor(c) }}</span>
+          </ng-template>
+          <ng-template appCelda="nuevo" let-c>
+            <span class="num">{{ c.nuevo ?? sinValor(c) }}</span>
+          </ng-template>
+        </app-tabla>
+      } @else if (veMovimientos()) {
+        <app-tabla
+          [appSeccionPagina]="paginas"
+          seccion="historial"
+          enPares
+          etiqueta="Movimientos de stock de la venta"
+          densidad="compacta"
+          [columnas]="columnasMovimientos"
+          [filas]="filasMovimientos()"
+          [claveFila]="claveMovimiento"
+          [cargando]="movimientos.isLoading() && !movimientos.hasValue()"
+        >
+          <div tabla-herramientas class="panel__cab">
+            <ng-container [ngTemplateOutlet]="cabeceraHistorial" />
+            @if (resumenMovimientos(); as resumen) {
+              <span class="venta__movimientos-cab">
+                <span class="panel__meta">{{ resumen }}</span>
+                <a
+                  appBoton="terciario"
+                  tamanio="sm"
+                  routerLink="/inventario/stock/movimientos"
+                  [queryParams]="{ ventaId: v.id }"
+                  >Ver en el historial de stock</a
+                >
+              </span>
+            }
+          </div>
+
+          <ng-template appCelda="fecha" let-m>
+            <span class="num sin-corte">{{ m.fecha | fecha: 'hora' }}</span>
+          </ng-template>
+
+          <ng-template appCelda="variante" let-m>
+            <span class="celda-principal">{{ m.producto }}</span>
+            <span class="celda-secundaria num">{{ m.codigoSku }}</span>
+          </ng-template>
+
+          <ng-template appCelda="cantidad" let-m>
+            <span class="num" [class.venta__salida]="m.cantidad < 0">{{
+              cantidadConSigno(m.cantidad)
+            }}</span>
+          </ng-template>
+
+          @if (errorMovimientos(); as mensaje) {
+            <app-estado-vacio
+              tabla-vacia
+              icono="alerta"
+              titulo="No fue posible cargar los movimientos"
+              [texto]="mensaje"
+            >
+              <button
+                vacio-acciones
+                appBoton="secundario"
+                type="button"
+                (click)="movimientos.reload()"
+              >
+                Reintentar
+              </button>
+            </app-estado-vacio>
+          } @else {
+            <app-estado-vacio
+              tabla-vacia
+              titulo="Sin movimientos de stock"
+              [texto]="
+                deLaTienda()
+                  ? 'El stock de los productos se descuenta al registrarse el pago en Tiendanube.'
+                  : 'El stock de los productos se descuenta al confirmarse el cobro de la venta.'
+              "
+            />
+          }
+        </app-tabla>
+      }
+    </div>
+
+    <div class="detalle__lateral">
+      @if (deLaTienda()) {
+        <app-panel titulo="Tienda online" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
+          @if (estadoCompra(); as e) {
+            <app-sello panel-acciones [tono]="e.tono">{{ e.texto }}</app-sello>
+          }
+          @if (compra(); as c) {
+            <dl class="datos datos--en-linea">
+              <div>
+                <dt>Compra en Tiendanube</dt>
+                <dd class="venta__compra">
+                  <span class="num">N.º {{ c.numero }}</span>
+                  @if (c.url) {
+                    <a [href]="c.url" target="_blank" rel="noopener">Ver en Tiendanube</a>
+                  }
+                </dd>
+              </div>
+              @if (c.estado === 'CON_PROBLEMA' && c.motivo) {
+                <div>
+                  <dt>Motivo</dt>
+                  <dd class="venta__motivo">{{ c.motivo }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Medio informado por Tiendanube</dt>
+                <dd>{{ c.medioInformado ?? medios[c.medioPago] }}</dd>
+              </div>
+              <div>
+                <dt>Fecha de pago</dt>
+                <dd class="num">
+                  @if (c.fechaPago) {
+                    {{ c.fechaPago | fecha: 'hora' }}
+                  } @else {
+                    Pendiente
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Importada</dt>
+                <dd class="num">{{ c.fechaImportacion | fecha: 'hora' }}</dd>
+              </div>
+            </dl>
+          } @else if (compraTienda.isLoading()) {
+            <app-skeleton [anchos]="['70%', '50%', '60%']" />
+          } @else {
+            <p class="venta__sin-compra t-sec">
+              Los datos de la compra en Tiendanube no están disponibles.
+            </p>
+          }
+        </app-panel>
+      }
+
+      <app-panel titulo="Comprador" sinRelleno [appSeccionPagina]="paginas" seccion="comprador">
+        @if (v.clienteMayoristaId !== null && veFichaMayorista()) {
+          <a
+            panel-acciones
+            appBoton="terciario"
+            tamanio="sm"
+            [routerLink]="['/ventas/mayoristas', v.clienteMayoristaId]"
+            >Ver ficha</a
+          >
+        }
+        @if (sinComprador()) {
+          <p class="venta__sin-datos">Consumidor final, sin datos de identificación.</p>
+        } @else {
+          <dl class="datos datos--en-linea">
+            <div>
+              <dt>Nombre o razón social</dt>
+              <dd>{{ v.receptor.razonSocial ?? v.cliente ?? 'No informado' }}</dd>
+            </div>
+            @if (v.receptor.cuit) {
+              <div>
+                <dt>CUIT</dt>
+                <dd class="num">{{ v.receptor.cuit | cuit }}</dd>
+              </div>
+            }
+            @if (v.receptor.tipoDocumento && v.receptor.numeroDocumento) {
+              <div>
+                <dt>{{ documentos[v.receptor.tipoDocumento] }}</dt>
+                <dd class="num">{{ v.receptor.numeroDocumento }}</dd>
+              </div>
+            }
+            @if (v.receptor.condicionIva) {
+              <div>
+                <dt>Condición frente al IVA</dt>
+                <dd>{{ condiciones[v.receptor.condicionIva] }}</dd>
+              </div>
+            }
+            @if (v.receptor.domicilio) {
+              <div>
+                <dt>Domicilio comercial</dt>
+                <dd>{{ v.receptor.domicilio }}</dd>
+              </div>
+            }
+            @if (v.clienteMayoristaId !== null) {
+              <div>
+                <dt>Tipo de cliente</dt>
+                <dd><app-sello tono="marca">Mayorista</app-sello></dd>
+              </div>
+            }
+          </dl>
+        }
+      </app-panel>
+
+      @if (v.entrega; as entrega) {
+        <app-panel titulo="Entrega" sinRelleno [appSeccionPagina]="paginas" seccion="comprador">
+          @if (pedidoDeVenta(); as pedido) {
+            <a
+              panel-acciones
+              appBoton="terciario"
+              tamanio="sm"
+              [routerLink]="['/ventas/pedidos', pedido.id]"
+              >Ver pedido</a
+            >
+          }
+          <dl class="datos datos--en-linea">
+            <div>
+              <dt>Destinatario</dt>
+              <dd>{{ entrega.nombreDestinatario }}</dd>
+            </div>
+            @if (entrega.telefonoContacto) {
+              <div>
+                <dt>Teléfono de contacto</dt>
+                <dd class="num">{{ entrega.telefonoContacto }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Domicilio</dt>
+              <dd>{{ domicilioDe(entrega.direccion) }}</dd>
+            </div>
+            <div>
+              <dt>Localidad</dt>
+              <dd>{{ localidadDe(entrega.direccion) }}</dd>
+            </div>
+            <div>
+              <dt>Costo de envío</dt>
+              <dd class="num">{{ v.totalEnvio | ars }}</dd>
+            </div>
+            @if (pedidoDeVenta(); as pedido) {
+              <div>
+                <dt>Pedido</dt>
+                <dd>
+                  <app-sello [tono]="estadoPedido(pedido).tono">{{
+                    estadoPedido(pedido).texto
+                  }}</app-sello>
+                </dd>
+              </div>
+            }
+            @if (plazoArrepentimiento(); as plazo) {
+              <div>
+                <dt>Plazo de arrepentimiento</dt>
+                <dd class="num">{{ plazo }}</dd>
+              </div>
+            }
+          </dl>
+        </app-panel>
+      }
+
+      <app-panel titulo="Comprobantes" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
+        @if (facturacion(); as f) {
+          <app-sello panel-acciones [tono]="f.tono">{{ f.texto }}</app-sello>
+        }
+        @if (v.comprobantes.length === 0) {
+          <p class="venta__sin-datos">La venta no tiene comprobantes emitidos.</p>
+        } @else {
+          <ul class="venta__comprobantes">
+            @for (c of comprobantes(); track c.id) {
+              <li>
+                <div class="venta__comprobante-cab">
+                  <a class="celda-principal" [href]="urlDe(c)" target="_blank" rel="noopener">{{
+                    c.denominacion
+                  }}</a>
+                  <span class="num">{{
+                    (c.tipo === 'NOTA_CREDITO' ? -c.importeTotal : c.importeTotal) | ars
+                  }}</span>
+                </div>
+                <div class="venta__comprobante-pie">
+                  <span class="t-peq t-sec num">{{ c.fechaEmision | fecha: 'hora' }}</span>
+                  @if (c.tipoAutorizacion !== null) {
+                    <app-sello [tono]="autorizacionDe(c).tono">{{
+                      autorizacionDe(c).texto
+                    }}</app-sello>
+                  }
+                </div>
+                @if (c.tipoAutorizacion === 'SIN_AUTORIZACION') {
+                  @if (c.motivoRechazoAutorizacion; as motivo) {
+                    <p class="venta__comprobante-nota t-peq">{{ motivo }}</p>
+                  }
+                  @if (puedeAutorizar() || puedeAnular()) {
+                    <div class="venta__comprobante-accion">
+                      @if (puedeAutorizar()) {
+                        <button
+                          appBoton="terciario"
+                          tamanio="sm"
+                          type="button"
+                          [disabled]="enCurso()"
+                          (click)="reintentarAutorizacion(c)"
+                        >
+                          Reintentar autorización
+                        </button>
+                      }
+                      @if (puedeAnular()) {
+                        <button
+                          appBoton="terciario"
+                          tamanio="sm"
+                          type="button"
+                          [disabled]="enCurso()"
+                          (click)="anular(c)"
+                        >
+                          Anular
+                        </button>
+                      }
+                    </div>
+                  }
+                } @else if (c.codigoAutorizacion) {
+                  <p class="venta__comprobante-nota t-peq t-sec num">
+                    {{ c.tipoAutorizacion }} {{ c.codigoAutorizacion }}
+                  </p>
+                }
+                @if (detalleDeNota(c); as detalle) {
+                  <p class="venta__comprobante-nota t-peq t-sec num">{{ detalle }}</p>
+                }
+                @if (c.notaCredito?.reintegroPendiente) {
+                  <p class="venta__comprobante-nota t-peq">
+                    Reintegro pendiente: {{ c.notaCredito?.importeReintegro | ars }}
+                  </p>
+                  @if (puedeAnular()) {
+                    <div class="venta__comprobante-accion">
+                      <app-menu-acciones
+                        texto="Registrar reintegro"
+                        tamanio="sm"
+                        [etiqueta]="'Registrar el reintegro de ' + c.denominacion"
+                        [acciones]="accionesDeReintegro(c)"
+                        [deshabilitado]="enCurso()"
+                      />
+                    </div>
+                  }
+                }
+                @if (c.saldo !== null && c.saldo < c.importeTotal) {
+                  <p class="venta__comprobante-nota t-peq t-sec num">
+                    Saldo sin acreditar: {{ c.saldo | ars }}
+                  </p>
+                }
+                @if (admiteNota(c)) {
+                  <div class="venta__comprobante-accion">
+                    <a
+                      appBoton="terciario"
+                      tamanio="sm"
+                      [routerLink]="['/ventas', v.id, 'nota-de-credito']"
+                      >Emitir nota de crédito</a
+                    >
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </app-panel>
+
+      <app-panel titulo="Pago" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
+        @if (estadoPago(); as p) {
+          <app-sello panel-acciones [tono]="p.tono">{{ p.texto }}</app-sello>
+        }
+        <dl class="datos datos--en-linea">
+          <div>
+            <dt>Medio de pago</dt>
+            <dd>{{ medios[v.medioPago] }}</dd>
+          </div>
+          @if (deLaTienda()) {
+            <div>
+              <dt>Cobrado por</dt>
+              <dd>Tiendanube</dd>
+            </div>
+          }
+          <div>
+            <dt>{{ diferencia() === 0 ? 'Importe' : 'Total de la venta' }}</dt>
+            <dd class="num">{{ v.totalNeto | ars }}</dd>
+          </div>
+          @if (v.reintegrado > 0) {
+            @for (r of reintegros(); track r.id) {
+              <div>
+                <dt>Reintegrado el {{ r.fecha | fecha }}</dt>
+                <dd class="num">{{ -r.importe | ars }}</dd>
+              </div>
+            }
+            <div class="venta__diferencia">
+              <dt>Neto</dt>
+              <dd class="num">{{ v.cobrado - v.reintegrado | ars }}</dd>
+            </div>
+          }
+          @if (diferencia() !== 0) {
+            <div>
+              <dt>Cobrado</dt>
+              <dd class="num">{{ v.cobrado | ars }}</dd>
+            </div>
+            <div class="venta__diferencia">
+              <dt>{{ diferencia() > 0 ? 'A cobrar' : 'A devolver' }}</dt>
+              <dd class="num">{{ (diferencia() > 0 ? diferencia() : -diferencia()) | ars }}</dd>
+            </div>
+          }
+          @if (!v.entrega && plazoArrepentimiento(); as plazo) {
+            <div>
+              <dt>Plazo de arrepentimiento</dt>
+              <dd class="num">{{ plazo }}</dd>
+            </div>
+          }
+          @if (v.cuotas.length === 1) {
+            @if (v.cuotas[0].fechaPago; as fechaPago) {
+              <div>
+                <dt>Fecha de cobro</dt>
+                <dd class="num">{{ fechaPago | fecha: 'hora' }}</dd>
+              </div>
+            } @else {
+              <div>
+                <dt>Vencimiento</dt>
+                <dd class="num">{{ v.cuotas[0].fechaVencimiento | fecha }}</dd>
+              </div>
+              @if (v.cuotas[0].importeCobrado > 0) {
+                @if (diferencia() === 0) {
+                  <div>
+                    <dt>Cobrado</dt>
+                    <dd class="num">{{ v.cuotas[0].importeCobrado | ars }}</dd>
+                  </div>
+                }
+                <div>
+                  <dt>Saldo</dt>
+                  <dd class="num">{{ v.cuotas[0].saldo | ars }}</dd>
+                </div>
+              }
+            }
+          }
+        </dl>
+        @if (v.cuotas.length > 1) {
+          <ul class="venta__cuotas">
+            @for (cuota of v.cuotas; track cuota.id) {
+              <li>
+                <span>
+                  <span class="celda-principal">Cuota {{ cuota.numeroCuota }}</span>
+                  <span class="celda-secundaria num"
+                    >Vencimiento: {{ cuota.fechaVencimiento | fecha }}</span
+                  >
+                  @if (cuota.fechaPago === null && cuota.importeCobrado > 0) {
+                    <span class="celda-secundaria num"
+                      >Cobrado: {{ cuota.importeCobrado | ars }}. Saldo:
+                      {{ cuota.saldo | ars }}</span
+                    >
+                  }
+                  @if (cuota.importeAcreditado > 0) {
+                    <span class="celda-secundaria num"
+                      >Acreditado: {{ cuota.importeAcreditado | ars }}</span
+                    >
+                  }
+                </span>
+                <span class="venta__cuota-importe">
+                  <span class="num">{{ cuota.importe | ars }}</span>
+                  <app-sello [tono]="estadoDeCuota(cuota).tono">{{
+                    estadoDeCuota(cuota).texto
+                  }}</app-sello>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+        @if (puedeCobrar()) {
+          <div class="venta__otro-medio">
+            <label class="t-etiqueta" for="otro-medio">Cobrar con otro medio de pago</label>
+            <div class="venta__otro-medio-fila">
+              <select
+                id="otro-medio"
+                appInput
+                [value]="otroMedio()"
+                [disabled]="enCurso()"
+                (change)="elegirMedio($event)"
+              >
+                @for (opcion of opcionesMedio; track opcion[0]) {
+                  <option [value]="opcion[0]" [selected]="otroMedio() === opcion[0]">
+                    {{ opcion[1] }}
+                  </option>
+                }
+              </select>
+              <button
+                appBoton="primario"
+                type="button"
+                [cargando]="enCurso()"
+                [disabled]="enCurso()"
+                (click)="cobrarConOtroMedio()"
+              >
+                Cobrar
+              </button>
+            </div>
+          </div>
+        }
+      </app-panel>
+    </div>
+  </div>
+} @else if (errorCarga(); as mensaje) {
+  <app-cabecera compacta titulo="Venta" />
+  <app-panel>
+    @if (inexistente()) {
+      <app-estado-vacio
+        titulo="La venta no existe"
+        texto="El número consultado no corresponde a una venta registrada."
+      >
+        <a vacio-acciones appBoton="secundario" routerLink="/ventas">Volver al historial</a>
+      </app-estado-vacio>
+    } @else {
+      <app-estado-vacio icono="alerta" titulo="No fue posible cargar la venta" [texto]="mensaje">
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    }
+  </app-panel>
+} @else {
+  <app-cabecera compacta titulo="Venta" />
+  <div class="detalle">
+    <app-panel><app-skeleton [anchos]="['40%', '90%', '90%', '90%', '55%']" /></app-panel>
+    <app-panel><app-skeleton /></app-panel>
+  </div>
+}

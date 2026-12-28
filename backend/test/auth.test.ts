@@ -22,9 +22,14 @@ describe('POST /api/auth/login', () => {
       .expect(200);
 
     expect(respuesta.body).toEqual({
-      datos: { id: usuario.id, nombre: 'prueba', rol: 'Rol de prueba', permisos: ['stock:leer', 'parametros:editar'] },
+      datos: {
+        usuario: { id: usuario.id, nombre: 'prueba', rol: 'Rol de prueba', permisos: ['stock:leer', 'parametros:editar'] },
+        segundoFactor: false,
+      },
     });
-    const cookie = (respuesta.headers['set-cookie'] as unknown as string[])[0];
+    const cookies = respuesta.headers['set-cookie'] as unknown as string[];
+    expect(cookies).toHaveLength(1);
+    const cookie = cookies[0];
     expect(cookie).toMatch(/^access_token=/);
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');

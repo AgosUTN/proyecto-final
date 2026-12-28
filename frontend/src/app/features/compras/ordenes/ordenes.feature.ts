@@ -12,4 +12,12 @@ export const ordenesFeature: FeatureDef = {
       orden: 10,
     },
   ],
+  fichas: [
+    {
+      clave: 'orden-compra',
+      entidad: 'Orden de compra',
+      permiso: 'compras:gestionar',
+      componente: () => import('./pages/orden-compra-form-page').then((m) => m.default),
+    },
+  ],
 };

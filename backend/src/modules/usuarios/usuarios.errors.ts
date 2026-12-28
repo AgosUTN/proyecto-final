@@ -19,12 +19,17 @@ export const ERRORES = {
   PROPIO: {
     status: 409,
     code: 'USUARIO_PROPIO',
-    mensaje: 'Un usuario no puede eliminar ni desactivar su propia cuenta.',
+    mensaje: 'Un usuario no puede desactivar su propia cuenta.',
   },
   ULTIMO_ADMINISTRADOR: {
     status: 409,
     code: 'USUARIO_ULTIMO_ADMINISTRADOR',
     mensaje:
       'La operación dejaría al sistema sin usuarios activos con permiso para administrar usuarios y no puede realizarse.',
+  },
+  AUTENTICADOR_NO_ACTIVO: {
+    status: 409,
+    code: 'USUARIO_AUTENTICADOR_NO_ACTIVO',
+    mensaje: 'El usuario no tiene activa la verificación en dos pasos.',
   },
 } as const satisfies Record<string, DefinicionError>;

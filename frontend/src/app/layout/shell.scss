@@ -7,8 +7,24 @@
 
 .shell__lateral {
   flex: none;
+  width: var(--ancho-lateral);
+  overflow: hidden;
   background: var(--vidrio);
   border-right: 1px solid var(--borde);
+  transition:
+    width var(--t-lenta) var(--ease),
+    visibility var(--t-lenta);
+
+  // Oculta en escritorio: sin ancho y fuera del orden de foco; el contenido ocupa todo el ancho.
+  :host(.shell--lateral-oculto) & {
+    width: 0;
+    visibility: hidden;
+    border-right-width: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 
   app-sidebar {
     position: sticky;
@@ -48,10 +64,9 @@
 }
 
 .shell__menu {
-  display: none;
+  flex: none;
 
   @include m.hasta(md) {
-    display: inline-flex;
     width: var(--alto-control-lg);
     height: var(--alto-control-lg);
   }

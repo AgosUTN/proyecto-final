@@ -109,6 +109,7 @@ export default class CategoriasPage {
         this.filas().map((c) => [
           c.id,
           [
+            { etiqueta: 'Ver', alHacer: () => void this.router.navigate(['/config/categorias', c.id, 'ver']) },
             { etiqueta: 'Editar', alHacer: () => void this.router.navigate(['/config/categorias', c.id]) },
             { etiqueta: 'Eliminar', peligro: true, alHacer: () => this.eliminar(c) },
           ],

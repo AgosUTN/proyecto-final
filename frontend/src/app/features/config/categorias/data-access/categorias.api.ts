@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
+import { Paginado } from '@shared/data-access/api.types';
 import { crudApi } from '@shared/data-access/crud-api';
+import { ConsultaReferencia } from '@shared/ui';
 import { CategoriaAltaDto, CategoriaEdicionDto } from './models/categoria-alta.dto';
 import { CategoriaDetalleDto } from './models/categoria-detalle.dto';
 import { CategoriaFilaDto } from './models/categoria-fila.dto';
@@ -18,10 +20,8 @@ export class CategoriasApi {
   readonly actualizar = this.crud.actualizar;
   readonly eliminar = this.crud.eliminar;
 
-  /** Categorías activas cuyo nombre contiene el texto, para elegir la categoría padre. */
-  buscar(texto: string): Observable<CategoriaFilaDto[]> {
-    return this.crud
-      .listar({ pagina: 1, tamanio: 20, orden: 'nombre', q: texto })
-      .pipe(map((pagina) => pagina.datos));
+  /** Categorías activas cuyo nombre contiene el texto, para elegir la categoría padre (selector de referencia). */
+  buscar({ q, pagina, tamanio }: ConsultaReferencia): Observable<Paginado<CategoriaFilaDto>> {
+    return this.crud.listar({ pagina, tamanio, orden: 'nombre', q });
   }
 }

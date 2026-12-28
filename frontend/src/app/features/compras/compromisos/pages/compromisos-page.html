@@ -1,0 +1,185 @@
+<app-cabecera titulo="Compromisos de pago" [bajada]="bajada()" />
+
+<app-pestanas
+  class="compromisos__secciones"
+  etiqueta="Secciones de compromisos de pago"
+  [opciones]="secciones"
+  seleccion="compromisos"
+  (seleccionChange)="irA($event)"
+/>
+
+@if (errorAccion(); as mensaje) {
+  <app-alerta
+    class="compromisos__error"
+    tono="error"
+    rol="alert"
+    titulo="La acción no se completó."
+    >{{ mensaje }}</app-alerta
+  >
+}
+
+<app-tabla
+  etiqueta="Compromisos de pago a proveedores"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-compromiso"
+      >Buscar por número de factura, proveedor o CUIT</label
+    >
+    <input
+      id="buscar-compromiso"
+      class="compromisos__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por factura, proveedor o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-estado">Filtrar por estado</label>
+    <select
+      id="filtro-estado"
+      class="compromisos__selector"
+      appInput
+      [value]="filtro('estado')"
+      (change)="filtrar('estado', $event)"
+    >
+      <option value="">Todos los estados</option>
+      @for (opcion of situaciones; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estado') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+    <select
+      id="filtro-proveedor"
+      class="compromisos__selector compromisos__selector--ancho"
+      appInput
+      [value]="filtro('proveedorId')"
+      (change)="filtrar('proveedorId', $event)"
+    >
+      <option value="">Todos los proveedores</option>
+      @for (p of opcionesProveedor(); track p.id) {
+        <option [value]="p.id" [selected]="filtro('proveedorId') === '' + p.id">
+          {{ p.razonSocial }}
+        </option>
+      }
+    </select>
+    <label class="compromisos__fecha">
+      <span class="t-peq">Vence desde</span>
+      <input
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="filtro('desde')"
+        [max]="filtro('hasta')"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="compromisos__fecha">
+      <span class="t-peq">Vence hasta</span>
+      <input
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="filtro('hasta')"
+        [min]="filtro('desde')"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="compromisos__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="titulo" let-c>
+    <a class="celda-principal num sin-corte" [routerLink]="['/compras/compromisos', c.id, 'ver']">{{
+      c.identificador
+    }}</a>
+  </ng-template>
+
+  <ng-template appCelda="vencimiento" let-c>
+    <span class="num sin-corte">{{ c.fechaVencimiento | fecha }}</span>
+  </ng-template>
+
+  <ng-template appCelda="estado" let-c>
+    <span class="compromisos__estados">
+      @for (estado of estadosDe(c); track estado.texto) {
+        <app-sello [tono]="estado.tono">{{ estado.texto }}</app-sello>
+      }
+    </span>
+  </ng-template>
+
+  <ng-template appCelda="monto" let-c>
+    <span class="num">{{ c.montoTotal | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="interes" let-c>
+    <span class="num">{{ c.interesMora ? (c.interesMora | ars) : '—' }}</span>
+  </ng-template>
+
+  <ng-template appCelda="pendiente" let-c>
+    <span class="num celda-principal">{{ c.montoPendiente | ars }}</span>
+  </ng-template>
+
+  <ng-template appAccionesFila let-c>
+    <app-menu-acciones
+      [etiqueta]="'Acciones del compromiso ' + c.identificador"
+      [acciones]="menu().get(c.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los compromisos de pago"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún compromiso coincide con los filtros"
+      texto="Ajustar la búsqueda, el estado, el proveedor o las fechas, o quitar los filtros para ver todos los compromisos."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin compromisos de pago"
+      texto="Cada factura de proveedor genera sus compromisos, uno por cuota, cuando queda imputada."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="/compras/facturas"
+        >Ir a facturas de proveedor</a
+      >
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

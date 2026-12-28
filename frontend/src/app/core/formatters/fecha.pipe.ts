@@ -19,14 +19,20 @@ const FECHA_Y_HORA = new Intl.DateTimeFormat('es-AR', {
   timeZone: ZONA,
 });
 
+/** Día calendario sin hora (`AAAA-MM-DD`), como el vencimiento de una cuota: no se convierte de zona. */
+const DIA_CALENDARIO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 /**
  * Fecha con formato argentino: {{ venta.fecha | fecha }} → `14/11/2026`;
  * {{ venta.fecha | fecha: 'hora' }} → `14/11/2026 18:30`. Sin valor, devuelve una cadena vacía.
+ * Un día calendario (`2026-11-20`) se muestra tal cual: {{ cuota.fechaVencimiento | fecha }} → `20/11/2026`.
  */
 @Pipe({ name: 'fecha' })
 export class FechaPipe implements PipeTransform {
   transform(valor: string | Date | null | undefined, formato: 'fecha' | 'hora' = 'fecha'): string {
     if (valor == null || valor === '') return '';
+    const dia = typeof valor === 'string' ? DIA_CALENDARIO.exec(valor) : null;
+    if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`;
     const fecha = valor instanceof Date ? valor : new Date(valor);
     if (Number.isNaN(fecha.getTime())) return '';
     return (formato === 'hora' ? FECHA_Y_HORA : SOLO_FECHA).format(fecha).replace(',', '');

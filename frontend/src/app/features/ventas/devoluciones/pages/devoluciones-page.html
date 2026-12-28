@@ -1,0 +1,131 @@
+<app-cabecera titulo="Devoluciones" [bajada]="bajada()">
+  @if (registra()) {
+    <a cabecera-acciones appBoton="primario" routerLink="nueva">Solicitar devolución</a>
+  }
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Devoluciones registradas"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-devolucion"
+      >Buscar por número de devolución, número de venta, producto o SKU</label
+    >
+    <input
+      id="buscar-devolucion"
+      class="devoluciones__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por devolución, venta o producto"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-estado">Filtrar por estado</label>
+    <select
+      id="filtro-estado"
+      class="devoluciones__selector"
+      appInput
+      [value]="filtro('estado')"
+      (change)="filtrar('estado', $event)"
+    >
+      <option value="">Todos los estados</option>
+      @for (opcion of opcionesEstado; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estado') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-motivo">Filtrar por motivo</label>
+    <select
+      id="filtro-motivo"
+      class="devoluciones__selector"
+      appInput
+      [value]="filtro('motivo')"
+      (change)="filtrar('motivo', $event)"
+    >
+      <option value="">Todos los motivos</option>
+      @for (opcion of opcionesMotivo; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('motivo') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    @if (filtro('ventaId')) {
+      <button appBoton="terciario" type="button" (click)="quitarFiltros()">
+        Ver todas las ventas
+      </button>
+    }
+  </div>
+
+  <ng-template appCelda="fechaDevolucion" let-d>
+    <a class="celda-principal num sin-corte" [routerLink]="[d.id]">{{ d.numero }}</a>
+    <span class="celda-secundaria num sin-corte"
+      >{{ d.venta }} · {{ d.fechaDevolucion | fecha }}</span
+    >
+  </ng-template>
+
+  <ng-template appCelda="producto" let-d>
+    <span class="celda-principal">{{ varianteDe(d) }}</span>
+    <span class="celda-secundaria num">{{ d.codigoSku }}</span>
+  </ng-template>
+
+  <ng-template appCelda="motivo" let-d>{{ motivoDe(d) }}</ng-template>
+
+  <ng-template appCelda="importe" let-d>
+    <span class="num">{{ importeDe(d) | ars }}</span>
+  </ng-template>
+
+  <ng-template appCelda="estado" let-d>
+    <app-sello [tono]="estadoDe(d).tono">{{ estadoDe(d).texto }}</app-sello>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las devoluciones"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna devolución coincide con los filtros"
+      texto="Ajustar la búsqueda, el estado o el motivo, o quitar los filtros para ver todas las devoluciones."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin devoluciones registradas"
+      texto="Una devolución se solicita sobre una venta entregada, desde su detalle o desde esta pantalla. Cada solicitud se evalúa, se recibe la mercadería y se procesa el reintegro."
+    >
+      @if (registra()) {
+        <a vacio-acciones appBoton="secundario" routerLink="nueva">Solicitar devolución</a>
+      }
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

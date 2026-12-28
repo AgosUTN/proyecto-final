@@ -1,0 +1,18 @@
+.pedido__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+// Importe de las líneas al pie de la tabla, alineado con la columna de subtotales
+.pedido__pie {
+  display: flex;
+  gap: var(--esp-4);
+  justify-content: flex-end;
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--borde);
+}
+
+// Acceso al ajuste manual de la variante, debajo de su código (RNS-ENV-13)
+.pedido__ajuste {
+  display: inline-block;
+  margin-top: var(--esp-1);
+}

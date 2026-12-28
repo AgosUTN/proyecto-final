@@ -12,4 +12,19 @@ export const usuariosFeature: FeatureDef = {
       orden: 10,
     },
   ],
+  fichas: [
+    {
+      clave: 'usuario',
+      entidad: 'Usuario',
+      permiso: 'usuarios:administrar',
+      componente: () => import('./pages/usuario-form-page').then((m) => m.default),
+    },
+    {
+      clave: 'rol',
+      entidad: 'Rol',
+      permiso: 'usuarios:administrar',
+      componente: () => import('./pages/rol-form-page').then((m) => m.default),
+      ubicacion: 'Configuración › Usuarios y roles › Roles',
+    },
+  ],
 };

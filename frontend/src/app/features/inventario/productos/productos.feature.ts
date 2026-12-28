@@ -12,4 +12,12 @@ export const productosFeature: FeatureDef = {
       orden: 10,
     },
   ],
+  fichas: [
+    {
+      clave: 'producto',
+      entidad: 'Producto',
+      permiso: 'productos:leer',
+      componente: () => import('./pages/producto-form-page').then((m) => m.default),
+    },
+  ],
 };

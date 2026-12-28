@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   AccionMenu,
   Alerta,
+  Atajos,
   Autocompletar,
-  BarraAcciones,
   Boton,
   Cabecera,
   Campo,
   ChipFiltro,
+  CeldaGrupo,
   ColumnaTabla,
   DialogoService,
   Drawer,
@@ -20,13 +22,21 @@ import {
   OrdenTabla,
   Paginador,
   Panel,
+  PanelDetalle,
   Pestanas,
   Segmentado,
+  SelectorReferencia,
   Sello,
   Skeleton,
   Tabla,
   ToastService,
+  Tecla,
+  Totales,
+  SeccionDePagina,
+  SeccionPagina,
+  SeccionesPagina,
 } from '@shared/ui';
+import { fuenteEjemplo, registroEjemplo } from '../ejemplos';
 
 /** Ejemplo de drawer para la guía. */
 @Component({
@@ -45,6 +55,10 @@ class DrawerEjemplo {}
 
 interface FilaEjemplo {
   id: number;
+  grupo?: string;
+  nombre?: string;
+  estado?: string;
+  importe?: number;
 }
 
 /**
@@ -56,9 +70,9 @@ interface FilaEjemplo {
   selector: 'app-sistema',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     Alerta,
     Autocompletar,
-    BarraAcciones,
     Boton,
     Cabecera,
     Campo,
@@ -69,11 +83,19 @@ interface FilaEjemplo {
     MenuAcciones,
     Paginador,
     Panel,
+    PanelDetalle,
     Pestanas,
+    SeccionDePagina,
+    SeccionesPagina,
     Segmentado,
+    SelectorReferencia,
     Sello,
     Skeleton,
     Tabla,
+    CeldaGrupo,
+    Totales,
+    Atajos,
+    Tecla,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -106,12 +128,43 @@ export default class SistemaPage {
     { id: 'c', etiqueta: 'Tercera' },
   ];
   protected readonly pestana = signal('a');
+  protected readonly secciones: SeccionPagina[] = [
+    { id: 'principal', etiqueta: 'Principal' },
+    { id: 'lateral', etiqueta: 'Lateral' },
+  ];
   protected readonly periodos = [
     { valor: 'semana', etiqueta: 'Semana' },
     { valor: 'mes', etiqueta: 'Mes' },
     { valor: 'anio', etiqueta: 'Año' },
   ];
   protected readonly periodo = signal('semana');
+  protected readonly niveles = [
+    { valor: '', etiqueta: 'Todo', cuenta: 1086 },
+    { valor: 'error', etiqueta: 'Con problema', cuenta: 14, tono: 'error' as const },
+    { valor: 'adv', etiqueta: 'Con atención', cuenta: 23, tono: 'adv' as const },
+  ];
+  protected readonly nivel = signal('');
+
+  /** Menú con texto: opciones con detalle, sello de estado, marca y separador (agregar a una integración). */
+  protected readonly accionesIntegracion: AccionMenu[] = [
+    {
+      etiqueta: 'Tiendanube',
+      detalle: 'Agregado el 10/12/2026',
+      sello: { texto: 'Publicado', tono: 'exito' },
+      marcada: true,
+      alHacer: () => this.toasts.info('Acción «Tiendanube» seleccionada.'),
+    },
+    {
+      etiqueta: 'Ver en Integraciones',
+      separada: true,
+      alHacer: () => this.toasts.info('Acción «Ver en Integraciones» seleccionada.'),
+    },
+    {
+      etiqueta: 'Quitar de Tiendanube',
+      peligro: true,
+      alHacer: () => this.toasts.info('Acción «Quitar de Tiendanube» seleccionada.'),
+    },
+  ];
 
   protected readonly accionesMenu: AccionMenu[] = [
     { etiqueta: 'Editar', alHacer: () => this.toasts.info('Acción «Editar» seleccionada.') },
@@ -125,15 +178,53 @@ export default class SistemaPage {
   protected readonly opcionesAuto = signal(this.todasOpciones);
   protected readonly controlAuto = new FormControl<number | null>(null);
 
+  protected readonly fuenteSimple = fuenteEjemplo();
+  protected readonly fuenteRestringida = fuenteEjemplo({
+    paginada: true,
+    descripcion: 'Registros activos. El segundo no se puede elegir.',
+    noElegible: (r) => (r.id === 2 ? 'En uso' : null),
+  });
+  protected readonly actualReferencia = registroEjemplo(1);
+  protected readonly actualesMultiples = [registroEjemplo(1), registroEjemplo(3)];
+  protected readonly controlReferencia = new FormControl<number | null>(1);
+  protected readonly controlRestringido = new FormControl<number | null>(null);
+  protected readonly controlMultiple = new FormControl<number[]>([3]);
+  protected readonly controlLectura = new FormControl<number | null>(1);
+  protected readonly controlMultipleLectura = new FormControl<number[]>([1, 3]);
+  protected readonly controlChico = new FormControl<number | null>(1);
+  protected readonly actualLinea = registroEjemplo(3);
+  protected readonly controlLineaUno = new FormControl<number | null>(1);
+  protected readonly controlLineaDos = new FormControl<number | null>(3);
+
   protected readonly columnas: ColumnaTabla<FilaEjemplo>[] = [
     { clave: 'nombre', encabezado: 'Nombre', ordenable: true, principal: true },
     { clave: 'estado', encabezado: 'Estado' },
     { clave: 'importe', encabezado: 'Importe', alinear: 'fin', ordenable: true },
+    // No se muestra en tablet (de 640 a 959 px)
+    { clave: 'grupo', encabezado: 'Grupo', ocultaEnTablet: true, valor: (f) => f.grupo ?? '—' },
   ];
   protected readonly filas: FilaEjemplo[] = [];
   protected readonly claveFila = (f: FilaEjemplo) => f.id;
   protected readonly cargando = signal(false);
   protected readonly orden = signal<OrdenTabla | null>({ clave: 'nombre', direccion: 'asc' });
+  protected readonly filasDetalle: FilaEjemplo[] = [
+    { id: 1, grupo: 'Primer grupo', nombre: 'Primer registro', estado: 'Con stock', importe: 25 },
+    { id: 2, grupo: 'Primer grupo', nombre: 'Segundo registro', estado: 'Stock bajo', importe: 4 },
+    { id: 3, grupo: 'Segundo grupo', nombre: 'Tercer registro', estado: 'Con stock', importe: 12 },
+  ];
+  /** Filas consecutivas del mismo grupo bajo una fila de grupo, con su total. */
+  protected readonly grupoDetalle = (f: FilaEjemplo) => f.grupo ?? '';
+  protected readonly totalGrupo = (filas: FilaEjemplo[]) =>
+    filas.reduce((suma, f) => suma + (f.importe ?? 0), 0);
+  protected readonly activa = signal<number | string | null>(2);
+  protected readonly registroActivo = computed(
+    () => this.filasDetalle.find((f) => f.id === this.activa()) ?? null,
+  );
+  protected readonly columnasDetalle: ColumnaTabla<FilaEjemplo>[] = [
+    { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (f) => f.nombre },
+    { clave: 'importe', encabezado: 'Cantidad', alinear: 'fin', valor: (f) => f.importe },
+    { clave: 'estado', encabezado: 'Estado', secundaria: true, valor: (f) => f.estado },
+  ];
   protected readonly pagina = signal(1);
   protected readonly tamanio = signal(25);
 

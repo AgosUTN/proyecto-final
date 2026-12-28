@@ -1,0 +1,142 @@
+<app-cabecera titulo="Recepciones" [bajada]="bajada()" />
+
+<app-pestanas
+  class="recepciones__secciones"
+  etiqueta="Secciones de recepciones"
+  [opciones]="secciones"
+  seleccion="incidencias"
+  (seleccionChange)="irA($event)"
+/>
+
+<app-tabla
+  etiqueta="Incidencias sin resolver"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [grupoFila]="grupoFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+>
+  @if (filtraProveedor()) {
+    <div tabla-herramientas class="tabla-herramientas">
+      <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+      <select
+        #proveedor
+        id="filtro-proveedor"
+        class="recepciones__selector"
+        appInput
+        [value]="proveedorId()"
+        (change)="filtrarProveedor(proveedor.value)"
+      >
+        <option value="">Todos los proveedores</option>
+        @for (p of opcionesProveedor(); track p.id) {
+          <option [value]="p.id" [selected]="proveedorId() === '' + p.id">
+            {{ p.razonSocial }}
+          </option>
+        }
+      </select>
+    </div>
+  }
+  @if (recepcionId()) {
+    <div tabla-herramientas class="recepciones__chips">
+      <app-chip-filtro (quitar)="quitarRecepcion()">{{ nombreRecepcion() }}</app-chip-filtro>
+    </div>
+  }
+  @if (errorAccion(); as mensaje) {
+    <div tabla-herramientas class="recepciones__aviso">
+      <app-alerta tono="error" rol="alert" titulo="La incidencia no se resolvió.">{{
+        mensaje
+      }}</app-alerta>
+    </div>
+  }
+  @if (ordenCerrable(); as orden) {
+    <div tabla-herramientas class="recepciones__aviso">
+      <app-alerta
+        tono="info"
+        rol="status"
+        [titulo]="'La orden ' + orden.numeroOrden + ' queda parcialmente recibida.'"
+      >
+        Cuando no se esperan más entregas, se cierra con faltante desde su ficha.
+        <a [routerLink]="['/compras/ordenes', orden.id, 'ver']">Ver orden de compra</a>
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCeldaGrupo="variante" let-i>
+    <span class="recepciones__grupo">
+      <a
+        class="celda-principal num"
+        [routerLink]="['/inventario/recepciones', i.recepcionId, 'ver']"
+        >Remito {{ i.numeroRemito }}</a
+      >
+      <span class="t-peq t-sec">{{ i.proveedor }}, {{ i.fechaRecepcion | fecha }}</span>
+    </span>
+  </ng-template>
+
+  <ng-template appCelda="variante" let-i>
+    <span class="celda-principal">{{ nombreVariante(i) }}</span>
+    <span class="celda-secundaria num">{{ i.codigoSku }}</span>
+  </ng-template>
+
+  <ng-template appCelda="orden" let-i>
+    @if (i.orden; as orden) {
+      @if (veOrdenes()) {
+        <a class="num sin-corte" [routerLink]="['/compras/ordenes', orden.id, 'ver']">{{
+          orden.numeroOrden
+        }}</a>
+      } @else {
+        <span class="num sin-corte">{{ orden.numeroOrden }}</span>
+      }
+    } @else {
+      <span class="t-sec">Sin orden</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="incidencia" let-i>
+    <app-sello [tono]="estadoDe(i).tono">{{ estadoDe(i).texto }}</app-sello>
+  </ng-template>
+
+  <ng-template appAccionesFila let-i>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + nombreVariante(i)"
+      [acciones]="menu().get(i.lineaId) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las incidencias"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna incidencia sin resolver coincide con los filtros"
+      texto="Quitar los filtros para ver todas las incidencias."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin incidencias para resolver"
+      texto="Las unidades no conformes y los faltantes según el remito figuran en esta sección al registrar cada recepción."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

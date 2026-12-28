@@ -20,10 +20,43 @@ describe('Administrador inicial', () => {
     expect(body.datos).toMatchObject({ nombre: 'admin', rol: 'Administrador', permisos: [...PERMISOS] });
   });
 
+  it('RNS-ROL-01: crea los roles de referencia con sus permisos, y el gerente con todos', async () => {
+    await asegurar(datos);
+    const roles = await contexto.orm.em.fork().find(Rol, {}, { orderBy: { id: 'asc' } });
+    expect(roles.map((rol) => rol.nombre)).toEqual([
+      'Administrador',
+      'Gerente',
+      'Vendedor',
+      'Operario de depósito',
+      'Administrativo',
+    ]);
+    const permisos = Object.fromEntries(roles.map((rol) => [rol.nombre, rol.permisos]));
+    expect(permisos['Gerente']).toEqual([...PERMISOS]);
+    expect(permisos['Gerente']).toEqual(
+      expect.arrayContaining(['compras:aprobar-tolerancia', 'compras:registrar-sin-orden']),
+    );
+    expect(permisos['Vendedor']).toContain('ventas:registrar');
+    expect(permisos['Vendedor']).not.toContain('proveedores:gestionar');
+    expect(permisos['Operario de depósito']).toEqual(expect.arrayContaining(['stock:ajustar', 'pedidos:gestionar']));
+    expect(permisos['Administrativo']).toEqual(expect.arrayContaining(['compras:gestionar', 'recepciones:resolver']));
+    for (const rol of roles) expect(PERMISOS).toEqual(expect.arrayContaining(rol.permisos));
+  });
+
+  it('no repite un rol de referencia que ya existe con ese nombre', async () => {
+    const em = contexto.orm.em.fork();
+    em.create(Rol, { nombre: 'vendedor', descripcion: 'Propio.', permisos: ['panel:leer'] });
+    await em.flush();
+    await asegurar(datos);
+    const vendedores = await contexto.orm.em.fork().find(Rol, { nombre: 'Vendedor' });
+    expect(vendedores).toHaveLength(1);
+    expect(vendedores[0].permisos).toEqual(['panel:leer']);
+  });
+
   it('no modifica nada si ya existen usuarios', async () => {
     await crearUsuario(contexto.orm);
     expect(await asegurar(datos)).toBe('existente');
     expect(await contexto.orm.em.fork().count(Usuario, {})).toBe(1);
+    expect(await contexto.orm.em.fork().count(Rol, {})).toBe(1);
   });
 
   it('informa que faltan los datos si la base no tiene usuarios', async () => {

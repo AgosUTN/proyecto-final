@@ -1,0 +1,80 @@
+@use 'mixins' as m;
+
+.nota {
+  @include m.desde(lg) {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.nota__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.nota__cab {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-3) var(--esp-5);
+}
+
+.nota__cab--panel {
+  border-bottom: 1px solid var(--borde);
+}
+
+.nota__envio {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-3) var(--esp-5);
+  border-top: 1px solid var(--borde);
+}
+
+.nota__envio-nota {
+  display: block;
+  // Alineada con el texto de la casilla
+  padding-left: 26px;
+}
+
+.nota__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.nota__saldos {
+  margin: 0;
+  padding: 0;
+}
+
+.nota__destacado {
+  dt,
+  dd {
+    font: var(--t-cuerpo-medio);
+    color: var(--carbon-900);
+  }
+}
+
+.nota__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.nota__etiqueta {
+  font: var(--t-etiqueta);
+  color: var(--carbon-900);
+}
+
+.nota__ayuda {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.nota__ayuda--error {
+  color: var(--error);
+}

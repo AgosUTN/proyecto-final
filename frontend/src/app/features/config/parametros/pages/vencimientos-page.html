@@ -1,0 +1,76 @@
+<app-cabecera titulo="Parámetros" [bajada]="bajada()" />
+
+<app-pestanas
+  class="secciones"
+  etiqueta="Secciones de parámetros"
+  controla="vencimientos-compromisos"
+  [opciones]="secciones"
+  [seleccion]="'vencimientos'"
+  (seleccionChange)="irA($event)"
+/>
+
+<div id="vencimientos-compromisos">
+  @if (errorCarga(); as mensaje) {
+    <div class="panel">
+      <app-estado-vacio
+        icono="alerta"
+        titulo="No fue posible cargar la configuración de los vencimientos"
+        [texto]="mensaje"
+      >
+        <button vacio-acciones appBoton="secundario" type="button" (click)="detalle.reload()">
+          Reintentar
+        </button>
+      </app-estado-vacio>
+    </div>
+  } @else {
+    <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      @if (errorAccion(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="Los cambios no se guardaron.">{{
+          mensaje
+        }}</app-alerta>
+      }
+
+      <section class="ficha" aria-labelledby="vencimientos-titulo">
+        <div class="ficha__cuerpo formulario__campos">
+          <h2 id="vencimientos-titulo" class="t-panel">Vencimientos de compromisos de pago</h2>
+          <p class="formulario__intro">
+            Las cuotas sin pago que vencen dentro de este plazo figuran como «Por vencer» en los
+            compromisos de pago, en la agenda de vencimientos y en el aviso del menú.
+          </p>
+          @if (detalle.isLoading() && !configuracion()) {
+            <app-skeleton [anchos]="['40%']" />
+          } @else {
+            <div class="grilla-campos grilla-campos--3">
+              <app-campo
+                etiqueta="Anticipación del aviso"
+                sufijo="días"
+                obligatorio
+                [ayuda]="'De 0 a ' + diasMaximos + '. Con 0, se informa el día del vencimiento.'"
+                [error]="error()"
+              >
+                <input
+                  appInput="num"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  [max]="diasMaximos"
+                  step="1"
+                  formControlName="diasAnticipacionVencimientos"
+                />
+              </app-campo>
+              @if (configuracion(); as c) {
+                <p class="formulario__nota ocupa-todo">
+                  Última modificación: {{ c.fechaUltimaModificacion | fecha: 'hora' }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <app-barra-acciones [aviso]="aviso()">
+        <button appBoton="primario" type="submit" [cargando]="guardando()">Guardar cambios</button>
+      </app-barra-acciones>
+    </form>
+  }
+</div>

@@ -126,6 +126,7 @@ export default class UsuariosPage {
     { clave: 'nombreUsuario', encabezado: 'Usuario', ordenable: true, principal: true },
     { clave: 'rol', encabezado: 'Rol', valor: (u) => u.rol },
     { clave: 'ultimoAcceso', encabezado: 'Último acceso', ordenable: true },
+    { clave: 'verificacion', encabezado: 'Verificación en dos pasos', secundaria: true },
     { clave: 'estado', encabezado: 'Estado' },
   ];
   protected readonly claveFila = (u: UsuarioFilaDto) => u.id;
@@ -156,16 +157,28 @@ export default class UsuariosPage {
         u.id,
         [
           {
+            etiqueta: 'Ver',
+            alHacer: () => void this.router.navigate(['/config/usuarios', u.id, 'ver']),
+          },
+          {
             etiqueta: 'Editar',
             alHacer: () => void this.router.navigate(['/config/usuarios', u.id]),
           },
           { etiqueta: 'Restablecer contraseña', alHacer: () => this.restablecer(u) },
+          ...(u.autenticadorActivo
+            ? [
+                {
+                  etiqueta: 'Desactivar verificación en dos pasos',
+                  alHacer: () => this.desactivarAutenticador(u),
+                },
+              ]
+            : []),
           u.activo
             ? {
-                etiqueta: 'Eliminar',
+                etiqueta: 'Desactivar',
                 peligro: true,
                 deshabilitada: u.id === propio,
-                alHacer: () => this.eliminar(u),
+                alHacer: () => this.desactivar(u),
               }
             : { etiqueta: 'Reactivar', alHacer: () => this.reactivar(u) },
         ],
@@ -227,15 +240,41 @@ export default class UsuariosPage {
       });
   }
 
-  private eliminar(usuario: UsuarioFilaDto): void {
+  private desactivarAutenticador(usuario: UsuarioFilaDto): void {
     this.errorAccion.set(null);
     this.dialogo
       .confirmar({
-        titulo: 'Eliminar usuario',
+        titulo: 'Desactivar verificación en dos pasos',
         mensaje:
-          `El usuario «${usuario.nombreUsuario}» perderá el acceso al sistema de inmediato. Si ya inició sesión ` +
-          'alguna vez, quedará desactivado y podrá reactivarse.',
-        accion: 'Eliminar usuario',
+          `El usuario «${usuario.nombreUsuario}» iniciará sesión solo con su contraseña y la clave registrada en su ` +
+          'aplicación de autenticador dejará de servir. La verificación puede activarse nuevamente desde el perfil ' +
+          'del usuario.',
+        accion: 'Desactivar verificación',
+        peligro: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.api.desactivarAutenticador(usuario.id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.toasts.exito('Verificación en dos pasos desactivada.');
+          this.lista.reload();
+        },
+        error: (error: unknown) => this.errorAccion.set(textoDeError(codigoDe(error))),
+      });
+  }
+
+  private desactivar(usuario: UsuarioFilaDto): void {
+    this.errorAccion.set(null);
+    this.dialogo
+      .confirmar({
+        titulo: 'Desactivar usuario',
+        mensaje:
+          `El usuario «${usuario.nombreUsuario}» perderá el acceso al sistema de inmediato y podrá reactivarse más ` +
+          'adelante. Si nunca inició sesión, se eliminará de forma definitiva.',
+        accion: 'Desactivar usuario',
         peligro: true,
       })
       .pipe(

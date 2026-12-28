@@ -1,0 +1,99 @@
+@use 'mixins' as m;
+
+// La columna del cobro tiene el ancho de la del mostrador, para que los cuatro medios de pago entren en una fila
+.redes {
+  @include m.desde(lg) {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.redes__aviso {
+  margin-bottom: var(--esp-3);
+}
+
+.redes__enlaces {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+  margin-left: var(--esp-2);
+  vertical-align: middle;
+}
+
+.redes__buscar {
+  flex: 1;
+  min-width: 0;
+}
+
+.redes__entrega {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.redes__nota {
+  margin: 0;
+  font: var(--t-peq);
+  color: var(--carbon-600);
+}
+
+.redes__nota--adv {
+  color: var(--adv);
+}
+
+.redes__cobro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+// En tablet, los totales a la izquierda y las opciones del cobro a la derecha
+@include m.desde(sm) {
+  @include m.hasta(md) {
+    .redes__cobro {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: var(--esp-3) var(--esp-6);
+
+      > app-alerta {
+        grid-column: 1 / -1;
+      }
+
+      > :not(app-alerta) {
+        grid-column: 2;
+      }
+
+      > .redes__totales {
+        grid-column: 1;
+        grid-row: span 5;
+      }
+    }
+  }
+}
+
+.redes__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.redes__grupo-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  min-height: 28px;
+  font: var(--t-etiqueta);
+  color: var(--carbon-900);
+}
+
+.redes__comprador {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--esp-3) var(--esp-4);
+}
+
+.redes__registrar {
+  width: 100%;
+  justify-content: center;
+}

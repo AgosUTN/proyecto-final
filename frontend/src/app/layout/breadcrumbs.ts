@@ -51,6 +51,10 @@ import { BreadcrumbService } from '@core/navigation/breadcrumbs';
       li:not(:nth-last-child(-n + 2)) {
         display: none;
       }
+      // La primera miga a la vista no lleva separador. Repite «li + li» para prevalecer sobre la regla del separador
+      li + li:nth-last-child(2)::before {
+        content: none;
+      }
     }
   `,
   template: `

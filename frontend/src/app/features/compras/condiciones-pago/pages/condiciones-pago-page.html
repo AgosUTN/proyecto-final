@@ -1,0 +1,106 @@
+<app-cabecera titulo="Condiciones de pago" [bajada]="bajada()">
+  <button cabecera-acciones appBoton="primario" type="button" (click)="nueva()">
+    <app-icono nombre="mas" />Nueva condición
+  </button>
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Condiciones de pago"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-condiciones">Buscar condiciones de pago por nombre</label>
+    <input
+      id="buscar-condiciones"
+      class="condiciones__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por nombre"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="check condiciones__inactivas">
+      <input type="checkbox" [checked]="incluirInactivas()" (change)="alternarInactivas($event)" />
+      <span>Incluir inactivas</span>
+    </label>
+  </div>
+
+  <ng-template appCelda="cantidadCuotas" let-c>
+    <span class="num">{{ c.cantidadCuotas }}</span>
+  </ng-template>
+
+  <ng-template appCelda="diasPrimeraCuota" let-c>
+    <span class="num">{{ textoDeDias(c.diasPrimeraCuota) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="diasEntreCuotas" let-c>
+    @if (c.cantidadCuotas === 1) {
+      <span class="t-sec" aria-label="No corresponde">—</span>
+    } @else {
+      <span class="num">{{ textoDeDias(c.diasEntreCuotas) }}</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-c>
+    @if (c.activo) {
+      <app-sello tono="exito">Activa</app-sello>
+    } @else {
+      <app-sello tono="neutro">Inactiva</app-sello>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-c>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + c.nombre"
+      [acciones]="acciones().get(c.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las condiciones de pago"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna condición coincide con la búsqueda"
+      texto="Ajustar la búsqueda o quitarla para ver todas las condiciones de pago."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarBusqueda()">
+        Quitar búsqueda
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Dar de alta la primera condición de pago"
+      texto="Cada condición define la cantidad de cuotas y sus vencimientos. Las órdenes de compra y las facturas de proveedor copian sus valores."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="nueva()">
+        <app-icono nombre="mas" />Nueva condición
+      </button>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

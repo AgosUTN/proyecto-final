@@ -1,0 +1,24 @@
+.ordenes__buscar {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+
+.ordenes__selector {
+  flex: 0 1 196px;
+}
+
+// El filtro de proveedores necesita más ancho para mostrar las razones sociales
+.ordenes__selector--ancho {
+  flex-basis: 240px;
+}
+
+.ordenes__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.ordenes__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}

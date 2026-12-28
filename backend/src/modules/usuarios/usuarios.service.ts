@@ -1,6 +1,6 @@
 import type { FilterQuery } from '@mikro-orm/mysql';
 import bcrypt from 'bcrypt';
-import { COSTO_BCRYPT } from '../../shared/auth/sesion';
+import { cierreDeSesionesAnteriores, COSTO_BCRYPT } from '../../shared/auth/sesion';
 import { em } from '../../shared/db/orm';
 import { ApiError } from '../../shared/http/api-error';
 import { buscarOFallar } from '../../shared/http/buscar-o-fallar';
@@ -37,7 +37,7 @@ async function validarUnicidad(dto: { nombreUsuario: string; email: string }, ex
   }
 }
 
-/** Modelo de dominio, ROL y USUARIO: solo se asignan roles activos. Un rol inexistente responde 404. */
+/** Decisiones de implementación, ROL y USUARIO: solo se asignan roles activos. Un rol inexistente responde 404. */
 async function rolAsignable(rolId: number): Promise<Rol> {
   const rol = await rolesService.obtener(rolId);
   if (!rol.activo) throw new ApiError(ERRORES.ROL_INACTIVO, { campo: 'rolId' });
@@ -62,9 +62,10 @@ async function validarQuedaOtroAdministrador(usuario: Usuario): Promise<void> {
 }
 
 /**
- * Usuario utilizado (modelo de dominio, USUARIO, «Baja»): inició sesión al menos una vez, de modo que sus acciones
- * pueden estar referenciadas en otros registros. Punto de control: cuando existan ventas, evaluaciones, pedidos o
- * auditoría, sumar aquí la consulta a sus servicios.
+ * Usuario utilizado (decisiones de implementación, USUARIO, «Baja»): inició sesión al menos una vez, de modo que sus acciones
+ * pueden estar referenciadas en otros registros. Cubre la auditoría: solo un usuario que inició sesión puede figurar
+ * como autor de un cambio auditado. Punto de control: cuando existan ventas, evaluaciones o pedidos, sumar aquí la
+ * consulta a sus servicios.
  */
 function estaUtilizado(usuario: Usuario): boolean {
   return usuario.ultimoAcceso != null;
@@ -107,7 +108,7 @@ export const usuariosService = {
   },
 
   /**
-   * Baja según la sección 7.2 de las convenciones, con el criterio de utilizado del modelo de dominio: baja lógica si
+   * Baja según la sección 7.2 de las convenciones, con el criterio de utilizado de las decisiones de implementación: baja lógica si
    * el usuario inició sesión alguna vez; si no, baja física. Nadie elimina su propia cuenta ni al último administrador.
    */
   async eliminar(id: number, idSesion: number): Promise<TipoBaja> {
@@ -135,17 +136,80 @@ export const usuariosService = {
     return usuario;
   },
 
-  /** RNS-USU-03: el administrador define una nueva contraseña para el usuario. */
+  /** RNS-USU-03: el administrador define una nueva contraseña para el usuario. Cierra las sesiones del usuario. */
   async restablecerContrasena(id: number, dto: RestablecerContrasenaDto): Promise<Usuario> {
     const usuario = await this.obtener(id);
-    usuario.hashContrasena = await bcrypt.hash(dto.contrasena, COSTO_BCRYPT);
-    await em().flush();
+    await this.cambiarContrasena(usuario, dto.contrasena);
     return usuario;
   },
 
-  /** Usuario con su rol y el hash de la contraseña, para verificar el inicio de sesión. */
+  /**
+   * Define la contraseña del usuario y cierra sus sesiones anteriores (decisiones de implementación, USUARIO). Devuelve
+   * desde cuándo son válidas las sesiones, para emitir la que conserva quien cambia su propia contraseña.
+   */
+  async cambiarContrasena(usuario: Usuario, contrasena: string): Promise<Date> {
+    usuario.hashContrasena = await bcrypt.hash(contrasena, COSTO_BCRYPT);
+    usuario.sesionesValidasDesde = cierreDeSesionesAnteriores();
+    await em().flush();
+    return usuario.sesionesValidasDesde;
+  },
+
+  /** Usuario con su rol, el hash de la contraseña y la clave del autenticador, para verificar el inicio de sesión. */
   buscarParaInicioDeSesion(nombreUsuario: string) {
-    return em().findOne(Usuario, { nombreUsuario }, { populate: ['rol', 'hashContrasena'] });
+    return em().findOne(Usuario, { nombreUsuario }, { populate: ['rol', 'hashContrasena', 'secretoAutenticador'] });
+  },
+
+  /**
+   * Usuario activo con su rol, el hash de la contraseña y la clave del autenticador, para verificar una operación sobre
+   * su propia cuenta. `null` si no existe o está inactivo.
+   */
+  obtenerParaVerificacion(id: number) {
+    return em().findOne(
+      Usuario,
+      { id, activo: true },
+      { populate: ['rol', 'hashContrasena', 'secretoAutenticador'], refresh: true },
+    );
+  },
+
+  /** Guarda la clave cifrada de una activación del autenticador sin confirmar; reemplaza a una anterior. */
+  async guardarSecretoAutenticador(usuario: Usuario, secretoCifrado: string): Promise<void> {
+    usuario.secretoAutenticador = secretoCifrado;
+    usuario.autenticadorActivoDesde = null;
+    usuario.autenticadorUltimoPaso = null;
+    await em().flush();
+  },
+
+  /** Confirma la activación del autenticador con el intervalo del código aceptado. */
+  async activarAutenticador(usuario: Usuario, paso: number): Promise<void> {
+    usuario.autenticadorActivoDesde = new Date();
+    usuario.autenticadorUltimoPaso = paso;
+    await em().flush();
+  },
+
+  /** Registra el intervalo del último código aceptado, para que no se acepte dos veces. */
+  async registrarPasoAutenticador(usuario: Usuario, paso: number): Promise<void> {
+    usuario.autenticadorUltimoPaso = paso;
+    await em().flush();
+  },
+
+  /** Desactiva la verificación en dos pasos y elimina la clave registrada. */
+  async quitarAutenticador(usuario: Usuario): Promise<void> {
+    usuario.secretoAutenticador = null;
+    usuario.autenticadorActivoDesde = null;
+    usuario.autenticadorUltimoPaso = null;
+    await em().flush();
+  },
+
+  /**
+   * El administrador desactiva la verificación en dos pasos de un usuario que perdió el teléfono (decisiones de
+   * implementación, USUARIO).
+   */
+  async desactivarAutenticador(id: number): Promise<Usuario> {
+    // Con la clave cargada, su eliminación queda en la auditoría como un cambio del campo
+    const usuario = await buscarOFallar(Usuario, id, { populate: ['rol', 'secretoAutenticador'] });
+    if (!usuario.autenticadorActivoDesde) throw new ApiError(ERRORES.AUTENTICADOR_NO_ACTIVO);
+    await this.quitarAutenticador(usuario);
+    return usuario;
   },
 
   /** Usuario activo con su rol, para la sesión en curso. `null` si no existe o está inactivo. */
@@ -161,7 +225,8 @@ export const usuariosService = {
 
   /**
    * Administrador inicial (convenciones, sección 7.5): si la tabla de usuarios está vacía, crea el rol
-   * «Administrador» con todos los permisos y el usuario indicado. Si ya hay usuarios, no modifica nada.
+   * «Administrador» con todos los permisos, los roles de referencia de RNS-ROL-01 y el usuario indicado. Si ya hay
+   * usuarios, no modifica nada.
    */
   async asegurarAdministradorInicial(datos: DatosAdministradorInicial | null): Promise<ResultadoAdministradorInicial> {
     if ((await em().count(Usuario, {})) > 0) return 'existente';
@@ -170,6 +235,7 @@ export const usuariosService = {
     const hashContrasena = await bcrypt.hash(datos.contrasena, COSTO_BCRYPT);
     await em().transactional(async () => {
       const rol = rolesService.crearAdministrador();
+      await rolesService.crearRolesDeReferencia();
       em().create(Usuario, {
         nombreUsuario: datos.nombreUsuario,
         email: datos.email.toLowerCase(),

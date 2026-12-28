@@ -1,0 +1,138 @@
+<app-cabecera titulo="Stock sin rotación" [bajada]="bajada()" />
+
+<app-tabla
+  etiqueta="Variantes sin rotación"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [seleccionable]="puedeLiquidar()"
+  [(seleccion)]="seleccion"
+  densidad="compacta"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <app-segmentado
+      etiqueta="Período sin ventas"
+      [opciones]="opcionesPeriodo"
+      [valor]="periodo()"
+      (valorChange)="elegirPeriodo($event)"
+    />
+    <label class="sr-only" for="buscar-sin-rotacion"
+      >Buscar por nombre o código interno del producto, o por SKU</label
+    >
+    <input
+      id="buscar-sin-rotacion"
+      class="sin-rotacion__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por producto, código o SKU"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-categoria">Filtrar por categoría</label>
+    <select
+      id="filtro-categoria"
+      class="sin-rotacion__categoria"
+      appInput
+      [value]="categoria()"
+      (change)="filtrarCategoria($event)"
+    >
+      <option value="">Todas las categorías</option>
+      @for (c of opcionesCategoria(); track c.id) {
+        <option [value]="c.id" [selected]="categoria() === '' + c.id">
+          {{ c.padre ? c.padre + ' › ' + c.nombre : c.nombre }}
+        </option>
+      }
+    </select>
+  </div>
+
+  <ng-container tabla-masiva>
+    <button appBoton="primario" tamanio="sm" type="button" (click)="liquidar()">
+      Crear promoción de liquidación
+    </button>
+  </ng-container>
+
+  <ng-template appCelda="producto" let-f>
+    <span class="celda-principal">{{ f.producto }}</span>
+    <span class="celda-secundaria"
+      ><span class="num">{{ f.codigoSku }}</span>
+      @if (atributosDe(f); as atributos) {
+        · {{ atributos }}
+      }
+    </span>
+  </ng-template>
+
+  <ng-template appCelda="ultimaVenta" let-f>
+    @if (f.ultimaVenta) {
+      <span class="num">{{ f.ultimaVenta | fecha }}</span>
+    } @else {
+      <span class="t-sec">Sin ventas</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="diasSinVenta" let-f>
+    <span class="num">{{ f.diasSinVenta.toLocaleString('es-AR') }}</span>
+  </ng-template>
+
+  <ng-template appCelda="costoVigente" let-f>
+    @if (f.costoVigente !== null) {
+      <span class="num">{{ f.costoVigente | ars }}</span>
+    } @else {
+      <span class="t-sec">Sin costo vigente</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="descuentoVigente" let-f>
+    @if (f.descuentoVigente; as vigente) {
+      <span class="num" [title]="vigente.nombre">{{ vigente.porcentaje | porcentaje: 2 }}</span>
+    } @else {
+      <span class="t-sec sin-corte">Sin promoción</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="valorInmovilizado" let-f>
+    <span class="num">{{ f.valorInmovilizado | ars }}</span>
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar el stock sin rotación"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna variante coincide con los filtros"
+      texto="Ajustar la búsqueda o la categoría, o quitar los filtros para ver todas las variantes sin rotación."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Sin stock para liquidar"
+      texto="Todas las variantes con stock registraron ventas en el período elegido."
+    />
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

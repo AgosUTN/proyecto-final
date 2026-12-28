@@ -10,27 +10,31 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap, timer } from 'rxjs';
+import { switchMap } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeValidacion } from '@core/http/error-catalog';
+import { nombrarMiga } from '@core/navigation/breadcrumbs';
 import { Respuesta } from '@shared/data-access/api.types';
+import { bloquearEnLectura, esLectura, selloDeActivo, modoFormulario } from '@shared/forms/lectura';
 import { applyServerErrors } from '@shared/forms/server-errors';
 import {
   Alerta,
-  Autocompletar,
   BarraAcciones,
   Boton,
   Cabecera,
   Campo,
   DialogoService,
   EstadoVacio,
+  FichaIncrustable,
   InputCampo,
-  OpcionAutocompletar,
-  Panel,
+  FuenteReferencia,
+  ModoFormulario,
+  SelectorReferencia,
   Sello,
   Skeleton,
   ToastService,
@@ -39,13 +43,13 @@ import {
   VALIDADORES_CONTRASENA,
   abrirRestablecerContrasena,
 } from '../components/restablecer-contrasena';
+import { RolFilaDto } from '../data-access/models/rol-fila.dto';
 import { UsuarioDetalleDto } from '../data-access/models/usuario-detalle.dto';
 import { RolesApi } from '../data-access/roles.api';
 import { UsuariosApi } from '../data-access/usuarios.api';
 
 type CampoUsuario = 'nombreUsuario' | 'email' | 'rolId' | 'contrasena';
 
-const ESPERA_BUSQUEDA_MS = 300;
 /** Mismo formato que valida el backend: el nombre se escribe al iniciar sesión. */
 const FORMATO_NOMBRE_USUARIO = /^[A-Za-z0-9._-]+$/;
 
@@ -54,8 +58,9 @@ function codigoDe(error: unknown): string {
 }
 
 /**
- * Formulario único de alta y edición de un usuario (patrón Formulario, mockup 03). En el alta pide la contraseña
- * inicial (RNS-USU-03); en la edición, la contraseña se cambia con «Restablecer contraseña».
+ * Formulario único de un usuario (patrón Formulario, mockup 03). En el alta pide la contraseña inicial (RNS-USU-03);
+ * en la edición, la contraseña se cambia con «Restablecer contraseña». En `:id/ver` lo muestra en solo lectura y, como
+ * ficha, dentro del modal de «Ver» (design-system.md, «Ver y solo lectura»).
  */
 @Component({
   selector: 'app-usuario-form-page',
@@ -63,10 +68,9 @@ function codigoDe(error: unknown): string {
     ReactiveFormsModule,
     RouterLink,
     Cabecera,
-    Panel,
     Campo,
     InputCampo,
-    Autocompletar,
+    SelectorReferencia,
     BarraAcciones,
     Boton,
     Alerta,
@@ -77,10 +81,10 @@ function codigoDe(error: unknown): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './usuario-form-page.html',
-  styleUrl: './usuario-form-page.scss',
 })
-export default class UsuarioFormPage {
+export default class UsuarioFormPage implements FichaIncrustable {
   private readonly api = inject(UsuariosApi);
+  private readonly auth = inject(AuthStore);
   private readonly rolesApi = inject(RolesApi);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
@@ -90,6 +94,13 @@ export default class UsuarioFormPage {
 
   /** Parámetro `:id` de la ruta; ausente en el alta. */
   readonly id = input<string>();
+  /** `lectura` en `:id/ver` (dato de la ruta); `ficha` dentro del modal de «Ver». */
+  readonly modo = input<ModoFormulario, ModoFormulario | undefined>('edicion', {
+    transform: modoFormulario,
+  });
+
+  protected readonly lectura = computed(() => esLectura(this.modo()));
+  protected readonly puedeEditar = computed(() => this.auth.puede('usuarios:administrar'));
 
   protected readonly edicion = computed(() => this.id() !== undefined);
   protected readonly idUsuario = computed(() => {
@@ -115,6 +126,12 @@ export default class UsuarioFormPage {
       : null,
   );
 
+  readonly fichaTitulo = computed(() => this.usuario()?.nombreUsuario ?? null);
+  readonly fichaSello = computed(() => {
+    const usuario = this.usuario();
+    return usuario ? selloDeActivo(usuario.activo) : null;
+  });
+
   protected readonly form = this.fb.group({
     nombreUsuario: [
       '',
@@ -125,24 +142,41 @@ export default class UsuarioFormPage {
     contrasena: ['', VALIDADORES_CONTRASENA],
   });
 
-  // Opciones de rol: roles activos que coinciden con lo escrito, con una espera breve
-  private readonly busquedaRol = signal('');
-  private readonly resultadosRol = rxResource({
-    params: () => this.busquedaRol(),
-    stream: ({ params }) =>
-      timer(ESPERA_BUSQUEDA_MS).pipe(switchMap(() => this.rolesApi.buscarActivos(params))),
-  });
-  protected readonly opcionesRol = computed<OpcionAutocompletar<number>[]>(() => {
-    const opciones = (this.resultadosRol.hasValue() ? this.resultadosRol.value() : []).map((r) => ({
-      valor: r.id,
-      etiqueta: r.nombre,
-    }));
-    // El rol actual siempre está entre las opciones, para que el campo muestre su nombre aunque esté inactivo
-    const actual = this.usuario();
-    if (actual && !opciones.some((o) => o.valor === actual.rolId)) {
-      opciones.unshift({ valor: actual.rolId, etiqueta: actual.rol });
-    }
-    return opciones;
+  /** Rol del usuario: solo se asignan roles activos. */
+  protected readonly fuenteRol: FuenteReferencia<RolFilaDto> = {
+    nombre: { singular: 'rol', plural: 'roles' },
+    clave: (r) => r.id,
+    etiqueta: (r) => r.nombre,
+    columnas: [
+      { clave: 'nombre', encabezado: 'Nombre', principal: true, valor: (r) => r.nombre },
+      {
+        clave: 'cantidadPermisos',
+        encabezado: 'Permisos',
+        alinear: 'fin',
+        valor: (r) => r.cantidadPermisos,
+      },
+      {
+        clave: 'usuariosActivos',
+        encabezado: 'Usuarios activos',
+        alinear: 'fin',
+        valor: (r) => r.usuariosActivos,
+      },
+    ],
+    buscar: (consulta) => this.rolesApi.buscarActivos(consulta),
+    ficha: 'rol',
+  };
+  /** Rol actual, para que el campo muestre su nombre aunque esté inactivo. */
+  protected readonly rolActual = computed<RolFilaDto | null>(() => {
+    const usuario = this.usuario();
+    return usuario
+      ? {
+          id: usuario.rolId,
+          nombre: usuario.rol,
+          cantidadPermisos: 0,
+          usuariosActivos: 0,
+          activo: usuario.rolActivo,
+        }
+      : null;
   });
 
   protected readonly guardando = signal(false);
@@ -150,6 +184,8 @@ export default class UsuarioFormPage {
   protected readonly errorAccion = signal<string | null>(null);
 
   constructor() {
+    bloquearEnLectura(this.form, this.lectura);
+    nombrarMiga(() => (this.modo() === 'lectura' ? this.fichaTitulo() : null));
     effect(() => {
       // En la edición la contraseña no forma parte del formulario
       const edicion = this.edicion();
@@ -175,11 +211,18 @@ export default class UsuarioFormPage {
   }
 
   protected titulo(): string {
+    if (this.lectura()) return this.fichaTitulo() ?? 'Usuario';
     return this.edicion() ? 'Editar usuario' : 'Nuevo usuario';
   }
 
   protected bajada(): string {
     const usuario = this.usuario();
+    if (this.lectura()) {
+      const rol = usuario ? `Rol ${usuario.rol}. ` : '';
+      return this.puedeEditar()
+        ? `${rol}Ficha en solo lectura: para modificarla, «Editar usuario».`
+        : `${rol}Ficha en solo lectura.`;
+    }
     return usuario
       ? `Datos de acceso de «${usuario.nombreUsuario}». Los campos con * son obligatorios.`
       : 'Empleado con acceso al sistema según los permisos de su rol. Los campos con * son obligatorios.';
@@ -197,10 +240,6 @@ export default class UsuarioFormPage {
     return invalidos === 1
       ? '1 campo requiere corrección en Datos de acceso.'
       : `${invalidos} campos requieren corrección en Datos de acceso.`;
-  }
-
-  protected buscarRol(texto: string): void {
-    this.busquedaRol.set(texto);
   }
 
   protected restablecer(): void {

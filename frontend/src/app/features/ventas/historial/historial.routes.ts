@@ -1,18 +1,47 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core/auth/permission.guard';
 
-// Pantalla provisoria hasta implementar la feature: reemplazar loadComponent por './pages/<pagina>'.
 export default [
   {
     path: '',
-    canActivate: [permissionGuard('ventas:leer')],
-    title: 'Historial de ventas',
-    data: {
-      breadcrumb: 'Historial de ventas',
-      titulo: 'Historial de ventas',
-      descripcion:
-        'Consulta de ventas del local, la tienda online y Mercado Libre, con su detalle, comprobante y cuotas.',
-    },
-    loadComponent: () => import('@shared/ui/pagina-pendiente/pagina-pendiente'),
+    data: { breadcrumb: 'Historial de ventas' },
+    children: [
+      {
+        path: '',
+        title: 'Historial de ventas',
+        canActivate: [permissionGuard('ventas:leer')],
+        loadComponent: () => import('./pages/ventas-page'),
+      },
+      {
+        // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
+        path: ':id',
+        title: 'Venta',
+        canActivate: [permissionGuard('ventas:leer', 'ventas:registrar', 'ventas:editar')],
+        data: { breadcrumb: 'Venta' },
+        loadComponent: () => import('./pages/venta-detalle-page'),
+      },
+      {
+        path: ':id/editar',
+        title: 'Editar venta',
+        canActivate: [permissionGuard('ventas:editar')],
+        data: { breadcrumb: 'Editar venta' },
+        loadComponent: () => import('./pages/venta-editar-page'),
+      },
+      {
+        path: ':id/nota-de-credito',
+        title: 'Nota de crédito',
+        canActivate: [permissionGuard('ventas:cancelar')],
+        data: { breadcrumb: 'Nota de crédito' },
+        loadComponent: () => import('./pages/nota-credito-page'),
+      },
+      {
+        // Compra de la tienda online que no se registró como venta por un problema
+        path: 'compras/:id/completar',
+        title: 'Completar compra',
+        canActivate: [permissionGuard('ventas:editar')],
+        data: { breadcrumb: 'Completar compra' },
+        loadComponent: () => import('./pages/compra-completar-page'),
+      },
+    ],
   },
 ] satisfies Routes;

@@ -23,12 +23,21 @@ describe('requirePermission', () => {
     app.get('/protegida', autenticar, requirePermission('parametros:editar'), (_req, res) => {
       res.json({ datos: 'ok' });
     });
+    app.get('/alternativa', autenticar, requirePermission('parametros:editar', 'productos:editar'), (_req, res) => {
+      res.json({ datos: 'ok' });
+    });
     app.use(errorHandler);
   });
 
   it('deja pasar al usuario cuyo rol tiene el permiso', async () => {
     const cookie = await sesionCon(contexto.orm, contexto.app, ['parametros:editar']);
     await request(app).get('/protegida').set('Cookie', cookie).expect(200, { datos: 'ok' });
+  });
+
+  it('con varios permisos, deja pasar al usuario que tiene uno de ellos', async () => {
+    const cookie = await sesionCon(contexto.orm, contexto.app, ['productos:editar']);
+    await request(app).get('/alternativa').set('Cookie', cookie).expect(200, { datos: 'ok' });
+    await request(app).get('/protegida').set('Cookie', cookie).expect(403);
   });
 
   it('responde 403 SIN_PERMISO si el rol no tiene el permiso', async () => {

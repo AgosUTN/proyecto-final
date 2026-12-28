@@ -50,6 +50,24 @@
       background: var(--botella-100);
     }
 
+    // Listado con detalle: la fila cuyo detalle se muestra al lado
+    &.tabla__fila--activable {
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--botella-700);
+        outline-offset: -2px;
+      }
+    }
+
+    &.tabla__fila--activa {
+      background: var(--botella-100);
+
+      td:first-child {
+        box-shadow: inset 3px 0 0 var(--botella-700);
+      }
+    }
+
     &:last-child td {
       border-bottom: 0;
     }
@@ -79,14 +97,15 @@
   }
 }
 
+// Densidad compacta: filas más bajas y menos relleno lateral, para listados con muchas columnas junto a un detalle
 .tabla--compacta {
   th {
     height: 36px;
+    padding-inline: var(--esp-3);
   }
 
   td {
-    padding-top: 7px;
-    padding-bottom: 7px;
+    padding: 7px var(--esp-3);
   }
 }
 
@@ -139,6 +158,30 @@ th[aria-sort='descending'] .tabla__orden {
   align-items: center;
   padding: 14px var(--esp-4);
   border-bottom: 1px solid var(--borde);
+}
+
+// Con varios filtros, en teléfono van de a dos por renglón, con la búsqueda a todo el ancho
+@include m.hasta(sm) {
+  .tabla-herramientas.tabla-herramientas--pares {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :not(.sr-only) {
+      min-width: 0;
+      width: 100%;
+      max-width: none;
+    }
+
+    > [type='search'] {
+      grid-column: 1 / -1;
+    }
+
+    > label:not(.sr-only, .check) {
+      flex-direction: column;
+      gap: 2px;
+      align-items: stretch;
+    }
+  }
 }
 
 // Acciones sobre la selección.
@@ -300,4 +343,169 @@ th[aria-sort='descending'] .tabla__orden {
       }
     }
   }
+}
+
+// En la lista apilada la fila activa se marca en todo su borde izquierdo, no en la primera celda
+@include m.hasta(sm) {
+  .tabla--apilable tbody tr.tabla__fila--activa {
+    box-shadow: inset 3px 0 0 var(--botella-700);
+
+    td:first-child {
+      box-shadow: none;
+    }
+  }
+}
+
+// --- Agrupación (grupoFila): una fila de grupo y debajo sus filas, unidas por una línea guía ----------
+.tabla tbody tr.tabla__grupo {
+  &:hover {
+    background: none;
+  }
+
+  td {
+    border-top: 1px solid var(--borde-fuerte);
+  }
+
+  &:first-child td {
+    border-top: 0;
+  }
+}
+
+@include m.desde(sm) {
+  .tabla tbody tr.tabla__fila--en-grupo td.tabla__principal {
+    position: relative;
+    padding-left: var(--esp-8);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      left: var(--esp-4);
+      border-color: var(--borde-fuerte);
+      border-style: solid;
+      border-width: 0;
+    }
+
+    // Tramo vertical, que en la última fila del grupo llega solo hasta su mitad
+    &::before {
+      top: 0;
+      bottom: 0;
+      border-left-width: 1px;
+    }
+
+    &::after {
+      top: 50%;
+      width: var(--esp-2);
+      border-top-width: 1px;
+    }
+  }
+
+  .tabla
+    tbody
+    tr.tabla__fila--en-grupo:is(:last-child, :has(+ .tabla__grupo))
+    td.tabla__principal::before {
+    bottom: 50%;
+  }
+}
+
+// Tablet: de 640 a 959 px. En teléfono las filas se apilan y rige .tabla__secundaria.
+@include m.desde(sm) {
+  @include m.hasta(md) {
+    .tabla .tabla__oculta-en-tablet {
+      display: none !important;
+    }
+  }
+}
+
+@include m.hasta(sm) {
+  .tabla--apilable {
+    .tabla__secundaria {
+      display: none !important;
+    }
+
+    tbody tr.tabla__grupo {
+      padding-bottom: 0;
+      border-top: 1px solid var(--borde-fuerte);
+      border-bottom: 0;
+
+      &:first-child {
+        border-top: 0;
+      }
+
+      td {
+        border-top: 0;
+      }
+
+      td:empty {
+        display: none;
+      }
+    }
+
+    tbody tr.tabla__fila--en-grupo {
+      margin-left: var(--esp-4);
+      padding-left: var(--esp-3);
+      border-left: 1px solid var(--borde-fuerte);
+    }
+  }
+}
+
+// Línea editable de una venta (mostrador, venta mayorista): anchos de sus campos dentro de app-tabla
+.linea-venta__cantidad {
+  width: 68px;
+}
+
+.linea-venta__precio {
+  width: 116px;
+}
+
+.linea-venta__descuento {
+  width: 84px;
+}
+
+.linea-venta__fecha {
+  width: 152px;
+}
+
+// La cantidad supera el stock disponible al agregar la línea
+.linea-venta__falta .input {
+  border-color: var(--error);
+}
+
+.linea-venta__falta-texto {
+  color: var(--error);
+}
+
+// Listado apilado con los datos en dos columnas (enPares): cada fila ocupa la mitad del alto. La etiqueta va arriba de
+// su valor y el título de la fila, a todo el ancho.
+@include m.hasta(sm) {
+  .tabla--apilable.tabla--pares {
+    tbody tr:not(.tabla__grupo, [aria-hidden]) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--esp-2) var(--esp-4);
+    }
+
+    tbody tr:not(.tabla__grupo) td:not(.tabla__principal, .tabla__check, .tabla__acciones) {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 0;
+      padding: 0;
+      text-align: left;
+    }
+
+    td.tabla__principal {
+      grid-column: 1 / -1;
+      margin-bottom: 0;
+    }
+
+    td[colspan] {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// La cantidad incluye unidades de ventas pendientes de pago: advierte, no impide la venta
+.linea-venta__pendiente {
+  color: var(--adv);
 }

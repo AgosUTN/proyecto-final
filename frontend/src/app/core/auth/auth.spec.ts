@@ -91,6 +91,27 @@ describe('Sesión', () => {
     expect(navegar).toHaveBeenCalledWith(['/login'], { queryParams: { volver: '/' } });
   });
 
+  it('con la verificación en dos pasos activa, la sesión se inicia recién con el código', async () => {
+    const inicio = store.iniciarSesion({ nombreUsuario: 'admin', contrasena: 'Clave-segura-1' });
+    backend.expectOne('/api/auth/login').flush({ datos: { usuario: null, segundoFactor: true } });
+    expect(await inicio).toBe(true);
+    expect(store.autenticado()).toBe(false);
+
+    const verificacion = store.verificarInicio({ codigo: '123456', metodo: 'APLICACION' });
+    const solicitud = backend.expectOne('/api/auth/login/verificar');
+    expect(solicitud.request.body).toEqual({ codigo: '123456', metodo: 'APLICACION' });
+    solicitud.flush({ datos: USUARIO });
+    await verificacion;
+    expect(store.autenticado()).toBe(true);
+  });
+
+  it('sin la verificación en dos pasos, la sesión se inicia con la contraseña', async () => {
+    const inicio = store.iniciarSesion({ nombreUsuario: 'admin', contrasena: 'Clave-segura-1' });
+    backend.expectOne('/api/auth/login').flush({ datos: { usuario: USUARIO, segundoFactor: false } });
+    expect(await inicio).toBe(false);
+    expect(store.autenticado()).toBe(true);
+  });
+
   it('*can muestra solo el contenido permitido', async () => {
     await cargar('ok');
     const fixture = TestBed.createComponent(ConPermisos);

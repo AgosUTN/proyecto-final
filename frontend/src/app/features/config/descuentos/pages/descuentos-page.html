@@ -1,0 +1,105 @@
+<app-cabecera titulo="Descuentos" [bajada]="bajada()">
+  <button cabecera-acciones appBoton="primario" type="button" (click)="nuevo()">
+    <app-icono nombre="mas" />Nuevo descuento
+  </button>
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Descuentos"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-descuentos">Buscar descuentos por nombre</label>
+    <input
+      id="buscar-descuentos"
+      class="descuentos__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por nombre"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <app-segmentado
+      etiqueta="Estado"
+      [opciones]="opcionesEstado"
+      [valor]="estado()"
+      (valorChange)="filtrarEstado($event)"
+    />
+  </div>
+
+  <ng-template appCelda="alcance" let-d>
+    <span class="descuentos__alcance">
+      <span>{{ textoDeAlcance(d) }}</span>
+      @if (d.aplicableA !== 'TODA_TIENDA') {
+        <span class="t-peq t-sec">{{ textoAplicable(d) }}</span>
+      }
+    </span>
+  </ng-template>
+
+  <ng-template appCelda="valor" let-d>
+    <span class="num">{{ textoDeValor(d) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="cantidadMinimaCompra" let-d>
+    <span class="num">{{ textoDeCantidad(d.cantidadMinimaCompra) }}</span>
+  </ng-template>
+
+  <ng-template appCelda="estado" let-d>
+    <app-sello [tono]="sello(d).tono">{{ sello(d).texto }}</app-sello>
+  </ng-template>
+
+  <ng-template appAccionesFila let-d>
+    <app-menu-acciones
+      [etiqueta]="'Acciones de ' + d.nombre"
+      [acciones]="acciones().get(d.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los descuentos"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún descuento coincide con los filtros"
+      texto="Ajustar la búsqueda o el estado, o quitarlos para ver todos los descuentos."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Crear el primer descuento"
+      texto="Cada descuento define su alcance, su valor, la cantidad mínima por línea y su vigencia. Se aplica solo en el mostrador y en las ventas por redes sociales."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="nuevo()">
+        <app-icono nombre="mas" />Nuevo descuento
+      </button>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

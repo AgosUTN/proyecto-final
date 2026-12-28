@@ -1,0 +1,182 @@
+<app-cabecera titulo="Facturas de proveedor" [bajada]="bajada()">
+  <a cabecera-acciones appBoton="primario" routerLink="nueva">
+    <app-icono nombre="mas" />Nueva factura
+  </a>
+</app-cabecera>
+
+<app-tabla
+  etiqueta="Facturas y notas de crédito de proveedores"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-comprobante"
+      >Buscar por número de comprobante, proveedor o CUIT</label
+    >
+    <input
+      id="buscar-comprobante"
+      class="facturas__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por número, proveedor o CUIT"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    <label class="sr-only" for="filtro-tipo">Filtrar por tipo</label>
+    <select
+      id="filtro-tipo"
+      class="facturas__selector"
+      appInput
+      [value]="filtro('tipo')"
+      (change)="filtrar('tipo', $event)"
+    >
+      <option value="">Todos los tipos</option>
+      @for (opcion of opcionesTipo; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('tipo') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-estado">Filtrar por estado</label>
+    <select
+      id="filtro-estado"
+      class="facturas__selector"
+      appInput
+      [value]="filtro('estado')"
+      (change)="filtrar('estado', $event)"
+    >
+      <option value="">Todos los estados</option>
+      @for (opcion of opcionesEstado; track opcion[0]) {
+        <option [value]="opcion[0]" [selected]="filtro('estado') === opcion[0]">
+          {{ opcion[1] }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+    <select
+      id="filtro-proveedor"
+      class="facturas__selector facturas__selector--ancho"
+      appInput
+      [value]="filtro('proveedorId')"
+      (change)="filtrar('proveedorId', $event)"
+    >
+      <option value="">Todos los proveedores</option>
+      @for (p of opcionesProveedor(); track p.id) {
+        <option [value]="p.id" [selected]="filtro('proveedorId') === '' + p.id">
+          {{ p.razonSocial }}
+        </option>
+      }
+    </select>
+    <label class="facturas__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="filtro('desde')"
+        [max]="filtro('hasta')"
+        (change)="filtrar('desde', $event)"
+      />
+    </label>
+    <label class="facturas__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="filtro('hasta')"
+        [min]="filtro('desde')"
+        (change)="filtrar('hasta', $event)"
+      />
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="facturas__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="numero" let-c>
+    <a class="celda-principal num sin-corte" [routerLink]="[c.id, 'ver']">{{ c.denominacion }}</a>
+  </ng-template>
+
+  <ng-template appCelda="fecha" let-c>
+    <span class="num sin-corte">{{ c.fechaEmision | fecha }}</span>
+  </ng-template>
+
+  <ng-template appCelda="orden" let-c>
+    @if (c.orden; as o) {
+      <a class="num sin-corte" [routerLink]="['/compras/ordenes', o.id, 'ver']">{{
+        o.numeroOrden
+      }}</a>
+    } @else {
+      <span class="t-sec">Sin orden</span>
+    }
+  </ng-template>
+
+  <ng-template appCelda="estado" let-c>
+    <app-sello [tono]="estadoDe(c).tono">{{ estadoDe(c).texto }}</app-sello>
+  </ng-template>
+
+  <ng-template appCelda="total" let-c>
+    <span class="num celda-principal">{{ c.importeTotal | ars }}</span>
+  </ng-template>
+
+  <ng-template appAccionesFila let-c>
+    <app-menu-acciones
+      [etiqueta]="'Acciones del comprobante ' + c.denominacion"
+      [acciones]="menu().get(c.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar los comprobantes"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ningún comprobante coincide con los filtros"
+      texto="Ajustar la búsqueda, el tipo, el estado, el proveedor o las fechas, o quitar los filtros para ver todos los comprobantes."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Registrar la primera factura de un proveedor"
+      texto="Cada factura se controla contra su orden de compra y sus remitos. Al quedar imputada genera los compromisos de pago, uno por cuota."
+    >
+      <a vacio-acciones appBoton="secundario" routerLink="nueva">
+        <app-icono nombre="mas" />Nueva factura
+      </a>
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

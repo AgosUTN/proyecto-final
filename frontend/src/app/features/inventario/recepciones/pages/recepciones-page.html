@@ -1,0 +1,169 @@
+<app-cabecera titulo="Recepciones" [bajada]="bajada()">
+  @if (puedeRegistrar()) {
+    <a cabecera-acciones appBoton="primario" routerLink="nueva">
+      <app-icono nombre="mas" />Nueva recepción
+    </a>
+  }
+</app-cabecera>
+
+@if (puedeResolver()) {
+  <app-pestanas
+    class="recepciones__secciones"
+    etiqueta="Secciones de recepciones"
+    [opciones]="secciones"
+    seleccion="recepciones"
+    (seleccionChange)="irA($event)"
+  />
+}
+
+<app-tabla
+  etiqueta="Recepciones de mercadería"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [claveFila]="claveFila"
+  [descripcionFila]="descripcionFila"
+  [cargando]="lista.isLoading() && !lista.hasValue()"
+  [orden]="orden()"
+  (ordenChange)="ordenar($event)"
+>
+  <div tabla-herramientas class="tabla-herramientas">
+    <label class="sr-only" for="buscar-recepcion">Buscar por número de remito o proveedor</label>
+    <input
+      id="buscar-recepcion"
+      class="recepciones__buscar"
+      appInput
+      type="search"
+      placeholder="Buscar por remito o proveedor"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="buscar($event)"
+    />
+    @if (filtraProveedor()) {
+      <label class="sr-only" for="filtro-proveedor">Filtrar por proveedor</label>
+      <select
+        #proveedor
+        id="filtro-proveedor"
+        class="recepciones__selector"
+        appInput
+        [value]="filtro('proveedorId')"
+        (change)="filtrar('proveedorId', proveedor.value)"
+      >
+        <option value="">Todos los proveedores</option>
+        @for (p of opcionesProveedor(); track p.id) {
+          <option [value]="p.id" [selected]="filtro('proveedorId') === '' + p.id">
+            {{ p.razonSocial }}
+          </option>
+        }
+      </select>
+    }
+    <label class="recepciones__fecha">
+      <span class="t-peq">Desde</span>
+      <input
+        #desde
+        id="filtro-desde"
+        appInput
+        type="date"
+        [value]="filtro('desde')"
+        [max]="filtro('hasta')"
+        (change)="filtrar('desde', desde.value)"
+      />
+    </label>
+    <label class="recepciones__fecha">
+      <span class="t-peq">Hasta</span>
+      <input
+        #hasta
+        id="filtro-hasta"
+        appInput
+        type="date"
+        [value]="filtro('hasta')"
+        [min]="filtro('desde')"
+        (change)="filtrar('hasta', hasta.value)"
+      />
+    </label>
+    <label class="check">
+      <input
+        #incidencias
+        id="filtro-incidencias"
+        type="checkbox"
+        [checked]="filtro('conIncidencias') === 'true'"
+        (change)="filtrar('conIncidencias', incidencias.checked ? 'true' : '')"
+      />
+      <span>Con incidencias</span>
+    </label>
+  </div>
+
+  @if (rangoInvalido()) {
+    <div tabla-herramientas class="recepciones__aviso">
+      <app-alerta tono="adv" rol="alert" titulo="Rango de fechas inválido.">
+        La fecha final es anterior a la fecha inicial.
+      </app-alerta>
+    </div>
+  }
+
+  <ng-template appCelda="remito" let-r>
+    <a class="celda-principal num sin-corte" [routerLink]="[r.id, 'ver']">{{ r.numeroRemito }}</a>
+  </ng-template>
+
+  <ng-template appCelda="fecha" let-r>
+    <span class="num sin-corte">{{ r.fechaRecepcion | fecha }}</span>
+  </ng-template>
+
+  <ng-template appCelda="incidencias" let-r>
+    @if (r.incidenciasPendientes > 0) {
+      <app-sello tono="adv">Con incidencias</app-sello>
+    } @else {
+      <span class="t-sec">—</span>
+    }
+  </ng-template>
+
+  <ng-template appAccionesFila let-r>
+    <app-menu-acciones
+      [etiqueta]="'Acciones del remito ' + r.numeroRemito"
+      [acciones]="menu().get(r.id) ?? []"
+    />
+  </ng-template>
+
+  @if (errorCarga(); as mensaje) {
+    <app-estado-vacio
+      tabla-vacia
+      icono="alerta"
+      titulo="No fue posible cargar las recepciones"
+      [texto]="mensaje"
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
+        Reintentar
+      </button>
+    </app-estado-vacio>
+  } @else if (filtrado()) {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Ninguna recepción coincide con los filtros"
+      texto="Ajustar la búsqueda, el proveedor, las fechas o las incidencias, o quitar los filtros para ver todas las recepciones."
+    >
+      <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
+        Quitar filtros
+      </button>
+    </app-estado-vacio>
+  } @else {
+    <app-estado-vacio
+      tabla-vacia
+      titulo="Registrar la primera recepción"
+      texto="Cada recepción registra un remito del proveedor contra sus órdenes de compra e ingresa al stock las unidades conformes."
+    >
+      @if (puedeRegistrar()) {
+        <a vacio-acciones appBoton="secundario" routerLink="nueva">
+          <app-icono nombre="mas" />Nueva recepción
+        </a>
+      }
+    </app-estado-vacio>
+  }
+
+  <app-paginador
+    tabla-pie
+    [total]="total()"
+    [pagina]="query().pagina"
+    (paginaChange)="query.actualizar({ pagina: $event })"
+    [tamanio]="query().tamanio"
+    (tamanioChange)="query.actualizar({ tamanio: $event })"
+  />
+</app-tabla>

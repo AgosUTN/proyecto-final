@@ -12,4 +12,12 @@ export const mayoristasFeature: FeatureDef = {
       orden: 50,
     },
   ],
+  fichas: [
+    {
+      clave: 'cliente-mayorista',
+      entidad: 'Cliente mayorista',
+      permiso: 'mayoristas:administrar',
+      componente: () => import('./pages/cliente-mayorista-form-page').then((m) => m.default),
+    },
+  ],
 };

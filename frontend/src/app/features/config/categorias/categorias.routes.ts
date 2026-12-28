@@ -19,6 +19,12 @@ export default [
         loadComponent: () => import('./pages/categoria-form-page'),
       },
       {
+        path: ':id/ver',
+        title: 'Categoría',
+        data: { breadcrumb: 'Categoría', modo: 'lectura' },
+        loadComponent: () => import('./pages/categoria-form-page'),
+      },
+      {
         path: ':id',
         title: 'Editar categoría',
         data: { breadcrumb: 'Editar categoría' },

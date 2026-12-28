@@ -12,4 +12,12 @@ export const proveedoresFeature: FeatureDef = {
       orden: 20,
     },
   ],
+  fichas: [
+    {
+      clave: 'proveedor',
+      entidad: 'Proveedor',
+      permiso: 'proveedores:gestionar',
+      componente: () => import('./pages/proveedor-form-page').then((m) => m.default),
+    },
+  ],
 };

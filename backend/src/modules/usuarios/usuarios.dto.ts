@@ -11,6 +11,8 @@ export const usuarioFilaDto = z
     activo: z.boolean(),
     /** Fecha y hora del último inicio de sesión (ISO 8601, UTC); nula si nunca inició sesión. */
     ultimoAcceso: z.iso.datetime().nullable(),
+    /** Si el usuario tiene activa la verificación en dos pasos con una aplicación de autenticador. */
+    autenticadorActivo: z.boolean(),
   })
   .meta({ id: 'UsuarioFila' });
 export type UsuarioFilaDto = z.infer<typeof usuarioFilaDto>;

@@ -4,7 +4,7 @@ import { Rol } from '../src/modules/roles/rol.entity';
 import { Usuario } from '../src/modules/usuarios/usuario.entity';
 import { usuariosService } from '../src/modules/usuarios/usuarios.service';
 import type { Permiso } from '../src/shared/auth/permisos';
-import { usarContextoDePrueba } from './apoyo/contexto';
+import { usarContextoDePrueba, vaciarTablas } from './apoyo/contexto';
 import { CONTRASENA_DE_PRUEBA, crearUsuario, iniciarSesion, sesionCon } from './apoyo/datos';
 
 const RUTA = '/api/usuarios';
@@ -59,6 +59,7 @@ describe('Usuarios', () => {
           rolActivo: true,
           activo: true,
           ultimoAcceso: null,
+          autenticadorActivo: false,
           fechaCreacion: expect.any(String),
         },
       });
@@ -129,6 +130,7 @@ describe('Usuarios', () => {
         rol: 'Rol de prueba',
         activo: true,
         ultimoAcceso: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        autenticadorActivo: false,
       });
       expect(body.datos[1]).toMatchObject({ nombreUsuario: 'vendedor1', rol: 'Ventas', ultimoAcceso: null });
     });
@@ -214,7 +216,7 @@ describe('Usuarios', () => {
       expect(body).toEqual({
         status: 409,
         code: 'USUARIO_PROPIO',
-        mensaje: 'Un usuario no puede eliminar ni desactivar su propia cuenta.',
+        mensaje: 'Un usuario no puede desactivar su propia cuenta.',
       });
     });
 
@@ -236,7 +238,7 @@ describe('Usuarios', () => {
     });
 
     it('rechaza dar de baja al último usuario activo con permiso para administrar usuarios', async () => {
-      await contexto.orm.schema.clear();
+      await vaciarTablas(contexto.orm);
       const unico = await crearUsuario(contexto.orm, { nombreUsuario: 'unico', permisos: ['usuarios:administrar'] });
       await expect(contexto.enContexto(() => usuariosService.eliminar(unico.id, 9999))).rejects.toMatchObject({
         code: 'USUARIO_ULTIMO_ADMINISTRADOR',
@@ -272,6 +274,21 @@ describe('Usuarios', () => {
       await iniciarSesion(contexto.app, 'vendedor', 'Nueva.Clave.2026');
       const anterior = await request(contexto.app).post('/api/auth/login').send({ nombreUsuario: 'vendedor', contrasena: CONTRASENA });
       expect(anterior.status).toBe(401);
+    });
+
+    it('cierra las sesiones que el usuario tenía iniciadas', async () => {
+      const usuario = await crearPorApi('vendedor', await crearRol('Ventas'));
+      const sesionAnterior = await iniciarSesion(contexto.app, 'vendedor', CONTRASENA);
+      await request(contexto.app).get('/api/auth/me').set('Cookie', sesionAnterior).expect(200);
+
+      await conSesion(request(contexto.app).post(`${RUTA}/${usuario.id}/restablecer-contrasena`))
+        .send({ contrasena: 'Nueva.Clave.2026' })
+        .expect(200);
+
+      const { body } = await request(contexto.app).get('/api/auth/me').set('Cookie', sesionAnterior).expect(401);
+      expect(body.code).toBe('SESION_INVALIDA');
+      const sesionNueva = await iniciarSesion(contexto.app, 'vendedor', 'Nueva.Clave.2026');
+      await request(contexto.app).get('/api/auth/me').set('Cookie', sesionNueva).expect(200);
     });
 
     it('valida la nueva contraseña', async () => {

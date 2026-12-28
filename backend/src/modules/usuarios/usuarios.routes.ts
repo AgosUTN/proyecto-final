@@ -58,6 +58,12 @@ usuariosRouter.post(
   validar({ params: idParamsSchema, body: restablecerContrasenaSchema }),
   controller.restablecerContrasena,
 );
+usuariosRouter.post(
+  '/:id/desactivar-autenticador',
+  requirePermission('usuarios:administrar'),
+  validar({ params: idParamsSchema }),
+  controller.desactivarAutenticador,
+);
 
 export const usuariosOpenApi: DocRuta[] = [
   {
@@ -140,10 +146,24 @@ export const usuariosOpenApi: DocRuta[] = [
     metodo: 'post',
     ruta: '/:id/restablecer-contrasena',
     resumen: 'Restablecer la contraseña de un usuario',
-    descripcion: 'El administrador define una nueva contraseña, de 8 a 72 caracteres (RNS-USU-03).',
+    descripcion:
+      'El administrador define una nueva contraseña, de 8 a 72 caracteres (RNS-USU-03). Las sesiones que el usuario ' +
+      'tenía iniciadas dejan de ser válidas.',
     permiso: 'usuarios:administrar',
     params: idParamsSchema,
     body: restablecerContrasenaSchema,
     respuesta: { status: 200, descripcion: 'Contraseña restablecida.', esquema: respuestaDatos(usuarioDetalleDto) },
+  },
+  {
+    metodo: 'post',
+    ruta: '/:id/desactivar-autenticador',
+    resumen: 'Desactivar la verificación en dos pasos de un usuario',
+    descripcion:
+      'Para un usuario que perdió el teléfono y no accede a su correo electrónico. Elimina la clave registrada: el ' +
+      'usuario vuelve a iniciar sesión solo con su contraseña y puede activar la verificación otra vez desde su perfil.',
+    permiso: 'usuarios:administrar',
+    params: idParamsSchema,
+    respuesta: { status: 200, descripcion: 'Verificación desactivada.', esquema: respuestaDatos(usuarioDetalleDto) },
+    errores: [ERRORES.AUTENTICADOR_NO_ACTIVO],
   },
 ];

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -32,20 +32,64 @@ export interface BreadcrumbItem {
  *    miga dejaba sus segmentos fuera de la URL de los hijos.
  * 3. Expone un signal (toSignal) en un servicio: sin suscripciones manuales ni ngOnDestroy,
  *    y compatible con la detección de cambios sin zone.js de este proyecto.
- * 4. Etiquetas dinámicas por función (parámetros, datos de resolvers) y migas de grupo no navegables.
+ * 4. Etiquetas dinámicas por función (parámetros, datos de resolvers) y migas de grupo no navegables. Si la etiqueta
+ *    depende de datos que carga la página, la página la informa con `nombrarPagina`.
  * 5. La regla de navegación es una sola: la última miga y las de grupo no son navegables.
  */
 @Injectable({ providedIn: 'root' })
 export class BreadcrumbService {
   private readonly router = inject(Router);
 
-  readonly items = toSignal(
+  private readonly navegacion = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
-      map(() => construirBreadcrumb(this.router.routerState.snapshot.root)),
+      map(() => this.leer()),
     ),
-    { initialValue: construirBreadcrumb(this.router.routerState.snapshot.root) },
+    { initialValue: this.leer() },
   );
+  /** Etiqueta que la página en pantalla dio a su miga, con la ruta a la que corresponde. */
+  private readonly nombre = signal<{ ruta: string; etiqueta: string } | null>(null);
+
+  readonly items = computed<BreadcrumbItem[]>(() => {
+    const { items, ruta } = this.navegacion();
+    const nombre = this.nombre();
+    const ultimo = items.at(-1);
+    if (!ultimo || nombre?.ruta !== ruta) return items;
+    return [...items.slice(0, -1), { ...ultimo, label: nombre.etiqueta }];
+  });
+
+  /**
+   * Nombra la miga de la página en pantalla con un dato que carga la propia página: el número de una venta, el nombre
+   * de un producto. Hasta que la página lo informa, y al pasar a otra ruta, la miga muestra su `data.breadcrumb`.
+   */
+  nombrarPagina(etiqueta: string): void {
+    this.nombre.set({ ruta: rutaSinConsulta(this.router.url), etiqueta });
+  }
+
+  private leer(): { items: BreadcrumbItem[]; ruta: string } {
+    return {
+      items: construirBreadcrumb(this.router.routerState.snapshot.root),
+      ruta: rutaSinConsulta(this.router.url),
+    };
+  }
+}
+
+/**
+ * Mantiene la miga de la página con el dato del registro que muestra. Se llama al crear la página; mientras la función
+ * devuelve `null` (el registro todavía no se cargó), la miga conserva su `data.breadcrumb`.
+ *   nombrarMiga(() => (this.venta() ? `Venta ${this.venta()!.numero}` : null));
+ */
+export function nombrarMiga(etiqueta: () => string | null): void {
+  const migas = inject(BreadcrumbService);
+  effect(() => {
+    const texto = etiqueta();
+    if (texto) migas.nombrarPagina(texto);
+  });
+}
+
+/** La ruta sin parámetros de consulta ni fragmento: los filtros de una pantalla no cambian su miga. */
+function rutaSinConsulta(url: string): string {
+  return url.split(/[?#]/)[0];
 }
 
 export function construirBreadcrumb(raiz: ActivatedRouteSnapshot): BreadcrumbItem[] {

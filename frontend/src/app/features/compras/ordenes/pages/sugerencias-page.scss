@@ -1,0 +1,17 @@
+.sugerencias__proveedor {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.sugerencias__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+// Sello y aviso de una sugerencia sin ventas, debajo del nombre de la variante
+.sugerencias__confianza {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-2);
+  align-items: center;
+  margin-top: var(--esp-1);
+}

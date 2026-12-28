@@ -9,3 +9,14 @@ import { components } from '@core/http/generated/api';
  * (`npm run contrato`).
  */
 export type Permiso = components['schemas']['UsuarioSesion']['permisos'][number];
+
+/** Permiso que exige un ítem de menú o una ficha. Con varios, alcanza con tener uno, como en la API. */
+export type PermisoExigido = Permiso | readonly Permiso[];
+
+/** Si la sesión cumple lo que se exige: el permiso o, con varios, al menos uno. */
+export function cumplePermiso(
+  exigido: PermisoExigido,
+  puede: (permiso: Permiso) => boolean,
+): boolean {
+  return typeof exigido === 'string' ? puede(exigido) : exigido.some(puede);
+}

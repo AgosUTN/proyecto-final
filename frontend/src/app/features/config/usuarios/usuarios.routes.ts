@@ -29,6 +29,12 @@ export default [
             loadComponent: () => import('./pages/rol-form-page'),
           },
           {
+            path: ':id/ver',
+            title: 'Rol',
+            data: { breadcrumb: 'Rol', modo: 'lectura' },
+            loadComponent: () => import('./pages/rol-form-page'),
+          },
+          {
             path: ':id',
             title: 'Editar rol',
             data: { breadcrumb: 'Editar rol' },
@@ -40,6 +46,12 @@ export default [
         path: 'nuevo',
         title: 'Nuevo usuario',
         data: { breadcrumb: 'Nuevo usuario' },
+        loadComponent: () => import('./pages/usuario-form-page'),
+      },
+      {
+        path: ':id/ver',
+        title: 'Usuario',
+        data: { breadcrumb: 'Usuario', modo: 'lectura' },
         loadComponent: () => import('./pages/usuario-form-page'),
       },
       {

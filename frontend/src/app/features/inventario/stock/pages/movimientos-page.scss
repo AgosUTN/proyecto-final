@@ -1,0 +1,35 @@
+.movimientos__secciones {
+  display: block;
+  margin-bottom: var(--esp-4);
+}
+
+.movimientos__buscar {
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+
+.movimientos__tipo {
+  flex: 0 1 220px;
+}
+
+.movimientos__fecha {
+  display: inline-flex;
+  gap: var(--esp-2);
+  align-items: center;
+  color: var(--carbon-600);
+}
+
+.movimientos__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.movimientos__aviso {
+  padding: var(--esp-3) var(--esp-4) 0;
+}
+
+.movimientos__salida {
+  color: var(--error);
+}
