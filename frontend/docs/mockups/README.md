@@ -206,6 +206,15 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `220-pdf-nota-de-credito-parcial.png` | Documento | Archivo de una nota de crédito parcial |
 | `221-pdf-factura-b-80mm.png` | Documento | Factura B en tira de 80 mm |
 | `222-pdf-recibo.png` | Documento | Recibo de un cobro |
+| `223-menu-grupos-escritorio.png` | Navegación | Menú lateral con las opciones frecuentes, los grupos en orden alfabético y el grupo de la página actual desplegado, en escritorio |
+| `224-menu-busqueda-escritorio.png` | Navegación | Búsqueda en el menú sin distinguir acentos, con el grupo de cada opción y la coincidencia resaltada, en escritorio |
+| `225-menu-grupos-notebook.png` | Navegación | Menú lateral con los grupos plegados y el aviso sumado de un grupo cerrado, en una notebook de 1366 × 768 |
+| `226-menu-telefono.png` | Navegación | Menú lateral en el drawer de teléfono |
+| `227-historial-tienda-online.png` | Listado con filtros | Historial de ventas, pestaña Tienda online: las ventas que ingresaron desde Tiendanube |
+| `228-catalogo-tienda-online.png` | Listado con filtros | Catálogo › Tienda online: los productos agregados a Tiendanube con su precio y su estado |
+| `229-configuracion-integraciones.png` | Formulario de un registro | Configuración › Integraciones: aplicación, tienda y sincronización de Tiendanube |
+| `230-nueva-venta-mayorista.png` | Formulario de un registro | Nueva venta a un cliente mayorista, con su condición frente al IVA, su crédito y sus cuotas vencidas |
+| `231-nueva-venta-redes.png` | Formulario de un registro | Nueva venta por redes sociales |
 
 ## Advertencias
 
@@ -228,6 +237,11 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
   117 a 119 (Parámetros › Tiendanube) y a los bloques «Tienda online» del producto de 121 a 124, que se conservan como
   registro de la primera versión.
 - Los mockups 148 a 161 son la propuesta visual de las compras de la tienda online, aprobada el 12/12/2026.
+- Los mockups 223 a 231 son la propuesta de la navegación aprobada el 28/12/2026: menú con grupos desplegables y
+  buscador, y las pantallas que cambian de lugar. Las compras de la tienda (148 a 161) pasan a la pestaña Tienda online
+  del historial de ventas (227); los productos agregados (125 a 131), a Catálogo › Tienda online (228), e Integraciones
+  queda con la configuración (229). En los mockups anteriores, el menú y las pestañas de Integraciones son los de antes
+  de ese cambio.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
   crédito (44, con el tipo «Nota de crédito»); órdenes por recibir en la lista completa del selector de una recepción

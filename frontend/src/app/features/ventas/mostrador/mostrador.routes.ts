@@ -5,8 +5,8 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('ventas:registrar')],
-    title: 'Venta en mostrador',
-    data: { breadcrumb: 'Venta en mostrador' },
+    title: 'Mostrador',
+    data: { breadcrumb: 'Mostrador' },
     loadComponent: () => import('./pages/mostrador-page'),
   },
 ] satisfies Routes;

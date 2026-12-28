@@ -5,11 +5,11 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('compras:gestionar')],
-    data: { breadcrumb: 'Facturas de proveedor' },
+    data: { breadcrumb: 'Facturas de proveedores' },
     children: [
       {
         path: '',
-        title: 'Facturas de proveedor',
+        title: 'Facturas de proveedores',
         loadComponent: () => import('./pages/facturas-page'),
       },
       {

@@ -8,7 +8,7 @@ implementarla.
 
 | Dato | Valor |
 |---|---|
-| Versión | 1.6 — 08/12/2026 (referencias a otros registros: selector de referencia, lista completa, fichas registradas por cada feature y formulario único con modo lectura y ficha) |
+| Versión | 1.7 — 28/12/2026 (navegación: grupos en orden alfabético y desplegables, buscador del menú, opción activa por prefijo, Nueva venta, ventas de la tienda en el historial y Catálogo › Tienda online) |
 | Framework | Angular 22 (standalone, zoneless, signals) |
 | Guía visual obligatoria | [`design-system.md`](./design-system.md) y mockups de [`docs/mockups/`](./mockups/README.md) |
 | Referencia analizada | [AgosUTN/App-web](https://github.com/AgosUTN/App-web) (`Front_V2`, Angular 21) |
@@ -252,7 +252,7 @@ frontend/src/
    │                           por redes sociales y el detalle de venta) · envio.ts (costo de envío que propone la
    │                           tarifa de la provincia; lo usan la venta por redes sociales y la venta mayorista)
    │
-   ├─ layout/                  shell interno (con barra superior) · sidebar · breadcrumbs · errores/
+   ├─ layout/                  shell interno (con barra superior) · sidebar (con menu-estado y sidebar-usuario) · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
    │
    ├─ shared/
@@ -271,8 +271,9 @@ frontend/src/
       ├─ panel/                panel del día (dashboard ejecutivo)
       ├─ ventas/
       │  ├─ mostrador/         POS
+      │  ├─ nueva-venta/       elección de la venta por redes sociales o a un cliente mayorista
       │  ├─ redes-sociales/    venta manual por redes sociales
-      │  ├─ historial/         listado, detalle y cancelación de ventas
+      │  ├─ historial/         listado, detalle y cancelación de ventas; ventas de la tienda online
       │  ├─ pedidos/           preparación, despacho y entrega
       │  ├─ mayoristas/        clientes mayoristas, ventas, cuotas y cobros
       │  └─ devoluciones/      solicitudes, evaluación y nota de crédito
@@ -285,7 +286,7 @@ frontend/src/
       │  ├─ ordenes/           órdenes de compra y sugerencias de reposición
       │  ├─ facturas/          facturas y notas de crédito de proveedores
       │  ├─ compromisos/       títulos a pagar, pagos, reclamos y agenda de vencimientos
-      │  └─ proveedores/       proveedores y cuenta corriente
+      │  └─ proveedores/       proveedores, cuenta corriente y condiciones de pago
       ├─ analisis/
       │  ├─ prediccion/        pronóstico de demanda (ds-api)
       │  └─ reportes/          reportes de los requerimientos de análisis
@@ -295,7 +296,7 @@ frontend/src/
       │  ├─ categorias/        árbol de categorías
       │  ├─ descuentos/        promociones y descuentos
       │  ├─ parametros/        canales, medios de pago, política de devolución, tarifas de envío
-      │  └─ integraciones/     Tiendanube: productos agregados, envío, precio en la tienda, sincronización y compras
+      │  └─ integraciones/     Tiendanube: configuración (Integraciones) y productos agregados (Catálogo › Tienda online)
       ├─ mi-cuenta/            portal del cliente: pedidos, devoluciones, cuenta corriente (mayoristas)
       ├─ perfil/               cuenta propia: datos, cambio de contraseña y verificación en dos pasos
       └─ sistema/              guía viva de los componentes de shared/ui (solo en desarrollo)
@@ -361,6 +362,7 @@ export interface FeatureDef {
   ruta: string;                    // segmento base: 'inventario/stock'
   rutas: () => Promise<Routes>;    // carga diferida (loadChildren)
   nav?: NavItem[];                 // ítems del menú lateral
+  grupo?: GrupoNav;                // miga de una feature sin ítem de menú o cuyo ítem no tiene grupo
   publica?: boolean;               // true en la tienda: usa el shell público
   fichas?: FichaDef[];             // fichas de sus entidades, para los «Ver» de otros formularios
 }
@@ -376,11 +378,12 @@ export interface FichaDef {
 export interface NavItem {
   ruta: string;
   etiqueta: string;
-  grupo?: 'Ventas' | 'Inventario' | 'Compras' | 'Análisis' | 'Configuración'; // sin grupo: ítem suelto (Panel)
+  grupo?: GrupoNav;                // uno de GRUPOS_NAV; sin grupo: opción frecuente, arriba del menú
   permiso: PermisoExigido;         // un permiso o una lista, de la que alcanza uno
-  orden: number;
+  orden: number;                   // solo ordena las opciones sin grupo; las de un grupo van por etiqueta
   contador?: () => Signal<ContadorNav | null>;   // aviso junto a la etiqueta: cuotas vencidas y por vencer
 }
+// GRUPOS_NAV = ['Análisis', 'Catálogo', 'Compras', 'Configuración', 'Depósito', 'Ventas'], en orden alfabético.
 // Sin ícono: el menú lateral es solo texto (design-system.md).
 // La lista de features llega a layout/ por el token FEATURES, provisto en app.config.ts.
 ```
@@ -397,7 +400,7 @@ export const stockFeature: FeatureDef = {
   ruta: 'inventario/stock',
   rutas: () => import('./stock.routes').then((m) => m.default),
   nav: [
-    { ruta: '/inventario/stock', etiqueta: 'Stock y variantes', grupo: 'Inventario', permiso: 'stock:leer', orden: 20 },
+    { ruta: '/inventario/stock', etiqueta: 'Stock', grupo: 'Depósito', permiso: 'stock:leer', orden: 20 },
   ],
 };
 ```
@@ -448,16 +451,31 @@ export default [
     path: '',
     canActivate: [permissionGuard('stock:leer')],
     loadComponent: () => import('./pages/stock-page'),
-    title: 'Stock y variantes',
+    title: 'Stock',
   },
 ] satisfies Routes;
 ```
 
 ### 5.5 Navegación
 
-`core/navigation/navegacion.ts` reúne los `nav` de todas las features, los ordena por grupo y `orden`, y los filtra
-según los permisos del usuario (`AuthStore.puede`). De ahí sale el menú lateral. No
-existe una lista central de ítems.
+`core/navigation/navegacion.ts` reúne los `nav` de todas las features y los filtra según los permisos del usuario
+(`AuthStore.puede`). De ahí sale el menú lateral. No existe una lista central de ítems.
+
+- **Orden.** Arriba, las opciones frecuentes, sin grupo (Inicio y Mostrador), por `orden`. Debajo, los grupos de
+  `GRUPOS_NAV`, en orden alfabético, y dentro de cada uno sus opciones por etiqueta (`localeCompare('es')`). Una
+  feature nueva no elige su posición: alcanza con su grupo y su etiqueta.
+- **Grupos desplegables.** Cada grupo se despliega o se pliega desde su encabezado (`aria-expanded`). Los abiertos los
+  recuerda `layout/menu-estado.ts` (`localStorage`, `shell:menu-grupos`), compartido por el menú fijo y el drawer de
+  teléfono. Al navegar se abre el grupo de la página actual. Un grupo plegado suma los avisos de sus opciones y, si
+  contiene la página actual, lo marca.
+- **Buscador.** «Buscar en el menú» filtra las opciones de todos los grupos sin distinguir acentos ni mayúsculas
+  (`buscarEnMenu`), con el grupo de cada resultado y la coincidencia resaltada. La tecla `/` lo enfoca si el foco no
+  está en un campo; `Esc` lo vacía sin llegar a la pantalla (el mostrador usa `Esc`); las flechas recorren los
+  resultados y `Enter` abre el primero.
+- **Opción activa.** `opcionActiva` elige la opción cuya ruta es el prefijo más largo de la URL: «Historial de ventas»
+  queda marcada también en `/ventas/412` y en `/ventas/tienda-online`.
+- **Rutas anteriores.** Una pantalla que cambia de lugar conserva su URL anterior como redirección, en `app.routes.ts`
+  (`/compras/condiciones-de-pago`, `/config/integraciones/tiendanube` y `/config/integraciones/tiendanube/compras`).
 
 Las migas (`core/navigation/breadcrumbs.ts`) se arman desde el árbol de rutas activo: el grupo de la feature como
 primera miga no navegable y luego `data.breadcrumb` de cada ruta (texto o función de la ruta). La última miga es la
@@ -659,7 +677,7 @@ export class ProductosApi {
 - **Maestros que se editan en un drawer** (condiciones de pago, canales de venta, medios de pago): «Ver» abre el mismo
   drawer con `lectura: true`, «Cerrar» y, con permiso, «Editar», que pasa el drawer a la edición sin cerrarlo. Si otra
   entidad los referencia, su ficha es una página que carga el registro y muestra ese drawer `incrustado` en solo
-  lectura (`compras/condiciones-pago/pages/condicion-pago-ficha.ts`); no tienen ruta `:id/ver`.
+  lectura (`compras/proveedores/pages/condicion-pago-ficha.ts`); no tienen ruta `:id/ver`.
 - **Referencias a otros registros:** `app-selector-referencia` con una `FuenteReferencia` que define la feature con
   sus llamadas a la API (búsqueda paginada por código o nombre, columnas de la lista completa y clave de la ficha). El
   valor del control es la clave del registro (o la lista de claves, con `multiple`). El `.api.ts` de la feature expone la
@@ -779,19 +797,20 @@ Implementadas: `auth` (inicio de sesión de empleados, con el segundo paso de la
 cuenta, cambio de la propia contraseña con código de verificación, y activación y desactivación de la verificación en
 dos pasos con una aplicación de autenticador, cada operación en un drawer), `config/categorias`, `config/usuarios` (pestañas Usuarios y
 Roles, cada una con su ruta: `/config/usuarios` y `/config/usuarios/roles`), `config/parametros` (pestañas Canales de
-venta, Medios de pago, Política de devolución, Datos fiscales, Tolerancias de compra, Vencimientos y Tarifas de envío: `/config/parametros`,
+venta, Medios de pago, Política de devolución, Datos fiscales, Tolerancias de compra, Aviso de vencimientos y Tarifas de envío: `/config/parametros`,
 `/config/parametros/medios-de-pago`, `/config/parametros/politica-de-devolucion`, `/config/parametros/datos-fiscales`,
 `/config/parametros/tolerancias-de-compra`, `/config/parametros/vencimientos` y `/config/parametros/tarifas-de-envio`; las tarifas, una por provincia, y el
 monto mínimo del envío gratuito se editan en un drawer; la ruta anterior
-`/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (una pestaña por
-integración, hoy Tiendanube: `/config/integraciones/tiendanube`, con el estado de la integración y los productos
-agregados, filtros por estado, envío de los seleccionados o de todos con su avance y precio en la tienda en un drawer;
-`/config/integraciones/tiendanube/compras`, con las compras de la tienda importadas como ventas, filtros por estado y
-entrega, importación en el momento y el reintento o el descarte de las compras con problema; y
+`/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (dos features en
+la misma carpeta, que comparten su API y sus componentes: Integraciones, en `/config/integraciones`, abre
 `/config/integraciones/tiendanube/configuracion`, con las secciones Aplicación, Tienda y Sincronización, que incluye la
-verificación de la tienda y la importación de las compras), `auditoria`,
+verificación de la tienda y la importación de las compras; y Catálogo › Tienda online, en `/catalogo/tienda-online`,
+con el estado de la integración y los productos agregados, filtros por estado, envío de los seleccionados o de todos con
+su avance y precio en la tienda en un drawer), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; la ficha incluye la cuenta corriente, con los saldos,
-las cuotas por factura y los movimientos, para quien tiene `compras:gestionar`), `compras/condiciones-pago` (listado con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
+las cuotas por factura y los movimientos, para quien tiene `compras:gestionar`; pestañas Proveedores y Condiciones de
+pago, `/compras/proveedores` y `/compras/proveedores/condiciones-de-pago`, cada una con su permiso; las condiciones de
+pago se listan con alta, edición y consulta en un drawer), `compras/ordenes` (listado con
 búsqueda y filtros por estado, proveedor y fechas; emisión en `/compras/ordenes/nueva`, con el proveedor, la condición
 de pago precargada con la habitual y una fila editable por línea, con las variantes elegibles del proveedor, su stock
 disponible, lo pendiente de recibir y el mínimo, el filtro «Solo bajo el stock mínimo» en la lista completa y el costo
@@ -810,8 +829,8 @@ servicio, que no se cambia después; edición con variantes, precio y costo con 
 de compra generales o propias, activación e historial de precios y costos; un servicio tiene una sola variante, no genera
 stock, no tiene precio de venta y se activa sin fotos; «Agregar a integración» de un bien desde la cabecera del
 formulario, con su estado en Tiendanube y la opción de quitarlo, y desde el listado, con la columna «Tienda online», la
-acción de la fila y la acción masiva; agregarlo no envía nada: la publicación se opera desde `config/integraciones`), `inventario/stock`
-(pestañas Stock y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
+acción de la fila y la acción masiva; agregarlo no envía nada: la publicación se opera desde Catálogo › Tienda online), `inventario/stock`
+(pestañas Existencias y Movimientos: `/inventario/stock` y `/inventario/stock/movimientos`; listado con detalle de la
 variante y ajuste manual; cada movimiento de una venta la nombra, enlaza a su detalle y admite filtrarse por ella), `inventario/sin-rotacion` (variantes con stock y sin ventas en los últimos 30, 60 o 90
 días, con la búsqueda, el filtro por categoría, los días sin venta y el valor inmovilizado al costo vigente, cuyo total
 informa la bajada, y la promoción que ya rige para cada variante; con `descuentos:editar`, las variantes elegidas reciben una promoción de liquidación en un drawer, con un porcentaje, un nombre y una vigencia, que crea un descuento por variante), `inventario/recepciones` (pestañas Recepciones e
@@ -829,7 +848,7 @@ remitos, o sin orden según el permiso, con las líneas precargadas, el control 
 tolerancia superada; la nota de crédito usa el mismo formulario y se precarga con `?factura=<id>`; ficha en
 `/compras/facturas/:id/ver`, un componente propio con la imputación por línea, los documentos asociados, los compromisos
 y las acciones de anular, adjuntar el comprobante y registrar una nota de crédito),
-`compras/compromisos` (pestañas Compromisos y Vencimientos: `/compras/compromisos` y
+`compras/compromisos` («Pagos a proveedores»; pestañas Cuotas a pagar y Vencimientos: `/compras/compromisos` y
 `/compras/compromisos/vencimientos`; listado de los títulos a pagar, uno por cuota, con filtros por estado, proveedor y
 vencimiento; ficha en `/compras/compromisos/:id/ver` con la factura de origen, la mora, el pago y el historial; drawers
 para registrar el pago, con el interés a la fecha y el saldo a favor, y para abrir y resolver un reclamo; agenda de las
@@ -845,7 +864,12 @@ teclado; cada línea propone la promoción vigente para su cantidad, que el desc
 tabla de líneas y las mismas promociones del mostrador, retiro
 en el local o envío con el destinatario, su correo electrónico y su documento opcionales y la dirección que se informan a mano, y el costo que propone la tarifa de la
 provincia y se puede cambiar, cobro con cualquier medio de
-pago, ticket o factura; el envío se ofrece si el canal lo admite), `ventas/historial` (listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
+pago, ticket o factura; el envío se ofrece si el canal lo admite; se llega desde Nueva venta), `ventas/nueva-venta` (en
+`/ventas/nueva`, la venta por redes sociales o a un cliente mayorista, según el permiso; el cliente se elige con el
+selector de referencia y se muestran su condición frente al IVA, su crédito disponible y sus cuotas vencidas, y el que no
+puede comprar no continúa), `ventas/historial` (pestañas Ventas registradas y Tienda online: `/ventas` y
+`/ventas/tienda-online`, esta última con las compras de la tienda importadas como ventas, filtros por estado y entrega,
+importación en el momento y el reintento o el descarte de las compras con problema; listado con filtros por estado, facturación, canal, medio de pago, vendedor y fechas; detalle
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
 emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; la venta de la tienda online muestra su compra en Tiendanube y no se cobra
@@ -854,7 +878,7 @@ ni se cancela desde el sistema; nota de crédito parcial, por una devolución de
 entrega o, en la mayorista, sus cuotas y su crédito, el medio de pago y el motivo, y con la diferencia a cobrar o a
 devolver; historial de cambios en el detalle, junto a los movimientos de stock; registro como venta de una compra de la
 tienda con un problema en `/ventas/compras/:id/completar`; el enlace a su pedido con su estado para quien gestiona los pedidos, «Solicitar devolución» en la venta entregada o con una devolución parcial y «Ver devoluciones» en la que tiene devoluciones procesadas) y
-`ventas/facturacion` (pestañas Comprobantes y Pendientes de facturación: `/ventas/facturacion` y
+`ventas/facturacion` (pestañas Comprobantes emitidos y Pendientes de facturación: `/ventas/facturacion` y
 `/ventas/facturacion/pendientes`; comprobantes con su receptor, su venta, su PDF y su autorización de ARCA, que se
 solicita de nuevo desde la fila de un comprobante pendiente, que también se anula, y muestra el motivo de un rechazo,
 y facturación en lote de las ventas seleccionadas, con el plazo para facturar cada una, que informa las facturas pendientes de autorización y el motivo del
@@ -889,8 +913,9 @@ sesión no tiene `productos:editar`.
 | `auth` | `/login`, `/tienda/ingresar` | Inicio de sesión de empleados y de clientes | — | Público |
 | `panel` | `/panel` | Panel del día (mockup 01) | CUU11.1 | `panel:leer` |
 | `ventas/mostrador` | `/ventas/mostrador` | POS (mockups 50 a 54) | CUU1.1 a 1.3 | `ventas:registrar` |
-| `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio | CUU12.1 | `ventas:registrar` |
-| `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación, nota de crédito parcial (mockups 175 a 192) y registro de una compra de la tienda con un problema (mockups 162 a 171) | — | `ventas:leer`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`); la nota de crédito, `ventas:cancelar` |
+| `ventas/nueva-venta` | `/ventas/nueva` | Elección de la venta por redes sociales o a un cliente mayorista, con el crédito y las cuotas vencidas del cliente (mockups 230 y 231) | CUU12.1, CUU7.1 | `ventas:registrar` o `mayoristas:administrar`; cada tipo, con su permiso |
+| `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio; sin opción de menú, se llega desde Nueva venta | CUU12.1 | `ventas:registrar` |
+| `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación, nota de crédito parcial (mockups 175 a 192) y registro de una compra de la tienda con un problema (mockups 162 a 171); pestaña Tienda online en `/ventas/tienda-online`, con las ventas importadas de Tiendanube (mockup 227) | — | `ventas:leer`; importar y reintentar, `ventas:registrar`; descartar, `ventas:cancelar`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`); la nota de crédito, `ventas:cancelar` |
 | `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas con recibo (mockups 208 a 215) | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Listado, solicitud sobre una venta entregada, detalle con la evaluación, la recepción, el reintegro y la nota de crédito | CUU10.1 a 10.4 | `devoluciones:*`; la solicitud y el reintegro, `devoluciones:registrar`; la evaluación y el rechazo en la recepción, `devoluciones:evaluar`; la recepción, `devoluciones:verificar` |
@@ -900,15 +925,15 @@ sesión no tiene `productos:editar`.
 | `inventario/sin-rotacion` | `/inventario/sin-rotacion` | Detección por período con el valor inmovilizado; promoción de liquidación de las variantes elegidas | CUU8.1, 8.2 | `analisis:leer`; la liquidación, también `descuentos:editar` |
 | `inventario/recepciones` | `/inventario/recepciones` | Listado, registro del remito contra las órdenes con su archivo adjunto (sin OCR; mockups 41 a 43), ficha con las líneas, sus resoluciones y los movimientos, y bandeja de incidencias en `/inventario/recepciones/incidencias` | CUU4.1 a 4.4 | `recepciones:registrar` o `recepciones:resolver`; el registro, `recepciones:registrar`; las incidencias, `recepciones:resolver`; sin orden, `compras:registrar-sin-orden`; sobre la tolerancia, `compras:aprobar-tolerancia` |
 | `compras/ordenes` | `/compras/ordenes` | Listado, emisión, ficha con lo recibido y facturado, cancelación, cierre con faltante, PDF y sugerencias de reposición que precargan el alta | CUU5.1, 5.2 | `compras:gestionar`; la emisión y la orden desde la sugerencia, también `proveedores:gestionar` |
-| `compras/facturas` | `/compras/facturas` | «Facturas de proveedor»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
-| `compras/compromisos` | `/compras/compromisos` | Títulos a pagar, ficha, pago, reclamo y agenda de vencimientos | CUU6.2, 6.3 | `compras:gestionar` |
-| `compras/proveedores` | `/compras/proveedores` | Proveedores, con su cuenta corriente en la ficha | CUU5.3 | `proveedores:gestionar`; la cuenta corriente, también `compras:gestionar` |
-| `compras/condiciones-pago` | `/compras/condiciones-de-pago` | Listado con alta y edición en un drawer; sin baja, se desactiva desde el formulario | — | `compras:gestionar` |
+| `compras/facturas` | `/compras/facturas` | «Facturas de proveedores»: facturas y notas de crédito, control contra la orden y los remitos, imputación (mockups 44 y 45) | CUU6.1 | `compras:gestionar` |
+| `compras/compromisos` | `/compras/compromisos` | «Pagos a proveedores»: cuotas a pagar, ficha, pago, reclamo y agenda de vencimientos | CUU6.2, 6.3 | `compras:gestionar` |
+| `compras/proveedores` | `/compras/proveedores` | Proveedores, con su cuenta corriente en la ficha; pestaña Condiciones de pago en `/compras/proveedores/condiciones-de-pago`, con alta y edición en un drawer (sin baja: se desactiva desde el formulario) | CUU5.3 | `proveedores:gestionar` o `compras:gestionar`; los proveedores, `proveedores:gestionar`; la cuenta corriente y las condiciones de pago, `compras:gestionar` |
 | `analisis/prediccion` | `/analisis/prediccion` | Pronóstico con nivel de confianza | CUU11.2 | `analisis:leer` |
 | `analisis/reportes` | `/analisis/reportes` | Reportes de los requerimientos de análisis de la Etapa 3 | — | `analisis:leer` |
 | `auditoria` | `/auditoria` | Lista de cambios con filtros | — | `auditoria:leer` |
-| `config/*` | `/config/...` | Usuarios, categorías, descuentos, parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
-| `config/integraciones` | `/config/integraciones` | Integraciones con servicios externos, una pestaña por servicio (hoy Tiendanube): productos agregados con su estado, envío a la tienda, precio en la tienda, compras de la tienda importadas como ventas y configuración con la sincronización automática | CUU2.1 | `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar`; descartar una compra, `ventas:cancelar`; completarla o editar su venta, `ventas:editar` |
+| `config/*` | `/config/...` | Usuarios, categorías (Catálogo), promociones (Catálogo), parámetros | CUU9.3 | `usuarios:administrar`, `parametros:editar`, `descuentos:editar` |
+| `config/integraciones` | `/config/integraciones` | Configuración de Tiendanube: aplicación, tienda y sincronización automática (mockup 229) | CUU2.1 | `parametros:editar` |
+| `config/integraciones` (Tienda online) | `/catalogo/tienda-online` | Productos agregados a Tiendanube con su estado, envío a la tienda y precio en la tienda (mockup 228) | CUU2.1 | `productos:editar` o `parametros:editar`; agregar y enviar productos, `productos:editar`; el precio en la tienda, `precios:editar` |
 | `perfil` | `/perfil` | Datos de la cuenta, cambio de contraseña y verificación en dos pasos | — | Sesión iniciada, sin permiso propio |
 | `mi-cuenta` | `/mi-cuenta` | Pedidos, devoluciones y, para mayoristas, cuenta corriente | CUU2.3, CUU7.3, CUU10.1 | Sesión de cliente (pendiente, sección 5.6) |
 | `sistema` | `/sistema` | Guía viva de los componentes de `shared/ui` | — | Solo en desarrollo |

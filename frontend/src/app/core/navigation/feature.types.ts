@@ -74,6 +74,11 @@ export interface FeatureDef {
   /** Carga diferida de las rutas internas (loadChildren). */
   rutas: () => Promise<Routes>;
   nav?: NavItem[];
+  /**
+   * Grupo que encabeza las migas cuando el primer ítem de menú de la feature no lo tiene (Mostrador, frecuente) o la
+   * feature no tiene ítem de menú (venta por redes sociales, a la que se llega desde Nueva venta).
+   */
+  grupo?: GrupoNav;
   /** true en la tienda: usa el shell público. */
   publica?: boolean;
   /** Fichas de sus entidades que otras features abren con «Ver». */

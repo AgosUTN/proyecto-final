@@ -1,7 +1,7 @@
-<app-cabecera compacta titulo="Integraciones" [bajada]="bajada()">
+<app-cabecera compacta titulo="Tienda online" [bajada]="bajada()">
   <ng-container cabecera-acciones>
-    @if (vinculada()) {
-      <a appBoton="secundario" routerLink="configuracion">Configurar</a>
+    @if (vinculada() && configura) {
+      <a appBoton="secundario" [routerLink]="rutaConfiguracion">Configurar</a>
     }
     @if (vinculada() && puedeEnviar()) {
       <button
@@ -16,15 +16,7 @@
   </ng-container>
 </app-cabecera>
 
-<app-pestanas
-  class="integracion__pestanas"
-  etiqueta="Integraciones"
-  controla="integracion-tiendanube"
-  [opciones]="pestanas"
-  [seleccion]="'tiendanube'"
-/>
-
-<div id="integracion-tiendanube">
+<div>
   @if (errorCarga() && !datos()) {
     <div class="panel">
       <app-estado-vacio
@@ -44,21 +36,21 @@
       <app-estado-vacio
         icono="bandeja"
         titulo="La tienda online no está vinculada"
-        texto="Configurar la aplicación de Tiendanube y vincular la tienda para publicar el catálogo, el precio y el stock."
+        [texto]="
+          configura
+            ? 'Configurar la aplicación de Tiendanube y vincular la tienda para publicar el catálogo, el precio y el stock.'
+            : 'La vinculación de la tienda se realiza en Configuración › Integraciones, con el permiso de editar parámetros.'
+        "
       >
-        <a vacio-acciones appBoton="primario" routerLink="configuracion">Configurar Tiendanube</a>
+        @if (configura) {
+          <a vacio-acciones appBoton="primario" [routerLink]="rutaConfiguracion"
+            >Configurar Tiendanube</a
+          >
+        }
       </app-estado-vacio>
     </div>
   } @else {
     <app-estado-integracion [conexion]="datosConexion()!" [sincronizacion]="datos()!" />
-
-    <app-pestanas
-      class="integracion__secciones"
-      etiqueta="Secciones de Tiendanube"
-      [opciones]="secciones"
-      seleccion="productos"
-      (seleccionChange)="irA($event)"
-    />
 
     @if (envio(); as e) {
       <div class="integracion__aviso">

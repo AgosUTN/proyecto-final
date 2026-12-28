@@ -14,6 +14,7 @@ import {
   FormaReintegro,
   NotaCreditoAltaDto,
   ReceptorDto,
+  ResultadoImportacionDto,
   VarianteDto,
   VentaDetalleDto,
   VentaEdicionDto,
@@ -225,6 +226,37 @@ export class VentasApi {
   editar(ventaId: number, dto: VentaEdicionDto): Observable<VentaDetalleDto> {
     return this.http
       .put<Respuesta<VentaDetalleDto>>(`ventas/${ventaId}`, dto)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Vinculación de la tienda online, para `httpResource<Respuesta<ConexionTiendanubeDto>>`. */
+  readonly conexionTiendaUrl = 'tiendanube/conexion';
+  /** Sincronización de la tienda, con los conteos de sus ventas, para `httpResource<Respuesta<SincronizacionTiendanubeDto>>`. */
+  readonly sincronizacionTiendaUrl = 'tiendanube/sincronizacion';
+
+  /** Compras de la tienda online importadas como ventas, para `httpResource<Paginado<CompraTiendaDto>>`. */
+  comprasTiendaUrl(consulta: PageQuery): HttpResourceRequest {
+    return { url: 'tiendanube/compras', params: paramsDeConsulta(consulta) };
+  }
+
+  /** Importa las ventas de la tienda modificadas desde la última importación. */
+  importarVentasTienda(): Observable<ResultadoImportacionDto> {
+    return this.http
+      .post<Respuesta<ResultadoImportacionDto>>('tiendanube/compras/importar', null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Lee de nuevo la compra en Tiendanube y la procesa. */
+  reintentarCompra(id: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${id}/reintentar`, null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Descarta la compra y cancela su venta pendiente. */
+  descartarCompra(id: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${id}/descartar`, null)
       .pipe(map((r) => r.datos));
   }
 

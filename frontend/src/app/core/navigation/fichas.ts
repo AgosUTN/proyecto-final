@@ -16,7 +16,9 @@ export function registroDeFichas(
   const registro = new Map<string, FichaRegistrada>();
   for (const feature of features) {
     const item = feature.nav?.[0];
-    const ubicacionMenu = item ? [item.grupo, item.etiqueta].filter(Boolean).join(' › ') : '';
+    const ubicacionMenu = item
+      ? [item.grupo ?? feature.grupo, item.etiqueta].filter(Boolean).join(' › ')
+      : '';
     for (const ficha of feature.fichas ?? []) {
       const permiso = ficha.permiso;
       registro.set(ficha.clave, {

@@ -15,7 +15,7 @@ import { Boton, Cabecera, EstadoVacio } from '@shared/ui';
         titulo="La dirección no corresponde a ninguna sección"
         texto="Es posible que el enlace sea incorrecto o que la sección se haya trasladado."
       >
-        <a vacio-acciones appBoton="secundario" routerLink="/panel">Ir al panel</a>
+        <a vacio-acciones appBoton="secundario" routerLink="/panel">Ir al inicio</a>
       </app-estado-vacio>
     </div>
   `,

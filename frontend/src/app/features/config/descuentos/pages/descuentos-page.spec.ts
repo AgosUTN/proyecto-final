@@ -106,7 +106,7 @@ async function menuDeFila(raiz: HTMLElement, indice: number) {
   return [...document.querySelectorAll('[role="menuitem"]')] as HTMLButtonElement[];
 }
 
-describe('Listado de descuentos', () => {
+describe('Listado de promociones', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('muestra alcance, valor, cantidad mínima, vigencia y estado, ordenado por inicio descendente', async () => {
@@ -128,7 +128,7 @@ describe('Listado de descuentos', () => {
     expect(filas[1]).toContain('Desde 6 unidades');
     expect(filas[1]).toContain('Finalizado');
     expect(p.texto()).toContain(
-      '2 descuentos en total. Si varios alcanzan a una línea, rige el de mayor beneficio.',
+      '2 promociones en total. Si varias alcanzan a una línea, rige el de mayor beneficio.',
     );
   });
 
@@ -142,7 +142,7 @@ describe('Listado de descuentos', () => {
     const [filtrado] = p.pedidos();
     expect(filtrado!.request.params.get('estado')).toBe('VIGENTE');
     await p.responder([DESCUENTOS[0]!], [filtrado!]);
-    expect(p.texto()).toContain('1 descuento rige hoy en el mostrador y en las redes sociales.');
+    expect(p.texto()).toContain('1 promoción rige hoy en el mostrador y en las redes sociales.');
   });
 
   it('un descuento finalizado solo ofrece «Ver»', async () => {
@@ -163,7 +163,7 @@ describe('Listado de descuentos', () => {
     expect(p.abrirDrawer).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        etiqueta: 'Editar el descuento Semana de la cristalería',
+        etiqueta: 'Editar la promoción Semana de la cristalería',
         data: expect.objectContaining({ descuento: DETALLE, lectura: false }),
       }),
     );
@@ -171,27 +171,27 @@ describe('Listado de descuentos', () => {
     await p.responder();
   });
 
-  it('«Cancelar descuento» pide confirmación y envía la cancelación', async () => {
+  it('«Cancelar promoción» pide confirmación y envía la cancelación', async () => {
     const p = await crear();
     await p.responder();
     const opciones = await menuDeFila(p.raiz, 0);
-    opciones.find((o) => o.textContent?.includes('Cancelar descuento'))!.click();
+    opciones.find((o) => o.textContent?.includes('Cancelar promoción'))!.click();
     await esperar();
     expect(p.confirmar).toHaveBeenCalledWith(
-      expect.objectContaining({ accion: 'Cancelar descuento', peligro: true }),
+      expect.objectContaining({ accion: 'Cancelar promoción', peligro: true }),
     );
     const cancelacion = p.backend.expectOne('descuentos/1/cancelar');
     expect(cancelacion.request.method).toBe('POST');
     cancelacion.flush({ datos: { ...DETALLE, estado: 'CANCELADO' } });
     await esperar();
-    expect(p.exito).toHaveBeenCalledWith('Descuento cancelado.');
+    expect(p.exito).toHaveBeenCalledWith('Promoción cancelada.');
     await p.responder();
   });
 
   it('sin descuentos invita a crear el primero', async () => {
     const p = await crear();
     await p.responder([]);
-    expect(p.texto()).toContain('Crear el primer descuento');
+    expect(p.texto()).toContain('Crear la primera promoción');
   });
 
   it('muestra el error de carga con la acción Reintentar', async () => {
@@ -202,7 +202,7 @@ describe('Listado de descuentos', () => {
     );
     await esperar();
     await p.harness.fixture.whenStable();
-    expect(p.texto()).toContain('No fue posible cargar los descuentos');
+    expect(p.texto()).toContain('No fue posible cargar las promociones');
     expect(p.texto()).toContain('Reintentar');
   });
 });

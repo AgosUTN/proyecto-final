@@ -129,7 +129,7 @@ export default class DescuentosPage {
     { clave: 'alcance', encabezado: 'Alcance', valor: (d) => textoDeAlcance(d) },
     {
       clave: 'valor',
-      encabezado: 'Descuento',
+      encabezado: 'Promoción',
       alinear: 'fin',
       ancho: '170px',
       valor: (d) => textoDeValor(d),
@@ -160,27 +160,27 @@ export default class DescuentosPage {
   protected readonly bajada = computed(() => {
     if (!this.lista.hasValue()) return null;
     const total = this.total();
-    const cantidad = total === 1 ? '1 descuento' : `${total.toLocaleString('es-AR')} descuentos`;
+    const cantidad = total === 1 ? '1 promoción' : `${total.toLocaleString('es-AR')} promociones`;
     if (this.query().q)
       return total === 1
-        ? '1 descuento coincide con la búsqueda.'
+        ? '1 promoción coincide con la búsqueda.'
         : `${cantidad} coinciden con la búsqueda.`;
     switch (this.estado()) {
       case 'VIGENTE':
         return total === 1
-          ? '1 descuento rige hoy en el mostrador y en las redes sociales.'
+          ? '1 promoción rige hoy en el mostrador y en las redes sociales.'
           : `${cantidad} rigen hoy en el mostrador y en las redes sociales.`;
       case 'PROGRAMADO':
         return total === 1
-          ? '1 descuento comienza en los próximos días.'
+          ? '1 promoción comienza en los próximos días.'
           : `${cantidad} comienzan en los próximos días.`;
       case 'FINALIZADO':
         return `${cantidad} con la vigencia cumplida.`;
       case 'CANCELADO':
-        return total === 1 ? '1 descuento cancelado.' : `${cantidad} cancelados.`;
+        return total === 1 ? '1 promoción cancelada.' : `${cantidad} canceladas.`;
     }
-    if (total === 0) return 'El sistema no tiene descuentos registrados.';
-    return `${cantidad} en total. Si varios alcanzan a una línea, rige el de mayor beneficio.`;
+    if (total === 0) return 'El sistema no tiene promociones registradas.';
+    return `${cantidad} en total. Si varias alcanzan a una línea, rige el de mayor beneficio.`;
   });
 
   protected readonly acciones = computed(
@@ -194,7 +194,7 @@ export default class DescuentosPage {
               ? [
                   { etiqueta: 'Editar', alHacer: () => this.abrir(d) },
                   {
-                    etiqueta: 'Cancelar descuento',
+                    etiqueta: 'Cancelar promoción',
                     peligro: true,
                     alHacer: () => this.cancelar(d),
                   },
@@ -231,7 +231,7 @@ export default class DescuentosPage {
   }
 
   protected nuevo(): void {
-    this.abrirDrawer(null, (dto) => this.api.crear(dto), 'Descuento creado.');
+    this.abrirDrawer(null, (dto) => this.api.crear(dto), 'Promoción creada.');
   }
 
   /** Carga el detalle (con el registro del alcance) y abre el drawer; con `lectura`, en solo lectura. */
@@ -268,10 +268,10 @@ export default class DescuentosPage {
   private cancelar(d: DescuentoFilaDto): void {
     this.dialogo
       .confirmar({
-        titulo: `Cancelar el descuento ${d.nombre}`,
+        titulo: `Cancelar la promoción ${d.nombre}`,
         mensaje:
-          'El descuento deja de regir en el acto y no puede reactivarse. Las ventas ya registradas conservan el descuento que aplicaron.',
-        accion: 'Cancelar descuento',
+          'La promoción deja de regir en el acto y no puede reactivarse. Las ventas ya registradas conservan el descuento que aplicaron.',
+        accion: 'Cancelar promoción',
         cancelar: 'Volver',
         peligro: true,
       })
@@ -282,7 +282,7 @@ export default class DescuentosPage {
       )
       .subscribe({
         next: () => {
-          this.toasts.exito('Descuento cancelado.');
+          this.toasts.exito('Promoción cancelada.');
           this.lista.reload();
         },
         error: (error: unknown) => this.toasts.error(textoDeError(codigoDe(error))),

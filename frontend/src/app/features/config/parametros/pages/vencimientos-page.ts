@@ -126,7 +126,9 @@ export default class VencimientosPage {
 
   protected aviso(): string | null {
     if (!this.enviado()) return null;
-    return avisoDeErrores([{ etiqueta: 'Vencimientos', errores: this.form.invalid ? 1 : 0 }]);
+    return avisoDeErrores([
+      { etiqueta: 'Aviso de vencimientos', errores: this.form.invalid ? 1 : 0 },
+    ]);
   }
 
   protected guardar(): void {

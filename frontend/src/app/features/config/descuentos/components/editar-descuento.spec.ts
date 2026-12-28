@@ -67,10 +67,10 @@ async function crear(
   return { fixture, raiz, guardar, close, campo, control, error, escribir, enviar, texto };
 }
 
-describe('Drawer de descuento', () => {
+describe('Drawer de promoción', () => {
   it('con alcance «Toda la tienda» no pide un registro y envía las relaciones en nulo', async () => {
     const d = await crear();
-    expect(d.texto()).toContain('Nuevo descuento');
+    expect(d.texto()).toContain('Nueva promoción');
     expect(d.campo('Categoría')).toBeUndefined();
 
     await d.escribir('Nombre', 'Fin de año');
@@ -142,6 +142,6 @@ describe('Drawer de descuento', () => {
     editar.click();
     await d.fixture.whenStable();
     expect((d.control('Nombre') as HTMLInputElement).disabled).toBe(false);
-    expect(d.texto()).toContain('Editar descuento');
+    expect(d.texto()).toContain('Editar promoción');
   });
 });

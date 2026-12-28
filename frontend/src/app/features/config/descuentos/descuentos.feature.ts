@@ -6,8 +6,8 @@ export const descuentosFeature: FeatureDef = {
   nav: [
     {
       ruta: '/config/descuentos',
-      etiqueta: 'Descuentos',
-      grupo: 'Configuración',
+      etiqueta: 'Promociones',
+      grupo: 'Catálogo',
       permiso: 'descuentos:editar',
       orden: 30,
     },

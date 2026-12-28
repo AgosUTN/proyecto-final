@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
@@ -115,9 +115,8 @@ async function crear(
     providers: [
       provideRouter(
         [
-          { path: 'config/integraciones/tiendanube', component: TiendanubePage },
+          { path: 'catalogo/tienda-online', component: TiendanubePage },
           { path: 'config/integraciones/tiendanube/configuracion', component: Vacio },
-          { path: 'config/integraciones/tiendanube/compras', component: Vacio },
           { path: 'inventario/productos/:id', component: Vacio },
         ],
         withComponentInputBinding(),
@@ -129,7 +128,7 @@ async function crear(
   });
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
-  await harness.navigateByUrl('/config/integraciones/tiendanube');
+  await harness.navigateByUrl('/catalogo/tienda-online');
   await esperar();
   backend.expectOne('tiendanube/conexion').flush({ datos: conexion });
   backend.expectOne('tiendanube/sincronizacion').flush({ datos: SINCRONIZACION });
@@ -158,7 +157,7 @@ async function crear(
   return { harness, backend, raiz, texto, boton };
 }
 
-describe('Integraciones › Tiendanube', () => {
+describe('Catálogo › Tienda online', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('muestra el estado de la integración, los filtros con su cantidad y los productos agregados', async () => {
@@ -238,13 +237,19 @@ describe('Integraciones › Tiendanube', () => {
     ).toBeNull();
   });
 
-  it('pasa a las compras de la tienda desde su pestaña', async () => {
-    const f = await crear();
-    const pestana = [...f.raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-      (b) => b.textContent?.trim() === 'Compras de la tienda',
+  it('sin permiso de editar parámetros no ofrece configurar la tienda', async () => {
+    const f = await crear(['productos:editar'], { ...VINCULADA, vinculada: false });
+    expect(f.texto()).toContain(
+      'La vinculación de la tienda se realiza en Configuración › Integraciones',
     );
-    pestana!.click();
-    await f.harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/config/integraciones/tiendanube/compras');
+    expect(
+      f.raiz.querySelector('a[href="/config/integraciones/tiendanube/configuracion"]'),
+    ).toBeNull();
+  });
+
+  it('no muestra las pestañas de Integraciones', async () => {
+    const f = await crear();
+    expect(f.raiz.querySelector('[role="tab"]')).toBeNull();
+    expect(f.raiz.querySelector('h1')?.textContent?.trim()).toBe('Tienda online');
   });
 });

@@ -47,7 +47,7 @@ import {
   VerificacionTiendanubeDto,
 } from '../data-access/models/tiendanube.dto';
 import { TiendanubeApi } from '../data-access/tiendanube.api';
-import { fechaBreve, hoyEnArgentina } from '../data-access/fechas';
+import { fechaBreve, hoyEnArgentina } from '@core/formatters/fecha-breve';
 
 /** Ruta del retorno de la autorización, que se registra como dirección de redirección de la aplicación. */
 const RUTA_RETORNO = '/api/tiendanube-retorno';

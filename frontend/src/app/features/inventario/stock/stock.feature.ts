@@ -6,8 +6,8 @@ export const stockFeature: FeatureDef = {
   nav: [
     {
       ruta: '/inventario/stock',
-      etiqueta: 'Stock y variantes',
-      grupo: 'Inventario',
+      etiqueta: 'Stock',
+      grupo: 'Depósito',
       permiso: 'stock:leer',
       orden: 20,
     },

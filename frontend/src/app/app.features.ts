@@ -16,7 +16,6 @@ import { compromisosFeature } from '@features/compras/compromisos/compromisos.fe
 import { facturasFeature } from '@features/compras/facturas/facturas.feature';
 import { ordenesFeature } from '@features/compras/ordenes/ordenes.feature';
 import { proveedoresFeature } from '@features/compras/proveedores/proveedores.feature';
-import { condicionesPagoFeature } from '@features/compras/condiciones-pago/condiciones-pago.feature';
 import { prediccionFeature } from '@features/analisis/prediccion/prediccion.feature';
 import { reportesFeature } from '@features/analisis/reportes/reportes.feature';
 import { auditoriaFeature } from '@features/auditoria/auditoria.feature';
@@ -24,7 +23,11 @@ import { usuariosFeature } from '@features/config/usuarios/usuarios.feature';
 import { categoriasFeature } from '@features/config/categorias/categorias.feature';
 import { descuentosFeature } from '@features/config/descuentos/descuentos.feature';
 import { parametrosFeature } from '@features/config/parametros/parametros.feature';
-import { integracionesFeature } from '@features/config/integraciones/integraciones.feature';
+import {
+  integracionesFeature,
+  tiendaOnlineFeature,
+} from '@features/config/integraciones/integraciones.feature';
+import { nuevaVentaFeature } from '@features/ventas/nueva-venta/nueva-venta.feature';
 import { perfilFeature } from '@features/perfil/perfil.feature';
 import { sistemaFeature } from '@features/sistema/sistema.feature';
 
@@ -50,7 +53,6 @@ export const FEATURES_APP: FeatureDef[] = [
   facturasFeature,
   compromisosFeature,
   proveedoresFeature,
-  condicionesPagoFeature,
   prediccionFeature,
   reportesFeature,
   auditoriaFeature,
@@ -59,6 +61,8 @@ export const FEATURES_APP: FeatureDef[] = [
   descuentosFeature,
   parametrosFeature,
   integracionesFeature,
+  tiendaOnlineFeature,
+  nuevaVentaFeature,
   perfilFeature,
   ...(isDevMode() ? [sistemaFeature] : []),
 ];

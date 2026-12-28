@@ -5,9 +5,9 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('pedidos:gestionar')],
-    data: { breadcrumb: 'Pedidos' },
+    data: { breadcrumb: 'Pedidos y envíos' },
     children: [
-      { path: '', title: 'Pedidos', loadComponent: () => import('./pages/pedidos-page') },
+      { path: '', title: 'Pedidos y envíos', loadComponent: () => import('./pages/pedidos-page') },
       {
         path: ':id',
         title: 'Pedido',

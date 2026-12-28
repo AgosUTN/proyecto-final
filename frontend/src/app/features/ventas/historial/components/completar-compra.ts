@@ -265,7 +265,7 @@ export class CompletarCompra implements OnInit {
           }
           // La compra se canceló en Tiendanube antes de registrarla
           this.toasts.info(`La compra n.º ${compra.numero} se canceló en Tiendanube.`);
-          void this.router.navigate(['/config/integraciones/tiendanube/compras']);
+          void this.router.navigate(['/ventas/tienda-online']);
         },
         error: (error: unknown) => this.alFallar(error),
       });

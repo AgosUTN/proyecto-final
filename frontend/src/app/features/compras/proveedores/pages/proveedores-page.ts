@@ -31,10 +31,17 @@ import {
   MenuAcciones,
   OrdenTabla,
   Paginador,
+  Pestanas,
   Sello,
   Tabla,
   ToastService,
 } from '@shared/ui';
+import { AuthStore } from '@core/auth/auth.store';
+import {
+  RUTA_SECCION_PROVEEDORES,
+  SECCIONES_PROVEEDORES,
+  SeccionProveedores,
+} from '../proveedores.secciones';
 import { ProveedorFilaDto } from '../data-access/models/proveedor-fila.dto';
 import { ProveedoresApi } from '../data-access/proveedores.api';
 import {
@@ -63,6 +70,7 @@ function codigoDe(error: unknown): string {
     AccionesFila,
     Paginador,
     MenuAcciones,
+    Pestanas,
     EstadoVacio,
     Alerta,
     Boton,
@@ -79,6 +87,13 @@ function codigoDe(error: unknown): string {
 export default class ProveedoresPage {
   private readonly api = inject(ProveedoresApi);
   private readonly router = inject(Router);
+  /** Las pestañas se muestran a quien también administra las condiciones de pago. */
+  protected readonly conPestanas = inject(AuthStore).puede('compras:gestionar');
+  protected readonly secciones = SECCIONES_PROVEEDORES;
+
+  protected irA(seccion: string): void {
+    void this.router.navigate([RUTA_SECCION_PROVEEDORES[seccion as SeccionProveedores]]);
+  }
   private readonly dialogo = inject(DialogoService);
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);

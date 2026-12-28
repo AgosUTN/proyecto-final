@@ -1,0 +1,89 @@
+@use 'mixins' as m;
+
+.tienda__secciones {
+  display: block;
+  margin-bottom: var(--esp-3);
+}
+
+.tienda__aviso {
+  display: flex;
+  margin-bottom: var(--esp-4);
+
+  > * {
+    flex: 1;
+  }
+}
+
+.tienda__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-3);
+
+  @include m.hasta(sm) {
+    app-segmentado {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+}
+
+.tienda__buscar {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.tienda__entrega {
+  flex: 0 1 220px;
+}
+
+@include m.hasta(sm) {
+  .tienda__buscar,
+  .tienda__entrega {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+
+.tienda__textos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tienda__enlace {
+  white-space: nowrap;
+  color: var(--carbon-900);
+  text-decoration: underline;
+  text-decoration-color: var(--borde-control);
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: var(--botella-700);
+  }
+}
+
+.tienda__estado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+
+  > span:not(app-sello) {
+    max-width: 260px;
+  }
+}
+
+.tienda__celda-entrega {
+  white-space: nowrap;
+}
+
+.tienda__motivo {
+  font: var(--t-peq);
+  color: var(--error);
+}
+
+.tienda__aviso-tabla {
+  padding: var(--esp-3) var(--esp-4) 0;
+}

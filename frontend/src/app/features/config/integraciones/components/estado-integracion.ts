@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Sello } from '@shared/ui';
-import { fechaBreve } from '../data-access/fechas';
+import { fechaBreve } from '@core/formatters/fecha-breve';
 import {
   ConexionTiendanubeDto,
   SincronizacionTiendanubeDto,

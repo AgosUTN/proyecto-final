@@ -28,6 +28,12 @@ export type PedidoDeVentaDto = components['schemas']['PedidoFila'];
 
 /** Compra de la tienda online que registró la venta (contrato: `CompraTiendanube`). */
 export type CompraTiendaDto = components['schemas']['CompraTiendanube'];
+export type EstadoCompraTienda = CompraTiendaDto['estado'];
+/** Resultado de importar las ventas de la tienda (contrato: `ResultadoImportacionTiendanube`). */
+export type ResultadoImportacionDto = components['schemas']['ResultadoImportacionTiendanube'];
+/** Vinculación de la tienda y estado de la sincronización, para la bajada de las ventas de la tienda. */
+export type ConexionTiendanubeDto = components['schemas']['ConexionTiendanube'];
+export type SincronizacionTiendanubeDto = components['schemas']['SincronizacionTiendanube'];
 
 /** Edición de una venta (contrato: `VentaEdicion`). */
 export type VentaEdicionDto = components['schemas']['VentaEdicion'];

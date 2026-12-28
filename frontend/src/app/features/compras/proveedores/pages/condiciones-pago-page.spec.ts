@@ -34,14 +34,16 @@ const CONDICIONES: CondicionPagoFilaDto[] = [
   },
 ];
 
-async function crear(url = '/compras/condiciones-de-pago') {
+async function crear(url = '/compras/proveedores/condiciones-de-pago') {
   const abrirDrawer = vi.fn(() => ({
     closed: of({ ...CONDICIONES[1], fechaUltimaModificacion: '' }),
   }));
   const exito = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([{ path: 'compras/condiciones-de-pago', component: CondicionesPagoPage }]),
+      provideRouter([
+        { path: 'compras/proveedores/condiciones-de-pago', component: CondicionesPagoPage },
+      ]),
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: DialogoService, useValue: { abrirDrawer } },

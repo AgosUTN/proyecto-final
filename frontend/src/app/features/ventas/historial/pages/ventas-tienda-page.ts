@@ -15,7 +15,9 @@ import { ESTADO_COMPRA_TIENDA, Estado } from '@core/estados/estados';
 import { NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe, formatearArs } from '@core/formatters/ars.pipe';
 import { formatearCuit } from '@core/formatters/cuit.pipe';
+import { fechaBreve } from '@core/formatters/fecha-breve';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
+import { cantidad as plural, textoFrecuencia } from '@core/formatters/texto';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
@@ -42,24 +44,22 @@ import {
   Tabla,
   ToastService,
 } from '@shared/ui';
-import { EstadoIntegracion } from '../components/estado-integracion';
-import { fechaBreve } from '../data-access/fechas';
 import {
   CompraTiendaDto,
   ConexionTiendanubeDto,
   EstadoCompraTienda,
   ResultadoImportacionDto,
   SincronizacionTiendanubeDto,
-} from '../data-access/models/tiendanube.dto';
-import { TiendanubeApi } from '../data-access/tiendanube.api';
+} from '../data-access/models/ventas.dto';
+import { VentasApi } from '../data-access/ventas.api';
 import {
-  PESTANAS_INTEGRACIONES,
-  RUTA_SECCION_TIENDANUBE,
-  SECCIONES_TIENDANUBE,
-  SeccionTiendanube,
-  plural,
-  textoFrecuencia,
-} from '../tiendanube.secciones';
+  RUTA_SECCION_HISTORIAL,
+  SECCIONES_HISTORIAL,
+  SeccionHistorial,
+} from '../historial.secciones';
+
+/** Configuración de la integración, donde se vincula la tienda y se activa la importación. */
+const RUTA_CONFIGURACION = '/config/integraciones/tiendanube/configuracion';
 
 const ESPERA_BUSQUEDA_MS = 300;
 
@@ -103,19 +103,19 @@ export function textoImportacion(r: ResultadoImportacionDto): string {
     r.actualizadas ? plural(r.actualizadas, 'actualizada', 'actualizadas') : null,
     r.conProblema ? `${r.conProblema.toLocaleString('es-AR')} con problema` : null,
   ].filter((p): p is string => p !== null);
-  if (!partes.length) return 'Importación completada, sin compras nuevas ni modificadas.';
+  if (!partes.length) return 'Importación completada, sin ventas nuevas ni modificadas.';
   const lista =
     partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`;
-  return `Compras importadas: ${lista}.`;
+  return `Ventas de la tienda importadas: ${lista}.`;
 }
 
 /**
- * Configuración › Integraciones › Tiendanube › Compras de la tienda (mockups 148 a 154 y 161): las compras de la tienda
- * importadas como ventas, con su estado, el motivo de las que tienen un problema y la venta que registraron
- * (decisiones de implementación, `COMPRA_TIENDANUBE`). El filtro, la búsqueda, el orden y la página viven en la URL.
+ * Ventas › Historial de ventas › Tienda online (mockups 227 y 148 a 154): las compras de la tienda importadas como
+ * ventas, con su estado, el motivo de las que tienen un problema y la venta que registraron (decisiones de
+ * implementación, `COMPRA_TIENDANUBE`). El filtro, la búsqueda, el orden y la página viven en la URL.
  */
 @Component({
-  selector: 'app-compras-tiendanube-page',
+  selector: 'app-ventas-tienda-page',
   imports: [
     RouterLink,
     Cabecera,
@@ -133,22 +133,23 @@ export function textoImportacion(r: ResultadoImportacionDto): string {
     Sello,
     Skeleton,
     ArsPipe,
-    EstadoIntegracion,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './compras-page.html',
-  styleUrl: './integraciones.scss',
+  templateUrl: './ventas-tienda-page.html',
+  styleUrl: './ventas-tienda-page.scss',
 })
-export default class ComprasPage {
-  private readonly api = inject(TiendanubeApi);
+export default class VentasTiendaPage {
+  private readonly api = inject(VentasApi);
   private readonly router = inject(Router);
   private readonly dialogo = inject(DialogoService);
   private readonly toasts = inject(ToastService);
   private readonly auth = inject(AuthStore);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly pestanas = PESTANAS_INTEGRACIONES;
-  protected readonly secciones = SECCIONES_TIENDANUBE;
+  protected readonly secciones = SECCIONES_HISTORIAL;
+  protected readonly rutaConfiguracion = RUTA_CONFIGURACION;
+  /** La vinculación y la importación se configuran con el permiso de editar parámetros. */
+  protected readonly configura = inject(AuthStore).puede('parametros:editar');
   protected readonly fecha = fechaBreve;
   protected readonly documento = documentoDe;
   protected readonly entrega = NOMBRE_ENTREGA;
@@ -159,13 +160,13 @@ export default class ComprasPage {
   protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'fecha', direccion: 'desc' });
 
   protected readonly conexion = httpResource<Respuesta<ConexionTiendanubeDto>>(
-    () => this.api.conexionUrl,
+    () => this.api.conexionTiendaUrl,
   );
   protected readonly sincronizacion = httpResource<Respuesta<SincronizacionTiendanubeDto>>(
-    () => this.api.sincronizacionUrl,
+    () => this.api.sincronizacionTiendaUrl,
   );
   protected readonly lista = httpResource<Paginado<CompraTiendaDto>>(() =>
-    this.conListado() ? this.api.comprasUrl(this.query()) : undefined,
+    this.conListado() ? this.api.comprasTiendaUrl(this.query()) : undefined,
   );
 
   protected readonly datosConexion = computed(() =>
@@ -244,16 +245,20 @@ export default class ComprasPage {
     const datos = this.datos();
     if (!conexion || !datos) return null;
     if (!conexion.vinculada)
-      return 'Servicios externos conectados con el sistema. La tienda online todavía no está vinculada.';
-    const tienda = `La tienda ${conexion.nombreTienda} está vinculada`;
-    if (!datos.importarCompras) return `${tienda}. La importación de compras está desactivada.`;
+      return 'Ventas que ingresan desde la tienda online. La tienda todavía no está vinculada.';
+    if (!datos.importarCompras)
+      return 'Ventas que ingresan desde la tienda online. La importación de las ventas de la tienda está desactivada.';
+    const todas = datos.conteosCompras.todas;
+    const ingresaron = todas
+      ? `${plural(todas, 'venta ingresó', 'ventas ingresaron')} desde la tienda online`
+      : 'Todavía no ingresaron ventas desde la tienda online';
     const atencion = this.conProblema()
-      ? ` ${plural(this.conProblema(), 'compra requiere atención', 'compras requieren atención')}.`
+      ? ` ${plural(this.conProblema(), 'requiere atención', 'requieren atención')}.`
       : '';
-    // Las compras se importan con la frecuencia de la sincronización automática; sin ella, solo a pedido
+    // Las ventas se importan con la frecuencia de la sincronización automática; sin ella, solo a pedido
     if (!datos.automatica || !datos.frecuenciaMinutos)
-      return `${tienda}. La sincronización automática está desactivada: las compras se importan desde esta pantalla.${atencion}`;
-    return `${tienda} y sus compras se importan ${textoFrecuencia(datos.frecuenciaMinutos)}.${atencion}`;
+      return `${ingresaron}. Se importan desde esta pantalla.${atencion}`;
+    return `${ingresaron}. Se importan ${textoFrecuencia(datos.frecuenciaMinutos)}.${atencion}`;
   });
 
   /** Acciones de cada fila, calculadas una vez por página. */
@@ -348,7 +353,7 @@ export default class ComprasPage {
   }
 
   protected irA(seccion: string): void {
-    void this.router.navigate([RUTA_SECCION_TIENDANUBE[seccion as SeccionTiendanube]]);
+    void this.router.navigate([RUTA_SECCION_HISTORIAL[seccion as SeccionHistorial]]);
   }
 
   protected cambiarFiltro(valor: string): void {
@@ -386,13 +391,13 @@ export default class ComprasPage {
     this.lista.reload();
   }
 
-  /** Importa en el momento las compras modificadas desde la última importación. */
+  /** Importa en el momento las ventas de la tienda modificadas desde la última importación. */
   protected importar(): void {
     if (this.importando()) return;
     this.importando.set(true);
     this.errorAccion.set(null);
     this.api
-      .importarCompras()
+      .importarVentasTienda()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resultado) => {

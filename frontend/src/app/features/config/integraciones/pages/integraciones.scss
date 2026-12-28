@@ -1,16 +1,6 @@
 @use 'mixins' as m;
 
 // --- Listado ------------------------------------------------------------------------------------------
-.integracion__pestanas {
-  display: block;
-  margin-bottom: var(--esp-3);
-}
-
-.integracion__secciones {
-  display: block;
-  margin-bottom: var(--esp-3);
-}
-
 .integracion__aviso {
   display: flex;
   margin-bottom: var(--esp-4);
@@ -108,10 +98,6 @@
   > span:not(app-sello) {
     max-width: 200px;
   }
-}
-
-.integracion__estado-compra > span:not(app-sello) {
-  max-width: 260px;
 }
 
 .integracion__categoria-celda {

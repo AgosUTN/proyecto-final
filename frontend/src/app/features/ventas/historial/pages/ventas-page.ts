@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ESTADO_FACTURACION, ESTADO_VENTA } from '@core/estados/estados';
 import { NOMBRE_CANAL, NOMBRE_MEDIO } from '@core/estados/nombres';
 import { ArsPipe } from '@core/formatters/ars.pipe';
@@ -29,7 +29,13 @@ import {
   Paginador,
   Sello,
   Tabla,
+  Pestanas,
 } from '@shared/ui';
+import {
+  RUTA_SECCION_HISTORIAL,
+  SECCIONES_HISTORIAL,
+  SeccionHistorial,
+} from '../historial.secciones';
 import { VendedorDto, VentaFilaDto } from '../data-access/models/ventas.dto';
 import { VentasApi } from '../data-access/ventas.api';
 
@@ -61,6 +67,7 @@ function codigoDe(error: unknown): string {
   imports: [
     RouterLink,
     Cabecera,
+    Pestanas,
     Tabla,
     CeldaTabla,
     Paginador,
@@ -78,6 +85,12 @@ function codigoDe(error: unknown): string {
 })
 export default class VentasPage {
   private readonly api = inject(VentasApi);
+  private readonly router = inject(Router);
+  protected readonly secciones = SECCIONES_HISTORIAL;
+
+  protected irA(seccion: string): void {
+    void this.router.navigate([RUTA_SECCION_HISTORIAL[seccion as SeccionHistorial]]);
+  }
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly query = pageQueryDesdeUrl({ tamanio: 10, orden: 'fecha', direccion: 'desc' });

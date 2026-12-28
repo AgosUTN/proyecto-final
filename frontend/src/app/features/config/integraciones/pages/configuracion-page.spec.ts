@@ -84,7 +84,7 @@ async function crear(
     providers: [
       provideRouter(
         [
-          { path: 'config/integraciones/tiendanube', component: Vacio },
+          { path: 'catalogo/tienda-online', component: Vacio },
           { path: 'config/integraciones/tiendanube/configuracion', component: ConfiguracionPage },
         ],
         withComponentInputBinding(),

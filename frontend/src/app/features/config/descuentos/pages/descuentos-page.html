@@ -1,11 +1,11 @@
-<app-cabecera titulo="Descuentos" [bajada]="bajada()">
+<app-cabecera titulo="Promociones" [bajada]="bajada()">
   <button cabecera-acciones appBoton="primario" type="button" (click)="nuevo()">
-    <app-icono nombre="mas" />Nuevo descuento
+    <app-icono nombre="mas" />Nueva promoción
   </button>
 </app-cabecera>
 
 <app-tabla
-  etiqueta="Descuentos"
+  etiqueta="Promociones"
   [columnas]="columnas"
   [filas]="filas()"
   [claveFila]="claveFila"
@@ -65,7 +65,7 @@
     <app-estado-vacio
       tabla-vacia
       icono="alerta"
-      titulo="No fue posible cargar los descuentos"
+      titulo="No fue posible cargar las promociones"
       [texto]="mensaje"
     >
       <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
@@ -75,8 +75,8 @@
   } @else if (filtrado()) {
     <app-estado-vacio
       tabla-vacia
-      titulo="Ningún descuento coincide con los filtros"
-      texto="Ajustar la búsqueda o el estado, o quitarlos para ver todos los descuentos."
+      titulo="Ninguna promoción coincide con los filtros"
+      texto="Ajustar la búsqueda o el estado, o quitarlos para ver todas las promociones."
     >
       <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
         Quitar filtros
@@ -85,11 +85,11 @@
   } @else {
     <app-estado-vacio
       tabla-vacia
-      titulo="Crear el primer descuento"
-      texto="Cada descuento define su alcance, su valor, la cantidad mínima por línea y su vigencia. Se aplica solo en el mostrador y en las ventas por redes sociales."
+      titulo="Crear la primera promoción"
+      texto="Cada promoción define su alcance, su valor, la cantidad mínima por línea y su vigencia. Se aplica solo en el mostrador y en las ventas por redes sociales."
     >
       <button vacio-acciones appBoton="secundario" type="button" (click)="nuevo()">
-        <app-icono nombre="mas" />Nuevo descuento
+        <app-icono nombre="mas" />Nueva promoción
       </button>
     </app-estado-vacio>
   }

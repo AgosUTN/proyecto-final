@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
@@ -27,10 +28,16 @@ import {
   MenuAcciones,
   OrdenTabla,
   Paginador,
+  Pestanas,
   Sello,
   Tabla,
   ToastService,
 } from '@shared/ui';
+import {
+  RUTA_SECCION_PROVEEDORES,
+  SECCIONES_PROVEEDORES,
+  SeccionProveedores,
+} from '../proveedores.secciones';
 import { abrirEditarCondicion } from '../components/editar-condicion';
 import { CondicionesPagoApi } from '../data-access/condiciones-pago.api';
 import {
@@ -47,7 +54,7 @@ function codigoDe(error: unknown): string {
 }
 
 /**
- * Listado de condiciones de pago (patrón Listado, mockups 08 a 10): alta y edición en un drawer, sin baja; una condición
+ * Listado de condiciones de pago, pestaña de la pantalla de proveedores (patrón Listado, mockups 08 a 10): alta y edición en un drawer, sin baja; una condición
  * se desactiva desde el formulario (decisiones de implementación, CONDICION_PAGO). La búsqueda, la inclusión de
  * inactivas, el orden y la página viven en la URL.
  */
@@ -60,6 +67,7 @@ function codigoDe(error: unknown): string {
     AccionesFila,
     Paginador,
     MenuAcciones,
+    Pestanas,
     EstadoVacio,
     Boton,
     Icono,
@@ -74,6 +82,14 @@ export default class CondicionesPagoPage {
   private readonly api = inject(CondicionesPagoApi);
   private readonly dialogo = inject(DialogoService);
   private readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
+  /** Las pestañas se muestran a quien también administra los proveedores. */
+  protected readonly conPestanas = this.auth.puede('proveedores:gestionar');
+  protected readonly secciones = SECCIONES_PROVEEDORES;
+
+  protected irA(seccion: string): void {
+    void this.router.navigate([RUTA_SECCION_PROVEEDORES[seccion as SeccionProveedores]]);
+  }
   private readonly toasts = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 

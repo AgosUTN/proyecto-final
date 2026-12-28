@@ -7,7 +7,7 @@ export const productosFeature: FeatureDef = {
     {
       ruta: '/inventario/productos',
       etiqueta: 'Productos',
-      grupo: 'Inventario',
+      grupo: 'Catálogo',
       permiso: 'productos:leer',
       orden: 10,
     },

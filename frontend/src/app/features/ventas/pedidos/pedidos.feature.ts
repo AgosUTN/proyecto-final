@@ -6,8 +6,8 @@ export const pedidosFeature: FeatureDef = {
   nav: [
     {
       ruta: '/ventas/pedidos',
-      etiqueta: 'Pedidos',
-      grupo: 'Ventas',
+      etiqueta: 'Pedidos y envíos',
+      grupo: 'Depósito',
       permiso: 'pedidos:gestionar',
       orden: 40,
     },

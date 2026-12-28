@@ -6,7 +6,7 @@ export const facturasFeature: FeatureDef = {
   nav: [
     {
       ruta: '/compras/facturas',
-      etiqueta: 'Facturas de proveedor',
+      etiqueta: 'Facturas de proveedores',
       grupo: 'Compras',
       permiso: 'compras:gestionar',
       orden: 12,

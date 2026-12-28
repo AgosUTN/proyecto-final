@@ -13,6 +13,14 @@ export default [
         loadComponent: () => import('./pages/ventas-page'),
       },
       {
+        // Antes de `:id`, para que no se interprete como un id
+        path: 'tienda-online',
+        title: 'Ventas de la tienda online',
+        canActivate: [permissionGuard('ventas:leer')],
+        data: { breadcrumb: 'Tienda online' },
+        loadComponent: () => import('./pages/ventas-tienda-page'),
+      },
+      {
         // Quien registra una venta consulta su resultado, aunque no tenga acceso al historial
         path: ':id',
         title: 'Venta',

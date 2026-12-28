@@ -29,11 +29,8 @@ import { VentasApi } from '../data-access/ventas.api';
           <button vacio-acciones appBoton="secundario" type="button" (click)="lectura.reload()">
             Reintentar
           </button>
-          <a
-            vacio-acciones
-            appBoton="terciario"
-            routerLink="/config/integraciones/tiendanube/compras"
-            >Ver las compras de la tienda</a
+          <a vacio-acciones appBoton="terciario" routerLink="/ventas/tienda-online"
+            >Ver las ventas de la tienda online</a
           >
         </app-estado-vacio>
       </app-panel>

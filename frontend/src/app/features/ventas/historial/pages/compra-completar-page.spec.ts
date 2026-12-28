@@ -88,7 +88,7 @@ async function crear() {
         [
           { path: 'ventas/compras/:id/completar', component: CompraCompletarPage },
           { path: 'ventas/:id', component: Vacio },
-          { path: 'config/integraciones/tiendanube/compras', component: Vacio },
+          { path: 'ventas/tienda-online', component: Vacio },
         ],
         withComponentInputBinding(),
       ),

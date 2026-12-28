@@ -1,38 +1,33 @@
-<app-cabecera compacta titulo="Integraciones" [bajada]="bajada()">
-  <ng-container cabecera-acciones>
-    @if (vinculada()) {
-      <a appBoton="secundario" routerLink="/config/integraciones/tiendanube/configuracion"
-        >Configurar</a
-      >
-    }
-    @if (vinculada() && importa()) {
-      <button
-        appBoton="primario"
-        type="button"
-        [cargando]="importando()"
-        [disabled]="importando()"
-        (click)="importar()"
-      >
-        Importar compras
-      </button>
-    }
-  </ng-container>
+<app-cabecera compacta titulo="Historial de ventas" [bajada]="bajada()">
+  @if (vinculada() && importa()) {
+    <button
+      cabecera-acciones
+      appBoton="primario"
+      type="button"
+      [cargando]="importando()"
+      [disabled]="importando()"
+      (click)="importar()"
+    >
+      Importar ventas de la tienda
+    </button>
+  }
 </app-cabecera>
 
 <app-pestanas
-  class="integracion__pestanas"
-  etiqueta="Integraciones"
-  controla="integracion-tiendanube"
-  [opciones]="pestanas"
-  [seleccion]="'tiendanube'"
+  class="tienda__secciones"
+  etiqueta="Secciones del historial de ventas"
+  controla="ventas-tienda"
+  [opciones]="secciones"
+  seleccion="tienda"
+  (seleccionChange)="irA($event)"
 />
 
-<div id="integracion-tiendanube">
+<div id="ventas-tienda">
   @if (errorCarga() && !datos()) {
     <div class="panel">
       <app-estado-vacio
         icono="alerta"
-        titulo="No fue posible cargar la integración con Tiendanube"
+        titulo="No fue posible cargar las ventas de la tienda online"
         [texto]="errorCarga()"
       >
         <button vacio-acciones appBoton="secundario" type="button" (click)="recargar()">
@@ -47,46 +42,45 @@
       <app-estado-vacio
         icono="bandeja"
         titulo="La tienda online no está vinculada"
-        texto="Configurar la aplicación de Tiendanube y vincular la tienda para publicar el catálogo e importar las compras."
+        [texto]="
+          configura
+            ? 'Vincular la tienda en Configuración › Integraciones para registrar como ventas las compras realizadas en ella.'
+            : 'La vinculación de la tienda se realiza en Configuración › Integraciones, con el permiso de editar parámetros.'
+        "
       >
-        <a
-          vacio-acciones
-          appBoton="primario"
-          routerLink="/config/integraciones/tiendanube/configuracion"
-          >Configurar Tiendanube</a
-        >
+        @if (configura) {
+          <a vacio-acciones appBoton="primario" [routerLink]="rutaConfiguracion"
+            >Configurar Tiendanube</a
+          >
+        }
       </app-estado-vacio>
     </div>
   } @else {
-    <app-estado-integracion [conexion]="datosConexion()!" [sincronizacion]="datos()!" />
-
-    <app-pestanas
-      class="integracion__secciones"
-      etiqueta="Secciones de Tiendanube"
-      [opciones]="secciones"
-      seleccion="compras"
-      (seleccionChange)="irA($event)"
-    />
-
     @if (!conListado()) {
       <div class="panel">
         <app-estado-vacio
           icono="bandeja"
-          titulo="Las compras de la tienda no se importan"
-          texto="Activar la importación en la configuración de Tiendanube para registrar como ventas las compras realizadas en la tienda."
+          titulo="Las ventas de la tienda no se importan"
+          [texto]="
+            configura
+              ? 'Activar la importación en la configuración de Tiendanube para registrar como ventas las compras realizadas en la tienda.'
+              : 'La importación se activa en Configuración › Integraciones, con el permiso de editar parámetros.'
+          "
         >
-          <a
-            vacio-acciones
-            appBoton="primario"
-            routerLink="/config/integraciones/tiendanube/configuracion"
-            fragment="compras"
-            >Configurar la importación</a
-          >
+          @if (configura) {
+            <a
+              vacio-acciones
+              appBoton="primario"
+              [routerLink]="rutaConfiguracion"
+              fragment="compras"
+              >Configurar la importación</a
+            >
+          }
         </app-estado-vacio>
       </div>
     } @else {
       @if (filtro() === 'CON_PROBLEMA' && conProblema() > 0) {
-        <div class="integracion__aviso">
+        <div class="tienda__aviso">
           <app-alerta
             tono="error"
             [titulo]="
@@ -101,7 +95,7 @@
         </div>
       }
 
-      <div class="integracion__filtros">
+      <div class="tienda__filtros">
         <app-segmentado
           etiqueta="Estado de la compra"
           [opciones]="opcionesFiltro()"
@@ -113,7 +107,7 @@
       <app-tabla
         densidad="compacta"
         enPares
-        etiqueta="Compras de la tienda"
+        etiqueta="Ventas de la tienda online"
         [columnas]="columnas"
         [filas]="filas()"
         [claveFila]="claveFila"
@@ -128,7 +122,7 @@
           >
           <input
             id="buscar-compras"
-            class="integracion__buscar"
+            class="tienda__buscar"
             appInput
             type="search"
             placeholder="Buscar por número de compra o comprador"
@@ -139,7 +133,7 @@
           <label class="sr-only" for="filtro-entrega-compras">Filtrar por entrega</label>
           <select
             id="filtro-entrega-compras"
-            class="integracion__categoria"
+            class="tienda__entrega"
             appInput
             [value]="filtroEntrega()"
             (change)="filtrarEntrega($event)"
@@ -155,7 +149,7 @@
         </div>
 
         @if (errorAccion(); as mensaje) {
-          <div tabla-herramientas class="integracion__aviso-tabla">
+          <div tabla-herramientas class="tienda__aviso-tabla">
             <app-alerta tono="error" rol="alert" titulo="La acción no se completó.">{{
               mensaje
             }}</app-alerta>
@@ -163,10 +157,10 @@
         }
 
         <ng-template appCelda="fecha" let-c>
-          <span class="integracion__textos">
+          <span class="tienda__textos">
             @if (c.url) {
               <a
-                class="celda-principal integracion__nombre"
+                class="celda-principal tienda__enlace"
                 [href]="c.url"
                 target="_blank"
                 rel="noopener"
@@ -180,7 +174,7 @@
         </ng-template>
 
         <ng-template appCelda="comprador" let-c>
-          <span class="integracion__textos">
+          <span class="tienda__textos">
             <span>{{ c.comprador }}</span>
             @if (documento(c.documento); as doc) {
               <span class="celda-secundaria num sin-corte">{{ doc }}</span>
@@ -189,7 +183,7 @@
         </ng-template>
 
         <ng-template appCelda="entrega" let-c>
-          <span class="integracion__categoria-celda">{{ textoEntrega(c) }}</span>
+          <span class="tienda__celda-entrega">{{ textoEntrega(c) }}</span>
         </ng-template>
 
         <ng-template appCelda="total" let-c>
@@ -198,7 +192,7 @@
 
         <ng-template appCelda="venta" let-c>
           @if (c.venta) {
-            <a class="integracion__nombre num" [routerLink]="['/ventas', c.venta.id]">{{
+            <a class="tienda__enlace num" [routerLink]="['/ventas', c.venta.id]">{{
               c.venta.numero
             }}</a>
           } @else {
@@ -208,13 +202,12 @@
         </ng-template>
 
         <ng-template appCelda="estado" let-c>
-          <div class="integracion__estado-celda integracion__estado-compra">
+          <div class="tienda__estado">
             <app-sello [tono]="estadoDe(c).tono">{{ estadoDe(c).texto }}</app-sello>
             @if (detalleDe(c); as detalle) {
-              <span
-                [class]="c.estado === 'CON_PROBLEMA' ? 'integracion__motivo' : 'celda-secundaria'"
-                >{{ detalle }}</span
-              >
+              <span [class]="c.estado === 'CON_PROBLEMA' ? 'tienda__motivo' : 'celda-secundaria'">{{
+                detalle
+              }}</span>
             }
           </div>
         </ng-template>
@@ -230,7 +223,7 @@
           <app-estado-vacio
             tabla-vacia
             icono="alerta"
-            titulo="No fue posible cargar las compras"
+            titulo="No fue posible cargar las ventas de la tienda"
             [texto]="errorCarga()"
           >
             <button vacio-acciones appBoton="secundario" type="button" (click)="lista.reload()">
@@ -241,7 +234,7 @@
           <app-estado-vacio
             tabla-vacia
             titulo="Ninguna compra coincide con los filtros"
-            texto="Ajustar la búsqueda o la entrega, o quitarlas para ver todas las compras."
+            texto="Ajustar la búsqueda o la entrega, o quitarlas para ver todas las ventas de la tienda."
           >
             <button vacio-acciones appBoton="secundario" type="button" (click)="quitarFiltros()">
               Quitar filtros
@@ -251,12 +244,12 @@
           <app-estado-vacio
             tabla-vacia
             titulo="Ninguna compra en este estado"
-            texto="Elegir otro estado o «Todas» para ver las compras importadas."
+            texto="Elegir otro estado o «Todas» para ver las ventas importadas."
           />
         } @else {
           <app-estado-vacio
             tabla-vacia
-            titulo="Ninguna compra importada"
+            titulo="Ninguna venta importada"
             texto="Las compras realizadas en la tienda desde el día configurado se registran como ventas en la próxima importación."
           />
         }

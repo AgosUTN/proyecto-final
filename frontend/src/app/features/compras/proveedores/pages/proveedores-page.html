@@ -4,6 +4,16 @@
   </a>
 </app-cabecera>
 
+@if (conPestanas) {
+  <app-pestanas
+    class="proveedores__secciones"
+    etiqueta="Secciones de proveedores"
+    [opciones]="secciones"
+    seleccion="proveedores"
+    (seleccionChange)="irA($event)"
+  />
+}
+
 <app-tabla
   etiqueta="Proveedores"
   [columnas]="columnas"

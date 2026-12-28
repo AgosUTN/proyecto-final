@@ -130,7 +130,7 @@ function plural(n: number, singular: string, enPlural: string): string {
 }
 
 /**
- * Venta en mostrador (CUU1.1 a 1.3; patrón Punto de venta, mockups 50 a 54). A la izquierda, el ticket: búsqueda de
+ * Mostrador (CUU1.1 a 1.3; patrón Punto de venta, mockups 50 a 54). A la izquierda, el ticket: búsqueda de
  * variantes y una línea editable por producto. A la derecha, el cobro: totales, medio de pago, comprobante, datos del
  * comprador y la acción principal. Un medio con procesamiento deja la venta pendiente y abre el panel con el código QR,
  * que consulta el resultado; sin cobrar, la venta admite otro medio de pago o su cancelación. En teléfono solo se

@@ -61,7 +61,7 @@ function productos(cantidad: number): string {
 }
 
 /**
- * Stock sin rotación (CUU8.1, patrón Listado): variantes con stock y sin ventas en los últimos 30, 60 o 90 días, con el
+ * Productos sin rotación (CUU8.1, patrón Listado): variantes con stock y sin ventas en los últimos 30, 60 o 90 días, con el
  * valor que inmovilizan al costo vigente. La bajada informa el total de todas las variantes detectadas. El período, la
  * búsqueda, la categoría, el orden y la página viven en la URL. Con `descuentos:editar`, las variantes se seleccionan
  * para crear una promoción de liquidación (CUU8.2).

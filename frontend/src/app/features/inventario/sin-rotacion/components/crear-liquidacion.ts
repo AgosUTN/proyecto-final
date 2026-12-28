@@ -71,7 +71,7 @@ export function nombreDeLiquidacion(hoy: string): string {
 /**
  * Drawer de la promoción de liquidación (CUU8.2; decisiones de implementación, DESCUENTO): un porcentaje y una vigencia
  * para las variantes elegidas en el listado de sin rotación. La API crea un descuento por variante, desde la primera
- * unidad, y los administra Configuración › Descuentos. Cierra con los descuentos creados.
+ * unidad, y los administra Catálogo › Promociones. Cierra con los descuentos creados.
  */
 @Component({
   selector: 'app-crear-liquidacion',
@@ -129,7 +129,7 @@ export function nombreDeLiquidacion(hoy: string): string {
         <app-campo
           etiqueta="Nombre"
           obligatorio
-          ayuda="Identifica la promoción en Configuración › Descuentos."
+          ayuda="Identifica la promoción en Catálogo › Promociones."
           [error]="error('nombre')"
         >
           <input appInput type="text" [maxlength]="nombreMaximo" formControlName="nombre" />

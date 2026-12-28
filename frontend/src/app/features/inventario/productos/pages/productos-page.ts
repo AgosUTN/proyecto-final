@@ -53,8 +53,8 @@ import { ProductosApi } from '../data-access/productos.api';
 
 const ESPERA_BUSQUEDA_MS = 300;
 
-/** Listado de la integración con Tiendanube, donde se envían los productos agregados. */
-const RUTA_INTEGRACION = '/config/integraciones/tiendanube';
+/** Catálogo › Tienda online, donde se envían los productos agregados a Tiendanube. */
+const RUTA_INTEGRACION = '/catalogo/tienda-online';
 
 type Vista = 'todos' | 'activos' | 'inactivos';
 
@@ -286,13 +286,13 @@ export default class ProductosPage {
     );
   });
 
-  /** Acción de la fila sobre la integración con Tiendanube: agregar el bien o ir a Integraciones. */
+  /** Acción de la fila sobre la integración con Tiendanube: agregar el bien o ir a la tienda online. */
   private accionTienda(p: ProductoFilaDto): AccionMenu[] {
     if (p.tipo === 'SERVICIO' || !this.publicaciones.hasValue()) return [];
     return this.estadosTienda().has(p.id)
       ? [
           {
-            etiqueta: 'Ver en Integraciones',
+            etiqueta: 'Ver en la tienda online',
             alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
           },
         ]
@@ -373,8 +373,8 @@ export default class ProductosPage {
   ];
 
   /**
-   * Agrega los productos a la integración con Tiendanube, sin enviarlos: se publican al actualizarlos desde
-   * Integraciones. Informa los que no se agregaron, como los servicios, con su motivo.
+   * Agrega los productos a la integración con Tiendanube, sin enviarlos: se publican al actualizarlos desde la
+   * tienda online. Informa los que no se agregaron, como los servicios, con su motivo.
    */
   private agregarATiendanube(ids: number[]): void {
     if (this.procesando() || !ids.length) return;
@@ -390,9 +390,9 @@ export default class ProductosPage {
           this.publicaciones.reload();
           if (agregados > 0)
             this.toasts.exito(
-              `${agregados === 1 ? 'Producto agregado' : `${agregados} productos agregados`} a Tiendanube. Se publican al actualizarlos desde Integraciones.`,
+              `${agregados === 1 ? 'Producto agregado' : `${agregados} productos agregados`} a Tiendanube. Se publican al actualizarlos desde la tienda online.`,
               {
-                etiqueta: 'Ir a Integraciones',
+                etiqueta: 'Ir a la tienda online',
                 alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
               },
             );

@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
@@ -13,8 +13,8 @@ import {
   CompraTiendaDto,
   ConexionTiendanubeDto,
   SincronizacionTiendanubeDto,
-} from '../data-access/models/tiendanube.dto';
-import ComprasPage, { documentoDe, textoImportacion } from './compras-page';
+} from '../data-access/models/ventas.dto';
+import VentasTiendaPage, { documentoDe, textoImportacion } from './ventas-tienda-page';
 
 @Component({ template: '' })
 class Vacio {}
@@ -122,8 +122,8 @@ async function crear(
     providers: [
       provideRouter(
         [
-          { path: 'config/integraciones/tiendanube', component: Vacio },
-          { path: 'config/integraciones/tiendanube/compras', component: ComprasPage },
+          { path: 'ventas', component: Vacio },
+          { path: 'ventas/tienda-online', component: VentasTiendaPage },
           { path: 'config/integraciones/tiendanube/configuracion', component: Vacio },
           { path: 'ventas/:id', component: Vacio },
         ],
@@ -138,7 +138,7 @@ async function crear(
   });
   const backend = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
-  await harness.navigateByUrl('/config/integraciones/tiendanube/compras');
+  await harness.navigateByUrl('/ventas/tienda-online');
   await esperar();
   backend.expectOne('tiendanube/conexion').flush({ datos: VINCULADA });
   backend.expectOne('tiendanube/sincronizacion').flush({ datos: sincronizacion });
@@ -176,7 +176,7 @@ async function crear(
   return { harness, backend, raiz, texto, boton, opciones, accion, confirmar, exito, error };
 }
 
-describe('Integraciones › Tiendanube › Compras de la tienda', () => {
+describe('Ventas › Historial de ventas › Tienda online', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
@@ -184,18 +184,18 @@ describe('Integraciones › Tiendanube › Compras de la tienda', () => {
 
   it('decisión COMPRA_TIENDANUBE: informa la frecuencia única de la sincronización o, sin ella, la importación a pedido', async () => {
     const f = await crear(undefined, { ...SINCRONIZACION, frecuenciaMinutos: 480 });
-    expect(f.texto()).toContain('sus compras se importan cada 8 horas.');
+    expect(f.texto()).toContain(
+      '3 ventas ingresaron desde la tienda online. Se importan cada 8 horas.',
+    );
     TestBed.resetTestingModule();
     const g = await crear(undefined, { ...SINCRONIZACION, automatica: false });
-    expect(g.texto()).toContain(
-      'La sincronización automática está desactivada: las compras se importan desde esta pantalla.',
-    );
+    expect(g.texto()).toContain('Se importan desde esta pantalla.');
   });
 
   it('muestra la importación, los filtros con su cantidad y las compras con su venta', async () => {
     const f = await crear();
     expect(f.texto()).toContain(
-      'La tienda Bazar Champagne está vinculada y sus compras se importan cada 5 minutos. 1 compra requiere atención.',
+      '3 ventas ingresaron desde la tienda online. Se importan cada 5 minutos. 1 requiere atención.',
     );
     const filtros = [...f.raiz.querySelectorAll('.segmentado__opcion')].map((o) =>
       o.textContent?.replace(/\s+/g, ' ').trim(),
@@ -230,16 +230,16 @@ describe('Integraciones › Tiendanube › Compras de la tienda', () => {
     expect(f.texto()).toContain('Reintentar una compra después de resolver su motivo');
   });
 
-  it('importa las compras e informa el resultado', async () => {
+  it('importa las ventas de la tienda e informa el resultado', async () => {
     const f = await crear();
-    f.boton('Importar compras')!.click();
+    f.boton('Importar ventas de la tienda')!.click();
     await esperar();
     f.backend
       .expectOne('tiendanube/compras/importar')
       .flush({ datos: { registradas: 3, conProblema: 1, actualizadas: 0 } });
     await esperar();
     expect(f.exito).toHaveBeenCalledWith(
-      'Compras importadas: 3 registradas como ventas y 1 con problema.',
+      'Ventas de la tienda importadas: 3 registradas como ventas y 1 con problema.',
     );
     f.backend.expectOne('tiendanube/sincronizacion').flush({ datos: SINCRONIZACION });
     f.backend
@@ -298,19 +298,37 @@ describe('Integraciones › Tiendanube › Compras de la tienda', () => {
     expect(await f.opciones('1049')).not.toContain('Descartar compra');
   });
 
-  it('con la importación desactivada y sin compras invita a configurarla', async () => {
+  it('con la importación desactivada y sin ventas invita a configurarla', async () => {
     const f = await crear(undefined, {
       ...SINCRONIZACION,
       importarCompras: false,
       conteosCompras: { ...SINCRONIZACION.conteosCompras, todas: 0 },
     });
-    expect(f.texto()).toContain('La importación de compras está desactivada.');
-    expect(f.texto()).toContain('Las compras de la tienda no se importan');
-    expect(f.boton('Importar compras')).toBeUndefined();
+    expect(f.texto()).toContain('La importación de las ventas de la tienda está desactivada.');
+    expect(f.texto()).toContain('Las ventas de la tienda no se importan');
+    expect(f.texto()).toContain('Configurar la importación');
+    expect(f.boton('Importar ventas de la tienda')).toBeUndefined();
+  });
+
+  it('sin el permiso de editar parámetros no ofrece configurar la importación', async () => {
+    const f = await crear(['ventas:leer'], {
+      ...SINCRONIZACION,
+      importarCompras: false,
+      conteosCompras: { ...SINCRONIZACION.conteosCompras, todas: 0 },
+    });
+    expect(f.texto()).toContain('La importación se activa en Configuración › Integraciones');
+    expect(f.texto()).not.toContain('Configurar la importación');
+  });
+
+  it('pasa a las ventas registradas desde su pestaña', async () => {
+    const f = await crear();
+    f.boton('Ventas registradas')!.click();
+    await f.harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/ventas');
   });
 });
 
-describe('Textos de las compras de la tienda', () => {
+describe('Textos de las ventas de la tienda', () => {
   it('identifica al comprador con su DNI o su CUIT', () => {
     expect(documentoDe('30111222')).toBe('DNI 30111222');
     expect(documentoDe('20314567893')).toBe('CUIT 20-31456789-3');
@@ -319,10 +337,10 @@ describe('Textos de las compras de la tienda', () => {
 
   it('resume la importación', () => {
     expect(textoImportacion({ registradas: 1, conProblema: 0, actualizadas: 2 })).toBe(
-      'Compras importadas: 1 registrada como venta y 2 actualizadas.',
+      'Ventas de la tienda importadas: 1 registrada como venta y 2 actualizadas.',
     );
     expect(textoImportacion({ registradas: 0, conProblema: 0, actualizadas: 0 })).toBe(
-      'Importación completada, sin compras nuevas ni modificadas.',
+      'Importación completada, sin ventas nuevas ni modificadas.',
     );
   });
 });

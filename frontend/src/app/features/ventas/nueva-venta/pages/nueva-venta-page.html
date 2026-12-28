@@ -1,0 +1,66 @@
+<app-cabecera
+  titulo="Nueva venta"
+  bajada="Las ventas del local se registran en Mostrador. Esta pantalla inicia una venta por redes sociales o a un cliente mayorista."
+/>
+
+<app-panel class="nueva-venta" titulo="Tipo de venta" sinRelleno>
+  <div class="nueva-venta__cuerpo">
+    @if (tipos.length > 1) {
+      <app-segmentado
+        etiqueta="Tipo de venta"
+        completo
+        [opciones]="tipos"
+        [valor]="tipo()"
+        (valorChange)="elegirTipo($event)"
+      />
+    }
+    <p class="nueva-venta__ayuda">{{ ayuda() }}</p>
+
+    @if (tipo() === 'mayorista') {
+      <app-selector-referencia
+        etiqueta="Cliente mayorista"
+        obligatorio
+        [formControl]="cliente"
+        [fuente]="fuente"
+      />
+
+      @if (errorCuenta(); as mensaje) {
+        <app-alerta tono="error" rol="alert" titulo="No fue posible consultar el cliente.">
+          {{ mensaje }}
+        </app-alerta>
+      } @else if (cuenta.isLoading()) {
+        <app-skeleton [anchos]="['70%', '50%', '60%']" />
+      } @else if (datos()) {
+        <dl class="datos datos--en-linea nueva-venta__datos">
+          <div>
+            <dt>Condición frente al IVA</dt>
+            <dd>{{ condicion() }}</dd>
+          </div>
+          <div>
+            <dt>Crédito disponible</dt>
+            <dd class="num">{{ credito() }}</dd>
+          </div>
+          <div>
+            <dt>Cuotas vencidas</dt>
+            <dd class="num">{{ vencidas() }}</dd>
+          </div>
+        </dl>
+        @if (motivo(); as texto) {
+          <app-alerta tono="error" titulo="El cliente no puede comprar.">{{ texto }}</app-alerta>
+        }
+      }
+    }
+
+    <div class="nueva-venta__acciones">
+      <a appBoton="secundario" [routerLink]="volver">Cancelar</a>
+      <button
+        appBoton="primario"
+        type="button"
+        [disabled]="!puedeContinuar()"
+        (click)="continuar()"
+      >
+        Continuar
+      </button>
+    </div>
+  </div>
+</app-panel>

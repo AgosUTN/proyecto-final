@@ -35,7 +35,6 @@ import {
   OpcionSegmentado,
   OrdenTabla,
   Paginador,
-  Pestanas,
   Segmentado,
   Sello,
   Skeleton,
@@ -44,7 +43,7 @@ import {
 } from '@shared/ui';
 import { EstadoIntegracion } from '../components/estado-integracion';
 import { abrirPrecioTienda } from '../components/precio-tienda';
-import { fechaBreve } from '../data-access/fechas';
+import { fechaBreve } from '@core/formatters/fecha-breve';
 import {
   CategoriaOpcionDto,
   ConexionTiendanubeDto,
@@ -52,14 +51,7 @@ import {
   SincronizacionTiendanubeDto,
 } from '../data-access/models/tiendanube.dto';
 import { TiendanubeApi } from '../data-access/tiendanube.api';
-import {
-  PESTANAS_INTEGRACIONES,
-  RUTA_SECCION_TIENDANUBE,
-  SECCIONES_TIENDANUBE,
-  SeccionTiendanube,
-  plural,
-  textoFrecuencia,
-} from '../tiendanube.secciones';
+import { RUTA_CONFIGURACION_TIENDANUBE, plural, textoFrecuencia } from '../tiendanube.secciones';
 
 const ESPERA_BUSQUEDA_MS = 300;
 /** Intervalo de actualización de la pantalla mientras se envían productos a la tienda. */
@@ -91,7 +83,7 @@ function textoDe(error: unknown): string {
 }
 
 /**
- * Configuración › Integraciones › Tiendanube (mockups 125 a 131, 134, 139 a 141 y 143): productos agregados a la
+ * Catálogo › Tienda online (mockups 228, 125 a 131, 134, 139 a 141 y 143): productos agregados a la
  * integración con el precio y el stock que se publican y su estado en la tienda, envío manual de los cambios y precio
  * propio de la tienda (decisiones de implementación, `PUBLICACION_TIENDANUBE`). El filtro, la búsqueda, el orden y la
  * página viven en la URL. Mientras se envían productos, la pantalla se actualiza sola.
@@ -101,7 +93,6 @@ function textoDe(error: unknown): string {
   imports: [
     RouterLink,
     Cabecera,
-    Pestanas,
     Segmentado,
     Tabla,
     CeldaTabla,
@@ -129,8 +120,9 @@ export default class TiendanubePage {
   private readonly auth = inject(AuthStore);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly pestanas = PESTANAS_INTEGRACIONES;
-  protected readonly secciones = SECCIONES_TIENDANUBE;
+  protected readonly rutaConfiguracion = RUTA_CONFIGURACION_TIENDANUBE;
+  /** La aplicación, la vinculación y la sincronización se configuran con el permiso de editar parámetros. */
+  protected readonly configura = inject(AuthStore).puede('parametros:editar');
   protected readonly fecha = fechaBreve;
   protected readonly puedeEnviar = computed(() => this.auth.puede('productos:editar'));
   private readonly puedePrecio = computed(() => this.auth.puede('precios:editar'));
@@ -231,7 +223,7 @@ export default class TiendanubePage {
     const datos = this.datos();
     if (!conexion || !datos) return null;
     if (!conexion.vinculada)
-      return 'Servicios externos conectados con el sistema. La tienda online todavía no está vinculada.';
+      return 'Productos del catálogo que se publican en la tienda online. La tienda todavía no está vinculada.';
     const tienda = `La tienda ${conexion.nombreTienda} está vinculada`;
     if (datos.envio)
       return `${tienda}. Se están enviando a la tienda los datos de los productos solicitados.`;
@@ -342,10 +334,6 @@ export default class TiendanubePage {
       default:
         return p.pendiente && this.envio() ? 'En la cola de envío' : null;
     }
-  }
-
-  protected irA(seccion: string): void {
-    void this.router.navigate([RUTA_SECCION_TIENDANUBE[seccion as SeccionTiendanube]]);
   }
 
   protected cambiarFiltro(valor: string): void {

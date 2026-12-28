@@ -5,11 +5,11 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('stock:leer')],
-    data: { breadcrumb: 'Stock y variantes' },
+    data: { breadcrumb: 'Stock' },
     children: [
       {
         path: '',
-        title: 'Stock y variantes',
+        title: 'Stock',
         loadComponent: () => import('./pages/stock-page'),
       },
       {

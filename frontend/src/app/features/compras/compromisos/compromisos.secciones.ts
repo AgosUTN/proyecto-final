@@ -4,7 +4,7 @@ export type SeccionCompromisos = 'compromisos' | 'vencimientos';
 
 /** Pestañas de la feature: cada una es una ruta propia, de modo que el enlace y la recarga conservan la sección. */
 export const SECCIONES_COMPROMISOS: OpcionPestana[] = [
-  { id: 'compromisos', etiqueta: 'Compromisos' },
+  { id: 'compromisos', etiqueta: 'Cuotas a pagar' },
   { id: 'vencimientos', etiqueta: 'Vencimientos' },
 ];
 

@@ -154,8 +154,8 @@ function textoDeErrorConDetalleDe(error: unknown): string {
     : textoDeError('');
 }
 
-/** Listado de la integración con Tiendanube, donde se envían los productos agregados. */
-const RUTA_INTEGRACION = '/config/integraciones/tiendanube';
+/** Catálogo › Tienda online, donde se envían los productos agregados a Tiendanube. */
+const RUTA_INTEGRACION = '/catalogo/tienda-online';
 
 /** Texto vacío como `null`, igual que lo guarda el backend. */
 function textoONulo(valor: string): string | null {
@@ -288,7 +288,7 @@ export default class ProductoFormPage implements FichaIncrustable {
         alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
       },
       {
-        etiqueta: 'Ver en Integraciones',
+        etiqueta: 'Ver en la tienda online',
         separada: true,
         alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
       },
@@ -756,7 +756,7 @@ export default class ProductoFormPage implements FichaIncrustable {
       });
   }
 
-  /** Agrega el producto a la integración con Tiendanube: queda «Sin enviar» hasta que se actualiza desde Integraciones. */
+  /** Agrega el producto a la integración con Tiendanube: queda «Sin enviar» hasta que se actualiza desde la tienda online. */
   private agregarATiendanube(): void {
     const producto = this.producto();
     if (!producto || this.cambiandoIntegracion()) return;
@@ -774,9 +774,9 @@ export default class ProductoFormPage implements FichaIncrustable {
             return;
           }
           this.toasts.exito(
-            'Producto agregado a Tiendanube. Se publica al actualizarlo desde Integraciones.',
+            'Producto agregado a Tiendanube. Se publica al actualizarlo desde la tienda online.',
             {
-              etiqueta: 'Ir a Integraciones',
+              etiqueta: 'Ir a la tienda online',
               alHacer: () => void this.router.navigate([RUTA_INTEGRACION]),
             },
           );

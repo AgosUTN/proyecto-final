@@ -390,7 +390,7 @@ describe('Formulario de producto', () => {
     expect(opcionDeMenu('Tiendanube')?.textContent).toContain('Publicado');
     expect(opcionDeMenu('Tiendanube')?.textContent).toContain('Agregado el 10/12/2026');
     expect(opcionDeMenu('Quitar de Tiendanube')).toBeDefined();
-    expect(opcionDeMenu('Ver en Integraciones')).toBeDefined();
+    expect(opcionDeMenu('Ver en la tienda online')).toBeDefined();
   });
 
   it('sin permiso de edición no ofrece «Agregar a integración»', async () => {

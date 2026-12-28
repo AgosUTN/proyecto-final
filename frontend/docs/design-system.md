@@ -252,9 +252,17 @@ Mockups `34` a `37` y `40` a `45`.
 
 Se definen en cada feature (`<feature>.feature.ts`, arquitectura 5.4). Lo visual que depende de eso:
 
-- El menú lateral agrupa por `grupo` del `NavItem` y no usa íconos.
+- El menú lateral no usa íconos en sus opciones (mockups 223 a 226). Arriba, el buscador «Buscar en el menú», con la
+  tecla `/` indicada a la derecha; debajo, las opciones frecuentes sin grupo (Inicio y Mostrador) y los grupos en orden
+  alfabético, con sus opciones también en orden alfabético y sangradas bajo el nombre del grupo.
+- Cada grupo se despliega o se pliega desde su nombre, con la flecha `chevron-derecha`, que gira al abrirse. El grupo
+  de la página actual se abre al navegar; plegado, muestra un punto `--champagne-600` junto a su nombre.
+- La opción activa lleva fondo `--superficie`, texto `--botella-700` y la marca champagne de 3 px a la izquierda.
+- Mientras se busca, el menú muestra solo los resultados, con su grupo debajo y la coincidencia resaltada con
+  `--champagne-300`, y la cantidad de coincidencias para lectores de pantalla.
 - Un ítem puede llevar un aviso numérico a la derecha (`contador` del `NavItem`), en tono `error` o `adv`, con su
-  descripción para lectores de pantalla. Sin registros que requieran atención, no se muestra.
+  descripción para lectores de pantalla. Sin registros que requieran atención, no se muestra. Un grupo plegado suma los
+  avisos de sus opciones.
 - La primera miga es el grupo de la feature, no navegable. Las migas siguientes salen de
   `data.breadcrumb` de cada ruta (`core/navigation/breadcrumbs.ts`): un texto o una función
   (`(r) => \`Venta ${r.data['venta'].numero}\``). La última miga es la página actual y no es navegable.

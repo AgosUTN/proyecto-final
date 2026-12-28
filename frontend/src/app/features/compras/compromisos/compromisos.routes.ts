@@ -5,11 +5,11 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('compras:gestionar')],
-    data: { breadcrumb: 'Compromisos de pago' },
+    data: { breadcrumb: 'Pagos a proveedores' },
     children: [
       {
         path: '',
-        title: 'Compromisos de pago',
+        title: 'Pagos a proveedores',
         loadComponent: () => import('./pages/compromisos-page'),
       },
       {

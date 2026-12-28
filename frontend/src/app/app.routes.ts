@@ -5,9 +5,9 @@ import { ConfigBreadcrumb } from '@core/navigation/breadcrumbs';
 import { Shell } from '@layout/shell';
 import { FEATURES_APP } from './app.features';
 
-/** Ruta de una feature. Su grupo del menú aparece como miga no navegable ("Inventario / Stock y variantes"). */
+/** Ruta de una feature. Su grupo del menú aparece como miga no navegable ("Depósito / Stock"). */
 function rutaDeFeature(f: FeatureDef): Route {
-  const grupo = f.nav?.[0]?.grupo;
+  const grupo = f.nav?.[0]?.grupo ?? f.grupo;
   return {
     path: f.ruta,
     data: grupo ? { breadcrumb: { label: grupo, link: false } satisfies ConfigBreadcrumb } : {},
@@ -20,6 +20,16 @@ const porEspecificidad = (a: FeatureDef, b: FeatureDef) =>
   b.ruta.split('/').length - a.ruta.split('/').length;
 
 const internas = FEATURES_APP.filter((f) => !f.publica).sort(porEspecificidad);
+
+/**
+ * Direcciones anteriores al rediseño de la navegación (mockups 223 a 231), que llevan a la pantalla en su nuevo lugar.
+ * Van antes que las features, cuyas rutas las contienen.
+ */
+const ANTERIORES: Routes = [
+  ['compras/condiciones-de-pago', '/compras/proveedores/condiciones-de-pago'],
+  ['config/integraciones/tiendanube/compras', '/ventas/tienda-online'],
+  ['config/integraciones/tiendanube', '/catalogo/tienda-online'],
+].map(([path, redirectTo]) => ({ path, pathMatch: 'full', redirectTo }));
 
 // Pendiente según arquitectura-frontend.md: shell público de la tienda (5.4).
 export const routes: Routes = [
@@ -34,6 +44,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'panel' },
+      ...ANTERIORES,
       ...internas.map(rutaDeFeature),
       {
         path: 'sin-permiso',

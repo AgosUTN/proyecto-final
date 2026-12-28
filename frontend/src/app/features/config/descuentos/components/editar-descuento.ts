@@ -164,7 +164,7 @@ function finNoAnterior(grupo: AbstractControl): ValidationErrors | null {
         }
 
         @if (errorAccion(); as mensaje) {
-          <app-alerta tono="error" rol="alert" titulo="El descuento no se guardó.">{{
+          <app-alerta tono="error" rol="alert" titulo="La promoción no se guardó.">{{
             mensaje
           }}</app-alerta>
         }
@@ -264,7 +264,7 @@ function finNoAnterior(grupo: AbstractControl): ValidationErrors | null {
         <app-campo
           etiqueta="Cantidad mínima por línea"
           obligatorio
-          ayuda="Unidades de la línea desde las que rige el descuento."
+          ayuda="Unidades de la línea desde las que rige la promoción."
           [valorLectura]="lectura() ? textoCantidad() : null"
           [error]="error('cantidadMinimaCompra')"
         >
@@ -300,9 +300,9 @@ function finNoAnterior(grupo: AbstractControl): ValidationErrors | null {
         </div>
 
         @if (!lectura()) {
-          <app-alerta tono="info" titulo="Superposición de descuentos" rol="status">
-            Si varios descuentos alcanzan una misma línea, rige el de mayor beneficio y no se suman.
-            Para un descuento escalonado, crear un descuento por cada cantidad mínima.
+          <app-alerta tono="info" titulo="Superposición de promociones" rol="status">
+            Si varias promociones alcanzan una misma línea, rige el de mayor beneficio y no se
+            suman. Para un descuento escalonado, crear una promoción por cada cantidad mínima.
           </app-alerta>
         }
       </form>
@@ -316,7 +316,7 @@ function finNoAnterior(grupo: AbstractControl): ValidationErrors | null {
         } @else {
           <button appBoton="terciario" type="button" (click)="ref.close()">Cancelar</button>
           <button appBoton="primario" type="submit" form="form-descuento" [cargando]="guardando()">
-            {{ edicion ? 'Guardar cambios' : 'Crear descuento' }}
+            {{ edicion ? 'Guardar cambios' : 'Crear promoción' }}
           </button>
         }
       </ng-container>
@@ -392,8 +392,8 @@ export class EditarDescuento {
   });
 
   protected readonly titulo = computed(() => {
-    if (this.lectura()) return this.datos.descuento?.nombre ?? 'Descuento';
-    return this.edicion ? 'Editar descuento' : 'Nuevo descuento';
+    if (this.lectura()) return this.datos.descuento?.nombre ?? 'Promoción';
+    return this.edicion ? 'Editar promoción' : 'Nueva promoción';
   });
 
   protected readonly textoValor = computed(() => {
@@ -536,10 +536,10 @@ export function abrirEditarDescuento(
     .abrirDrawer<EditarDescuento, DatosEditarDescuento, DescuentoDetalleDto>(EditarDescuento, {
       data: datos,
       etiqueta: !nombre
-        ? 'Nuevo descuento'
+        ? 'Nueva promoción'
         : datos.lectura
-          ? `Descuento ${nombre}`
-          : `Editar el descuento ${nombre}`,
+          ? `Promoción ${nombre}`
+          : `Editar la promoción ${nombre}`,
     })
     .closed.pipe(filter((d): d is DescuentoDetalleDto => d !== undefined));
 }

@@ -5,8 +5,8 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('descuentos:editar')],
-    data: { breadcrumb: 'Descuentos' },
-    title: 'Descuentos',
+    data: { breadcrumb: 'Promociones' },
+    title: 'Promociones',
     loadComponent: () => import('./pages/descuentos-page'),
   },
 ] satisfies Routes;

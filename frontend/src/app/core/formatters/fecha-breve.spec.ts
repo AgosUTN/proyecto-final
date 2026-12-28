@@ -1,4 +1,4 @@
-import { fechaBreve } from './fechas';
+import { fechaBreve } from './fecha-breve';
 
 describe('fechaBreve', () => {
   const ahora = new Date('2026-12-12T17:00:00.000Z'); // 14:00 en Argentina

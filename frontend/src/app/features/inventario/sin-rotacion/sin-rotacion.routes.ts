@@ -5,8 +5,8 @@ export default [
   {
     path: '',
     canActivate: [permissionGuard('analisis:leer')],
-    title: 'Stock sin rotación',
-    data: { breadcrumb: 'Stock sin rotación' },
+    title: 'Productos sin rotación',
+    data: { breadcrumb: 'Productos sin rotación' },
     loadComponent: () => import('./pages/sin-rotacion-page'),
   },
 ] satisfies Routes;

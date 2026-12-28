@@ -1,4 +1,4 @@
-<app-cabecera compacta titulo="Venta en mostrador" [bajada]="bajada()">
+<app-cabecera compacta titulo="Mostrador" [bajada]="bajada()">
   @if (pendiente(); as venta) {
     <app-sello cabecera-junto tono="adv">Venta {{ venta.numero }} pendiente de cobro</app-sello>
   }

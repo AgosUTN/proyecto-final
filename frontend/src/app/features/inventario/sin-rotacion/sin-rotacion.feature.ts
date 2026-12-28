@@ -6,8 +6,8 @@ export const sinRotacionFeature: FeatureDef = {
   nav: [
     {
       ruta: '/inventario/sin-rotacion',
-      etiqueta: 'Sin rotación',
-      grupo: 'Inventario',
+      etiqueta: 'Productos sin rotación',
+      grupo: 'Análisis',
       permiso: 'analisis:leer',
       orden: 30,
     },

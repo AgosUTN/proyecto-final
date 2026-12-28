@@ -1,4 +1,4 @@
-<app-cabecera titulo="Compromisos de pago" [bajada]="bajada()" />
+<app-cabecera titulo="Pagos a proveedores" [bajada]="bajada()" />
 
 <app-pestanas
   class="compromisos__secciones"
@@ -19,7 +19,7 @@
 }
 
 <app-tabla
-  etiqueta="Compromisos de pago a proveedores"
+  etiqueta="Cuotas a pagar a proveedores"
   [columnas]="columnas"
   [filas]="filas()"
   [claveFila]="claveFila"
@@ -169,7 +169,7 @@
       texto="Cada factura de proveedor genera sus compromisos, uno por cuota, cuando queda imputada."
     >
       <a vacio-acciones appBoton="secundario" routerLink="/compras/facturas"
-        >Ir a facturas de proveedor</a
+        >Ir a facturas de proveedores</a
       >
     </app-estado-vacio>
   }

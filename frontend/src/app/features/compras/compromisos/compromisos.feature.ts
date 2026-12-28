@@ -8,7 +8,7 @@ export const compromisosFeature: FeatureDef = {
   nav: [
     {
       ruta: '/compras/compromisos',
-      etiqueta: 'Compromisos de pago',
+      etiqueta: 'Pagos a proveedores',
       grupo: 'Compras',
       permiso: 'compras:gestionar',
       orden: 14,

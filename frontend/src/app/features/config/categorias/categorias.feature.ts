@@ -7,7 +7,7 @@ export const categoriasFeature: FeatureDef = {
     {
       ruta: '/config/categorias',
       etiqueta: 'Categorías',
-      grupo: 'Configuración',
+      grupo: 'Catálogo',
       permiso: 'parametros:editar',
       orden: 20,
     },

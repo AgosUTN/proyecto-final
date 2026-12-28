@@ -10,7 +10,7 @@ export const SECCIONES_PARAMETROS: OpcionPestana[] = [
   { id: 'politica', etiqueta: 'Política de devolución' },
   { id: 'fiscales', etiqueta: 'Datos fiscales' },
   { id: 'tolerancias', etiqueta: 'Tolerancias de compra' },
-  { id: 'vencimientos', etiqueta: 'Vencimientos' },
+  { id: 'vencimientos', etiqueta: 'Aviso de vencimientos' },
   { id: 'envios', etiqueta: 'Tarifas de envío' },
 ];
 

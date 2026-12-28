@@ -22,6 +22,7 @@ import { buscarEnMenu, construirMenu, opcionActiva } from '@core/navigation/nave
 import { NOMBRE_APP } from '@core/navigation/titulo.strategy';
 import { NgTemplateOutlet } from '@angular/common';
 import { Boton, Icono, Tecla } from '@shared/ui';
+import { SidebarUsuario } from './sidebar-usuario';
 import { filter, map } from 'rxjs';
 import { MenuEstado } from './menu-estado';
 
@@ -40,7 +41,7 @@ interface ParteEtiqueta {
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, Boton, Icono, Tecla],
+  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, Boton, Icono, Tecla, SidebarUsuario],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.drawer]': 'enDrawer',
@@ -56,7 +57,6 @@ export class Sidebar {
   private readonly estado = inject(MenuEstado);
 
   protected readonly nombre = NOMBRE_APP;
-  protected readonly usuario = this.auth.usuario;
   protected readonly menu = computed(() => construirMenu(this.features, (p) => this.auth.puede(p)));
 
   private readonly url = toSignal(
@@ -91,7 +91,6 @@ export class Sidebar {
   protected readonly desarrollo = isDevMode();
   protected readonly drawer = inject(DialogRef, { optional: true });
   protected readonly enDrawer = this.drawer !== null;
-  protected readonly cerrando = signal(false);
 
   constructor() {
     // Al llegar a una página, su grupo se abre para que la opción activa quede a la vista.
@@ -143,7 +142,10 @@ export class Sidebar {
     if (evento.key !== '/' || evento.ctrlKey || evento.metaKey || evento.altKey) return;
     if (evento.defaultPrevented || this.enCampo(evento.target)) return;
     const campo = this.campo().nativeElement;
-    if (typeof campo.checkVisibility === 'function' && !campo.checkVisibility({ visibilityProperty: true })) {
+    if (
+      typeof campo.checkVisibility === 'function' &&
+      !campo.checkVisibility({ visibilityProperty: true })
+    ) {
       return;
     }
     evento.preventDefault();
@@ -192,17 +194,6 @@ export class Sidebar {
   protected alElegirResultado(): void {
     this.busqueda.set('');
     this.drawer?.close();
-  }
-
-  protected async cerrarSesion(): Promise<void> {
-    this.cerrando.set(true);
-    try {
-      await this.auth.cerrarSesion();
-    } finally {
-      this.cerrando.set(false);
-      this.drawer?.close();
-      await this.router.navigate(['/login']);
-    }
   }
 
   private enlacesResultado(): HTMLElement[] {

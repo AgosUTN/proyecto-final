@@ -1,5 +1,13 @@
 <app-cabecera compacta titulo="Historial de ventas" [bajada]="bajada()" />
 
+<app-pestanas
+  class="ventas__secciones"
+  etiqueta="Secciones del historial de ventas"
+  [opciones]="secciones"
+  seleccion="ventas"
+  (seleccionChange)="irA($event)"
+/>
+
 <app-tabla
   densidad="compacta"
   enPares

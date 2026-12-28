@@ -19,7 +19,11 @@ const item = (ruta: string, etiqueta: string, grupo?: NavItem['grupo'], orden = 
 
 const FEATURES_PRUEBA: FeatureDef[] = [
   { ruta: 'panel', rutas: async () => [], nav: [item('/panel', 'Inicio', undefined, 0)] },
-  { ruta: 'ventas', rutas: async () => [], nav: [item('/ventas', 'Historial de ventas', 'Ventas')] },
+  {
+    ruta: 'ventas',
+    rutas: async () => [],
+    nav: [item('/ventas', 'Historial de ventas', 'Ventas')],
+  },
   {
     ruta: 'ventas/facturacion',
     rutas: async () => [],
@@ -36,7 +40,12 @@ const FEATURES_PRUEBA: FeatureDef[] = [
     nav: [
       {
         ...item('/compras/compromisos', 'Pagos a proveedores', 'Compras'),
-        contador: () => signal({ cantidad: 5, descripcion: '3 cuotas vencidas y 2 por vencer', tono: 'error' as const }),
+        contador: () =>
+          signal({
+            cantidad: 5,
+            descripcion: '3 cuotas vencidas y 2 por vencer',
+            tono: 'error' as const,
+          }),
       },
     ],
   },
@@ -63,9 +72,10 @@ describe('Sidebar', () => {
         b.textContent?.includes(nombre),
       )!;
     const visibles = () =>
-      Array.from(host.querySelectorAll<HTMLElement>('nav ul:not([hidden]) .sidebar__item')).map((a) =>
-        a.textContent?.trim().replace(/\s+/g, ' '),
-      );
+      Array.from(host.querySelectorAll<HTMLElement>('nav ul:not([hidden]) .sidebar__item'))
+        .map((a) => a.textContent?.trim().replace(/\s+/g, ' '))
+        // En desarrollo, el menú suma la guía del sistema de diseño
+        .filter((texto) => texto !== 'Sistema de diseño');
     const buscar = async (texto: string) => {
       const campo = host.querySelector<HTMLInputElement>('.sidebar__buscar-campo')!;
       campo.value = texto;
@@ -78,7 +88,9 @@ describe('Sidebar', () => {
 
   it('muestra los grupos en orden alfabético, plegados salvo el de la página actual', async () => {
     const { host, grupo, visibles } = await crear('/ventas/412');
-    const grupos = Array.from(host.querySelectorAll('.sidebar__grupo-nombre')).map((g) => g.textContent);
+    const grupos = Array.from(host.querySelectorAll('.sidebar__grupo-nombre')).map(
+      (g) => g.textContent,
+    );
     expect(grupos).toEqual(['Compras', 'Ventas']);
     expect(grupo('Ventas').getAttribute('aria-expanded')).toBe('true');
     expect(grupo('Compras').getAttribute('aria-expanded')).toBe('false');
@@ -91,7 +103,7 @@ describe('Sidebar', () => {
     const { grupo, estable, visibles } = await crear();
     grupo('Compras').click();
     await estable();
-    expect(visibles()).toContain('Pagos a proveedores 5 3 cuotas vencidas y 2 por vencer');
+    expect(visibles()).toContain('Pagos a proveedores 5, 3 cuotas vencidas y 2 por vencer');
     expect(JSON.parse(localStorage.getItem(CLAVE_GRUPOS_MENU)!)).toEqual(['Compras']);
 
     grupo('Compras').click();
@@ -114,7 +126,7 @@ describe('Sidebar', () => {
     const resultados = Array.from(host.querySelectorAll('.sidebar__resultado')).map((r) =>
       r.textContent?.trim().replace(/\s+/g, ' '),
     );
-    expect(resultados).toEqual(['Facturación Ventas']);
+    expect(resultados).toEqual(['Facturación, Ventas']);
     expect(host.querySelector('mark')?.textContent).toBe('Facturación');
     expect(host.querySelector('.sidebar__grupo-boton')).toBeNull();
   });

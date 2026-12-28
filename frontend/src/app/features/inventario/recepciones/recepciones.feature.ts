@@ -7,7 +7,7 @@ export const recepcionesFeature: FeatureDef = {
     {
       ruta: '/inventario/recepciones',
       etiqueta: 'Recepciones',
-      grupo: 'Inventario',
+      grupo: 'Depósito',
       // Quien resuelve las incidencias (compras) puede no registrar recepciones
       permiso: ['recepciones:registrar', 'recepciones:resolver'],
       orden: 40,

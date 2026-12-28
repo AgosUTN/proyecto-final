@@ -17670,7 +17670,7 @@ export interface paths {
          * Obtener la tienda online vinculada
          * @description Con `vinculada` en falso, los demás datos son nulos. La credencial de la tienda nunca se devuelve.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:leer`, `productos:editar`.
          */
         get: {
             parameters: {
@@ -18507,7 +18507,7 @@ export interface paths {
          * Obtener la configuración y el estado de la sincronización
          * @description Parámetros de la sincronización (vacíos hasta que se configuran), último y próximo envío, resultado de la última verificación, cantidad de productos de la integración en cada estado y avance del envío solicitado en curso.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `parametros:editar`, `ventas:leer`, `productos:editar`.
          */
         get: {
             parameters: {
@@ -18782,7 +18782,7 @@ export interface paths {
          * Listar los productos agregados a la integración
          * @description Con el precio y el stock que se publican. `estado` filtra por estado; `PENDIENTE`, los que tienen cambios sin enviar. `q` busca por nombre o código interno.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `productos:editar`, `parametros:editar`.
          */
         get: {
             parameters: {
@@ -19164,7 +19164,7 @@ export interface paths {
          * Listar las compras de la tienda importadas
          * @description Compras de Tiendanube importadas como ventas, con su venta. `estado` y `entrega` filtran; `q` busca por número de compra, comprador o documento.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `ventas:leer`, `parametros:editar`.
          */
         get: {
             parameters: {
@@ -19256,7 +19256,7 @@ export interface paths {
          * Importar las compras de la tienda
          * @description Lee en Tiendanube las compras modificadas desde la última importación: registra como venta pendiente cada compra nueva, registra el pago de las pagadas y cancela la venta de las canceladas. Una compra que no puede registrarse queda con problema, con su motivo.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `ventas:registrar`, `parametros:editar`.
          */
         post: {
             parameters: {
@@ -19453,7 +19453,7 @@ export interface paths {
          * Reintentar una compra con problema
          * @description Lee de nuevo la compra en Tiendanube y la procesa, una vez resuelto su motivo. Si el problema persiste, la compra sigue con problema, con el motivo actualizado.
          *
-         *     Permiso requerido: `parametros:editar`.
+         *     Permiso requerido: uno de `ventas:registrar`, `parametros:editar`.
          */
         post: {
             parameters: {
