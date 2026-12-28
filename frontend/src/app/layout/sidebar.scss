@@ -47,10 +47,154 @@ ul {
   color: var(--carbon-600);
 }
 
+// Buscador del menú: filtra los ítems de todos los grupos.
+.sidebar__buscar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-bottom: var(--esp-3);
+}
+
+.sidebar__buscar-lupa {
+  position: absolute;
+  left: 10px;
+  color: var(--carbon-600);
+  pointer-events: none;
+}
+
+.sidebar__buscar-campo {
+  width: 100%;
+  height: 34px;
+  padding: 0 32px 0 34px;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+  background: var(--superficie);
+  font: var(--t-cuerpo);
+  color: var(--carbon-900);
+
+  &::placeholder {
+    color: var(--carbon-500);
+  }
+
+  &:focus-visible {
+    border-color: var(--botella-700);
+    outline: 2px solid var(--botella-700);
+    outline-offset: -1px;
+  }
+
+  // Sin la cruz del navegador: Esc vacía el campo.
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.sidebar__buscar-tecla {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+
+.sidebar__resultados {
+  margin: 0 var(--esp-3) var(--esp-2);
+  font: var(--t-micro);
+  color: var(--carbon-600);
+}
+
+.sidebar__item.sidebar__resultado {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: auto;
+  min-height: 34px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.sidebar__resultado-grupo {
+  font: var(--t-micro);
+  font-weight: 400;
+  color: var(--carbon-600);
+}
+
+.sidebar__marca-busqueda {
+  border-radius: 2px;
+  background: var(--champagne-300);
+  color: inherit;
+}
+
 .sidebar__grupo {
+  margin: 2px 0 0;
+  font: inherit;
+}
+
+.sidebar__grupo--desarrollo {
   padding: var(--esp-4) var(--esp-3) 6px;
   font: var(--t-micro);
   color: var(--carbon-600);
+}
+
+// Encabezado de un grupo: despliega o pliega sus ítems.
+.sidebar__grupo-boton {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--esp-3) 0 var(--esp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: var(--t-cuerpo-medio);
+  color: var(--carbon-900);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-rapida) var(--ease);
+
+  &:hover {
+    background: var(--hover-sobre-vidrio);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.sidebar__grupo-flecha {
+  color: var(--carbon-600);
+  transition: transform var(--t-rapida) var(--ease);
+
+  .sidebar__grupo-boton--abierto & {
+    transform: rotate(90deg);
+  }
+}
+
+.sidebar__grupo-nombre {
+  flex: 1 1 auto;
+
+  // Grupo plegado que contiene la página actual: punto champagne junto al nombre.
+  .sidebar__grupo-boton--con-activa & {
+    color: var(--botella-700);
+
+    &::after {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-left: var(--esp-2);
+      border-radius: 50%;
+      background: var(--champagne-600);
+      vertical-align: middle;
+    }
+  }
+}
+
+.sidebar__lista {
+  margin: 2px 0 var(--esp-2);
+}
+
+.sidebar__frecuentes {
+  margin-bottom: var(--esp-1);
 }
 
 .sidebar__item {
@@ -67,6 +211,12 @@ ul {
   &:hover {
     background: var(--hover-sobre-vidrio);
     color: var(--carbon-900);
+  }
+
+  // Ítem dentro de un grupo: sangrado bajo el nombre del grupo.
+  &--sub {
+    height: 32px;
+    padding-left: 34px;
   }
 
   &:focus-visible {

@@ -3,8 +3,17 @@ import { Routes } from '@angular/router';
 import { PermisoExigido } from '@core/auth/permisos';
 import { FichaIncrustable } from '@shared/ui';
 
-/** Grupos del menú lateral, en el orden en que se muestran. */
-export const GRUPOS_NAV = ['Ventas', 'Inventario', 'Compras', 'Análisis', 'Configuración'] as const;
+/**
+ * Grupos del menú lateral, en orden alfabético: el orden en que se muestran, después de los ítems frecuentes sin grupo.
+ */
+export const GRUPOS_NAV = [
+  'Análisis',
+  'Catálogo',
+  'Compras',
+  'Configuración',
+  'Depósito',
+  'Ventas',
+] as const;
 export type GrupoNav = (typeof GRUPOS_NAV)[number];
 
 /** Aviso de un ítem del menú: cuántos registros requieren atención. */
@@ -22,10 +31,11 @@ export interface ContadorNav {
 export interface NavItem {
   ruta: string;
   etiqueta: string;
-  /** Sin grupo: ítem suelto al comienzo del menú (Panel). */
+  /** Sin grupo: ítem frecuente, al comienzo del menú (Inicio, Mostrador). */
   grupo?: GrupoNav;
   /** Con varios, alcanza con tener uno (una pantalla con pestañas de distinto permiso). */
   permiso: PermisoExigido;
+  /** Posición entre los ítems sin grupo. Dentro de un grupo, los ítems se ordenan por su etiqueta. */
   orden: number;
   /**
    * Aviso que acompaña a la etiqueta; `null` cuando no hay registros que informar. Se invoca una vez, en un contexto de

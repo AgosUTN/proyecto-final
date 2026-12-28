@@ -1,11 +1,11 @@
 import { Permiso } from '@core/auth/permisos';
 import { GRUPOS_NAV, GrupoNav } from '@core/navigation/feature.types';
 
-/** Módulo al que pertenece un permiso: el grupo del menú de las pantallas que habilita, o el panel. */
-export type GrupoPermiso = 'Panel' | GrupoNav;
+/** Módulo al que pertenece un permiso: el grupo del menú de las pantallas que habilita, o el inicio. */
+export type GrupoPermiso = 'Inicio' | GrupoNav;
 
-/** Grupos en el orden en que se muestran: el panel y luego los grupos del menú lateral. */
-export const GRUPOS_PERMISO: readonly GrupoPermiso[] = ['Panel', ...GRUPOS_NAV];
+/** Grupos en el orden en que se muestran: el inicio y luego los grupos del menú lateral. */
+export const GRUPOS_PERMISO: readonly GrupoPermiso[] = ['Inicio', ...GRUPOS_NAV];
 
 export interface TextoPermiso {
   grupo: GrupoPermiso;
@@ -22,19 +22,19 @@ export interface TextoPermiso {
  */
 export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
   'panel:leer': {
-    grupo: 'Panel',
+    grupo: 'Inicio',
     etiqueta: 'Consultar el panel del día',
     descripcion: 'Acceso al panel. Cada sección se muestra según los demás permisos del rol.',
   },
   'ventas:registrar': {
     grupo: 'Ventas',
     etiqueta: 'Registrar ventas',
-    descripcion: 'Venta en mostrador y venta manual por redes sociales.',
+    descripcion: 'Ventas en el mostrador y ventas por redes sociales.',
   },
   'ventas:leer': {
     grupo: 'Ventas',
     etiqueta: 'Consultar ventas',
-    descripcion: 'Historial de ventas, comprobantes y facturación.',
+    descripcion: 'Historial de ventas, ventas de la tienda online, comprobantes emitidos y facturación.',
   },
   'ventas:cancelar': {
     grupo: 'Ventas',
@@ -45,7 +45,7 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
     grupo: 'Ventas',
     etiqueta: 'Editar ventas',
     descripcion:
-      'Modificación de ventas no facturadas y registro de las compras de la tienda online que tienen un problema.',
+      'Modificación de ventas no facturadas y registro de las ventas de la tienda online que tienen un problema.',
   },
   'mayoristas:administrar': {
     grupo: 'Ventas',
@@ -68,54 +68,55 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
     descripcion: 'Aprobación o rechazo de solicitudes y emisión de la nota de crédito.',
   },
   'pedidos:gestionar': {
-    grupo: 'Ventas',
-    etiqueta: 'Gestionar pedidos',
+    grupo: 'Depósito',
+    etiqueta: 'Gestionar pedidos y envíos',
     descripcion: 'Preparación, despacho y entrega de pedidos.',
   },
   'stock:leer': {
-    grupo: 'Inventario',
+    grupo: 'Depósito',
     etiqueta: 'Consultar stock',
     descripcion: 'Stock disponible por variante y movimientos registrados.',
   },
   'stock:ajustar': {
-    grupo: 'Inventario',
+    grupo: 'Depósito',
     etiqueta: 'Ajustar stock',
     descripcion: 'Registro de ajustes manuales de stock, con su motivo.',
   },
   'productos:leer': {
-    grupo: 'Inventario',
+    grupo: 'Catálogo',
     etiqueta: 'Consultar productos',
     descripcion: 'Catálogo de productos con sus variantes.',
   },
   'productos:editar': {
-    grupo: 'Inventario',
+    grupo: 'Catálogo',
     etiqueta: 'Editar productos',
-    descripcion: 'Alta, modificación y baja de productos, variantes y fotos.',
+    descripcion: 'Alta, modificación y baja de productos, variantes y fotos, y su publicación en la tienda online.',
   },
   'precios:editar': {
-    grupo: 'Inventario',
+    grupo: 'Catálogo',
     etiqueta: 'Editar precios',
     descripcion: 'Registro de precios y costos con su fecha de vigencia.',
   },
   'descuentos:editar': {
-    grupo: 'Configuración',
-    etiqueta: 'Administrar descuentos',
-    descripcion: 'Promociones y descuentos del catálogo.',
+    grupo: 'Catálogo',
+    etiqueta: 'Administrar promociones',
+    descripcion: 'Promociones del catálogo y liquidación de productos sin rotación.',
   },
   'recepciones:registrar': {
-    grupo: 'Inventario',
+    grupo: 'Depósito',
     etiqueta: 'Registrar recepciones',
     descripcion: 'Recepción de mercadería contra la orden de compra.',
   },
   'recepciones:resolver': {
-    grupo: 'Inventario',
+    grupo: 'Depósito',
     etiqueta: 'Resolver incidencias de recepción',
     descripcion: 'Resolución de faltantes, daños y diferencias detectados en una recepción.',
   },
   'compras:gestionar': {
     grupo: 'Compras',
     etiqueta: 'Gestionar órdenes de compra',
-    descripcion: 'Sugerencias de reposición, órdenes de compra y su seguimiento.',
+    descripcion:
+      'Sugerencias de reposición, órdenes de compra, facturas, pagos y cuenta corriente de proveedores, y condiciones de pago.',
   },
   'compras:aprobar-tolerancia': {
     grupo: 'Compras',
@@ -131,7 +132,7 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
   'proveedores:gestionar': {
     grupo: 'Compras',
     etiqueta: 'Gestionar proveedores',
-    descripcion: 'Proveedores, compromisos de pago, pagos y cuenta corriente.',
+    descripcion: 'Alta, modificación y baja de proveedores.',
   },
   'analisis:leer': {
     grupo: 'Análisis',
@@ -153,7 +154,7 @@ export const TEXTOS_PERMISO: Record<Permiso, TextoPermiso> = {
     grupo: 'Configuración',
     etiqueta: 'Editar parámetros',
     descripcion:
-      'Categorías, canales de venta, medios de pago, política de devolución, datos fiscales y tolerancias de compra.',
+      'Categorías, parámetros del sistema e integraciones con servicios externos.',
   },
 };
 

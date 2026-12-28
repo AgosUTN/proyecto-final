@@ -10,7 +10,7 @@ describe('Catálogo de textos de permisos', () => {
       GRUPOS_PERMISO.filter((g) => grupos.some((x) => x.grupo === g)),
     );
     expect(grupos[0]).toEqual({
-      grupo: 'Panel',
+      grupo: 'Inicio',
       permisos: [{ permiso: 'panel:leer', ...TEXTOS_PERMISO['panel:leer'] }],
     });
   });

@@ -16,56 +16,164 @@
   }
 </div>
 
+<div class="sidebar__buscar" role="search">
+  <app-icono class="sidebar__buscar-lupa" nombre="buscar" [tamanio]="16" />
+  <input
+    #campo
+    class="sidebar__buscar-campo"
+    type="search"
+    autocomplete="off"
+    placeholder="Buscar en el menú"
+    aria-label="Buscar en el menú"
+    aria-describedby="sidebar-buscar-ayuda"
+    [value]="busqueda()"
+    (input)="busqueda.set(campo.value)"
+    (keydown)="teclaEnBuscador($event)"
+  />
+  @if (!busqueda()) {
+    <app-tecla class="sidebar__buscar-tecla" aria-hidden="true">/</app-tecla>
+  }
+  <span id="sidebar-buscar-ayuda" class="sr-only">Con la tecla barra se enfoca este campo.</span>
+</div>
+
 <nav aria-label="Secciones">
-  @for (grupo of menu(); track grupo.grupo) {
-    @if (grupo.grupo) {
-      <h2 class="sidebar__grupo">{{ grupo.grupo }}</h2>
-    }
-    <ul>
-      @for (item of grupo.items; track item.ruta) {
+  @if (busqueda().trim()) {
+    <p class="sidebar__resultados" role="status">
+      @switch (resultados().length) {
+        @case (0) {
+          Ninguna opción coincide con la búsqueda.
+        }
+        @case (1) {
+          1 coincidencia
+        }
+        @default {
+          {{ resultados().length }} coincidencias
+        }
+      }
+    </p>
+    <ul #resultadosLista (keydown)="teclaEnResultados($event)">
+      @for (r of resultados(); track r.item.ruta) {
         <li>
           <a
-            class="sidebar__item"
-            [routerLink]="item.ruta"
-            routerLinkActive
-            [routerLinkActiveOptions]="{ exact: item.ruta === '/ventas' }"
-            ariaCurrentWhenActive="page"
-            (click)="drawer?.close()"
+            class="sidebar__item sidebar__resultado"
+            [routerLink]="r.item.ruta"
+            [attr.aria-current]="esActiva(r.item) ? 'page' : null"
+            (click)="alElegirResultado()"
           >
-            {{ item.etiqueta }}
-            @if (contadorDe(item); as contador) {
-              <span
-                class="sidebar__contador num"
-                [class.sidebar__contador--error]="contador.tono === 'error'"
-                [title]="contador.descripcion"
-              >
-                <span aria-hidden="true">{{ contador.cantidad }}</span>
-                <span class="sr-only">{{ contador.descripcion }}</span>
-              </span>
+            <span
+              >@for (p of partes(r.item.etiqueta, r.tramo); track $index) {
+                @if (p.marcada) {
+                  <mark class="sidebar__marca-busqueda">{{ p.texto }}</mark>
+                } @else {
+                  {{ p.texto }}
+                }
+              }</span
+            >
+            @if (r.grupo) {
+              <span class="sidebar__resultado-grupo">{{ r.grupo }}</span>
             }
           </a>
         </li>
       }
     </ul>
-  }
+  } @else {
+    @for (grupo of menu(); track grupo.grupo) {
+      @if (grupo.grupo; as nombreGrupo) {
+        @let abierto = grupoAbierto(nombreGrupo);
+        @let conActiva = activa()?.grupo === nombreGrupo;
+        <h2 class="sidebar__grupo">
+          <button
+            type="button"
+            class="sidebar__grupo-boton"
+            [class.sidebar__grupo-boton--abierto]="abierto"
+            [class.sidebar__grupo-boton--con-activa]="conActiva && !abierto"
+            [attr.aria-expanded]="abierto"
+            [attr.aria-controls]="'menu-grupo-' + $index"
+            (click)="alternar(nombreGrupo)"
+          >
+            <app-icono class="sidebar__grupo-flecha" nombre="chevron-derecha" [tamanio]="14" />
+            <span class="sidebar__grupo-nombre">{{ nombreGrupo }}</span>
+            @if (conActiva && !abierto) {
+              <span class="sr-only">, contiene la página actual</span>
+            }
+            @if (!abierto) {
+              @if (contadorDeGrupo(grupo.items); as contador) {
+                <span
+                  class="sidebar__contador num"
+                  [class.sidebar__contador--error]="contador.tono === 'error'"
+                  [title]="contador.descripcion"
+                >
+                  <span aria-hidden="true">{{ contador.cantidad }}</span>
+                  <span class="sr-only">{{ contador.descripcion }}</span>
+                </span>
+              }
+            }
+          </button>
+        </h2>
+        <ul class="sidebar__lista" [id]="'menu-grupo-' + $index" [hidden]="!abierto">
+          @for (item of grupo.items; track item.ruta) {
+            <li>
+              <ng-container
+                [ngTemplateOutlet]="enlace"
+                [ngTemplateOutletContext]="{ $implicit: item, sub: true }"
+              />
+            </li>
+          }
+        </ul>
+      } @else {
+        <ul class="sidebar__frecuentes">
+          @for (item of grupo.items; track item.ruta) {
+            <li>
+              <ng-container
+                [ngTemplateOutlet]="enlace"
+                [ngTemplateOutletContext]="{ $implicit: item, sub: false }"
+              />
+            </li>
+          }
+        </ul>
+      }
+    }
 
-  @if (desarrollo) {
-    <h2 class="sidebar__grupo">Desarrollo</h2>
-    <ul>
-      <li>
-        <a
-          class="sidebar__item"
-          routerLink="/sistema"
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          (click)="drawer?.close()"
-        >
-          Sistema de diseño
-        </a>
-      </li>
-    </ul>
+    @if (desarrollo) {
+      <h2 class="sidebar__grupo sidebar__grupo--desarrollo">Desarrollo</h2>
+      <ul>
+        <li>
+          <a
+            class="sidebar__item sidebar__item--sub"
+            routerLink="/sistema"
+            routerLinkActive
+            ariaCurrentWhenActive="page"
+            (click)="drawer?.close()"
+          >
+            Sistema de diseño
+          </a>
+        </li>
+      </ul>
+    }
   }
 </nav>
+
+<ng-template #enlace let-item let-sub="sub">
+  <a
+    class="sidebar__item"
+    [class.sidebar__item--sub]="sub"
+    [routerLink]="item.ruta"
+    [attr.aria-current]="esActiva(item) ? 'page' : null"
+    (click)="drawer?.close()"
+  >
+    {{ item.etiqueta }}
+    @if (contadorDe(item); as contador) {
+      <span
+        class="sidebar__contador num"
+        [class.sidebar__contador--error]="contador.tono === 'error'"
+        [title]="contador.descripcion"
+      >
+        <span aria-hidden="true">{{ contador.cantidad }}</span>
+        <span class="sr-only">{{ contador.descripcion }}</span>
+      </span>
+    }
+  </a>
+</ng-template>
 
 @if (usuario(); as u) {
   <div class="sidebar__usuario">
