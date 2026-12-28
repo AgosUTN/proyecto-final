@@ -358,7 +358,7 @@ describe("Integración con Tiendanube", () => {
       expect(body.datos.vinculada).toBe(false);
     });
 
-    it("exige el permiso de parámetros", async () => {
+    it("exige el permiso de parámetros para vincular la tienda, que se consulta también con la edición de productos", async () => {
       await crearUsuario(contexto.orm, {
         nombreUsuario: "otro",
         permisos: ["productos:editar"],
@@ -366,6 +366,10 @@ describe("Integración con Tiendanube", () => {
       const otra = await iniciarSesion(contexto.app, "otro");
       await request(contexto.app)
         .get("/api/tiendanube/conexion")
+        .set("Cookie", otra)
+        .expect(200);
+      await request(contexto.app)
+        .post("/api/tiendanube/conexion/vincular")
         .set("Cookie", otra)
         .expect(403);
     });
@@ -1232,7 +1236,7 @@ describe("Integración con Tiendanube", () => {
       expect(verificar).toHaveBeenCalledTimes(1);
     });
 
-    it("exige el permiso de parámetros para la sección y el de edición de productos para agregar", async () => {
+    it("la tienda online se consulta con la edición de productos y se configura con el permiso de parámetros", async () => {
       await crearUsuario(contexto.orm, {
         nombreUsuario: "productos",
         permisos: ["productos:editar"],
@@ -1241,15 +1245,27 @@ describe("Integración con Tiendanube", () => {
         nombreUsuario: "parametros",
         permisos: ["parametros:editar"],
       });
+      await crearUsuario(contexto.orm, {
+        nombreUsuario: "stock",
+        permisos: ["stock:leer"],
+      });
       const soloProductos = await iniciarSesion(contexto.app, "productos");
       const soloParametros = await iniciarSesion(contexto.app, "parametros");
+      const soloStock = await iniciarSesion(contexto.app, "stock");
+      for (const ruta of ["publicaciones", "sincronizacion", "conexion"])
+        await request(contexto.app)
+          .get(`/api/tiendanube/${ruta}`)
+          .set("Cookie", soloProductos)
+          .expect(200);
+      for (const ruta of ["publicaciones", "sincronizacion", "conexion"])
+        await request(contexto.app)
+          .get(`/api/tiendanube/${ruta}`)
+          .set("Cookie", soloStock)
+          .expect(403);
       await request(contexto.app)
-        .get("/api/tiendanube/publicaciones")
+        .put("/api/tiendanube/sincronizacion")
         .set("Cookie", soloProductos)
-        .expect(403);
-      await request(contexto.app)
-        .get("/api/tiendanube/sincronizacion")
-        .set("Cookie", soloProductos)
+        .send({ automatica: false })
         .expect(403);
       await request(contexto.app)
         .post("/api/tiendanube/publicaciones")

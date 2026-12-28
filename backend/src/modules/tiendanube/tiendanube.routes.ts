@@ -40,9 +40,10 @@ import {
 
 export const tiendanubeRouter = Router();
 
+// La vinculación y la sincronización se leen también desde la tienda online y las ventas de la tienda
 tiendanubeRouter.get(
   "/conexion",
-  requirePermission("parametros:editar"),
+  requirePermission("parametros:editar", "ventas:leer", "productos:editar"),
   validar({ query: sinParametrosSchema }),
   controller.conexion,
 );
@@ -91,7 +92,7 @@ tiendanubeRouter.post(
 
 tiendanubeRouter.get(
   "/sincronizacion",
-  requirePermission("parametros:editar"),
+  requirePermission("parametros:editar", "ventas:leer", "productos:editar"),
   validar({ query: sinParametrosSchema }),
   controller.sincronizacion,
 );
@@ -109,7 +110,7 @@ tiendanubeRouter.post(
 );
 tiendanubeRouter.get(
   "/publicaciones",
-  requirePermission("parametros:editar"),
+  requirePermission("productos:editar", "parametros:editar"),
   validar({ query: publicacionPaginaSchema }),
   controller.listarIntegracion,
 );
@@ -140,13 +141,13 @@ tiendanubeRouter.put(
 
 tiendanubeRouter.get(
   "/compras",
-  requirePermission("parametros:editar"),
+  requirePermission("ventas:leer", "parametros:editar"),
   validar({ query: compraPaginaSchema }),
   controller.listarCompras,
 );
 tiendanubeRouter.post(
   "/compras/importar",
-  requirePermission("parametros:editar"),
+  requirePermission("ventas:registrar", "parametros:editar"),
   validar({ query: sinParametrosSchema }),
   controller.importarCompras,
 );
@@ -158,7 +159,7 @@ tiendanubeRouter.get(
 );
 tiendanubeRouter.post(
   "/compras/:id/reintentar",
-  requirePermission("parametros:editar"),
+  requirePermission("ventas:registrar", "parametros:editar"),
   validar({ params: compraIdParamsSchema }),
   controller.reintentarCompra,
 );
@@ -195,7 +196,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     resumen: "Obtener la tienda online vinculada",
     descripcion:
       "Con `vinculada` en falso, los demás datos son nulos. La credencial de la tienda nunca se devuelve.",
-    permiso: "parametros:editar",
+    permiso: ["parametros:editar", "ventas:leer", "productos:editar"],
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
@@ -330,7 +331,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     descripcion:
       "Parámetros de la sincronización (vacíos hasta que se configuran), último y próximo envío, resultado de la última " +
       "verificación, cantidad de productos de la integración en cada estado y avance del envío solicitado en curso.",
-    permiso: "parametros:editar",
+    permiso: ["parametros:editar", "ventas:leer", "productos:editar"],
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
@@ -379,7 +380,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     descripcion:
       "Con el precio y el stock que se publican. `estado` filtra por estado; `PENDIENTE`, los que tienen cambios sin " +
       "enviar. `q` busca por nombre o código interno.",
-    permiso: "parametros:editar",
+    permiso: ["productos:editar", "parametros:editar"],
     query: publicacionPaginaSchema,
     respuesta: {
       status: 200,
@@ -456,7 +457,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     descripcion:
       "Compras de Tiendanube importadas como ventas, con su venta. `estado` y `entrega` filtran; `q` busca por número " +
       "de compra, comprador o documento.",
-    permiso: "parametros:editar",
+    permiso: ["ventas:leer", "parametros:editar"],
     query: compraPaginaSchema,
     respuesta: {
       status: 200,
@@ -472,7 +473,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
       "Lee en Tiendanube las compras modificadas desde la última importación: registra como venta pendiente cada compra " +
       "nueva, registra el pago de las pagadas y cancela la venta de las canceladas. Una compra que no puede registrarse " +
       "queda con problema, con su motivo.",
-    permiso: "parametros:editar",
+    permiso: ["ventas:registrar", "parametros:editar"],
     query: sinParametrosSchema,
     respuesta: {
       status: 200,
@@ -505,7 +506,7 @@ export const tiendanubeOpenApi: DocRuta[] = [
     descripcion:
       "Lee de nuevo la compra en Tiendanube y la procesa, una vez resuelto su motivo. Si el problema persiste, la compra " +
       "sigue con problema, con el motivo actualizado.",
-    permiso: "parametros:editar",
+    permiso: ["ventas:registrar", "parametros:editar"],
     params: compraIdParamsSchema,
     respuesta: {
       status: 200,

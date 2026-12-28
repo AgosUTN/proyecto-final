@@ -922,6 +922,32 @@ describe("Compras de la tienda online", () => {
       expect(ninguna.datos).toBeNull();
     });
 
+    it("las ventas de la tienda se consultan con el permiso de ventas y se importan con el de registrarlas", async () => {
+      const fork = contexto.orm.em.fork();
+      const usuario = await fork.findOneOrFail(
+        Usuario,
+        { nombreUsuario: "prueba" },
+        { populate: ["rol"] },
+      );
+      const rol = usuario.rol as Rol;
+      rol.permisos = ["ventas:leer", "ventas:registrar"];
+      await fork.flush();
+      await con(request(contexto.app).get("/api/tiendanube/compras")).expect(200);
+      await con(request(contexto.app).get("/api/tiendanube/conexion")).expect(200);
+      await importar().expect(200);
+
+      rol.permisos = ["ventas:leer"];
+      await fork.flush();
+      await importar().expect(403);
+      await con(
+        request(contexto.app).post("/api/tiendanube/compras/1/reintentar"),
+      ).expect(403);
+
+      rol.permisos = ["stock:leer"];
+      await fork.flush();
+      await con(request(contexto.app).get("/api/tiendanube/compras")).expect(403);
+    });
+
     it("exige el permiso de cancelar ventas para descartar una compra", async () => {
       const fork = contexto.orm.em.fork();
       const usuario = await fork.findOneOrFail(

@@ -832,7 +832,7 @@ variable de entorno `SERVICIO_TIENDANUBE`:
 - **Productos agregados.** `POST /api/tiendanube/publicaciones` (`productos:editar`) agrega productos a la integración
   sin enviarlos (estado `SIN_ENVIAR`) e informa los omitidos; `DELETE /api/tiendanube/productos/:id` (`productos:editar`)
   los quita y elimina de la tienda el que estaba publicado; `PUT /api/tiendanube/productos/:id/precio` (`precios:editar`)
-  guarda el precio propio en la tienda. `GET /api/tiendanube/publicaciones` (`parametros:editar`) lista los agregados,
+  guarda el precio propio en la tienda. `GET /api/tiendanube/publicaciones` (`productos:editar` o `parametros:editar`) lista los agregados,
   paginados, con filtros por estado (incluido `PENDIENTE`), categoría y texto (nombre, código interno o SKU).
 - **Publicación.** `POST /api/tiendanube/publicaciones/enviar` (`productos:editar`) solicita el envío de los productos
   indicados, o de todos los agregados, que se hace en segundo plano. `POST /api/tiendanube/productos/:id/publicar`
@@ -846,7 +846,8 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   (sección 7.8), con dos diferencias: lee lo que necesita antes del cambio (con la baja física, la publicación se
   elimina con el producto) y su tarea se ejecuta después de confirmarlo, en segundo plano, con su propio EntityManager;
   una falla se registra y no revierte el cambio. Los tests esperan esas tareas con `esperarTareasDeProducto`.
-- **Sincronización.** `GET` y `PUT /api/tiendanube/sincronizacion` (`parametros:editar`) informan y guardan la
+- **Sincronización.** `GET` y `PUT /api/tiendanube/sincronizacion` (`parametros:editar`; la consulta, como la de `GET /api/tiendanube/conexion`,
+  también con `ventas:leer` o `productos:editar`, para la tienda online y las ventas de la tienda) informan y guardan la
   configuración (fila única de `sincronizacion_tiendanube`, sin valores iniciales), con la cantidad de productos en cada
   estado y el avance del envío en curso; `POST /api/tiendanube/verificar` verifica la tienda. Un cambio del producto
   (evento `MODIFICADO` de `eventos-producto.ts`) o un movimiento de stock (`shared/db/eventos-stock.ts`,
@@ -872,8 +873,9 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   con su propio EntityManager, fuera de la sesión: sus movimientos de stock no tienen usuario. Tiendanube no conoce a
   ventas: registra, cobra y cancela la venta con `ventasTiendaService` (`ventas-tienda.service.ts`), y la venta de la
   tienda responde 409 `VENTA_GESTIONADA_EN_LA_TIENDA` a la cancelación, la confirmación y la cancelación del cobro y
-  el cambio de medio de pago. `GET /api/tiendanube/compras` (`parametros:editar`) lista las compras con filtros por estado y entrega;
-  `POST /api/tiendanube/compras/:id/reintentar` (`parametros:editar`) y `POST /api/tiendanube/compras/:id/descartar`
+  el cambio de medio de pago. `GET /api/tiendanube/compras` (`ventas:leer` o `parametros:editar`) lista las compras con filtros por estado y entrega;
+  `POST /api/tiendanube/compras/:id/reintentar` (`ventas:registrar` o `parametros:editar`, como la importación en el
+  momento) y `POST /api/tiendanube/compras/:id/descartar`
   (`ventas:cancelar`) resuelven las que tienen un problema; `GET /api/tiendanube/compras/venta/:ventaId` (`ventas:leer`,
   `ventas:registrar` o `ventas:editar`) informa la compra de una venta, o `null`.
 - **Completar una compra.** `GET /api/tiendanube/compras/:id/para-completar` (`ventas:editar`) lee en Tiendanube una
