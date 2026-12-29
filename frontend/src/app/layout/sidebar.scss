@@ -39,6 +39,12 @@ ul {
   font: 500 20px/24px var(--f-display);
   font-variation-settings: 'opsz' 24;
   letter-spacing: -0.005em;
+
+  // En el menú fijo, con su barra de desplazamiento, el nombre ocupa parte del relleno en lugar de
+  // partirse. En el drawer comparte el renglón con el botón de cerrar y se parte.
+  :host(:not(.drawer)) & {
+    white-space: nowrap;
+  }
 }
 
 .sidebar__sub {
