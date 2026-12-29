@@ -39,6 +39,7 @@ import { PorcentajePipe } from '@core/formatters/porcentaje.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
+import { ESTADO_ENTREGA_TIENDA, avisoPendiente, estadoEnTienda } from '@core/ventas/envio-tienda';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import {
   AccionMenu,
@@ -171,6 +172,42 @@ export default class VentaDetallePage {
     const compra = this.compra();
     return compra ? ESTADO_COMPRA_TIENDA[compra.estado] : null;
   });
+  /** Seguimiento de la entrega de la compra pagada de la tienda, con lo informado a Tiendanube. */
+  protected readonly seguimiento = computed(() => this.compra()?.seguimiento ?? null);
+  /**
+   * Retiro en el local de la compra de la tienda (mockups 235 y 236; decisiones de implementación,
+   * `ENVIO_TIENDANUBE`): `null` si la compra se envía o todavía no se pagó.
+   */
+  protected readonly retiro = computed(() => {
+    const compra = this.compra();
+    return compra?.entrega === 'RETIRO' ? compra.seguimiento : null;
+  });
+  protected readonly estadoRetiro = computed(() => {
+    const retiro = this.retiro();
+    return retiro ? ESTADO_ENTREGA_TIENDA[retiro.entrega] : null;
+  });
+  private readonly gestionaRetiro = computed(
+    () => this.auth.puede('pedidos:gestionar') || this.auth.puede('ventas:registrar'),
+  );
+  protected readonly puedeMarcarLista = computed(
+    () =>
+      this.gestionaRetiro() &&
+      this.venta()?.estado === 'COMPLETADA' &&
+      this.retiro()?.entrega === 'POR_PREPARAR',
+  );
+  protected readonly puedeRegistrarRetiro = computed(
+    () =>
+      this.gestionaRetiro() &&
+      this.venta()?.estado === 'COMPLETADA' &&
+      this.retiro()?.entrega === 'LISTA_PARA_RETIRAR',
+  );
+  /** Con una acción del retiro, esa es la principal y la emisión de la factura pasa a secundaria. */
+  protected readonly accionRetiro = computed(
+    () => this.puedeMarcarLista() || this.puedeRegistrarRetiro(),
+  );
+  protected readonly estadoEnTienda = estadoEnTienda;
+  protected readonly avisoPendiente = avisoPendiente;
+  protected readonly informando = signal(false);
   protected readonly inexistente = computed(
     () => codigoDe(this.detalle.error()) === 'NO_ENCONTRADO',
   );
@@ -212,8 +249,17 @@ export default class VentaDetallePage {
       : '';
     if (venta.canal === 'ECOMMERCE_PROPIO') {
       const compra = this.compra();
-      const origen = compra ? `, con la compra n.º ${compra.numero} de Tiendanube` : '';
-      return `Ingresó desde la tienda online el ${fecha}${origen}. La cancelación se realiza desde Tiendanube.${edicion}${this.motivoNoEditable()}`;
+      const origen = compra ? ` con la compra n.º ${compra.numero} de Tiendanube` : '';
+      const retiro = this.retiro();
+      const resto = `${edicion}${this.motivoNoEditable()}`;
+      if (retiro?.fechaRetiro) {
+        return `Retirada en el local el ${formato.transform(retiro.fechaRetiro, 'hora')}. Ingresó desde la tienda online${origen}; la cancelación se realiza desde Tiendanube.${resto}`;
+      }
+      if (retiro?.fechaListaParaRetirar) {
+        return `Lista para retirar en el local desde el ${formato.transform(retiro.fechaListaParaRetirar, 'hora')}. Ingresó desde la tienda online${origen}; la cancelación se realiza desde Tiendanube.${resto}`;
+      }
+      const paraRetirar = retiro ? ', para retirar en el local' : '';
+      return `Ingresó desde la tienda online el ${fecha}${origen ? `,${origen}` : ''}${paraRetirar}. La cancelación se realiza desde Tiendanube.${resto}`;
     }
     const vendedor = venta.vendedor ? ` por ${venta.vendedor}` : '';
     return `Registrada en ${NOMBRE_CANAL[venta.canal]} el ${fecha}${vendedor}.${edicion}${this.motivoNoEditable()}`;
@@ -807,6 +853,87 @@ export default class VentaDetallePage {
       .subscribe(() =>
         this.ejecutar(this.api.cancelar(venta.id), () => this.toast.exito('Venta cancelada.')),
       );
+  }
+
+  /** Marca la compra lista para retirar en el local: Tiendanube avisa al comprador. */
+  protected marcarListaParaRetirar(): void {
+    const compra = this.compra();
+    if (!compra || this.enCurso()) return;
+    this.dialogo
+      .confirmar({
+        titulo: `Marcar lista para retirar la compra n.º ${compra.numero}`,
+        mensaje:
+          'La mercadería queda separada para el comprador. Tiendanube marca la compra lista para retirar y avisa al comprador.',
+        accion: 'Marcar lista para retirar',
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.ejecutarRetiro(this.api.listaParaRetirar(compra.id), 'Compra lista para retirar.'),
+      );
+  }
+
+  /** Registra el retiro en el local: la venta pasa a Entregada y Tiendanube marca la compra como entregada. */
+  protected registrarRetiro(): void {
+    const compra = this.compra();
+    if (!compra || this.enCurso()) return;
+    this.dialogo
+      .confirmar({
+        titulo: `Registrar el retiro de la compra n.º ${compra.numero}`,
+        mensaje: `La compra queda retirada por ${compra.comprador} y la venta pasa a Entregada. Una venta entregada solo se revierte con una devolución.`,
+        accion: 'Registrar retiro',
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.ejecutarRetiro(
+          this.api.registrarRetiro(compra.id),
+          'Retiro registrado. La venta pasó a Entregada.',
+        ),
+      );
+  }
+
+  /** Informa a Tiendanube en el momento el aviso pendiente de la compra. */
+  protected informarAhora(): void {
+    const compra = this.compra();
+    if (!compra || this.informando()) return;
+    this.informando.set(true);
+    this.api
+      .informarEnvio(compra.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (actual) => {
+          this.informando.set(false);
+          this.compraTienda.reload();
+          if (actual.seguimiento?.avisos === 'INFORMADO') {
+            this.toast.exito('Aviso informado a Tiendanube.');
+          } else {
+            this.toast.error('Tiendanube no aceptó el aviso. Se reintenta automáticamente.');
+          }
+        },
+        error: (error: unknown) => {
+          this.informando.set(false);
+          this.compraTienda.reload();
+          this.toast.error(textoDeError(codigoDe(error)));
+        },
+      });
+  }
+
+  /**
+   * Ejecuta una acción del retiro y vuelve a consultar la venta: su compra se consulta de nuevo con ella, porque su
+   * solicitud depende de la venta.
+   */
+  private ejecutarRetiro(accion: Observable<CompraTiendaDto>, aviso: string): void {
+    this.enCurso.set(true);
+    this.errorAccion.set(null);
+    accion.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.enCurso.set(false);
+        this.detalle.reload();
+        this.toast.exito(aviso);
+      },
+      error: (error: unknown) => {
+        this.alFallar(error);
+      },
+    });
   }
 
   /** Ejecuta una acción que devuelve la venta actualizada y la muestra sin volver a consultarla. */

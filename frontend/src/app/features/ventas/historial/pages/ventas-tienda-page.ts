@@ -20,6 +20,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { cantidad as plural, textoFrecuencia } from '@core/formatters/texto';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle } from '@core/http/error-catalog';
+import { entregaDeCompra } from '@core/ventas/envio-tienda';
 import { Paginado, Respuesta } from '@shared/data-access/api.types';
 import { pageQueryDesdeUrl } from '@shared/data-access/page-query';
 import {
@@ -327,6 +328,9 @@ export default class VentasTiendaPage {
   protected textoEntrega(c: CompraTiendaDto): string {
     return NOMBRE_ENTREGA[c.entrega];
   }
+
+  /** Paso de la entrega de la compra pagada, debajo de su forma (mockup 237): «Despachado · Andreani». */
+  protected readonly pasoDeEntrega = entregaDeCompra;
 
   protected estadoDe(c: CompraTiendaDto): Estado {
     return ESTADO_COMPRA_TIENDA[c.estado];

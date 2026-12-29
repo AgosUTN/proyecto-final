@@ -164,3 +164,10 @@
   padding-top: var(--esp-4);
   border-top: 1px solid var(--borde);
 }
+
+// Bloque que ocupa el ancho de la sección: envíos de la tienda (mockup 238)
+.integracion__ancha {
+  grid-column: 1 / -1;
+  padding-top: var(--esp-4);
+  border-top: 1px solid var(--borde);
+}

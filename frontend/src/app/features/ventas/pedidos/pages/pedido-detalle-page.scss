@@ -1,3 +1,5 @@
+@use 'mixins' as m;
+
 .pedido__aviso {
   margin-bottom: var(--esp-3);
 }
@@ -15,4 +17,39 @@
 .pedido__ajuste {
   display: inline-block;
   margin-top: var(--esp-1);
+}
+
+// Compra del pedido en Tiendanube: número y enlace en el mismo renglón
+.pedido__compra {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--esp-2);
+}
+
+// Aviso a la tienda que no se concretó: estado en el sistema y reintento
+.pedido__tienda-pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  align-items: center;
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--borde);
+
+  .t-peq {
+    flex: 1 1 10rem;
+    color: var(--carbon-600);
+  }
+}
+
+.pedido__sin-compra {
+  margin: 0;
+  padding: var(--esp-4) var(--esp-5);
+  font: var(--t-peq);
+}
+
+// En el teléfono, lo informado a la tienda va primero (mockup 239)
+.pedido__tienda {
+  @include m.hasta(sm) {
+    order: -1;
+  }
 }

@@ -6,7 +6,7 @@ import { NOMBRE_OPERADOR, OperadorLogistico } from '@core/estados/nombres';
 import { InputImporte } from '@core/formatters/importe.directive';
 import { textoDeValidacion } from '@core/http/error-catalog';
 import { maxDecimales } from '@shared/forms/validators/decimales';
-import { Boton, Campo, DialogoService, Drawer, InputCampo, Segmentado } from '@shared/ui';
+import { Alerta, Boton, Campo, DialogoService, Drawer, InputCampo, Segmentado } from '@shared/ui';
 import { DespachoDto } from '../data-access/models/pedidos.dto';
 
 const MONTO_MAXIMO = 9_999_999_999.99;
@@ -14,6 +14,8 @@ const MONTO_MAXIMO = 9_999_999_999.99;
 export interface DatosDespacho {
   venta: string;
   bultos: number;
+  /** Número de la compra en Tiendanube, si el pedido es de la tienda online: el despacho se le informa. */
+  compraTienda?: string | null;
 }
 
 /**
@@ -22,7 +24,16 @@ export interface DatosDespacho {
  */
 @Component({
   selector: 'app-despachar-pedido',
-  imports: [ReactiveFormsModule, Drawer, Campo, InputCampo, InputImporte, Boton, Segmentado],
+  imports: [
+    ReactiveFormsModule,
+    Drawer,
+    Campo,
+    InputCampo,
+    InputImporte,
+    Boton,
+    Segmentado,
+    Alerta,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-drawer [titulo]="'Despachar el pedido de la venta ' + datos.venta">
@@ -45,7 +56,11 @@ export interface DatosDespacho {
         </div>
         <app-campo
           etiqueta="Código de seguimiento"
-          ayuda="Opcional. Se registra también después del despacho."
+          [ayuda]="
+            datos.compraTienda
+              ? 'Opcional. Se informa también a la tienda online.'
+              : 'Opcional. Se registra también después del despacho.'
+          "
           [error]="errorDe('codigoSeguimiento')"
         >
           <input appInput type="text" autocomplete="off" formControlName="codigoSeguimiento" />
@@ -76,6 +91,12 @@ export interface DatosDespacho {
           Ante una diferencia con las líneas, cancelar el despacho y registrar el ajuste de stock
           desde la línea del pedido.
         </p>
+        @if (datos.compraTienda) {
+          <app-alerta tono="info" titulo="Se informa a la tienda online.">
+            Tiendanube marca la compra n.º {{ datos.compraTienda }} como enviada, con el código de
+            seguimiento, y avisa al comprador.
+          </app-alerta>
+        }
         @if (enviado() && form.controls.verificado.invalid) {
           <p class="t-peq despacho__error" role="alert">
             El despacho requiere confirmar la verificación física de la mercadería.

@@ -253,6 +253,27 @@ export class VentasApi {
       .pipe(map((r) => r.datos));
   }
 
+  /** Marca lista para retirar la compra que se retira en el local; Tiendanube avisa al comprador. */
+  listaParaRetirar(compraId: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${compraId}/lista-para-retirar`, null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Registra el retiro en el local de la compra: su venta pasa a Entregada. */
+  registrarRetiro(compraId: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${compraId}/retiro`, null)
+      .pipe(map((r) => r.datos));
+  }
+
+  /** Informa a Tiendanube en el momento los avisos pendientes de la compra («Reintentar ahora»). */
+  informarEnvio(compraId: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${compraId}/informar-envio`, null)
+      .pipe(map((r) => r.datos));
+  }
+
   /** Descarta la compra y cancela su venta pendiente. */
   descartarCompra(id: number): Observable<CompraTiendaDto> {
     return this.http

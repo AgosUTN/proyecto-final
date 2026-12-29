@@ -1043,6 +1043,7 @@ describe('VentaDetallePage', () => {
       fechaImportacion: '2026-12-06T14:07:00.000Z',
       fechaCambioEnTienda: null,
       url: 'https://bazar.mitiendanube.com/admin/orders/900001',
+      seguimiento: null,
     };
     const deLaTienda = (cambios: Partial<VentaDetalleDto> = {}) =>
       venta({ canal: 'ECOMMERCE_PROPIO', vendedor: null, ...cambios });
@@ -1079,6 +1080,117 @@ describe('VentaDetallePage', () => {
       const f = await crear();
       f.backend.expectNone('tiendanube/compras/venta/412');
       expect(f.panel('Tienda online')).toBeUndefined();
+    });
+  });
+
+  describe('retiro en el local de una compra de la tienda online', () => {
+    type Seguimiento = NonNullable<CompraTiendaDto['seguimiento']>;
+    const seguimiento = (cambios: Partial<Seguimiento> = {}): Seguimiento => ({
+      entrega: 'POR_PREPARAR',
+      pedidoId: null,
+      operadorLogistico: null,
+      codigoSeguimiento: null,
+      fechaDespacho: null,
+      fechaListaParaRetirar: null,
+      listaParaRetirarPor: null,
+      fechaRetiro: null,
+      retiroRegistradoPor: null,
+      avisos: 'SIN_AVISOS',
+      estadoEnTienda: null,
+      codigoInformado: null,
+      ultimoAviso: null,
+      pendiente: null,
+      motivo: null,
+      ...cambios,
+    });
+    const compra = (s: Seguimiento): CompraTiendaDto =>
+      ({
+        id: 7,
+        numero: '1051',
+        comprador: 'Carlos Ibáñez',
+        entrega: 'RETIRO',
+        estado: 'PAGADA',
+        medioPago: 'TRANSFERENCIA',
+        medioInformado: 'Transferencia',
+        fechaPago: '2026-12-29T15:15:00.000Z',
+        fechaImportacion: '2026-12-29T15:16:00.000Z',
+        url: null,
+        seguimiento: s,
+      }) as CompraTiendaDto;
+    const deLaTienda = () =>
+      venta({ canal: 'ECOMMERCE_PROPIO', vendedor: null, estado: 'COMPLETADA', entrega: null });
+
+    it('decisión ENVIO_TIENDANUBE: marca la compra lista para retirar y Tiendanube avisa al comprador', async () => {
+      const f = await crear(deLaTienda());
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: compra(seguimiento()) });
+      await esperar();
+      expect(f.texto()).toContain('para retirar en el local.');
+      expect(f.texto()).toContain('Retiro pendiente.');
+      const entrega = f.panel('Entrega').textContent?.replace(/\s+/g, ' ');
+      expect(entrega).toContain('Retiro en el local');
+      expect(entrega).toContain('Por preparar');
+      expect(entrega).toContain('Carlos Ibáñez');
+      expect(f.boton('Registrar retiro')).toBeUndefined();
+      expect(f.boton('Emitir factura')!.className).toContain('secundario');
+
+      await f.pulsar('Marcar lista para retirar');
+      expect(f.confirmar).toHaveBeenCalled();
+      const marca = f.backend.expectOne('tiendanube/compras/7/lista-para-retirar');
+      expect(marca.request.method).toBe('POST');
+      const lista = seguimiento({
+        entrega: 'LISTA_PARA_RETIRAR',
+        fechaListaParaRetirar: '2026-12-29T19:10:00.000Z',
+        listaParaRetirarPor: 'vsosa',
+        avisos: 'INFORMADO',
+        estadoEnTienda: 'READY_FOR_PICKUP',
+        ultimoAviso: '2026-12-29T19:10:30.000Z',
+      });
+      marca.flush({ datos: compra(lista) });
+      await esperar();
+      await f.responder(deLaTienda());
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: compra(lista) });
+      await esperar();
+      expect(f.texto()).toContain('Lista para retirar en el local desde el');
+      expect(f.panel('Tienda online').textContent).toContain('Lista para retirar');
+      expect(f.panel('Entrega').textContent).toContain('por vsosa');
+      expect(f.boton('Registrar retiro')).toBeDefined();
+      expect(f.boton('Marcar lista para retirar')).toBeUndefined();
+    });
+
+    it('decisión ENVIO_TIENDANUBE: registra el retiro y la venta pasa a Entregada', async () => {
+      const f = await crear(deLaTienda());
+      const lista = seguimiento({
+        entrega: 'LISTA_PARA_RETIRAR',
+        fechaListaParaRetirar: '2026-12-29T19:10:00.000Z',
+      });
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: compra(lista) });
+      await esperar();
+      await f.pulsar('Registrar retiro');
+      const mensaje = (f.confirmar.mock.calls[0] as unknown as [{ mensaje: string }])[0].mensaje;
+      expect(mensaje).toContain('retirada por Carlos Ibáñez');
+      const retiro = seguimiento({
+        entrega: 'RETIRADO',
+        fechaListaParaRetirar: '2026-12-29T19:10:00.000Z',
+        fechaRetiro: '2026-12-29T20:00:00.000Z',
+        retiroRegistradoPor: 'prueba',
+      });
+      f.backend.expectOne('tiendanube/compras/7/retiro').flush({ datos: compra(retiro) });
+      await esperar();
+      await f.responder({ ...deLaTienda(), estado: 'ENTREGADA' });
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: compra(retiro) });
+      await esperar();
+      expect(f.texto()).toContain('Retirada en el local el');
+      expect(f.panel('Entrega').textContent).toContain('Retirado');
+      expect(f.boton('Registrar retiro')).toBeUndefined();
+    });
+
+    it('sin el permiso de gestionar los pedidos ni de registrar ventas, no ofrece las acciones del retiro', async () => {
+      const f = await crear(deLaTienda(), ['ventas:leer']);
+      f.backend.expectOne('tiendanube/compras/venta/412').flush({ datos: compra(seguimiento()) });
+      await esperar();
+      expect(f.boton('Marcar lista para retirar')).toBeUndefined();
+      expect(f.texto()).not.toContain('Retiro pendiente.');
+      expect(f.panel('Entrega').textContent).toContain('Por preparar');
     });
   });
 });

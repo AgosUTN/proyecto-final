@@ -297,6 +297,28 @@
             </div>
           </div>
         </div>
+        <div class="bloque-formulario integracion__ancha" aria-labelledby="titulo-envios">
+          <div class="bloque-formulario__cabecera">
+            <h2 class="bloque-formulario__titulo" id="titulo-envios">Envíos de la tienda</h2>
+            @if (estadoEnvios(); as e) {
+              <span class="bloque-formulario__resumen">
+                <app-sello [tono]="e.tono">{{ e.texto }}</app-sello>
+              </span>
+            }
+          </div>
+          <p class="formulario__intro">
+            Informa a Tiendanube la preparación, el despacho con su código de seguimiento y la
+            entrega de los pedidos de la tienda, y el aviso de retiro en el local. Tiendanube avisa
+            al comprador.
+          </p>
+          @if (sinPermisoEnvios()) {
+            <app-alerta tono="adv" rol="status" titulo="La tienda no autorizó informar los envíos.">
+              Agregar los permisos de lectura y escritura de envíos a la aplicación en el portal de
+              socios de Tiendanube y vincular nuevamente la tienda. Mientras tanto, los pedidos se
+              despachan en el sistema y los avisos quedan pendientes.
+            </app-alerta>
+          }
+        </div>
       </app-seccion-formulario>
 
       <app-seccion-formulario seccion="sincronizacion">

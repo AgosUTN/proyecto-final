@@ -15,10 +15,34 @@
         Confirmar cobro
       </button>
     }
-    @if (puedeFacturar()) {
+    @if (puedeMarcarLista()) {
       <button
         cabecera-acciones
         appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="marcarListaParaRetirar()"
+      >
+        Marcar lista para retirar
+      </button>
+    }
+    @if (puedeRegistrarRetiro()) {
+      <button
+        cabecera-acciones
+        appBoton="primario"
+        type="button"
+        [cargando]="enCurso()"
+        [disabled]="enCurso()"
+        (click)="registrarRetiro()"
+      >
+        Registrar retiro
+      </button>
+    }
+    @if (puedeFacturar()) {
+      <button
+        cabecera-acciones
+        [appBoton]="accionRetiro() ? 'secundario' : 'primario'"
         type="button"
         [cargando]="enCurso()"
         [disabled]="enCurso()"
@@ -109,6 +133,12 @@
   }
   @if (errorAccion(); as mensaje) {
     <app-alerta class="venta__aviso" tono="error" rol="alert">{{ mensaje }}</app-alerta>
+  }
+  @if (puedeMarcarLista()) {
+    <app-alerta class="venta__aviso" tono="info" rol="status" titulo="Retiro pendiente.">
+      Al separar la mercadería, marcar la venta lista para retirar: Tiendanube avisa al comprador.
+      Al entregarla, registrar el retiro.
+    </app-alerta>
   }
 
   @if (cambioEnTienda(); as fecha) {
@@ -303,6 +333,54 @@
     </div>
 
     <div class="detalle__lateral">
+      @if (retiro(); as r) {
+        <app-panel titulo="Entrega" sinRelleno [appSeccionPagina]="paginas" seccion="comprador">
+          @if (estadoRetiro(); as e) {
+            <app-sello panel-acciones [tono]="e.tono">{{ e.texto }}</app-sello>
+          }
+          <dl class="datos datos--en-linea">
+            <div>
+              <dt>Forma de entrega</dt>
+              <dd>Retiro en el local</dd>
+            </div>
+            @if (compra(); as c) {
+              <div>
+                <dt>Retira</dt>
+                <dd>{{ c.comprador }}</dd>
+              </div>
+            }
+            @if (r.fechaListaParaRetirar) {
+              <div>
+                <dt>Lista para retirar</dt>
+                <dd>
+                  <span class="num">{{ r.fechaListaParaRetirar | fecha: 'hora' }}</span>
+                  @if (r.listaParaRetirarPor) {
+                    <span>, por {{ r.listaParaRetirarPor }}</span>
+                  }
+                </dd>
+              </div>
+            }
+            @if (r.fechaRetiro) {
+              <div>
+                <dt>Retiro</dt>
+                <dd>
+                  <span class="num">{{ r.fechaRetiro | fecha: 'hora' }}</span>
+                  @if (r.retiroRegistradoPor) {
+                    <span>, registrado por {{ r.retiroRegistradoPor }}</span>
+                  }
+                </dd>
+              </div>
+            }
+            @if (plazoArrepentimiento(); as plazo) {
+              <div>
+                <dt>Plazo de arrepentimiento</dt>
+                <dd class="num">{{ plazo }}</dd>
+              </div>
+            }
+          </dl>
+        </app-panel>
+      }
+
       @if (deLaTienda()) {
         <app-panel titulo="Tienda online" sinRelleno [appSeccionPagina]="paginas" seccion="pago">
           @if (estadoCompra(); as e) {
@@ -339,11 +417,48 @@
                   }
                 </dd>
               </div>
-              <div>
-                <dt>Importada</dt>
-                <dd class="num">{{ c.fechaImportacion | fecha: 'hora' }}</dd>
-              </div>
+              @if (seguimiento(); as s) {
+                <div>
+                  <dt>Estado en la tienda</dt>
+                  <dd>{{ estadoEnTienda(s) }}</dd>
+                </div>
+                @if (s.ultimoAviso) {
+                  <div>
+                    <dt>Aviso al comprador</dt>
+                    <dd>Enviado por Tiendanube</dd>
+                  </div>
+                  <div>
+                    <dt>Último aviso</dt>
+                    <dd class="num">{{ s.ultimoAviso | fecha: 'hora' }}</dd>
+                  </div>
+                }
+                @if (avisoPendiente(s); as aviso) {
+                  <div>
+                    <dt>Aviso pendiente</dt>
+                    <dd>{{ aviso }}</dd>
+                  </div>
+                }
+              } @else {
+                <div>
+                  <dt>Importada</dt>
+                  <dd class="num">{{ c.fechaImportacion | fecha: 'hora' }}</dd>
+                </div>
+              }
             </dl>
+            @if (seguimiento()?.avisos === 'NO_INFORMADO') {
+              <div class="venta__tienda-pie">
+                <span class="t-peq">La venta ya quedó actualizada en el sistema.</span>
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  [cargando]="informando()"
+                  (click)="informarAhora()"
+                >
+                  Reintentar ahora
+                </button>
+              </div>
+            }
           } @else if (compraTienda.isLoading()) {
             <app-skeleton [anchos]="['70%', '50%', '60%']" />
           } @else {

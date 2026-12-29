@@ -24,6 +24,7 @@ import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError } from '@core/http/error-catalog';
 import { nombrarMiga } from '@core/navigation/breadcrumbs';
+import { ESTADO_AVISOS_TIENDA, avisoPendiente, estadoEnTienda } from '@core/ventas/envio-tienda';
 import { Respuesta } from '@shared/data-access/api.types';
 import {
   Alerta,
@@ -42,7 +43,12 @@ import {
 import { abrirDespacharPedido } from '../components/despachar-pedido';
 import { abrirEditarBultos } from '../components/editar-bultos';
 import { abrirEditarPedido } from '../components/editar-pedido';
-import { BultoDto, LineaPedidoDto, PedidoDetalleDto } from '../data-access/models/pedidos.dto';
+import {
+  BultoDto,
+  CompraTiendaDto,
+  LineaPedidoDto,
+  PedidoDetalleDto,
+} from '../data-access/models/pedidos.dto';
 import { AccionPedido, PedidosApi } from '../data-access/pedidos.api';
 
 function codigoDe(error: unknown): string {
@@ -81,8 +87,9 @@ const CAMBIOS: Record<
 };
 
 /**
- * Detalle de un pedido (patrón Detalle, mockup 04; CUU2.2): líneas y bultos en la columna principal, destinatario,
- * envío, seguimiento y venta en la lateral. Las acciones de la cabecera dependen del estado (RNS-ENV-02): preparar con
+ * Detalle de un pedido (patrón Detalle, mockup 04; CUU2.2): líneas y bultos en la columna principal, envío, destinatario,
+ * seguimiento y venta en la lateral. El pedido de la tienda online informa, después del envío, lo comunicado a Tiendanube
+ * (mockups 232 a 234 y 239; decisiones de implementación, `ENVIO_TIENDANUBE`). Las acciones de la cabecera dependen del estado (RNS-ENV-02): preparar con
  * los bultos, despachar con el operador, registrar la entrega o su falta y despachar nuevamente.
  */
 @Component({
@@ -128,6 +135,30 @@ export default class PedidoDetallePage {
     this.detalle.error() ? textoDeError(codigoDe(this.detalle.error())) : null,
   );
 
+  /** Compra de la tienda online del pedido, con lo informado a Tiendanube; solo en los pedidos de la tienda. */
+  protected readonly compraTienda = httpResource<Respuesta<CompraTiendaDto | null>>(() => {
+    const pedido = this.pedido();
+    return pedido?.canal === 'ECOMMERCE_PROPIO'
+      ? this.api.compraTiendaUrl(pedido.ventaId)
+      : undefined;
+  });
+  protected readonly compra = computed(() =>
+    this.compraTienda.hasValue() ? this.compraTienda.value().datos : null,
+  );
+  protected readonly seguimiento = computed(() => this.compra()?.seguimiento ?? null);
+  protected readonly estadoAvisos = computed(() => {
+    const s = this.seguimiento();
+    return s ? ESTADO_AVISOS_TIENDA[s.avisos] : null;
+  });
+  protected readonly estadoEnTienda = estadoEnTienda;
+  protected readonly avisoPendiente = avisoPendiente;
+  /** El aviso pendiente se informa en el momento si no se concretó o todavía espera la sincronización. */
+  protected readonly informaAhora = computed(() => {
+    const avisos = this.seguimiento()?.avisos;
+    return avisos === 'NO_INFORMADO' || avisos === 'PENDIENTE';
+  });
+  protected readonly informando = signal(false);
+
   constructor() {
     nombrarMiga(() => {
       const pedido = this.pedido();
@@ -160,7 +191,9 @@ export default class PedidoDetallePage {
     if (!p) return null;
     const fecha = new FechaPipe().transform(p.fechaVenta);
     const destino = `${p.nombreDestinatario}, ${localidadDe(p.direccionDestino)}`;
-    return `Venta por ${NOMBRE_CANAL[p.canal]} del ${fecha}, con destino a ${destino}.`;
+    const base = `Venta por ${NOMBRE_CANAL[p.canal]} del ${fecha}, con destino a ${destino}.`;
+    const compra = this.compra();
+    return compra ? `${base} Compra n.º ${compra.numero} de Tiendanube.` : base;
   });
 
   // --- Acciones según el estado ----------------------------------------------------------------
@@ -259,7 +292,11 @@ export default class PedidoDetallePage {
     const p = this.pedido();
     if (!p || this.enCurso()) return;
     this.errorAccion.set(null);
-    abrirDespacharPedido(this.dialogo, { venta: p.venta, bultos: p.bultos })
+    abrirDespacharPedido(this.dialogo, {
+      venta: p.venta,
+      bultos: p.bultos,
+      compraTienda: this.compra()?.numero ?? null,
+    })
       .pipe(
         switchMap((dto) => this.ejecutar(this.api.despachar(p.id, dto))),
         takeUntilDestroyed(this.destroyRef),
@@ -299,6 +336,32 @@ export default class PedidoDetallePage {
       .subscribe((ok) => ok && this.toast.exito(cambio.aviso));
   }
 
+  /** Informa a Tiendanube en el momento el aviso pendiente de la compra del pedido. */
+  protected informarAhora(): void {
+    const compra = this.compra();
+    if (!compra || this.informando()) return;
+    this.informando.set(true);
+    this.api
+      .informarEnvio(compra.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (actual) => {
+          this.informando.set(false);
+          this.compraTienda.reload();
+          if (actual.seguimiento?.avisos === 'INFORMADO') {
+            this.toast.exito('Aviso informado a Tiendanube.');
+          } else {
+            this.toast.error('Tiendanube no aceptó el aviso. Se reintenta automáticamente.');
+          }
+        },
+        error: (error: unknown) => {
+          this.informando.set(false);
+          this.compraTienda.reload();
+          this.toast.error(textoDeError(codigoDe(error)));
+        },
+      });
+  }
+
   private mensajeDe(accion: AccionPedido, p: PedidoDetalleDto): string {
     switch (accion) {
       case 'preparar': {
@@ -321,6 +384,7 @@ export default class PedidoDetallePage {
       switchMap(() => {
         this.enCurso.set(false);
         this.detalle.reload();
+        this.compraTienda.reload();
         return of(true);
       }),
       catchError((error: unknown) => {

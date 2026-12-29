@@ -195,41 +195,6 @@
     </div>
 
     <div class="detalle__lateral">
-      <app-panel titulo="Destinatario" sinRelleno>
-        <dl class="datos">
-          <div>
-            <dt>Nombre</dt>
-            <dd>{{ p.nombreDestinatario }}</dd>
-          </div>
-          @if (p.telefonoContacto) {
-            <div>
-              <dt>Teléfono de contacto</dt>
-              <dd class="num">{{ p.telefonoContacto }}</dd>
-            </div>
-          }
-          @if (p.emailDestinatario) {
-            <div>
-              <dt>Correo electrónico</dt>
-              <dd>{{ p.emailDestinatario }}</dd>
-            </div>
-          }
-          @if (p.tipoDocumento && p.numeroDocumento) {
-            <div>
-              <dt>{{ documentos[p.tipoDocumento] }}</dt>
-              <dd class="num">{{ p.numeroDocumento }}</dd>
-            </div>
-          }
-          <div>
-            <dt>Domicilio</dt>
-            <dd>{{ domicilioDe(p.direccionDestino) }}</dd>
-          </div>
-          <div>
-            <dt>Localidad</dt>
-            <dd>{{ localidadDe(p.direccionDestino) }}</dd>
-          </div>
-        </dl>
-      </app-panel>
-
       <app-panel titulo="Envío" sinRelleno>
         <dl class="datos">
           <div>
@@ -262,6 +227,117 @@
               <dd>{{ p.observaciones }}</dd>
             </div>
           }
+        </dl>
+      </app-panel>
+
+      @if (p.canal === 'ECOMMERCE_PROPIO') {
+        <app-panel class="pedido__tienda" titulo="Tienda online" sinRelleno>
+          @if (estadoAvisos(); as e) {
+            <app-sello panel-acciones [tono]="e.tono">{{ e.texto }}</app-sello>
+          }
+          @if (compra(); as c) {
+            <dl class="datos">
+              <div>
+                <dt>Compra en Tiendanube</dt>
+                <dd class="pedido__compra">
+                  <span class="num">N.º {{ c.numero }}</span>
+                  @if (c.url) {
+                    <a [href]="c.url" target="_blank" rel="noopener">Ver en Tiendanube</a>
+                  }
+                </dd>
+              </div>
+              @if (seguimiento(); as s) {
+                <div>
+                  <dt>Estado en la tienda</dt>
+                  <dd>{{ estadoEnTienda(s) }}</dd>
+                </div>
+                @if (s.codigoInformado) {
+                  <div>
+                    <dt>Código informado</dt>
+                    <dd class="num">{{ s.codigoInformado }}</dd>
+                  </div>
+                }
+                @if (s.ultimoAviso) {
+                  <div>
+                    <dt>Aviso al comprador</dt>
+                    <dd>Enviado por Tiendanube</dd>
+                  </div>
+                }
+                @if (s.pendiente?.fechaUltimoIntento; as intento) {
+                  <div>
+                    <dt>Último intento</dt>
+                    <dd class="num">{{ intento | fecha: 'hora' }}</dd>
+                  </div>
+                } @else if (s.ultimoAviso) {
+                  <div>
+                    <dt>Último aviso</dt>
+                    <dd class="num">{{ s.ultimoAviso | fecha: 'hora' }}</dd>
+                  </div>
+                }
+                @if (avisoPendiente(s); as aviso) {
+                  <div>
+                    <dt>Aviso pendiente</dt>
+                    <dd>{{ aviso }}</dd>
+                  </div>
+                }
+              }
+            </dl>
+            @if (informaAhora()) {
+              <div class="pedido__tienda-pie">
+                <span class="t-peq">El cambio del pedido ya quedó registrado en el sistema.</span>
+                <button
+                  appBoton="secundario"
+                  tamanio="sm"
+                  type="button"
+                  [cargando]="informando()"
+                  (click)="informarAhora()"
+                >
+                  Reintentar ahora
+                </button>
+              </div>
+            }
+          } @else if (compraTienda.isLoading()) {
+            <app-skeleton [anchos]="['70%', '50%', '60%']" />
+          } @else {
+            <p class="pedido__sin-compra t-sec">
+              Los datos de la compra en Tiendanube no están disponibles.
+            </p>
+          }
+        </app-panel>
+      }
+
+      <app-panel titulo="Destinatario" sinRelleno>
+        <dl class="datos">
+          <div>
+            <dt>Nombre</dt>
+            <dd>{{ p.nombreDestinatario }}</dd>
+          </div>
+          @if (p.telefonoContacto) {
+            <div>
+              <dt>Teléfono de contacto</dt>
+              <dd class="num">{{ p.telefonoContacto }}</dd>
+            </div>
+          }
+          @if (p.emailDestinatario) {
+            <div>
+              <dt>Correo electrónico</dt>
+              <dd>{{ p.emailDestinatario }}</dd>
+            </div>
+          }
+          @if (p.tipoDocumento && p.numeroDocumento) {
+            <div>
+              <dt>{{ documentos[p.tipoDocumento] }}</dt>
+              <dd class="num">{{ p.numeroDocumento }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Domicilio</dt>
+            <dd>{{ domicilioDe(p.direccionDestino) }}</dd>
+          </div>
+          <div>
+            <dt>Localidad</dt>
+            <dd>{{ localidadDe(p.direccionDestino) }}</dd>
+          </div>
         </dl>
       </app-panel>
 

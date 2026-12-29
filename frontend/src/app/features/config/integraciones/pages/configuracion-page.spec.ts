@@ -302,6 +302,18 @@ describe('Configuración › Integraciones › Tiendanube', () => {
     expect(f.texto()).not.toContain('sin el permiso de lectura de órdenes');
   });
 
+  it('decisión ENVIO_TIENDANUBE: avisa que la tienda no autorizó informar los envíos', async () => {
+    const f = await crear(VINCULADA);
+    expect(f.texto()).toContain('Envíos de la tiendaSin permiso');
+    expect(f.texto()).toContain('La tienda no autorizó informar los envíos.');
+  });
+
+  it('informa los envíos activos si la tienda otorgó el permiso', async () => {
+    const f = await crear({ ...VINCULADA, permisos: ['read_orders', 'write_fulfillment_orders'] });
+    expect(f.texto()).toContain('Envíos de la tiendaActivos');
+    expect(f.texto()).not.toContain('no autorizó informar los envíos');
+  });
+
   it('con #compras abre la sección Sincronización y lleva la vista al bloque de las compras', async () => {
     const desplazados: string[] = [];
     const anterior = Element.prototype.scrollIntoView;

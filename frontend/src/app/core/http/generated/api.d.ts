@@ -19359,9 +19359,9 @@ export interface paths {
         };
         /**
          * Obtener la compra de la tienda que registró una venta
-         * @description Responde `datos` nulo si la venta no ingresó desde la tienda online.
+         * @description Responde `datos` nulo si la venta no ingresó desde la tienda online. Incluye el seguimiento de la entrega y lo informado a Tiendanube.
          *
-         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`, `ventas:editar`.
+         *     Permiso requerido: uno de `ventas:leer`, `ventas:registrar`, `ventas:editar`, `pedidos:gestionar`.
          */
         get: {
             parameters: {
@@ -19434,6 +19434,319 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/informar-envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Informar en el momento los avisos de entrega de una compra
+         * @description Informa a Tiendanube, sin esperar la próxima sincronización, los avisos pendientes de la preparación, el despacho, la entrega o el retiro de la compra. Un aviso que no se acepta conserva el motivo en el seguimiento y se reintenta.
+         *
+         *     Permiso requerido: uno de `pedidos:gestionar`, `ventas:registrar`, `parametros:editar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra con el seguimiento actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_NO_VINCULADA`: La tienda online no está vinculada. La vinculación se realiza desde Configuración › Integraciones › Tiendanube.
+                 *
+                 *     `TIENDANUBE_SIN_PERMISO_ENVIOS`: La tienda se vinculó sin el permiso de escritura de envíos. Debe agregarse el permiso en la aplicación del portal de socios de Tiendanube y volver a vincularse la tienda.
+                 *
+                 *     `TIENDANUBE_SIN_AVISOS_PENDIENTES`: La compra no tiene avisos de entrega pendientes de informar a Tiendanube.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/lista-para-retirar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar lista para retirar una compra que se retira en el local
+         * @description Registra que la mercadería está separada para el retiro. Tiendanube marca la compra lista para retirar y avisa al comprador, en la próxima sincronización.
+         *
+         *     Permiso requerido: uno de `pedidos:gestionar`, `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra lista para retirar. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_COMPRA_SIN_RETIRO`: La compra se envía a domicilio: su entrega se registra en el pedido, no como retiro en el local.
+                 *
+                 *     `TIENDANUBE_RETIRO_NO_DISPONIBLE`: Solo una compra pagada, con su venta completada y todavía no retirada, se marca lista para retirar o se registra como retirada.
+                 *
+                 *     `TIENDANUBE_LISTA_PARA_RETIRAR`: La compra ya está lista para retirar.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiendanube/compras/{id}/retiro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar el retiro en el local de una compra
+         * @description La venta de la compra pasa a entregada y Tiendanube marca la compra como entregada, en la próxima sincronización.
+         *
+         *     Permiso requerido: uno de `pedidos:gestionar`, `ventas:registrar`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compra retirada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["CompraTiendanube"];
+                        };
+                    };
+                };
+                /** @description `VALIDACION`: Los datos enviados no son válidos. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SESION_INVALIDA`: La sesión no es válida o está vencida. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `SIN_PERMISO`: El usuario no tiene permiso para realizar esta acción. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `NO_ENCONTRADO`: El registro solicitado no existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /**
+                 * @description `TIENDANUBE_COMPRA_SIN_RETIRO`: La compra se envía a domicilio: su entrega se registra en el pedido, no como retiro en el local.
+                 *
+                 *     `TIENDANUBE_RETIRO_NO_DISPONIBLE`: Solo una compra pagada, con su venta completada y todavía no retirada, se marca lista para retirar o se registra como retirada.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description `ERROR_INTERNO`: Se produjo un error interno y la operación no se completó. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -22563,6 +22876,31 @@ export interface components {
             /** Format: date-time */
             fechaImportacion: string;
             url: string | null;
+            seguimiento: components["schemas"]["SeguimientoCompraTiendanube"] | null;
+        };
+        SeguimientoCompraTiendanube: {
+            /** @enum {string} */
+            entrega: "POR_PREPARAR" | "PREPARADO" | "DESPACHADO" | "NO_ENTREGADO" | "ENTREGADO" | "LISTA_PARA_RETIRAR" | "RETIRADO";
+            pedidoId: number | null;
+            operadorLogistico: ("PROPIO" | "ANDREANI") | null;
+            codigoSeguimiento: string | null;
+            fechaDespacho: string | null;
+            fechaListaParaRetirar: string | null;
+            listaParaRetirarPor: string | null;
+            fechaRetiro: string | null;
+            retiroRegistradoPor: string | null;
+            /** @enum {string} */
+            avisos: "SIN_AVISOS" | "INFORMADO" | "PENDIENTE" | "NO_INFORMADO";
+            estadoEnTienda: ("UNPACKED" | "IN_PREPARATION" | "PACKED" | "DISPATCHED" | "READY_FOR_PICKUP" | "DELIVERED") | null;
+            codigoInformado: string | null;
+            ultimoAviso: string | null;
+            pendiente: {
+                /** @enum {string} */
+                tipo: "PREPARADO" | "DESPACHADO" | "SEGUIMIENTO" | "NO_ENTREGADO" | "REINTENTO" | "ENTREGADO" | "LISTO_PARA_RETIRAR" | "RETIRADO";
+                codigoSeguimiento: string | null;
+                fechaUltimoIntento: string | null;
+            } | null;
+            motivo: string | null;
         };
         ResultadoImportacionTiendanube: {
             registradas: number;

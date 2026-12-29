@@ -84,6 +84,7 @@ const COMPRA: CompraTiendaDto = {
   fechaImportacion: '2026-12-10T16:45:00.000Z',
   fechaCambioEnTienda: null,
   url: 'https://bazar.mitiendanube.com/admin/orders/900001',
+  seguimiento: null,
 };
 
 const COMPRAS: CompraTiendaDto[] = [
@@ -97,6 +98,23 @@ const COMPRAS: CompraTiendaDto[] = [
     medioPago: 'TRANSFERENCIA',
     venta: { id: 527, numero: 'V-00527', estado: 'ENTREGADA' },
     estado: 'PAGADA',
+    seguimiento: {
+      entrega: 'RETIRADO',
+      pedidoId: null,
+      operadorLogistico: null,
+      codigoSeguimiento: null,
+      fechaDespacho: null,
+      fechaListaParaRetirar: '2026-12-10T17:00:00.000Z',
+      listaParaRetirarPor: 'vsosa',
+      fechaRetiro: '2026-12-10T18:00:00.000Z',
+      retiroRegistradoPor: 'vsosa',
+      avisos: 'INFORMADO',
+      estadoEnTienda: 'DELIVERED',
+      codigoInformado: null,
+      ultimoAviso: '2026-12-10T18:00:30.000Z',
+      pendiente: null,
+      motivo: null,
+    },
   },
   {
     ...COMPRA,
@@ -216,6 +234,12 @@ describe('Ventas › Historial de ventas › Tienda online', () => {
       (a) => a.textContent?.trim() === 'V-00528',
     );
     expect(venta?.getAttribute('href')).toBe('/ventas/528');
+  });
+
+  it('decisión ENVIO_TIENDANUBE: informa debajo de la forma de entrega el paso de la entrega de la compra pagada', async () => {
+    const f = await crear();
+    expect(f.texto()).toContain('Retiro en el localRetirado');
+    expect(f.texto()).not.toContain('Envío a domicilioPor preparar');
   });
 
   it('filtra por estado con la dirección y avisa las compras que requieren atención', async () => {

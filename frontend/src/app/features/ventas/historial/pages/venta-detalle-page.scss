@@ -146,3 +146,18 @@
     color: var(--carbon-900);
   }
 }
+
+// Aviso a la tienda que no se concretó: estado en el sistema y reintento
+.venta__tienda-pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  align-items: center;
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--borde);
+
+  .t-peq {
+    flex: 1 1 10rem;
+    color: var(--carbon-600);
+  }
+}

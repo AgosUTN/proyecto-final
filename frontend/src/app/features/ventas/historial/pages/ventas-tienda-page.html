@@ -183,7 +183,12 @@
         </ng-template>
 
         <ng-template appCelda="entrega" let-c>
-          <span class="tienda__celda-entrega">{{ textoEntrega(c) }}</span>
+          <span class="tienda__textos">
+            <span class="tienda__celda-entrega">{{ textoEntrega(c) }}</span>
+            @if (c.seguimiento; as s) {
+              <span class="celda-secundaria tienda__celda-entrega">{{ pasoDeEntrega(s) }}</span>
+            }
+          </span>
         </ng-template>
 
         <ng-template appCelda="total" let-c>

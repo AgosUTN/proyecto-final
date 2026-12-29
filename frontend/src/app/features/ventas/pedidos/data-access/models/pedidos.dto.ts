@@ -8,3 +8,5 @@ export type BultoAltaDto = components['schemas']['BultoAlta'];
 export type BultoPropuestoDto = components['schemas']['BultoPropuesto'];
 export type PedidoEdicionDto = components['schemas']['PedidoEdicion'];
 export type DespachoDto = components['schemas']['DespachoPedido'];
+/** Compra de la tienda online del pedido, con el seguimiento de su entrega (contrato: `CompraTiendanube`). */
+export type CompraTiendaDto = components['schemas']['CompraTiendanube'];

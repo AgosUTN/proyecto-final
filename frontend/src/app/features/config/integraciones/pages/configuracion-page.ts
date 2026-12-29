@@ -16,6 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Estado } from '@core/estados/estados';
 import { FechaPipe } from '@core/formatters/fecha.pipe';
 import { ApiError } from '@core/http/api-error';
 import { textoDeError, textoDeErrorConDetalle, textoDeValidacion } from '@core/http/error-catalog';
@@ -90,6 +91,7 @@ const CAMPOS_COMPRAS = ['importarCompras', 'importarDesde'] as const;
 
 /** Permiso de Tiendanube que requiere la importación de las compras. */
 const PERMISO_COMPRAS = 'read_orders';
+const PERMISO_ENVIOS = 'write_fulfillment_orders';
 
 /** Aviso de la vinculación según el resultado con el que vuelve el navegador desde Tiendanube. */
 const AVISO_VINCULACION: Record<
@@ -259,6 +261,21 @@ export default class ConfiguracionPage {
   protected readonly sinPermisoCompras = computed(() => {
     const conexion = this.conexion();
     return conexion?.vinculada === true && !conexion.permisos.includes(PERMISO_COMPRAS);
+  });
+
+  /**
+   * La tienda vinculada sin el permiso de escritura de envíos no recibe los avisos de la preparación, el despacho y la
+   * entrega de sus compras (mockup 238; decisiones de implementación, `ENVIO_TIENDANUBE`).
+   */
+  protected readonly sinPermisoEnvios = computed(() => {
+    const conexion = this.conexion();
+    return conexion?.vinculada === true && !conexion.permisos.includes(PERMISO_ENVIOS);
+  });
+  protected readonly estadoEnvios = computed<Estado | null>(() => {
+    if (!this.conexion()?.vinculada) return null;
+    return this.sinPermisoEnvios()
+      ? { texto: 'Sin permiso', tono: 'adv' }
+      : { texto: 'Activos', tono: 'exito' };
   });
 
   /** Fecha y hora de la última importación de compras, dentro de una oración: «hoy, 14:09». */

@@ -6,6 +6,7 @@ import { PageQuery, paramsDeConsulta } from '@shared/data-access/page-query';
 import {
   BultoAltaDto,
   BultoPropuestoDto,
+  CompraTiendaDto,
   DespachoDto,
   PedidoDetalleDto,
   PedidoEdicionDto,
@@ -27,6 +28,21 @@ export class PedidosApi {
   /** Detalle de un pedido, para `httpResource<Respuesta<PedidoDetalleDto>>`. */
   obtenerUrl(id: number): string {
     return `pedidos/${id}`;
+  }
+
+  /**
+   * Compra de la tienda online de la venta del pedido, con lo informado a Tiendanube, para
+   * `httpResource<Respuesta<CompraTiendaDto | null>>`. Solo en los pedidos de la tienda.
+   */
+  compraTiendaUrl(ventaId: number): string {
+    return `tiendanube/compras/venta/${ventaId}`;
+  }
+
+  /** Informa a Tiendanube en el momento los avisos pendientes de la compra («Reintentar ahora»). */
+  informarEnvio(compraId: number): Observable<CompraTiendaDto> {
+    return this.http
+      .post<Respuesta<CompraTiendaDto>>(`tiendanube/compras/${compraId}/informar-envio`, null)
+      .pipe(map((r) => r.datos));
   }
 
   /** Bulto que propone la preparación (RNS-ENV-15). */

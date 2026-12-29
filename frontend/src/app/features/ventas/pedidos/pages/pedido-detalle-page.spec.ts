@@ -9,7 +9,7 @@ import { AuthStore } from '@core/auth/auth.store';
 import { Permiso } from '@core/auth/permisos';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { DialogoService } from '@shared/ui';
-import { PedidoDetalleDto } from '../data-access/models/pedidos.dto';
+import { CompraTiendaDto, PedidoDetalleDto } from '../data-access/models/pedidos.dto';
 import PedidoDetallePage from './pedido-detalle-page';
 
 @Component({ template: '' })
@@ -256,5 +256,109 @@ describe('PedidoDetallePage', () => {
     await responder(pedido({ estado: 'CANCELADO', bultos: 1, detalleBultos: [BULTO] }));
     expect(texto()).toContain('Cancelado');
     expect(texto()).not.toContain('Despachar nuevamente');
+  });
+
+  describe('Pedido de la tienda online', () => {
+    type Seguimiento = NonNullable<CompraTiendaDto['seguimiento']>;
+    const seguimiento = (cambios: Partial<Seguimiento> = {}): Seguimiento => ({
+      entrega: 'DESPACHADO',
+      pedidoId: 1,
+      operadorLogistico: 'ANDREANI',
+      codigoSeguimiento: '360002487351',
+      fechaDespacho: '2026-12-29T18:40:00.000Z',
+      fechaListaParaRetirar: null,
+      listaParaRetirarPor: null,
+      fechaRetiro: null,
+      retiroRegistradoPor: null,
+      avisos: 'INFORMADO',
+      estadoEnTienda: 'DISPATCHED',
+      codigoInformado: '360002487351',
+      ultimoAviso: '2026-12-29T18:41:00.000Z',
+      pendiente: null,
+      motivo: null,
+      ...cambios,
+    });
+    const compra = (s: Seguimiento | null): CompraTiendaDto =>
+      ({
+        id: 7,
+        idExterno: '1700000',
+        numero: '1050',
+        entrega: 'ENVIO',
+        estado: 'PAGADA',
+        url: 'https://bazar.mitiendanube.com/admin/orders/1700000',
+        seguimiento: s,
+      }) as CompraTiendaDto;
+    const deLaTienda = (cambios: Partial<PedidoDetalleDto> = {}) =>
+      pedido({ canal: 'ECOMMERCE_PROPIO', bultos: 1, detalleBultos: [BULTO], ...cambios });
+
+    it('informa lo comunicado a Tiendanube después del envío', async () => {
+      const contexto = await crear(
+        deLaTienda({ estado: 'DESPACHADO', codigoSeguimiento: '360002487351' }),
+      );
+      contexto.backend
+        .expectOne('tiendanube/compras/venta/12')
+        .flush({ datos: compra(seguimiento()) });
+      await esperar();
+      const texto = contexto.texto();
+      expect(texto).toContain('Compra n.º 1050 de Tiendanube.');
+      expect(texto).toContain('Informado');
+      expect(texto).toContain('Estado en la tiendaEnviada');
+      expect(texto).toContain('Código informado360002487351');
+      expect(texto).toContain('Aviso al compradorEnviado por Tiendanube');
+      expect(contexto.boton('Reintentar ahora')).toBeUndefined();
+      const titulos = [...contexto.raiz.querySelectorAll('.detalle__lateral .panel__titulo')].map(
+        (h) => h.textContent?.trim(),
+      );
+      expect(titulos.slice(0, 3)).toEqual(['Envío', 'Tienda online', 'Destinatario']);
+    });
+
+    it('informa el aviso que no se concretó y lo reintenta en el momento', async () => {
+      const { backend, texto, pulsar } = await crear(deLaTienda({ estado: 'DESPACHADO' }));
+      backend.expectOne('tiendanube/compras/venta/12').flush({
+        datos: compra(
+          seguimiento({
+            avisos: 'NO_INFORMADO',
+            estadoEnTienda: 'PACKED',
+            codigoInformado: null,
+            pendiente: {
+              tipo: 'DESPACHADO',
+              codigoSeguimiento: '360002487351',
+              fechaUltimoIntento: '2026-12-29T18:41:00.000Z',
+            },
+            motivo: 'Tiendanube no respondió.',
+          }),
+        ),
+      });
+      await esperar();
+      expect(texto()).toContain('No informado');
+      expect(texto()).toContain(
+        'Despacho con el código 360002487351. Tiendanube no respondió. Se reintenta automáticamente.',
+      );
+      expect(texto()).toContain('Último intento');
+
+      await pulsar('Reintentar ahora');
+      const reintento = backend.expectOne('tiendanube/compras/7/informar-envio');
+      expect(reintento.request.method).toBe('POST');
+      reintento.flush({ datos: compra(seguimiento()) });
+      await esperar();
+      backend.expectOne('tiendanube/compras/venta/12').flush({ datos: compra(seguimiento()) });
+      await esperar();
+      expect(texto()).not.toContain('No informado');
+    });
+
+    it('el despacho avisa que se informa a la tienda online', async () => {
+      const { backend, pulsar, abrirDrawer } = await crear(deLaTienda({ estado: 'PREPARADO' }));
+      backend.expectOne('tiendanube/compras/venta/12').flush({
+        datos: compra(seguimiento({ entrega: 'PREPARADO', estadoEnTienda: 'PACKED' })),
+      });
+      await esperar();
+      await pulsar('Despachar pedido');
+      expect(abrirDrawer.mock.calls[0][1].data).toMatchObject({ compraTienda: '1050' });
+    });
+
+    it('un pedido de otro canal no consulta la tienda', async () => {
+      const { texto } = await crear(pedido());
+      expect(texto()).not.toContain('Tienda online');
+    });
   });
 });
