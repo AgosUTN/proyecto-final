@@ -93,13 +93,31 @@ export function medioDeLaCompra(
   return NombreMedioPago.TRANSFERENCIA;
 }
 
+/**
+ * Códigos con que Tiendanube informa que la compra no tiene una plataforma de pago (`gateway`): no nombran un medio y no
+ * se muestran.
+ */
+const SIN_MEDIO_INFORMADO = new Set(["not-provided", "not_provided"]);
+
+/**
+ * Medio informado sin los códigos que no nombran un medio, también en las compras importadas antes de descartarlos:
+ * `null` si no queda ninguno, y la pantalla muestra el medio con que se registró la venta.
+ */
+export function medioLegible(texto: string | null | undefined): string | null {
+  const partes = (texto ?? "")
+    .split(" · ")
+    .map((parte) => parte.trim())
+    .filter((parte) => parte && !SIN_MEDIO_INFORMADO.has(parte.toLowerCase()));
+  return partes.length ? partes.join(" · ") : null;
+}
+
 /** Medio de pago tal como lo informa Tiendanube: «Mercado Pago · tarjeta de crédito». */
 function medioInformado(compra: CompraEnTienda): string | null {
   const metodo = compra.metodoPago
     ? (ETIQUETAS_METODO[compra.metodoPago.toLowerCase()] ?? null)
     : null;
   const partes = [compra.nombreMedioPago, metodo].filter(Boolean);
-  return partes.length ? partes.join(" · ").slice(0, 150) : null;
+  return medioLegible(partes.join(" · "))?.slice(0, 150) ?? null;
 }
 
 /** Texto comparable: minúsculas, sin acentos ni signos. */

@@ -31,6 +31,7 @@ import {
 } from "../src/modules/tiendanube/tiendanube-simulado";
 import {
   medioDeLaCompra,
+  medioLegible,
   provinciaDe,
 } from "../src/modules/tiendanube/tiendanube.compras";
 import { publicacionService } from "../src/modules/tiendanube/tiendanube.publicacion";
@@ -75,6 +76,13 @@ describe("Medio de pago y provincia de una compra de la tienda", () => {
     expect(medio("pix")).toBe("TRANSFERENCIA");
     expect(medio("account_money", "Mercado Pago")).toBe("TRANSFERENCIA");
     expect(medio(null, "Transferencia o depósito")).toBe("TRANSFERENCIA");
+  });
+
+  it("no informa como medio el código de una compra sin plataforma de pago", () => {
+    expect(medioLegible("not-provided")).toBeNull();
+    expect(medioLegible("not-provided · transferencia bancaria")).toBe("transferencia bancaria");
+    expect(medioLegible("Mercado Pago · tarjeta de crédito")).toBe("Mercado Pago · tarjeta de crédito");
+    expect(medioLegible(null)).toBeNull();
   });
 
   it("reconoce las provincias con o sin acentos y sus otros nombres", () => {

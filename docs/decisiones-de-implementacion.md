@@ -702,7 +702,8 @@ de una compra de la tienda online, para que Tiendanube informe al comprador el e
 - Medio de pago de una venta de la tienda online, según el que informa Tiendanube: tarjeta de crédito, CREDITO; tarjeta
   de débito, DEBITO; efectivo, Rapipago y Pago Fácil, EFECTIVO; transferencia, incluida la transferencia manual que
   confirma el negocio, Pix, dinero en cuenta y cualquier otro medio, TRANSFERENCIA. La compra conserva el medio que
-  informó Tiendanube.
+  informó Tiendanube, sin el código de una compra sin plataforma de pago (`not-provided`), que no nombra un medio: sin
+  otro dato, se muestra el medio de la venta.
 - Procesador de pagos simulado: sigue disponible para el desarrollo y las pruebas, sin comunicarse con ningún servicio.
   Rechaza los cobros cuyo importe termina en ,99, para poder probar el rechazo.
 - D04 · Cobro presencial con Mercado Pago: el procesador de pagos es Mercado Pago, con Código QR en el modelo dinámico

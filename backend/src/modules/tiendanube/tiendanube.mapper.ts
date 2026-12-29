@@ -13,7 +13,11 @@ import {
 } from "./compra-tiendanube.entity";
 import type { SeguimientoCompra } from "./tiendanube.envios";
 import type { CompraParaCompletar } from "./tiendanube.completar";
-import { provinciaDe, type ConteosCompras } from "./tiendanube.compras";
+import {
+  medioLegible,
+  provinciaDe,
+  type ConteosCompras,
+} from "./tiendanube.compras";
 import type {
   ConteosPublicaciones,
   ResultadoVerificacion,
@@ -134,7 +138,7 @@ export const TiendanubeMapper = {
     documento: c.documento ?? null,
     entrega: c.entrega,
     medioPago: c.medioPago,
-    medioInformado: c.medioInformado ?? null,
+    medioInformado: medioLegible(c.medioInformado),
     total: centavosAMonto(c.total),
     diferencia: centavosAMonto(c.diferencia),
     venta: c.venta
@@ -195,7 +199,7 @@ export const TiendanubeMapper = {
       total: Number(compra.total),
       totalEnvio: Number(compra.envio),
       medioPago: c.medioPago,
-      medioInformado: c.medioInformado ?? null,
+      medioInformado: medioLegible(c.medioInformado),
       entrega: compra.retiro
         ? EntregaCompraTiendanube.RETIRO
         : EntregaCompraTiendanube.ENVIO,
