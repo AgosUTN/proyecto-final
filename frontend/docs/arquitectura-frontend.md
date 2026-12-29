@@ -8,7 +8,7 @@ implementarla.
 
 | Dato | Valor |
 |---|---|
-| Versión | 1.7 — 28/12/2026 (navegación: grupos en orden alfabético y desplegables, buscador del menú, opción activa por prefijo, Nueva venta, ventas de la tienda en el historial y Catálogo › Tienda online) |
+| Versión | 1.8 — 29/12/2026 (seguimiento del envío y retiro en el local de las compras de la tienda online; 1.7: navegación: grupos en orden alfabético y desplegables, buscador del menú, opción activa por prefijo, Nueva venta, ventas de la tienda en el historial y Catálogo › Tienda online) |
 | Framework | Angular 22 (standalone, zoneless, signals) |
 | Guía visual obligatoria | [`design-system.md`](./design-system.md) y mockups de [`docs/mockups/`](./mockups/README.md) |
 | Referencia analizada | [AgosUTN/App-web](https://github.com/AgosUTN/App-web) (`Front_V2`, Angular 21) |
@@ -250,7 +250,9 @@ frontend/src/
    │                           lo usan el mostrador, la venta por redes sociales y la venta mayorista) · receptor.ts
    │                           (datos del comprador de una factura y sus controles; lo usan el mostrador, la venta
    │                           por redes sociales y el detalle de venta) · envio.ts (costo de envío que propone la
-   │                           tarifa de la provincia; lo usan la venta por redes sociales y la venta mayorista)
+   │                           tarifa de la provincia; lo usan la venta por redes sociales y la venta mayorista) ·
+   │                           envio-tienda.ts (textos del seguimiento de la entrega de una compra de la tienda online y
+   │                           de lo informado a Tiendanube; lo usan el pedido, el detalle de venta y sus ventas de la tienda)
    │
    ├─ layout/                  shell interno (con barra superior) · sidebar (con menu-estado y sidebar-usuario) · breadcrumbs · errores/
    │                           shell público de la tienda (pendiente)
@@ -804,7 +806,7 @@ monto mínimo del envío gratuito se editan en un drawer; la ruta anterior
 `/config/parametros/tiendanube` redirige a la configuración de la integración), `config/integraciones` (dos features en
 la misma carpeta, que comparten su API y sus componentes: Integraciones, en `/config/integraciones`, abre
 `/config/integraciones/tiendanube/configuracion`, con las secciones Aplicación, Tienda y Sincronización, que incluye la
-verificación de la tienda y la importación de las compras; y Catálogo › Tienda online, en `/catalogo/tienda-online`,
+verificación de la tienda, la importación de las compras y el permiso de los envíos (mockup 238); y Catálogo › Tienda online, en `/catalogo/tienda-online`,
 con el estado de la integración y los productos agregados, filtros por estado, envío de los seleccionados o de todos con
 su avance y precio en la tienda en un drawer), `auditoria`,
 `compras/proveedores` (listado y formulario de alta y edición; la ficha incluye la cuenta corriente, con los saldos,
@@ -873,7 +875,9 @@ importación en el momento y el reintento o el descarte de las compras con probl
 en `/ventas/:id` con líneas, totales, comprador, entrega de la venta con envío, comprobantes y pago, los movimientos de stock que originó la venta
 para quien consulta el stock, y las acciones de confirmar o repetir el cobro,
 emitir la factura con los datos del comprador, que se completan en un drawer, solicitar de nuevo la autorización de ARCA de un comprobante pendiente, anularlo, emitir de nuevo la nota de crédito de una venta cancelada cuya nota se anuló y cancelar la venta, con el motivo del último rechazo de ARCA al emitir la factura; la venta de la tienda online muestra su compra en Tiendanube y no se cobra
-ni se cancela desde el sistema; nota de crédito parcial, por una devolución de productos o un ajuste, en
+ni se cancela desde el sistema; la que se retira en el local se marca lista para retirar y registra su retiro, que la
+pasa a «Entregada», y las dos acciones se informan a Tiendanube; el listado de la tienda informa el paso de la entrega
+de cada compra pagada; nota de crédito parcial, por una devolución de productos o un ajuste, en
 `/ventas/:id/nota-de-credito`, con el reintegro al cliente o el descuento de sus cuotas; saldo sin acreditar, reintegros pendientes y plazo de arrepentimiento en el detalle; edición de una venta no facturada en `/ventas/:id/editar`, con sus líneas, su comprador y su
 entrega o, en la mayorista, sus cuotas y su crédito, el medio de pago y el motivo, y con la diferencia a cobrar o a
 devolver; historial de cambios en el detalle, junto a los movimientos de stock; registro como venta de una compra de la
@@ -887,7 +891,9 @@ logístico, ordenado por la fecha de entrega estimada, con los pedidos demorados
 `/ventas/pedidos/:id` con el destinatario, la dirección, las líneas y los bultos de la venta, la carga de los bultos en
 un drawer a partir del bulto que propone el catálogo, la confirmación de la preparación, el acceso al ajuste manual de cada variante antes del despacho, el despacho con el operador, el
 código de seguimiento y el costo del operador, la entrega, que pasa la venta a «Entregada», el registro de un pedido no
-entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío) y `ventas/devoluciones` (listado con búsqueda por
+entregado y su nuevo despacho; el pedido lo crea el backend al completarse una venta con envío; el pedido de la tienda
+online muestra, después del envío, lo informado a Tiendanube, con el aviso que no se concretó y «Reintentar ahora», y su
+despacho avisa que el código de seguimiento se informa a la tienda) y `ventas/devoluciones` (listado con búsqueda por
 número de devolución, de venta o producto y filtros por estado, motivo y venta; solicitud en
 `/ventas/devoluciones/nueva?venta=`, con la venta elegida con el selector de referencia y, por línea, la cantidad hasta
 lo que queda por devolver y el motivo, limitado a los imputables al negocio fuera del plazo de la política; detalle en
@@ -916,7 +922,7 @@ sesión no tiene `productos:editar`.
 | `ventas/nueva-venta` | `/ventas/nueva` | Elección de la venta por redes sociales o a un cliente mayorista, con el crédito y las cuotas vencidas del cliente (mockups 230 y 231) | CUU12.1, CUU7.1 | `ventas:registrar` o `mayoristas:administrar`; cada tipo, con su permiso |
 | `ventas/redes-sociales` | `/ventas/redes-sociales` | Registro manual con retiro en el local o envío a domicilio; sin opción de menú, se llega desde Nueva venta | CUU12.1 | `ventas:registrar` |
 | `ventas/historial` | `/ventas` | Listado, detalle con comprobante, cuotas e historial de cambios (mockup 04), edición, cancelación, nota de crédito parcial (mockups 175 a 192) y registro de una compra de la tienda con un problema (mockups 162 a 171); pestaña Tienda online en `/ventas/tienda-online`, con las ventas importadas de Tiendanube (mockup 227) | — | `ventas:leer`; importar y reintentar, `ventas:registrar`; descartar, `ventas:cancelar`; el detalle, también `ventas:registrar`; la edición y la compra, `ventas:editar` (la venta mayorista, también `mayoristas:administrar`); la nota de crédito, `ventas:cancelar` |
-| `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega | CUU2.2 | `pedidos:gestionar` |
+| `ventas/pedidos` | `/ventas/pedidos` | Cola de preparación, bultos, despacho y entrega; en el pedido de la tienda online, lo informado a Tiendanube (mockups 232 a 234 y 239) | CUU2.2 | `pedidos:gestionar` |
 | `ventas/mayoristas` | `/ventas/mayoristas` | Clientes, ficha con cuenta corriente, venta mayorista, cobro de cuotas con recibo (mockups 208 a 215) | CUU7.1 a 7.5 | `mayoristas:administrar` |
 | `ventas/devoluciones` | `/ventas/devoluciones` | Listado, solicitud sobre una venta entregada, detalle con la evaluación, la recepción, el reintegro y la nota de crédito | CUU10.1 a 10.4 | `devoluciones:*`; la solicitud y el reintegro, `devoluciones:registrar`; la evaluación y el rechazo en la recepción, `devoluciones:evaluar`; la recepción, `devoluciones:verificar` |
 | `ventas/facturacion` | `/ventas/facturacion` | Comprobantes emitidos con su estado de autorización de ARCA, el reintento de la autorización pendiente y la anulación del comprobante pendiente; ventas pendientes de facturación y facturación en lote | — | `ventas:leer`; la emisión y el reintento, `ventas:registrar`; la anulación, `ventas:cancelar` |

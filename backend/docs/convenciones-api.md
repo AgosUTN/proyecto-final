@@ -726,6 +726,12 @@ ventas los conozca (`shared/db/eventos-venta.ts`). Funciona igual que los verifi
   después de bloquear la venta y luego el pedido, en el mismo orden que la cancelación.
 - Los tests registran un manejador con `registrarManejadorDeVenta` y lo quitan al terminar.
 
+**Eventos de un pedido.** Los cambios de un pedido se informan del mismo modo (`shared/db/eventos-pedido.ts`,
+`manejadoresPedido` en `modules/index.ts`): `PREPARADO`, `DESPACHADO`, `SEGUIMIENTO` (el código de seguimiento cambió
+después del despacho), `NO_ENTREGADO`, `REINTENTO` y `ENTREGADO`. El servicio de pedidos llama a
+`notificarEventoDePedido(evento, pedidoId)` dentro de su transacción, después de guardar el cambio. Hoy lo declara
+`tiendanube` (`tiendanube.envios.ts`), que deja pendiente el aviso a la tienda de la compra del pedido.
+
 ### 7.9 Correo electrónico
 
 Los correos que envía el sistema (los códigos de verificación y el aviso de contraseña modificada) pasan por
@@ -871,7 +877,7 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   (`pickup_details`). La importación requiere que la
   tienda se haya vinculado con el permiso `read_orders` (409 `TIENDANUBE_SIN_PERMISO_COMPRAS`). Cada compra se procesa
   con su propio EntityManager, fuera de la sesión: sus movimientos de stock no tienen usuario. Tiendanube no conoce a
-  ventas: registra, cobra y cancela la venta con `ventasTiendaService` (`ventas-tienda.service.ts`), y la venta de la
+  ventas: registra, cobra, entrega en el local y cancela la venta con `ventasTiendaService` (`ventas-tienda.service.ts`), y la venta de la
   tienda responde 409 `VENTA_GESTIONADA_EN_LA_TIENDA` a la cancelación, la confirmación y la cancelación del cobro y
   el cambio de medio de pago. `GET /api/tiendanube/compras` (`ventas:leer` o `parametros:editar`) lista las compras con filtros por estado y entrega;
   `POST /api/tiendanube/compras/:id/reintentar` (`ventas:registrar` o `parametros:editar`, como la importación en el
@@ -883,6 +889,20 @@ variable de entorno `SERVICIO_TIENDANUBE`:
   propuesta, su comprador y su entrega. `POST /api/tiendanube/compras/:id/completar` (`ventas:editar`) la registra como
   venta con las variantes, el comprador y la entrega indicados. Las cantidades y los precios son los de la compra. Si la
   compra cambió en Tiendanube desde la consulta (`fechaActualizacion`), responde 409 `TIENDANUBE_COMPRA_MODIFICADA`.
+- **Avisos de entrega.** El pedido de una compra de la tienda, y el retiro en el local de la que no lleva pedido, se
+  informan a Tiendanube para que avise al comprador (decisiones de implementación, `ENVIO_TIENDANUBE`). El manejador de
+  pedido y las acciones `POST /api/tiendanube/compras/:id/lista-para-retirar` y `POST /api/tiendanube/compras/:id/retiro`
+  (`pedidos:gestionar` o `ventas:registrar`) solo registran el aviso pendiente (tabla `aviso_envio_tiendanube`). El
+  sincronizador los informa en cada revisión, antes de importar las compras, con la sincronización automática activa o
+  no: actualiza todas las órdenes de envío de la compra (`PATCH orders/:id/fulfillment-orders/:fo` con el estado y
+  `tracking_info`, o `POST …/tracking-events` para el intento fallido, el reintento y la entrega), de a un aviso por
+  compra y en orden. Un aviso rechazado conserva el motivo y se reintenta con una espera creciente;
+  `POST /api/tiendanube/compras/:id/informar-envio` (`pedidos:gestionar`, `ventas:registrar` o `parametros:editar`) lo
+  informa en el momento. Requiere el permiso `write_fulfillment_orders` (409 `TIENDANUBE_SIN_PERMISO_ENVIOS` al
+  informarlo en el momento). La compra informa `seguimiento`: el paso de la entrega, el pedido, el operador y el
+  código, el retiro y el estado de los avisos con su motivo; `GET /api/tiendanube/compras/venta/:ventaId` lo informa
+  también con `pedidos:gestionar`. El simulador guarda los avisos recibidos (`tiendaSimulada().avisos`) y el estado de
+  la orden de envío de cada compra (`envios`).
 - **Sincronización en un solo entorno.** `TIENDANUBE_SINCRONIZACION=inactiva` impide que el servidor arranque el
   sincronizador: con una base compartida (sección 7.5), lo ejecuta un solo entorno.
 - **Categorías.** `POST /api/tiendanube/categorias/importar` (`parametros:editar`) importa las categorías de la tienda:

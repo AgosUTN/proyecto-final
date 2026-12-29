@@ -215,6 +215,14 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
 | `229-configuracion-integraciones.png` | Formulario de un registro | Configuración › Integraciones: aplicación, tienda y sincronización de Tiendanube |
 | `230-nueva-venta-mayorista.png` | Formulario de un registro | Nueva venta a un cliente mayorista, con su condición frente al IVA, su crédito y sus cuotas vencidas |
 | `231-nueva-venta-redes.png` | Formulario de un registro | Nueva venta por redes sociales |
+| `232-pedido-tienda-informado.png` | Detalle con columna lateral | Pedido de la tienda online despachado, con lo informado a Tiendanube |
+| `233-pedido-tienda-despacho.png` | Drawer de acción | Despacho de un pedido de la tienda: el código de seguimiento se informa a Tiendanube |
+| `234-pedido-tienda-no-informado.png` | Detalle con columna lateral | Aviso a Tiendanube que no se concretó, con «Reintentar ahora» |
+| `235-venta-tienda-retiro-pendiente.png` | Detalle con columna lateral | Venta de la tienda para retirar en el local, por preparar |
+| `236-venta-tienda-retiro-lista.png` | Detalle con columna lateral | Venta de la tienda lista para retirar, con «Registrar retiro» |
+| `237-historial-tienda-online-entregas.png` | Listado con filtros | Ventas de la tienda con el paso de la entrega debajo de su forma |
+| `238-configuracion-envios-sin-permiso.png` | Formulario de un registro | Configuración de Tiendanube: envíos de la tienda sin el permiso |
+| `239-pedido-tienda-telefono.png` | Detalle en teléfono | Pedido de la tienda despachado, con la tienda online primero |
 
 ## Advertencias
 
@@ -242,6 +250,8 @@ estos patrones y con los componentes de `src/app/shared/ui` (ver `../design-syst
   del historial de ventas (227); los productos agregados (125 a 131), a Catálogo › Tienda online (228), e Integraciones
   queda con la configuración (229). En los mockups anteriores, el menú y las pestañas de Integraciones son los de antes
   de ese cambio.
+- Los mockups 232 a 239 son el seguimiento del envío en Tiendanube aprobado el 29/12/2026: los avisos de la
+  preparación, el despacho y la entrega del pedido de la tienda, y el retiro en el local de la venta de la tienda.
 - Los números 72 a 89 quedan libres para las pantallas de los módulos pendientes.
 - Pantallas de compras que se arman con mockups existentes: listados de órdenes, recepciones y facturas (02); nota de
   crédito (44, con el tipo «Nota de crédito»); órdenes por recibir en la lista completa del selector de una recepción

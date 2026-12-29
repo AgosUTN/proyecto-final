@@ -283,12 +283,72 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - Descartar una compra con problema, con el permiso de cancelar ventas, cancela su venta pendiente y deja de procesar la
   compra. La compra se conserva en Tiendanube, donde se cancela y se reintegra el pago. Es irreversible y registra quién
   la descartó.
-- El listado de compras se consulta con el permiso `parametros:editar`; el detalle de la venta muestra su compra a quien
-  consulta las ventas.
+- El listado de compras se consulta con el permiso de consultar las ventas o con `parametros:editar`; el detalle de la
+  venta muestra su compra a quien consulta las ventas.
 
 **Baja**
 
 - No se elimina. Las filas se conservan aunque se desvincule la tienda.
+
+## ENVIO_TIENDANUBE
+
+Entidad técnica que el modelo de dominio no enumera: los avisos a Tiendanube de la preparación, el despacho y la entrega
+de una compra de la tienda online, para que Tiendanube informe al comprador el estado de su compra.
+
+**Tabla técnica**
+
+- `aviso_envio_tiendanube`: una fila por aviso, con la compra, el tipo, el código de seguimiento informado, el momento
+  del hecho, el momento en que Tiendanube lo aceptó, la cantidad de intentos, el motivo del último intento fallido y el
+  momento del próximo. No se audita.
+- `compra_tiendanube` suma el estado de las órdenes de envío en Tiendanube después del último aviso aceptado, y el
+  momento y el usuario de la compra lista para retirar y de su retiro.
+
+**Avisos**
+
+| Hecho en el sistema                                   | Aviso a Tiendanube                              |
+| ----------------------------------------------------- | ----------------------------------------------- |
+| Pedido PREPARADO                                      | Compra empaquetada                              |
+| Pedido DESPACHADO                                     | Compra despachada, con el código de seguimiento |
+| Código de seguimiento modificado después del despacho | Código de seguimiento nuevo                     |
+| Pedido NO_ENTREGADO                                   | Intento de entrega fallido                      |
+| Nuevo despacho del pedido                             | Compra en camino                                |
+| Pedido ENTREGADO                                      | Compra entregada                                |
+| Compra lista para retirar en el local                 | Compra lista para retirar                       |
+| Retiro en el local                                    | Compra entregada                                |
+
+**Reglas**
+
+- Se informan solo las compras de la tienda online pagadas. Cada aviso queda pendiente en la misma transacción del hecho
+  y lo informa la sincronización con la tienda en su próxima revisión, con la sincronización automática activa o no.
+  Ninguna solicitud a Tiendanube se hace dentro de la transacción del hecho.
+- Una falla de Tiendanube, una credencial rechazada o la falta del permiso no impiden ni revierten el hecho en el
+  sistema: el aviso queda pendiente con su motivo y se reintenta después de una espera creciente (1, 5, 15 y 60 minutos,
+  y luego cada 6 horas). «Reintentar ahora» lo informa en el momento.
+- Los avisos de una compra se informan en el orden en que ocurrieron: uno que falla detiene los siguientes de la misma
+  compra.
+- Se informan en todas las órdenes de envío de la compra en Tiendanube. Su estado solo avanza: un aviso que ya no
+  corresponde (la orden ya entregada o en un estado posterior) se da por informado sin modificarla.
+- Tiendanube avisa al comprador en cada cambio del estado de su compra. El código de seguimiento se informa sin la
+  dirección para consultarlo, que queda para la integración con Andreani.
+- Requiere la tienda vinculada con el permiso de escritura de las órdenes de envío (`write_fulfillment_orders`). Sin él,
+  los avisos quedan pendientes y la configuración de la integración lo advierte.
+- El pedido informa a quien gestiona los pedidos el estado de los avisos de su compra, con el motivo del que no se
+  informó; el listado de las ventas de la tienda informa el estado de la entrega de cada compra.
+
+**Retiro en el local**
+
+- La venta de la tienda online que se retira en el local queda COMPLETADA al registrarse su pago y pasa a ENTREGADA al
+  registrarse su retiro (RNS-VENTA-05).
+- «Marcar lista para retirar», con el permiso de gestionar los pedidos o de registrar ventas: la mercadería quedó
+  separada para el comprador. Se registra una vez, antes del retiro, con su usuario.
+- «Registrar retiro», con los mismos permisos: el comprador retiró la compra. Se registra una vez, con su usuario, y no
+  exige que la compra se haya marcado lista para retirar.
+- Las dos acciones exigen la compra pagada y su venta COMPLETADA. No se aplican a una compra con envío, cuya entrega se
+  registra en su pedido.
+
+**Baja**
+
+- No se elimina. Los avisos se conservan con su compra.
 
 ## PRODUCTO_PRECIO y PRODUCTO_COSTO
 
@@ -506,7 +566,8 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
 - Venta de la tienda online (`ECOMMERCE_PROPIO`): ingresa con la importación de las compras de Tiendanube (sección
   `COMPRA_TIENDANUBE`). No tiene vendedor y su `fecha_venta` es la de la compra en la tienda. Queda PENDIENTE, sin
   reservar stock, hasta que Tiendanube informa el pago; entonces descuenta el stock (VENTA_ECOMMERCE), su cuota queda
-  pagada y pasa a COMPLETADA o, si se retira en el local, a ENTREGADA.
+  pagada y pasa a COMPLETADA. La que se retira en el local pasa a ENTREGADA al registrarse su retiro (sección
+  `ENVIO_TIENDANUBE`).
 - El cobro de la venta de la tienda online lo hace Tiendanube: el procesador de pagos no interviene, y en el sistema no
   se confirma el cobro ni se cambia el medio de pago.
 - La venta de la tienda online queda PENDIENTE_FACTURACION. El receptor es consumidor final, identificado con el DNI o
@@ -522,8 +583,9 @@ importa como venta del canal `ECOMMERCE_PROPIO` (sección `VENTA`).
   artículo 34). Las ventas mayoristas no son relaciones de consumo y no tienen arrepentimiento.
 - Atributo nuevo `dias_arrepentimiento`: el plazo vigente al registrar la venta, con un mínimo de 10 días. Un cambio
   posterior de la política no lo modifica.
-- El plazo corre desde el cobro de la venta que se retira en el local. El de una venta con pedido corre desde la
-  `fecha_entrega` del pedido; mientras no se conozca, se considera vigente.
+- El plazo corre desde el cobro de la venta que se retira en el local, salvo en la de la tienda online, cuyo plazo corre
+  desde el retiro (sección `ENVIO_TIENDANUBE`). El de una venta con pedido corre desde la `fecha_entrega` del pedido;
+  mientras no se conozca la entrega o el retiro, se considera vigente.
 - Un solo cálculo informa el plazo en el detalle de la venta, en la nota de crédito y en la solicitud de devolución
   (sección `DEVOLUCIÓN`). El comprobante de una venta con pedido se emite antes de la entrega: informa los días del
   plazo, sin su último día.
@@ -1071,6 +1133,8 @@ No figura en el modelo de dominio. Reúne los datos fiscales del negocio que usa
       (RNS-ENV-09). Si solo cambian los datos de entrega, conserva su estado y sus bultos.
 - `cantidad_reservada` de `STOCK_DISPONIBLE` cuenta las líneas de las ventas COMPLETADAS cuyo pedido está
   PENDIENTE_PREPARACION o PREPARADO (RNS-MOV-07).
+- El pedido de una compra de la tienda online informa a Tiendanube su preparación, su despacho y su entrega (sección
+  `ENVIO_TIENDANUBE`). Una falla de ese aviso no impide la transición.
 - Se audita (RNS-AUD-02, sección `OBJETO_AUDITORIA`).
 
 **Baja**
