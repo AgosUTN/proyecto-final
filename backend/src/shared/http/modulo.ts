@@ -1,5 +1,6 @@
 import type { Router } from "express";
 import type { ProveedorDescuentos } from "../db/descuentos";
+import type { ManejadorPedido } from "../db/eventos-pedido";
 import type { ManejadorProducto } from "../db/eventos-producto";
 import type { ManejadorStock } from "../db/eventos-stock";
 import type { ManejadorVenta } from "../db/eventos-venta";
@@ -23,6 +24,8 @@ export interface Modulo {
   manejadoresProducto?: ManejadorProducto[];
   /** Lo que el módulo hace cuando cambia el stock de una variante (`shared/db/eventos-stock.ts`). */
   manejadoresStock?: ManejadorStock[];
+  /** Lo que el módulo hace cuando un pedido se prepara, se despacha o se entrega (`shared/db/eventos-pedido.ts`). */
+  manejadoresPedido?: ManejadorPedido[];
   /** Descuentos vigentes de una línea de venta, si el módulo administra las promociones (`shared/db/descuentos.ts`). */
   proveedorDescuentos?: ProveedorDescuentos;
 }

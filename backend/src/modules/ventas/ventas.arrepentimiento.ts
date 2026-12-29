@@ -2,7 +2,7 @@ import { diaEnArgentina, sumarDias } from '../../shared/fecha';
 import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { DIAS_MINIMOS_A_DISTANCIA } from '../politica-devolucion/politica-devolucion.schemas';
 import type { Venta } from './venta.entity';
-import { llevaPedido } from './ventas.entrega';
+import { seEntregaAlCompletarse } from './ventas.entrega';
 
 /**
  * Canales de las ventas a distancia: el comprador puede arrepentirse dentro del plazo de la Ley 24.240 (artículo 34).
@@ -41,12 +41,13 @@ export function diasSinMotivo(venta: Venta, diasDeLaPolitica: number): number {
 }
 
 /**
- * Día desde el que corren los plazos de devolución: el de la entrega que registró el pedido o, sin pedido, el de la venta.
- * `null` si la venta lleva un pedido que todavía no se entregó.
+ * Día desde el que corren los plazos de devolución: el de la entrega que registró el pedido o el del retiro de la compra
+ * de la tienda online (`entregaRegistrada`) o, en las demás ventas, el de la venta. `null` si la venta lleva un pedido que
+ * todavía no se entregó o es una compra de la tienda que todavía no se retiró.
  */
 export function diaDeEntrega(venta: Venta, entregaDelPedido: Date | null): string | null {
   if (entregaDelPedido) return diaEnArgentina(entregaDelPedido);
-  return llevaPedido(venta) ? null : diaEnArgentina(venta.fechaCompletada ?? venta.fechaVenta);
+  return seEntregaAlCompletarse(venta) ? diaEnArgentina(venta.fechaCompletada ?? venta.fechaVenta) : null;
 }
 
 /**

@@ -10,7 +10,6 @@ import { NombreCanalVenta } from '../canales-venta/canal-venta.entity';
 import { importeDeEnvio } from '../comprobantes/notas-credito.calculo';
 import { comprobantesService } from '../comprobantes/comprobantes.service';
 import { pagosService } from '../pagos/pagos.service';
-import { Pedido } from '../pedidos/pedido.entity';
 import { politicaDevolucionService } from '../politica-devolucion/politica-devolucion.service';
 import { TipoMovimientoStock } from '../stock/movimiento-stock.entity';
 import { stockService } from '../stock/stock.service';
@@ -21,6 +20,7 @@ import { ivaDe } from '../ventas/ventas.calculo';
 import { ERRORES as ERRORES_VENTA } from '../ventas/ventas.errors';
 import { saldoPendienteDe, ventasDevolucionService } from '../ventas/ventas-devolucion.service';
 import { devueltasConfirmadas, ocupadoDe, ocupadoDeVenta, type OcupadoDeVenta, tomado } from '../ventas/ventas-devueltas';
+import { entregaRegistrada } from '../ventas/ventas-edicion.externos';
 import { diaDeEntrega as diaDeEntregaDeVenta, diasSinMotivo, esADistancia } from '../ventas/ventas.arrepentimiento';
 import { bloquear as bloquearVenta } from '../ventas/ventas.service';
 import {
@@ -70,10 +70,12 @@ function pagadoPorLinea(linea: LineaVenta): number {
   return preciosIncluyenIva(venta) ? linea.subtotal : linea.subtotal + ivaDe(linea.subtotal, linea.alicuotaIva, false);
 }
 
-/** Día de la entrega: el que registró el pedido o, sin pedido, el de la venta (`ventas.arrepentimiento.ts`). */
+/**
+ * Día de la entrega: el que registró el pedido, el del retiro de la compra de la tienda online o, en las demás ventas,
+ * el de la venta (`ventas.arrepentimiento.ts`).
+ */
 async function diaDeEntrega(venta: Venta): Promise<string> {
-  const pedido = await em().findOne(Pedido, { venta });
-  return diaDeEntregaDeVenta(venta, pedido?.fechaEntrega ?? null) ?? diaEnArgentina(venta.fechaVenta);
+  return diaDeEntregaDeVenta(venta, await entregaRegistrada(venta.id)) ?? diaEnArgentina(venta.fechaVenta);
 }
 
 /** Referencia del cobro hecho por el procesador de pagos, si la venta se cobró así. */

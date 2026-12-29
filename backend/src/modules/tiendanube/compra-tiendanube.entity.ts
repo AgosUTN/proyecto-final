@@ -111,4 +111,28 @@ export class CompraTiendanube extends BaseEntity {
    */
   @Property({ type: "datetime", nullable: true })
   fechaCambioEnTienda?: Date | null;
+
+  /**
+   * Estado de sus órdenes de envío en Tiendanube después del último aviso informado (`UNPACKED`, `PACKED`, `DISPATCHED`,
+   * `READY_FOR_PICKUP`, `DELIVERED`); vacío si todavía no se informó ninguno (decisiones de implementación,
+   * `ENVIO_TIENDANUBE`).
+   */
+  @Property({ type: "string", length: 30, nullable: true })
+  estadoEnvioEnTienda?: string | null;
+
+  /** Cuándo la compra que se retira en el local quedó lista para retirar. */
+  @Property({ type: "datetime", nullable: true })
+  fechaListaParaRetirar?: Date | null;
+
+  /** Nombre de usuario de quien la marcó lista para retirar. */
+  @Property({ type: "string", length: 60, nullable: true })
+  listaParaRetirarPor?: string | null;
+
+  /** Cuándo se registró el retiro en el local. */
+  @Property({ type: "datetime", nullable: true })
+  fechaRetiro?: Date | null;
+
+  /** Nombre de usuario de quien registró el retiro. */
+  @Property({ type: "string", length: 60, nullable: true })
+  retiroRegistradoPor?: string | null;
 }

@@ -10,6 +10,7 @@ import { MODULOS } from "./modules";
 import { autenticar } from "./shared/auth/autenticar";
 import { registrarProveedorDeDescuentos } from "./shared/db/descuentos";
 import { registrarManejadoresDeProducto } from "./shared/db/eventos-producto";
+import { registrarManejadoresDePedido } from "./shared/db/eventos-pedido";
 import { registrarManejadoresDeStock } from "./shared/db/eventos-stock";
 import { registrarManejadoresDeVenta } from "./shared/db/eventos-venta";
 import { registrarVerificadoresDeUso } from "./shared/db/uso";
@@ -70,6 +71,9 @@ export function crearApp(orm: MikroORM): Express {
   );
   registrarManejadoresDeStock(
     MODULOS.flatMap((modulo) => modulo.manejadoresStock ?? []),
+  );
+  registrarManejadoresDePedido(
+    MODULOS.flatMap((modulo) => modulo.manejadoresPedido ?? []),
   );
   for (const modulo of MODULOS) {
     if (modulo.proveedorDescuentos)

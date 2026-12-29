@@ -2,9 +2,12 @@ import { env } from "../../config/env";
 import {
   TiendanubeNoDisponible,
   TiendanubeRechazo,
+  estadoEnvioLeido,
+  pasoDelAviso,
   type AccesoTienda,
   type CompraEnTienda,
   type DireccionCompraEnTienda,
+  type EstadoEnvioTienda,
   type DatosProductoTienda,
   type EstadoPagoTienda,
   type TiendaOnline,
@@ -711,5 +714,44 @@ export const tiendanubeApi: TiendaOnline = {
   async obtenerCompra(acceso, compraId) {
     const orden = await leerOrden(acceso, compraId);
     return orden && compraLeida(orden);
+  },
+
+  async informarEnvio(acceso, compraId, aviso) {
+    const orden = await leerOrden(acceso, compraId);
+    if (!orden) throw new TiendanubeRechazo(404, "Order not found");
+    const ordenesDeEnvio = (
+      Array.isArray(orden.fulfillments) ? orden.fulfillments : []
+    ).filter((envio: unknown): envio is Json => typeof envio === "object" && envio !== null);
+    if (ordenesDeEnvio.length === 0) {
+      throw new TiendanubeRechazo(422, "La compra no tiene órdenes de envío en Tiendanube.");
+    }
+    let resultado: EstadoEnvioTienda | null = null;
+    for (const ordenDeEnvio of ordenesDeEnvio) {
+      let estado = estadoEnvioLeido(ordenDeEnvio.status);
+      const ruta = `orders/${compraId}/fulfillment-orders/${id(ordenDeEnvio.id)}`;
+      const paso = pasoDelAviso(aviso.tipo, estado);
+      if (paso && "estado" in paso) {
+        const seguimiento = paso.estado === "DISPATCHED" && aviso.codigoSeguimiento;
+        const respuesta = await api<Json>(acceso, "PATCH", ruta, {
+          status: paso.estado,
+          ...(seguimiento
+            ? { tracking_info: { code: aviso.codigoSeguimiento, notify_customer: true } }
+            : {}),
+        });
+        estado = respuesta.status ? estadoEnvioLeido(respuesta.status) : paso.estado;
+      } else if (paso) {
+        if (paso.despachar) {
+          await api<Json>(acceso, "PATCH", ruta, { status: "DISPATCHED" });
+          estado = "DISPATCHED";
+        }
+        await api<Json>(acceso, "POST", `${ruta}/tracking-events`, {
+          status: paso.evento,
+          happened_at: aviso.fecha.toISOString(),
+        });
+        if (paso.evento === "delivered") estado = "DELIVERED";
+      }
+      resultado ??= estado;
+    }
+    return resultado;
   },
 };

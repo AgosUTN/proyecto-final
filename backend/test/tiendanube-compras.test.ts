@@ -20,11 +20,13 @@ import {
   PublicacionTiendanube,
   VarianteTiendanube,
 } from "../src/modules/tiendanube/publicacion-tiendanube.entity";
-import type { CompraEnTienda } from "../src/modules/tiendanube/tiendanube";
+import { TiendanubeNoDisponible, type CompraEnTienda } from "../src/modules/tiendanube/tiendanube";
+import { Pedido } from "../src/modules/pedidos/pedido.entity";
 import { tiendanubeApi } from "../src/modules/tiendanube/tiendanube-api";
 import {
   registrarCompraSimulada,
   reiniciarTiendanubeSimulado,
+  tiendaSimulada,
   tiendanubeSimulado,
 } from "../src/modules/tiendanube/tiendanube-simulado";
 import {
@@ -499,7 +501,7 @@ describe("Compras de la tienda online", () => {
   });
 
   describe("Pago y cancelación", () => {
-    it("RNS-VENTA-05: al registrarse el pago entrega la venta que se retira y descuenta el stock", async () => {
+    it("RNS-VENTA-05: al registrarse el pago completa la venta que se retira, a la espera del retiro, y descuenta el stock", async () => {
       compra("511");
       await importar().expect(200);
       pagar("511");
@@ -510,7 +512,7 @@ describe("Compras de la tienda online", () => {
       expect(fila.estado).toBe(EstadoCompraTiendanube.PAGADA);
       expect(fila.fechaPago).toEqual(new Date(Date.UTC(2026, 11, 6, 15, 0)));
       const { body: venta } = await e.obtener(fila.venta!.id).expect(200);
-      expect(venta.datos.estado).toBe("ENTREGADA");
+      expect(venta.datos.estado).toBe("COMPLETADA");
       expect(venta.datos.comprobantes).toEqual([
         expect.objectContaining({ tipo: "TICKET", importeTotal: 9000 }),
       ]);
@@ -836,7 +838,7 @@ describe("Compras de la tienda online", () => {
       const { body } = await con(request(contexto.app).post(`/api/tiendanube/compras/${segunda.id}/reintentar`)).expect(200);
       expect(body.datos.estado).toBe("PAGADA");
       const venta = (await e.obtener(segunda.venta!.id)).body.datos;
-      expect(venta).toMatchObject({ estado: "ENTREGADA", totalNeto: 8100, cobrado: 9000, diferenciaDeCobro: -900 });
+      expect(venta).toMatchObject({ estado: "COMPLETADA", totalNeto: 8100, cobrado: 9000, diferenciaDeCobro: -900 });
       const medio = await con(request(contexto.app).put(`/api/ventas/${venta.id}`))
         .send({ version: 1, motivo: "Corrección", medioPago: "EFECTIVO", lineas: [{ varianteId: e.variantes[0], cantidad: 9 }] })
         .expect(409);
@@ -963,6 +965,184 @@ describe("Compras de la tienda online", () => {
       ).expect(403);
     });
   });
+
+  describe("Seguimiento de la entrega", () => {
+    const DIRECCION = {
+      nombre: "Lucía Fernández",
+      telefono: null,
+      calle: "San Martín",
+      numero: "1450",
+      piso: null,
+      codigoPostal: "2000",
+      localidad: "Rosario",
+      provincia: "Santa Fe",
+    };
+    const BULTO = { pesoKg: 1.2, largoCm: 30, anchoCm: 20, altoCm: 15, valorDeclarado: 9000 };
+    const pagada = { estadoPago: "PAGADA" as const, fechaPago: new Date(Date.UTC(2026, 11, 6, 13, 5)) };
+
+    const accionCompra = (id: number, accion: string) =>
+      con(request(contexto.app).post(`/api/tiendanube/compras/${id}/${accion}`));
+    const accionPedido = (id: number, accion: string, cuerpo: object = {}) =>
+      con(request(contexto.app).post(`/api/pedidos/${id}/${accion}`)).send(cuerpo);
+    const seguimiento = async (ventaId: number) =>
+      (await con(request(contexto.app).get(`/api/tiendanube/compras/venta/${ventaId}`)).expect(200)).body.datos
+        .seguimiento;
+    const avisosRecibidos = () => tiendaSimulada().avisos.map((a) => a.tipo);
+
+    /** Importa una compra pagada con envío y devuelve su fila y el id de su pedido. */
+    const conEnvio = async (id: string) => {
+      compra(id, { retiro: false, direccion: DIRECCION, ...pagada });
+      await importar().expect(200);
+      const fila = await filaDe(id);
+      const pedido = await contexto.orm.em.fork().findOneOrFail(Pedido, { venta: fila.venta!.id });
+      return { fila, pedidoId: pedido.id };
+    };
+
+    it("RNS-VENTA-05: la venta pagada que se retira en el local queda completada hasta el retiro", async () => {
+      compra("601", pagada);
+      await importar().expect(200);
+      const fila = await filaDe("601");
+      expect(fila.venta!.estado).toBe("COMPLETADA");
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({
+        entrega: "POR_PREPARAR",
+        avisos: "SIN_AVISOS",
+        pedidoId: null,
+      });
+    });
+
+    it("informa a Tiendanube la compra lista para retirar y su retiro, que entrega la venta", async () => {
+      compra("602", pagada);
+      await importar().expect(200);
+      const fila = await filaDe("602");
+      const arrepentimiento = async () => (await e.obtener(fila.venta!.id).expect(200)).body.datos.arrepentimiento;
+      // El plazo de arrepentimiento corre desde el retiro: hasta entonces, está vigente y sin fecha
+      expect(await arrepentimiento()).toMatchObject({ hasta: null, vigente: true });
+
+      const lista = await accionCompra(fila.id, "lista-para-retirar").expect(200);
+      expect(lista.body.datos.seguimiento).toMatchObject({
+        entrega: "LISTA_PARA_RETIRAR",
+        avisos: "PENDIENTE",
+        listaParaRetirarPor: "prueba",
+        pendiente: { tipo: "LISTO_PARA_RETIRAR" },
+      });
+      expect((await accionCompra(fila.id, "lista-para-retirar").expect(409)).body.code).toBe(
+        "TIENDANUBE_LISTA_PARA_RETIRAR",
+      );
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(tiendaSimulada().envios.get("602")).toBe("READY_FOR_PICKUP");
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({
+        avisos: "INFORMADO",
+        estadoEnTienda: "READY_FOR_PICKUP",
+      });
+
+      const retiro = await accionCompra(fila.id, "retiro").expect(200);
+      expect(retiro.body.datos).toMatchObject({
+        venta: { estado: "ENTREGADA" },
+        seguimiento: { entrega: "RETIRADO", retiroRegistradoPor: "prueba" },
+      });
+      expect(await arrepentimiento()).toMatchObject({ hasta: expect.any(String), vigente: true });
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(tiendaSimulada().envios.get("602")).toBe("DELIVERED");
+      expect(avisosRecibidos()).toEqual(["LISTO_PARA_RETIRAR", "RETIRADO"]);
+      expect((await accionCompra(fila.id, "retiro").expect(409)).body.code).toBe(
+        "TIENDANUBE_RETIRO_NO_DISPONIBLE",
+      );
+    });
+
+    it("no registra como retiro una compra con envío ni el retiro de una compra sin pagar", async () => {
+      const { fila } = await conEnvio("603");
+      expect((await accionCompra(fila.id, "retiro").expect(409)).body.code).toBe("TIENDANUBE_COMPRA_SIN_RETIRO");
+      compra("604");
+      await importar().expect(200);
+      const pendiente = await filaDe("604");
+      expect((await accionCompra(pendiente.id, "retiro").expect(409)).body.code).toBe(
+        "TIENDANUBE_RETIRO_NO_DISPONIBLE",
+      );
+    });
+
+    it("informa la preparación, el despacho con su código y la entrega del pedido", async () => {
+      const { fila, pedidoId } = await conEnvio("605");
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({ entrega: "POR_PREPARAR", pedidoId });
+
+      await con(request(contexto.app).put(`/api/pedidos/${pedidoId}/bultos`)).send({ bultos: [BULTO] }).expect(200);
+      await accionPedido(pedidoId, "preparar").expect(200);
+      await accionPedido(pedidoId, "despachar", {
+        operadorLogistico: "ANDREANI",
+        codigoSeguimiento: "AND-000123",
+      }).expect(200);
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({
+        entrega: "DESPACHADO",
+        avisos: "PENDIENTE",
+        pendiente: { tipo: "PREPARADO" },
+      });
+
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(tiendaSimulada().avisos).toEqual([
+        expect.objectContaining({ tipo: "PREPARADO", codigoSeguimiento: null }),
+        expect.objectContaining({ tipo: "DESPACHADO", codigoSeguimiento: "AND-000123" }),
+      ]);
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({
+        avisos: "INFORMADO",
+        estadoEnTienda: "DISPATCHED",
+        codigoInformado: "AND-000123",
+        operadorLogistico: "ANDREANI",
+      });
+
+      await accionPedido(pedidoId, "entregar").expect(200);
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(avisosRecibidos()).toEqual(["PREPARADO", "DESPACHADO", "ENTREGADO"]);
+      expect(tiendaSimulada().envios.get("605")).toBe("DELIVERED");
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({ entrega: "ENTREGADO", avisos: "INFORMADO" });
+    });
+
+    it("una falla de Tiendanube no impide el despacho: el aviso conserva el motivo y se informa al reintentarlo", async () => {
+      const { fila, pedidoId } = await conEnvio("606");
+      await con(request(contexto.app).put(`/api/pedidos/${pedidoId}/bultos`)).send({ bultos: [BULTO] }).expect(200);
+      await accionPedido(pedidoId, "preparar").expect(200);
+      const informar = vi
+        .spyOn(tiendanubeSimulado, "informarEnvio")
+        .mockRejectedValueOnce(new TiendanubeNoDisponible("Sin respuesta"));
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(informar).toHaveBeenCalledTimes(1);
+      expect(await seguimiento(fila.venta!.id)).toMatchObject({
+        entrega: "PREPARADO",
+        avisos: "NO_INFORMADO",
+        motivo: "Tiendanube no respondió.",
+        pendiente: { tipo: "PREPARADO" },
+      });
+      // El próximo intento espera: otro ciclo inmediato no lo repite
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(informar).toHaveBeenCalledTimes(1);
+
+      const { body } = await accionCompra(fila.id, "informar-envio").expect(200);
+      expect(body.datos.seguimiento).toMatchObject({ avisos: "INFORMADO", motivo: null, estadoEnTienda: "PACKED" });
+      expect((await accionCompra(fila.id, "informar-envio").expect(409)).body.code).toBe(
+        "TIENDANUBE_SIN_AVISOS_PENDIENTES",
+      );
+    });
+
+    it("sin el permiso de envíos de la tienda, los avisos quedan pendientes con su motivo", async () => {
+      const fork = contexto.orm.em.fork();
+      const conexion = await fork.findOneOrFail(ConexionTiendanube, { id: { $gt: 0 } });
+      conexion.permisos = conexion.permisos
+        .split(",")
+        .filter((p) => p !== "write_fulfillment_orders")
+        .join(",");
+      await fork.flush();
+      const { fila, pedidoId } = await conEnvio("607");
+      await con(request(contexto.app).put(`/api/pedidos/${pedidoId}/bultos`)).send({ bultos: [BULTO] }).expect(200);
+      await accionPedido(pedidoId, "preparar").expect(200);
+      await contexto.enContexto(() => sincronizacionService.ciclo());
+      expect(tiendaSimulada().avisos).toEqual([]);
+      const actual = await seguimiento(fila.venta!.id);
+      expect(actual).toMatchObject({ entrega: "PREPARADO", avisos: "NO_INFORMADO" });
+      expect(actual.motivo).toContain("permiso");
+      expect((await accionCompra(fila.id, "informar-envio").expect(409)).body.code).toBe(
+        "TIENDANUBE_SIN_PERMISO_ENVIOS",
+      );
+    });
+  });
+
 });
 
 describe("Lectura de las compras en la API de Tiendanube", () => {
@@ -1179,5 +1359,70 @@ describe("Lectura de las compras en la API de Tiendanube", () => {
       new Response("Not found", { status: 404 }),
     );
     await expect(tiendanubeApi.obtenerCompra(acceso, "9")).resolves.toBeNull();
+  });
+
+  describe("Avisos de entrega", () => {
+    const fecha = new Date("2026-12-20T15:00:00Z");
+    const solicitud = (fetch: ReturnType<typeof responder>, indice: number) => {
+      const [url, opciones] = fetch.mock.calls[indice]!;
+      return {
+        url: String(url),
+        metodo: (opciones as RequestInit).method,
+        cuerpo: JSON.parse(String((opciones as RequestInit).body)),
+      };
+    };
+
+    it("despacha cada orden de envío de la compra con su código de seguimiento y avisa al comprador", async () => {
+      const fetch = responder(
+        orden({ fulfillments: [{ id: "FO1", status: "PACKED" }, { id: "FO2", status: "UNPACKED" }] }),
+        { id: "FO1", status: "DISPATCHED" },
+        { id: "FO2", status: "DISPATCHED" },
+      );
+      const estado = await tiendanubeApi.informarEnvio(acceso, "102", {
+        tipo: "DESPACHADO",
+        codigoSeguimiento: "AND-000123",
+        fecha,
+      });
+      expect(estado).toBe("DISPATCHED");
+      expect(fetch).toHaveBeenCalledTimes(3);
+      for (const [indice, fo] of [[1, "FO1"], [2, "FO2"]] as const) {
+        expect(solicitud(fetch, indice)).toEqual({
+          url: expect.stringContaining(`/orders/102/fulfillment-orders/${fo}`),
+          metodo: "PATCH",
+          cuerpo: { status: "DISPATCHED", tracking_info: { code: "AND-000123", notify_customer: true } },
+        });
+      }
+    });
+
+    it("informa la entrega como evento de seguimiento y despacha antes la orden que no se despachó", async () => {
+      const fetch = responder(orden({ fulfillments: [{ id: "FO1", status: "PACKED" }] }), {}, {});
+      const estado = await tiendanubeApi.informarEnvio(acceso, "102", {
+        tipo: "ENTREGADO",
+        codigoSeguimiento: null,
+        fecha,
+      });
+      expect(estado).toBe("DELIVERED");
+      expect(solicitud(fetch, 1)).toMatchObject({ metodo: "PATCH", cuerpo: { status: "DISPATCHED" } });
+      expect(solicitud(fetch, 2)).toEqual({
+        url: expect.stringContaining("/fulfillment-orders/FO1/tracking-events"),
+        metodo: "POST",
+        cuerpo: { status: "delivered", happened_at: "2026-12-20T15:00:00.000Z" },
+      });
+    });
+
+    it("no repite un aviso sobre una orden de envío entregada ni retrocede su estado", async () => {
+      const fetch = responder(orden({ fulfillments: [{ id: "FO1", status: "DELIVERED" }] }));
+      await expect(
+        tiendanubeApi.informarEnvio(acceso, "102", { tipo: "PREPARADO", codigoSeguimiento: null, fecha }),
+      ).resolves.toBe("DELIVERED");
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("rechaza el aviso de una compra sin órdenes de envío", async () => {
+      responder(orden({ fulfillments: [] }));
+      await expect(
+        tiendanubeApi.informarEnvio(acceso, "102", { tipo: "PREPARADO", codigoSeguimiento: null, fecha }),
+      ).rejects.toThrow("La compra no tiene órdenes de envío en Tiendanube.");
+    });
   });
 });

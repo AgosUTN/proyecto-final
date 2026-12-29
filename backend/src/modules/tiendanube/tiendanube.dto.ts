@@ -8,6 +8,8 @@ import {
   EntregaCompraTiendanube,
   EstadoCompraTiendanube,
 } from "./compra-tiendanube.entity";
+import { OperadorLogistico } from "../pedidos/pedido.entity";
+import { TipoAvisoEnvio } from "./aviso-envio-tiendanube.entity";
 import { EstadoPublicacion } from "./publicacion-tiendanube.entity";
 
 export const aplicacionConfiguradaDto = z
@@ -209,6 +211,55 @@ export const envioSolicitadoDto = z
   })
   .meta({ id: "EnvioSolicitadoTiendanube" });
 
+/** Seguimiento de la entrega de una compra pagada y lo informado a Tiendanube (decisiones, `ENVIO_TIENDANUBE`). */
+export const seguimientoCompraDto = z
+  .object({
+    /** Paso de la entrega en el sistema: el estado del pedido o el del retiro en el local. */
+    entrega: z.enum([
+      "POR_PREPARAR",
+      "PREPARADO",
+      "DESPACHADO",
+      "NO_ENTREGADO",
+      "ENTREGADO",
+      "LISTA_PARA_RETIRAR",
+      "RETIRADO",
+    ]),
+    /** Pedido de la compra con envío; `null` en la que se retira en el local. */
+    pedidoId: z.number().int().nullable(),
+    operadorLogistico: z.enum(OperadorLogistico).nullable(),
+    codigoSeguimiento: z.string().nullable(),
+    fechaDespacho: z.iso.datetime().nullable(),
+    fechaListaParaRetirar: z.iso.datetime().nullable(),
+    listaParaRetirarPor: z.string().nullable(),
+    fechaRetiro: z.iso.datetime().nullable(),
+    retiroRegistradoPor: z.string().nullable(),
+    /**
+     * Situación de los avisos a Tiendanube: `SIN_AVISOS`, `INFORMADO` (todos aceptados), `PENDIENTE` (por informar en la
+     * próxima sincronización) o `NO_INFORMADO` (el último intento falló o falta el permiso de la tienda).
+     */
+    avisos: z.enum(["SIN_AVISOS", "INFORMADO", "PENDIENTE", "NO_INFORMADO"]),
+    /** Estado de las órdenes de envío en Tiendanube después del último aviso aceptado. */
+    estadoEnTienda: z
+      .enum(["UNPACKED", "IN_PREPARATION", "PACKED", "DISPATCHED", "READY_FOR_PICKUP", "DELIVERED"])
+      .nullable(),
+    /** Último código de seguimiento que aceptó Tiendanube. */
+    codigoInformado: z.string().nullable(),
+    /** Cuándo Tiendanube aceptó el último aviso. */
+    ultimoAviso: z.iso.datetime().nullable(),
+    /** Primer aviso pendiente de informar. */
+    pendiente: z
+      .object({
+        tipo: z.enum(TipoAvisoEnvio),
+        codigoSeguimiento: z.string().nullable(),
+        fechaUltimoIntento: z.iso.datetime().nullable(),
+      })
+      .nullable(),
+    /** Motivo por el que el aviso pendiente no se informó. */
+    motivo: z.string().nullable(),
+  })
+  .meta({ id: "SeguimientoCompraTiendanube" });
+export type SeguimientoCompraDto = z.infer<typeof seguimientoCompraDto>;
+
 /** Compra de la tienda importada desde Tiendanube. */
 export const compraTiendanubeDto = z
   .object({
@@ -250,6 +301,8 @@ export const compraTiendanubeDto = z
     fechaImportacion: z.iso.datetime(),
     /** Dirección de la compra en la administración de la tienda; `null` si la tienda no informa su dirección. */
     url: z.string().nullable(),
+    /** Seguimiento de la entrega; `null` si la compra no está pagada o su pedido se canceló. */
+    seguimiento: seguimientoCompraDto.nullable(),
   })
   .meta({ id: "CompraTiendanube" });
 export type CompraTiendanubeDto = z.infer<typeof compraTiendanubeDto>;

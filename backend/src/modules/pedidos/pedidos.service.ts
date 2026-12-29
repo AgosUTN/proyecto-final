@@ -2,6 +2,7 @@ import { type FilterQuery, LockMode } from '@mikro-orm/core';
 import { contextoSesion } from '../../shared/auth/contexto-sesion';
 import { montoACentavos } from '../../shared/dinero';
 import { Direccion } from '../../shared/direccion';
+import { type EventoPedido, notificarEventoDePedido } from '../../shared/db/eventos-pedido';
 import { em } from '../../shared/db/orm';
 import { diaEnArgentina, sumarDias } from '../../shared/fecha';
 import { ApiError } from '../../shared/http/api-error';
@@ -59,12 +60,19 @@ async function bloquear(id: number): Promise<Pedido> {
   return pedido;
 }
 
-/** Ejecuta un cambio sobre el pedido bloqueado, en una transacción, y devuelve su detalle actualizado. */
-async function cambiar(id: number, cambio: (pedido: Pedido) => Promise<void> | void): Promise<Pedido> {
+/**
+ * Ejecuta un cambio sobre el pedido bloqueado, en una transacción, y devuelve su detalle actualizado. El cambio devuelve
+ * el evento que informa a los demás módulos (`shared/db/eventos-pedido.ts`), si corresponde.
+ */
+async function cambiar(
+  id: number,
+  cambio: (pedido: Pedido) => Promise<EventoPedido | void> | EventoPedido | void,
+): Promise<Pedido> {
   await em().transactional(async () => {
     const pedido = await bloquear(id);
-    await cambio(pedido);
+    const evento = await cambio(pedido);
     await em().flush();
+    if (evento) await notificarEventoDePedido(evento, id);
   });
   return pedidosService.obtener(id);
 }
@@ -265,10 +273,12 @@ export const pedidosService = {
         const campo = dto.codigoSeguimiento !== null ? 'codigoSeguimiento' : 'costoEnvioOperador';
         throw new ApiError(ERRORES.ENVIO_ANTES_DEL_DESPACHO, { campo });
       }
+      const cambiaElCodigo = !antesDelDespacho && dto.codigoSeguimiento !== (pedido.codigoSeguimiento ?? null);
       pedido.fechaEntregaEstimada = dto.fechaEntregaEstimada;
       pedido.observaciones = dto.observaciones;
       pedido.codigoSeguimiento = dto.codigoSeguimiento;
       pedido.costoEnvioOperador = dto.costoEnvioOperador === null ? null : montoACentavos(dto.costoEnvioOperador);
+      if (cambiaElCodigo && dto.codigoSeguimiento !== null) return 'SEGUIMIENTO';
     });
   },
 
@@ -281,6 +291,7 @@ export const pedidosService = {
       pedido.estado = EstadoPedido.PREPARADO;
       pedido.fechaFinPreparacion = new Date();
       pedido.preparadoPor = usuarioId === null ? null : em().getReference(Usuario, usuarioId);
+      return 'PREPARADO';
     });
   },
 
@@ -293,6 +304,7 @@ export const pedidosService = {
       pedido.operadorLogistico = dto.operadorLogistico;
       pedido.codigoSeguimiento = dto.codigoSeguimiento;
       pedido.costoEnvioOperador = dto.costoEnvioOperador === null ? null : montoACentavos(dto.costoEnvioOperador);
+      return 'DESPACHADO';
     });
   },
 
@@ -308,6 +320,7 @@ export const pedidosService = {
       pedido.fechaEntrega = new Date();
       await em().flush();
       await ventasService.marcarEntregada(ventaBloqueada);
+      await notificarEventoDePedido('ENTREGADO', id);
     });
     return pedidosService.obtener(id);
   },
@@ -317,6 +330,7 @@ export const pedidosService = {
     return cambiar(id, (pedido) => {
       if (pedido.estado !== EstadoPedido.DESPACHADO) throw new ApiError(ERRORES.NO_ENTREGABLE);
       pedido.estado = EstadoPedido.NO_ENTREGADO;
+      return 'NO_ENTREGADO';
     });
   },
 
@@ -326,6 +340,7 @@ export const pedidosService = {
       if (pedido.estado !== EstadoPedido.NO_ENTREGADO) throw new ApiError(ERRORES.NO_REINTENTABLE);
       pedido.estado = EstadoPedido.DESPACHADO;
       pedido.fechaDespacho = new Date();
+      return 'REINTENTO';
     });
   },
 };

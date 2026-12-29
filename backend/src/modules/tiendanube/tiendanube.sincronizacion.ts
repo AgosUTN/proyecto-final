@@ -16,6 +16,7 @@ import type { SincronizacionTiendanube } from "./sincronizacion-tiendanube.entit
 import { configuracionSincronizacion } from "./tiendanube.configuracion";
 import { comprasService } from "./tiendanube.compras";
 import { tiendaOnline } from "./tiendanube.cliente";
+import { enviosService } from "./tiendanube.envios";
 import { ERRORES } from "./tiendanube.errors";
 import {
   ESTADOS_SINCRONIZADOS,
@@ -397,6 +398,15 @@ export const sincronizacionService = {
 
 async function ejecutarCiclo(): Promise<void> {
   if (!(await tiendanubeService.conexion())) return;
+  // Los avisos de entrega se informan en cada revisión, con la sincronización automática activa o no
+  await enviosService
+    .informarPendientes()
+    .catch((error: unknown) =>
+      logger.warn(
+        { err: error },
+        "No se pudieron informar a Tiendanube los avisos de entrega",
+      ),
+    );
   const ahora = new Date();
   const configuracion = await configuracionSincronizacion();
 
@@ -479,6 +489,7 @@ function despertar(): void {
  */
 export function iniciarSincronizador(orm: MikroORM): void {
   ormDelSincronizador = orm;
+  enviosService.alRegistrarAvisos(despertar);
   temporizador ??= setInterval(despertar, INTERVALO_MS);
   temporizador.unref();
   despertar();

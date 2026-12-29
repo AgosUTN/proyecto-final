@@ -121,6 +121,34 @@ export const ERRORES = {
     mensaje:
       "El total cobrado por Tiendanube no coincide con los productos y el envío de la compra. La compra debe corregirse en Tiendanube.",
   },
+  SIN_PERMISO_ENVIOS: {
+    status: 409,
+    code: "TIENDANUBE_SIN_PERMISO_ENVIOS",
+    mensaje:
+      "La tienda se vinculó sin el permiso de escritura de envíos. Debe agregarse el permiso en la aplicación del portal de socios de Tiendanube y volver a vincularse la tienda.",
+  },
+  SIN_AVISOS_PENDIENTES: {
+    status: 409,
+    code: "TIENDANUBE_SIN_AVISOS_PENDIENTES",
+    mensaje: "La compra no tiene avisos de entrega pendientes de informar a Tiendanube.",
+  },
+  COMPRA_SIN_RETIRO: {
+    status: 409,
+    code: "TIENDANUBE_COMPRA_SIN_RETIRO",
+    mensaje:
+      "La compra se envía a domicilio: su entrega se registra en el pedido, no como retiro en el local.",
+  },
+  RETIRO_NO_DISPONIBLE: {
+    status: 409,
+    code: "TIENDANUBE_RETIRO_NO_DISPONIBLE",
+    mensaje:
+      "Solo una compra pagada, con su venta completada y todavía no retirada, se marca lista para retirar o se registra como retirada.",
+  },
+  LISTA_PARA_RETIRAR: {
+    status: 409,
+    code: "TIENDANUBE_LISTA_PARA_RETIRAR",
+    mensaje: "La compra ya está lista para retirar.",
+  },
   COMPRA_SIN_ENTREGA: {
     status: 409,
     code: "TIENDANUBE_COMPRA_SIN_ENTREGA",

@@ -11,7 +11,10 @@ import { devueltasConfirmadas, ocupadoDeVenta } from './ventas-devueltas';
 export interface ImpedimentosExternos {
   /** Estado del pedido de la venta, o `null` si no tiene. */
   estadoPedido: string | null;
-  /** Entrega que registró el pedido; desde ella corre el plazo de arrepentimiento. */
+  /**
+   * Entrega que registró el pedido o, en la compra de la tienda online que se retira en el local, su retiro; desde ella
+   * corre el plazo de arrepentimiento.
+   */
   entregaDelPedido: Date | null;
   /** Si alguna línea tiene una devolución que no se rechazó ni se procesó. */
   devolucionEnCurso: boolean;
@@ -26,11 +29,12 @@ export async function cargarImpedimentos(venta: Venta): Promise<ImpedimentosExte
   // em().execute corre dentro de la transacción en curso, si la hay
   const [fila] = (await em().execute(
     `select (select p.estado from pedido p where p.venta_id = ?) as estado_pedido,
-            (select p.fecha_entrega from pedido p where p.venta_id = ?) as fecha_entrega,
+            coalesce((select p.fecha_entrega from pedido p where p.venta_id = ?),
+                     (select c.fecha_retiro from compra_tiendanube c where c.venta_id = ?)) as fecha_entrega,
             exists(select 1 from devolucion d join linea_venta l on l.id = d.linea_venta_id
                     where l.venta_id = ? and d.estado not in ('RECHAZADA', 'RECHAZADA_EN_RECEPCION', 'PROCESADA'))
               as devolucion_en_curso`,
-    [venta.id, venta.id, venta.id],
+    [venta.id, venta.id, venta.id, venta.id],
   )) as { estado_pedido: string | null; fecha_entrega: Date | string | null; devolucion_en_curso: number | string }[];
   const impedimentos = {
     estadoPedido: fila?.estado_pedido ?? null,
@@ -40,6 +44,16 @@ export async function cargarImpedimentos(venta: Venta): Promise<ImpedimentosExte
   };
   cargados.set(venta, impedimentos);
   return impedimentos;
+}
+
+/** Entrega que registró el pedido de la venta o el retiro de la compra de la tienda online; `null` si no la tiene. */
+export async function entregaRegistrada(ventaId: number): Promise<Date | null> {
+  const [fila] = (await em().execute(
+    `select coalesce((select p.fecha_entrega from pedido p where p.venta_id = ?),
+                     (select c.fecha_retiro from compra_tiendanube c where c.venta_id = ?)) as fecha_entrega`,
+    [ventaId, ventaId],
+  )) as { fecha_entrega: Date | string | null }[];
+  return fila?.fecha_entrega ? new Date(fila.fecha_entrega) : null;
 }
 
 /** Impedimentos ya leídos de la venta; sin leer, ninguno. */

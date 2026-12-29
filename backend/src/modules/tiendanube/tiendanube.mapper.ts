@@ -11,6 +11,7 @@ import {
   EntregaCompraTiendanube,
   type CompraTiendanube,
 } from "./compra-tiendanube.entity";
+import type { SeguimientoCompra } from "./tiendanube.envios";
 import type { CompraParaCompletar } from "./tiendanube.completar";
 import { provinciaDe, type ConteosCompras } from "./tiendanube.compras";
 import type {
@@ -30,6 +31,7 @@ import type {
   PublicacionFilaDto,
   PublicacionResumenDto,
   PublicacionTiendanubeDto,
+  SeguimientoCompraDto,
   SincronizacionTiendanubeDto,
 } from "./tiendanube.dto";
 
@@ -115,8 +117,15 @@ export const TiendanubeMapper = {
     conteosCompras: datos.conteosCompras,
   }),
 
-  /** La compra llega con su venta. `urlTienda`: dirección de la tienda vinculada, para el enlace a la compra. */
-  compra: (c: CompraTiendanube, urlTienda: string | null): CompraTiendanubeDto => ({
+  /**
+   * La compra llega con su venta. `urlTienda`: dirección de la tienda vinculada, para el enlace a la compra;
+   * `seguimiento`: el de su entrega, si la compra lo tiene.
+   */
+  compra: (
+    c: CompraTiendanube,
+    urlTienda: string | null,
+    seguimiento: SeguimientoCompra | null = null,
+  ): CompraTiendanubeDto => ({
     id: c.id,
     idExterno: c.idExterno,
     numero: c.numero,
@@ -139,6 +148,29 @@ export const TiendanubeMapper = {
     descartadaPor: c.descartadaPor ?? null,
     fechaImportacion: c.fechaCreacion.toISOString(),
     url: urlTienda ? `${urlTienda}/admin/orders/${c.idExterno}` : null,
+    seguimiento: seguimiento && TiendanubeMapper.seguimiento(c, seguimiento),
+  }),
+
+  seguimiento: (c: CompraTiendanube, s: SeguimientoCompra): SeguimientoCompraDto => ({
+    entrega: s.entrega,
+    pedidoId: s.pedido?.id ?? null,
+    operadorLogistico: s.pedido?.operadorLogistico ?? null,
+    codigoSeguimiento: s.pedido?.codigoSeguimiento ?? null,
+    fechaDespacho: s.pedido?.fechaDespacho?.toISOString() ?? null,
+    fechaListaParaRetirar: c.fechaListaParaRetirar?.toISOString() ?? null,
+    listaParaRetirarPor: c.listaParaRetirarPor ?? null,
+    fechaRetiro: c.fechaRetiro?.toISOString() ?? null,
+    retiroRegistradoPor: c.retiroRegistradoPor ?? null,
+    avisos: s.avisos,
+    estadoEnTienda: (c.estadoEnvioEnTienda ?? null) as SeguimientoCompraDto["estadoEnTienda"],
+    codigoInformado: s.codigoInformado,
+    ultimoAviso: s.ultimoInformado?.fechaInformado?.toISOString() ?? null,
+    pendiente: s.pendiente && {
+      tipo: s.pendiente.tipo,
+      codigoSeguimiento: s.pendiente.codigoSeguimiento ?? null,
+      fechaUltimoIntento: s.pendiente.fechaUltimoIntento?.toISOString() ?? null,
+    },
+    motivo: s.motivo,
   }),
 
   /** Las variantes llegan con su producto y su stock. */

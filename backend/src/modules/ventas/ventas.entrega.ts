@@ -18,3 +18,12 @@ export function llevaPedido(venta: Venta): boolean {
     ? !!venta.nombreDestinatario
     : venta.canal.requiereEnvio;
 }
+
+/**
+ * Si la venta se entrega en el mismo acto en que se completa (RNS-VENTA-05): no lleva pedido ni es una compra de la tienda
+ * online que se retira en el local. Esta queda COMPLETADA hasta que se registra el retiro (decisiones de implementación,
+ * VENTA).
+ */
+export function seEntregaAlCompletarse(venta: Venta): boolean {
+  return !llevaPedido(venta) && venta.canal.nombre !== NombreCanalVenta.ECOMMERCE_PROPIO;
+}

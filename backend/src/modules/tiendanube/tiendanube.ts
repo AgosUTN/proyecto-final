@@ -180,6 +180,96 @@ export interface CompraEnTienda {
 }
 
 /**
+ * Aviso sobre la entrega de una compra que se informa a Tiendanube (decisiones de implementación, `ENVIO_TIENDANUBE`).
+ * Los avisos de estado cambian el de las órdenes de envío de la compra; los demás se informan como eventos de
+ * seguimiento de la compra despachada.
+ */
+export type TipoAvisoTienda =
+  | "PREPARADO"
+  | "DESPACHADO"
+  | "SEGUIMIENTO"
+  | "NO_ENTREGADO"
+  | "REINTENTO"
+  | "ENTREGADO"
+  | "LISTO_PARA_RETIRAR"
+  | "RETIRADO";
+
+export interface AvisoTienda {
+  tipo: TipoAvisoTienda;
+  /** Código de seguimiento del operador, en el despacho y en su corrección. */
+  codigoSeguimiento: string | null;
+  /** Cuándo ocurrió en el sistema. */
+  fecha: Date;
+}
+
+/** Estado de las órdenes de envío de una compra en Tiendanube. */
+export type EstadoEnvioTienda =
+  | "UNPACKED"
+  | "IN_PREPARATION"
+  | "PACKED"
+  | "DISPATCHED"
+  | "READY_FOR_PICKUP"
+  | "DELIVERED";
+
+/** Orden de los estados de una orden de envío: Tiendanube solo admite avanzar o repetir el actual. */
+const RANGO_ENVIO: Record<EstadoEnvioTienda, number> = {
+  UNPACKED: 0,
+  IN_PREPARATION: 1,
+  PACKED: 2,
+  DISPATCHED: 3,
+  READY_FOR_PICKUP: 3,
+  DELIVERED: 4,
+};
+
+/** Estado de la orden de envío que informa cada aviso de estado. */
+const ESTADO_DEL_AVISO: Partial<Record<TipoAvisoTienda, EstadoEnvioTienda>> = {
+  PREPARADO: "PACKED",
+  DESPACHADO: "DISPATCHED",
+  SEGUIMIENTO: "DISPATCHED",
+  LISTO_PARA_RETIRAR: "READY_FOR_PICKUP",
+  RETIRADO: "DELIVERED",
+};
+
+/** Evento de seguimiento que informa cada uno de los demás avisos. */
+const EVENTO_DEL_AVISO: Partial<Record<TipoAvisoTienda, string>> = {
+  NO_ENTREGADO: "delivery_attempt_failed",
+  REINTENTO: "in_transit",
+  ENTREGADO: "delivered",
+};
+
+/** Estado de una orden de envío leído de Tiendanube; uno desconocido se trata como sin empaquetar. */
+export function estadoEnvioLeido(valor: unknown): EstadoEnvioTienda {
+  const estado = String(valor ?? "").toUpperCase();
+  return estado in RANGO_ENVIO ? (estado as EstadoEnvioTienda) : "UNPACKED";
+}
+
+/**
+ * Lo que corresponde hacer con una orden de envío en el estado `actual` para informar el aviso: cambiar su estado,
+ * cargar un evento de seguimiento (despachándola antes, si todavía no lo está) o nada, si Tiendanube ya la tiene en un
+ * estado posterior. El despacho y su corrección repiten el estado DISPATCHED para enviar el código de seguimiento.
+ */
+export function pasoDelAviso(
+  tipo: TipoAvisoTienda,
+  actual: EstadoEnvioTienda,
+):
+  | { estado: EstadoEnvioTienda }
+  | { evento: string; despachar: boolean }
+  | null {
+  if (actual === "DELIVERED") return null;
+  const estado = ESTADO_DEL_AVISO[tipo];
+  if (estado) {
+    const repite = estado === "DISPATCHED" && actual === "DISPATCHED";
+    return RANGO_ENVIO[estado] > RANGO_ENVIO[actual] || repite
+      ? { estado }
+      : null;
+  }
+  return {
+    evento: EVENTO_DEL_AVISO[tipo] as string,
+    despachar: actual !== "DISPATCHED",
+  };
+}
+
+/**
  * Operaciones sobre la tienda online. Cada implementación resuelve con la respuesta de Tiendanube y, si no la obtiene o
  * Tiendanube rechaza la solicitud, lanza `TiendanubeNoDisponible` o `TiendanubeRechazo`.
  */
@@ -263,6 +353,15 @@ export interface TiendaOnline {
   listarCompras(acceso: AccesoTienda, desde: Date): Promise<CompraEnTienda[]>;
   /** Una compra, o `null` si no existe. */
   obtenerCompra(acceso: AccesoTienda, id: string): Promise<CompraEnTienda | null>;
+  /**
+   * Informa un aviso de la entrega en todas las órdenes de envío de la compra y resuelve con el estado en que quedaron.
+   * No vuelve atrás una orden que Tiendanube ya tiene en un estado posterior. Requiere `write_fulfillment_orders`.
+   */
+  informarEnvio(
+    acceso: AccesoTienda,
+    compraId: string,
+    aviso: AvisoTienda,
+  ): Promise<EstadoEnvioTienda | null>;
 }
 
 /** Tiendanube no respondió: caída, tiempo de espera agotado, límite de solicitudes o error interno del servicio. */

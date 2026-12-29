@@ -86,6 +86,8 @@ import { stockVerificadoresUso } from './stock/stock.uso';
 import { AplicacionTiendanube } from './tiendanube/aplicacion-tiendanube.entity';
 import { SincronizacionTiendanube } from './tiendanube/sincronizacion-tiendanube.entity';
 import { tiendanubeManejadoresProducto, tiendanubeManejadoresStock } from './tiendanube/tiendanube.eventos';
+import { tiendanubeManejadoresPedido } from './tiendanube/tiendanube.envios';
+import { AvisoEnvioTiendanube } from './tiendanube/aviso-envio-tiendanube.entity';
 import { ConexionTiendanube } from './tiendanube/conexion-tiendanube.entity';
 import { CompraTiendanube } from './tiendanube/compra-tiendanube.entity';
 import {
@@ -198,6 +200,7 @@ export const MODULOS: Modulo[] = [
     openapi: tiendanubeOpenApi,
     manejadoresProducto: tiendanubeManejadoresProducto,
     manejadoresStock: tiendanubeManejadoresStock,
+    manejadoresPedido: tiendanubeManejadoresPedido,
   },
   {
     ruta: '/tiendanube-retorno',
@@ -264,4 +267,5 @@ export const ENTIDADES: EntityClass<object>[] = [
   CategoriaTiendanube,
   SincronizacionTiendanube,
   CompraTiendanube,
+  AvisoEnvioTiendanube,
 ];

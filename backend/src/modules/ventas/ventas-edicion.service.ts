@@ -26,7 +26,7 @@ import { cambiosEntre, fotografiar } from './ventas-edicion.cambios';
 import { cargarImpedimentos } from './ventas-edicion.externos';
 import { ERROR_DE_EDICION, situacionDeEdicion } from './ventas-edicion.reglas';
 import { situacionDeCredito, type SituacionDeCredito } from './ventas-mayoristas.service';
-import { llevaPedido } from './ventas.entrega';
+import { seEntregaAlCompletarse } from './ventas.entrega';
 import { ERRORES } from './ventas.errors';
 import type { EntregaDto, ReceptorDto, VentaEdicionDto } from './ventas.schemas';
 import {
@@ -149,9 +149,10 @@ function aplicarEntrega(venta: Venta, entrega: EntregaDto | null, totalEnvio: nu
   else if (venta.direccionDestino) Object.assign(venta.direccionDestino, entrega.direccion);
   else venta.direccionDestino = Object.assign(new Direccion(), entrega.direccion);
 
-  // RNS-VENTA-05: una venta cobrada que pasa a llevar pedido vuelve a COMPLETADA; sin él, está entregada
+  // RNS-VENTA-05: una venta cobrada que pasa a llevar pedido vuelve a COMPLETADA; sin él, está entregada, salvo la compra
+  // de la tienda online, que queda COMPLETADA hasta su retiro en el local
   if (venta.estado !== EstadoVenta.PENDIENTE && llevaba !== !!entrega) {
-    venta.estado = llevaPedido(venta) ? EstadoVenta.COMPLETADA : EstadoVenta.ENTREGADA;
+    venta.estado = seEntregaAlCompletarse(venta) ? EstadoVenta.ENTREGADA : EstadoVenta.COMPLETADA;
   }
 }
 

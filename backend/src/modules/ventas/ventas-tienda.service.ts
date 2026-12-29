@@ -8,6 +8,7 @@ import { MedioPago, type NombreMedioPago } from '../medios-pago/medio-pago.entit
 import { Cuota } from './cuota.entity';
 import { EdicionVenta } from './edicion-venta.entity';
 import { EstadoFacturacion, EstadoVenta, type Venta } from './venta.entity';
+import { llevaPedido } from './ventas.entrega';
 import type { EntregaDto, ReceptorDto } from './ventas.schemas';
 import {
   anular,
@@ -153,8 +154,8 @@ export const ventasTiendaService = {
   },
 
   /**
-   * Registra el pago de la compra, cobrado por Tiendanube: la venta se completa o, si se retira en el local, se entrega
-   * (RNS-VENTA-05), descuenta el stock con el movimiento VENTA_ECOMMERCE (RNS-VMO-01/03) y su cuota queda pagada en la
+   * Registra el pago de la compra, cobrado por Tiendanube: la venta se completa (RNS-VENTA-05) y, si se retira en el
+   * local, queda COMPLETADA hasta el retiro; descuenta el stock con el movimiento VENTA_ECOMMERCE (RNS-VMO-01/03) y su cuota queda pagada en la
    * fecha que informa la tienda. El procesador de pagos no interviene. Si el stock no alcanza, la venta sigue pendiente
    * y responde `VENTA_STOCK_INSUFICIENTE`. Una venta que ya no está pendiente queda como está.
    */
@@ -174,6 +175,23 @@ export const ventasTiendaService = {
       await completar(venta);
     });
     return ventasService.obtener(ventaId);
+  },
+
+  /**
+   * Registra el retiro en el local de la compra (decisiones de implementación, VENTA): la venta COMPLETADA pasa a
+   * ENTREGADA (RNS-VENTA-05). Resuelve con `false` si la venta ya no estaba completada. Lo usa el módulo de Tiendanube,
+   * que antes controla que la compra se retire en el local.
+   */
+  async registrarRetiro(ventaId: number): Promise<boolean> {
+    return em().transactional(async () => {
+      const venta = await bloquear(ventaId);
+      if (venta.canal.nombre !== NombreCanalVenta.ECOMMERCE_PROPIO || llevaPedido(venta)) {
+        throw new Error(`La venta ${ventaId} no es una compra de la tienda online que se retira en el local.`);
+      }
+      if (venta.estado !== EstadoVenta.COMPLETADA) return false;
+      await ventasService.marcarEntregada(venta);
+      return true;
+    });
   },
 
   /**

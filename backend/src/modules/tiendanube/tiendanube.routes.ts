@@ -153,7 +153,7 @@ tiendanubeRouter.post(
 );
 tiendanubeRouter.get(
   "/compras/venta/:ventaId",
-  requirePermission("ventas:leer", "ventas:registrar", "ventas:editar"),
+  requirePermission("ventas:leer", "ventas:registrar", "ventas:editar", "pedidos:gestionar"),
   validar({ params: ventaIdParamsSchema }),
   controller.compraDeVenta,
 );
@@ -162,6 +162,24 @@ tiendanubeRouter.post(
   requirePermission("ventas:registrar", "parametros:editar"),
   validar({ params: compraIdParamsSchema }),
   controller.reintentarCompra,
+);
+tiendanubeRouter.post(
+  "/compras/:id/informar-envio",
+  requirePermission("pedidos:gestionar", "ventas:registrar", "parametros:editar"),
+  validar({ params: compraIdParamsSchema }),
+  controller.informarEnvio,
+);
+tiendanubeRouter.post(
+  "/compras/:id/lista-para-retirar",
+  requirePermission("pedidos:gestionar", "ventas:registrar"),
+  validar({ params: compraIdParamsSchema }),
+  controller.listaParaRetirar,
+);
+tiendanubeRouter.post(
+  "/compras/:id/retiro",
+  requirePermission("pedidos:gestionar", "ventas:registrar"),
+  validar({ params: compraIdParamsSchema }),
+  controller.registrarRetiro,
 );
 tiendanubeRouter.get(
   "/compras/:id/para-completar",
@@ -490,14 +508,71 @@ export const tiendanubeOpenApi: DocRuta[] = [
     metodo: "get",
     ruta: "/compras/venta/:ventaId",
     resumen: "Obtener la compra de la tienda que registró una venta",
-    descripcion: "Responde `datos` nulo si la venta no ingresó desde la tienda online.",
-    permiso: ["ventas:leer", "ventas:registrar", "ventas:editar"],
+    descripcion:
+      "Responde `datos` nulo si la venta no ingresó desde la tienda online. Incluye el seguimiento de la entrega y lo " +
+      "informado a Tiendanube.",
+    permiso: ["ventas:leer", "ventas:registrar", "ventas:editar", "pedidos:gestionar"],
     params: ventaIdParamsSchema,
     respuesta: {
       status: 200,
       descripcion: "Compra de la tienda, o nulo.",
       esquema: respuestaDatos(compraTiendanubeDto.nullable()),
     },
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/:id/informar-envio",
+    resumen: "Informar en el momento los avisos de entrega de una compra",
+    descripcion:
+      "Informa a Tiendanube, sin esperar la próxima sincronización, los avisos pendientes de la preparación, el despacho, " +
+      "la entrega o el retiro de la compra. Un aviso que no se acepta conserva el motivo en el seguimiento y se reintenta.",
+    permiso: ["pedidos:gestionar", "ventas:registrar", "parametros:editar"],
+    params: compraIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra con el seguimiento actualizado.",
+      esquema: respuestaDatos(compraTiendanubeDto),
+    },
+    errores: [
+      ERRORES.NO_VINCULADA,
+      ERRORES.SIN_PERMISO_ENVIOS,
+      ERRORES.SIN_AVISOS_PENDIENTES,
+    ],
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/:id/lista-para-retirar",
+    resumen: "Marcar lista para retirar una compra que se retira en el local",
+    descripcion:
+      "Registra que la mercadería está separada para el retiro. Tiendanube marca la compra lista para retirar y avisa al " +
+      "comprador, en la próxima sincronización.",
+    permiso: ["pedidos:gestionar", "ventas:registrar"],
+    params: compraIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra lista para retirar.",
+      esquema: respuestaDatos(compraTiendanubeDto),
+    },
+    errores: [
+      ERRORES.COMPRA_SIN_RETIRO,
+      ERRORES.RETIRO_NO_DISPONIBLE,
+      ERRORES.LISTA_PARA_RETIRAR,
+    ],
+  },
+  {
+    metodo: "post",
+    ruta: "/compras/:id/retiro",
+    resumen: "Registrar el retiro en el local de una compra",
+    descripcion:
+      "La venta de la compra pasa a entregada y Tiendanube marca la compra como entregada, en la próxima sincronización.",
+    permiso: ["pedidos:gestionar", "ventas:registrar"],
+    params: compraIdParamsSchema,
+    respuesta: {
+      status: 200,
+      descripcion: "Compra retirada.",
+      esquema: respuestaDatos(compraTiendanubeDto),
+    },
+    errores: [ERRORES.COMPRA_SIN_RETIRO, ERRORES.RETIRO_NO_DISPONIBLE],
   },
   {
     metodo: "post",

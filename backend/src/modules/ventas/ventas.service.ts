@@ -34,7 +34,7 @@ import { cargarImpedimentos } from './ventas-edicion.externos';
 import { esADistancia } from './ventas.arrepentimiento';
 import { calcularVenta, type VentaCalculada } from './ventas.calculo';
 import { ERRORES } from './ventas.errors';
-import { llevaPedido } from './ventas.entrega';
+import { llevaPedido, seEntregaAlCompletarse } from './ventas.entrega';
 import type {
   CambioMedioPagoDto,
   DescuentoVigenteQueryDto,
@@ -151,8 +151,9 @@ export async function completar(venta: Venta, opciones: { cuotasPactadas?: boole
   }
   // Desde este momento corre el plazo para editarla (decisiones de implementación, VENTA)
   venta.fechaCompletada = new Date();
-  // RNS-VENTA-05: sin pedido, la venta se entrega en el mismo acto en que se completa (RNS-CAN-01)
-  venta.estado = llevaPedido(venta) ? EstadoVenta.COMPLETADA : EstadoVenta.ENTREGADA;
+  // RNS-VENTA-05: sin pedido, la venta se entrega en el mismo acto en que se completa (RNS-CAN-01), salvo la compra de
+  // la tienda online que se retira en el local
+  venta.estado = seEntregaAlCompletarse(venta) ? EstadoVenta.ENTREGADA : EstadoVenta.COMPLETADA;
   await em().flush();
   await notificarEventoDeVenta('COMPLETADA', venta.id);
 }
@@ -599,7 +600,7 @@ export const ventasService = {
 
   /**
    * Deja ENTREGADA una venta COMPLETADA (RNS-VENTA-05). Lo usa pedidos al registrar la entrega de su pedido
-   * (RNS-ENV-16), en la misma transacción.
+   * (RNS-ENV-16), en la misma transacción, y la tienda online al registrar el retiro en el local de una compra.
    */
   async marcarEntregada(venta: Venta): Promise<void> {
     if (venta.estado !== EstadoVenta.COMPLETADA) {

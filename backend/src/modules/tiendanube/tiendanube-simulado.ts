@@ -1,8 +1,11 @@
 import {
   TiendanubeNoDisponible,
   TiendanubeRechazo,
+  pasoDelAviso,
   type AccesoTienda,
+  type AvisoTienda,
   type CompraEnTienda,
+  type EstadoEnvioTienda,
   type ActualizacionVariante,
   type DatosProductoTienda,
   type ImagenTienda,
@@ -36,6 +39,9 @@ const categorias = new Map<
 >();
 const solicitudesSinRespuesta = new Set<string>();
 const compras = new Map<string, CompraEnTienda>();
+/** Estado de la orden de envío de cada compra simulada (una por compra) y avisos recibidos, en orden. */
+const envios = new Map<string, EstadoEnvioTienda>();
+const avisos: (AvisoTienda & { compraId: string })[] = [];
 
 function nuevoId(): string {
   return String(siguienteId++);
@@ -118,7 +124,7 @@ export const tiendanubeSimulado: TiendaOnline = {
     return {
       tiendaId: TIENDA_ID,
       token: TOKEN,
-      permisos: "write_products,read_locations,read_orders",
+      permisos: "write_products,read_locations,read_orders,write_fulfillment_orders",
     };
   },
 
@@ -304,11 +310,23 @@ export const tiendanubeSimulado: TiendaOnline = {
     const compra = compras.get(compraId);
     return compra ? structuredClone(compra) : null;
   },
+
+  async informarEnvio(acceso, compraId, aviso) {
+    verificarAcceso(acceso);
+    if (!compras.has(compraId)) throw new TiendanubeRechazo(404, "Order not found");
+    let estado = envios.get(compraId) ?? "UNPACKED";
+    const paso = pasoDelAviso(aviso.tipo, estado);
+    if (paso && "estado" in paso) estado = paso.estado;
+    else if (paso) estado = paso.evento === "delivered" ? "DELIVERED" : "DISPATCHED";
+    envios.set(compraId, estado);
+    avisos.push({ ...aviso, compraId });
+    return estado;
+  },
 };
 
 /** Lo publicado en la tienda simulada, para los tests. */
 export function tiendaSimulada() {
-  return { productos, categorias, compras };
+  return { productos, categorias, compras, envios, avisos };
 }
 
 /**
@@ -346,6 +364,8 @@ export function registrarCompraSimulada(
 /** Vacía la tienda simulada y sus reglas. Lo usan los tests. */
 export function reiniciarTiendanubeSimulado(): void {
   compras.clear();
+  envios.clear();
+  avisos.length = 0;
   siguienteId = 1;
   productos.clear();
   categorias.clear();
