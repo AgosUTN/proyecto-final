@@ -47,7 +47,9 @@ ul {
   }
 }
 
-.sidebar__sub {
+// Bajada de la marca y grupo de cada resultado de la búsqueda.
+.sidebar__sub,
+.sidebar__resultado-grupo {
   font: var(--t-micro);
   font-weight: 400;
   color: var(--carbon-600);
@@ -115,12 +117,6 @@ ul {
   min-height: 34px;
   padding-top: 6px;
   padding-bottom: 6px;
-}
-
-.sidebar__resultado-grupo {
-  font: var(--t-micro);
-  font-weight: 400;
-  color: var(--carbon-600);
 }
 
 .sidebar__marca-busqueda {

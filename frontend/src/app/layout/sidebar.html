@@ -60,15 +60,9 @@
             [attr.aria-current]="esActiva(r.item) ? 'page' : null"
             (click)="alElegirResultado()"
           >
-            <span>
-              @for (p of partes(r.item.etiqueta, r.tramo); track $index) {
-                @if (p.marcada) {
-                  <mark class="sidebar__marca-busqueda">{{ p.texto }}</mark>
-                } @else {
-                  {{ p.texto }}
-                }
-              }
-            </span>
+            <!-- Sin espacios entre las partes: la coincidencia resaltada va dentro de la palabra. -->
+            <!-- prettier-ignore -->
+            <span>@for (p of partes(r.item.etiqueta, r.tramo); track $index) {@if (p.marcada) {<mark class="sidebar__marca-busqueda">{{ p.texto }}</mark>} @else {<ng-container>{{ p.texto }}</ng-container>}}</span>
             @if (r.grupo) {
               <span class="sr-only">, </span>
               <span class="sidebar__resultado-grupo">{{ r.grupo }}</span>

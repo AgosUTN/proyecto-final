@@ -131,6 +131,15 @@ describe('Sidebar', () => {
     expect(host.querySelector('.sidebar__grupo-boton')).toBeNull();
   });
 
+  it('resalta una coincidencia parcial sin separar la palabra', async () => {
+    const { host, buscar } = await crear();
+    await buscar('prov');
+    const etiquetas = Array.from(
+      host.querySelectorAll('.sidebar__resultado > span:first-child'),
+    ).map((r) => r.textContent);
+    expect(etiquetas).toEqual(['Facturas de proveedores', 'Pagos a proveedores']);
+  });
+
   it('Esc vacía la búsqueda sin propagar la tecla a la pantalla', async () => {
     const { host, buscar, estable } = await crear();
     const campo = await buscar('fact');
